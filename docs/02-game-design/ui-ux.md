@@ -1,0 +1,109 @@
+# UI / UX
+
+**Status:** Active (slice rules implemented)
+**Last updated:** 2026-11-14
+
+## UX principles
+
+1. **The world is the menu.** Prefer diegetic feedback (markers, lights, sounds) over panels.
+2. **One question per screen.** The player should never wonder what the HUD is asking.
+3. **Show state, not numbers.** Health is a bar; speed is a readout; money is money.
+4. **Never block control.** Outside cutscenes, UI may not steal input or freeze the player.
+5. **Readable at a glance** from couch distance, at 1080p, with a controller.
+
+## HUD layout (slice)
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│ NIGHTFALL CITY                                    OBJECTIVE  │
+│ $750                                     First Job — deliver  │
+│                                                the package    │
+│                                                 54 m          │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│ HEALTH ██████████                       [ E ] Pick up package│
+│                                                              │
+│               W A S D move · Shift sprint · F vehicle         │
+│                                     72 km/h                  │
+└──────────────────────────────────────────────────────────────┘
+```
+
+### Regions
+
+| Region | Content | Anchors |
+| --- | --- | --- |
+| Top-left | Title (small), cash (large, gold) | Top-left |
+| Top-right | Objective panel with title, instruction, distance | Top-right |
+| Bottom-left | Health bar with label | Bottom-left |
+| Bottom-centre | Interaction prompt | Centre-bottom |
+| Bottom-right | Vehicle speed (visible only while driving) | Bottom-right |
+| Top-centre | Toast notifications (fade in/out) | Top-centre |
+| Bottom-centre (below) | Controls hint, small and dim | Centre-bottom |
+
+The slice HUD is built in code so it can be iterated quickly. Production will move to scenes and
+a shared theme resource.
+
+## Feedback rules
+
+- **Interaction:** prompt appears only when the action is valid; it names the key and the verb.
+- **Success:** toast + cash pulse + sound (audio planned).
+- **Failure:** red flash, cause text, immediate retry route.
+- **Vehicle:** speed appears on entry, hides on exit; engine audio carries most feedback.
+- **Objectives:** distance updates continuously; the marker is visible through geometry in the
+  slice (production will use occlusion-aware icons).
+
+## Colour and type
+
+| Token | Value | Use |
+| --- | --- | --- |
+| Ink | `#0B0E13` | HUD background |
+| Paper | `#F2F0EA` | Primary text |
+| Muted | `#9AA3B2` | Secondary text |
+| Cash | `#F5C451` | Money |
+| Danger | `#E5484D` | Damage, failure |
+| Objective | `#6FE3C1` | Mission highlight |
+| Vehicle | `#7CC7FF` | Speed, vehicle state |
+
+- Font: Godot's default sans in the slice. Production: a licensed grotesk with tabular numbers.
+- Minimum body size: 16 px at 1080p; objective 20 px; cash 28 px.
+- Contrast target: WCAG AA (4.5:1) for text on panels.
+
+## Menus (planned)
+
+| Screen | Contents | Status |
+| --- | --- | --- |
+| Pause | Resume, settings, save/load, quit | Not built |
+| Settings | Audio, video, controls, accessibility | Not built |
+| Map | Districts, POIs, player, mission markers | Not built |
+| Phone | Contacts, jobs, messages | Not built |
+| Garage | Vehicle list, repair, customise | Not built |
+
+## Interaction flow (slice)
+
+1. Launch → city fades in → HUD objective appears.
+2. Player walks or drives to the yellow marker.
+3. Within 3 m: prompt "`E` Pick up package".
+4. Press `E` → marker disappears, toast "Package secured", objective changes.
+5. Travel to green marker → prompt "`E` Deliver package".
+6. Press `E` → toast "+$500", objective becomes "Mission complete — explore the city."
+
+## Accessibility
+
+See [controls.md](controls.md) for the full list. UI-specific commitments:
+
+- Text scale option (100/125/150%).
+- Background opacity option for subtitles and prompts.
+- No essential information conveyed by colour alone.
+- Icons have distinct silhouettes (diamond, circle, square).
+- UI safe-area padding for TVs and ultrawide.
+- Pause always available.
+
+## Open questions
+
+1. Should the slice show a permanent controls hint, or hide it after first input? **Lean:** hide
+   after 20 seconds or first mission pickup.
+2. Is a minimap necessary in the sandbox phase? **Lean:** yes, rotating, with a north indicator.
+3. How much diegetic UI (phone, in-world markers) vs screen UI? **Lean:** phone for jobs and map;
+   screen HUD for immediate state only.

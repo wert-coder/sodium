@@ -1,0 +1,55 @@
+# Licensing
+
+Copyright © 2026 Nightfall City contributors.
+
+This project uses split licensing so that the code is easy to reuse while the creative work
+remains attributable.
+
+## Source code — MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or
+substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Original creative assets — CC BY 4.0
+
+All original art, 3D models, textures, audio, music, and written narrative content created
+specifically for Nightfall City are licensed under the Creative Commons Attribution 4.0
+International License (CC BY 4.0).
+
+You may share and adapt these assets for any purpose, including commercially, provided you give
+appropriate credit and indicate whether changes were made.
+
+License summary: https://creativecommons.org/licenses/by/4.0/
+
+## Name and branding — all rights reserved
+
+The names "Nightfall City", its logo, and its visual identity are not covered by the licenses
+above. Do not use them to imply endorsement or to market a derivative product.
+
+## Third-party assets
+
+Any third-party asset added to this repository must:
+
+1. Have a license compatible with commercial distribution and with the licenses above.
+2. Be recorded in [`docs/04-art-audio/asset-register.md`](docs/04-art-audio/asset-register.md)
+   with source, author, license, and retrieval date.
+3. Keep its license text in `game/assets/third_party/<asset-name>/LICENSE`.
+
+No third-party assets are currently included. All slice visuals are generated at runtime from
+Godot primitive meshes and materials.
+
+## Engine
+
+Godot Engine is licensed under the MIT License. See https://godotengine.org/license.

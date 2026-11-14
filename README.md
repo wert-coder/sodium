@@ -1,0 +1,117 @@
+# Nightfall City
+
+> A moody, open-world crime sandbox. One city. Many ways to get rich.
+
+**Status:** Milestone 0.1 — Vertical Slice (playable greybox)
+**Engine:** Godot 4.7.2 (GDScript)
+**Platforms:** macOS, Windows, Linux (web export planned)
+**Genre:** Third-person open-world action / crime sandbox
+
+Nightfall City is an independent open-world game inspired by the *structure* of classic crime
+sandboxes: a dense city, drivable vehicles, pedestrian life, missions, and the freedom to ignore
+all of it. The current build is a **vertical slice** — a small, deliberately blocky ("greybox")
+city that proves the core loop end-to-end before production art and content are made.
+
+---
+
+## Play the slice
+
+### Requirements
+
+- Godot **4.7.2** (standard build, not .NET) — https://godotengine.org/download
+- macOS, Windows, or Linux with a dedicated or integrated GPU
+
+### Run it
+
+1. Open Godot 4.7.2.
+2. Choose **Import**, select `game/project.godot`, and open the project.
+3. Press **F5** (Run Project).
+
+Or from a terminal:
+
+```bash
+/Applications/Godot.app/Contents/MacOS/Godot --path game
+```
+
+The first launch imports assets and may take a few seconds.
+
+### Controls
+
+| Action | Key |
+| --- | --- |
+| Move | `W` `A` `S` `D` |
+| Look | Mouse |
+| Sprint | `Shift` |
+| Jump | `Space` |
+| Enter / exit vehicle | `F` |
+| Interact (missions) | `E` |
+| Save / load | `F5` / `F9` |
+| Release mouse | `Esc` |
+
+### What works in 0.1
+
+- Third-person character controller with mouse-look camera
+- Procedurally generated 5×5-block city with roads, sidewalks, buildings, neon signs, and lighting
+- Arcade vehicle driving with enter/exit
+- Ambient traffic and pedestrians
+- One complete mission: **First Job** (pickup → delivery → cash reward)
+- HUD with money, health, objective, prompts, and speed
+- Save/load to `user://savegame.json`
+
+### What is intentionally not here yet
+
+Combat, full mission scripting, district streaming, character art, audio, animation, minimap,
+radio, police AI, shops, progression, and everything else a full game needs. See
+[`docs/05-production/roadmap.md`](docs/05-production/roadmap.md).
+
+---
+
+## Repository map
+
+```
+nightfall-city/
+├── docs/               # The production bible (start with docs/00-start-here.md)
+├── game/               # Godot project (open this folder in Godot)
+│   ├── scenes/         # Reusable scenes: player, vehicles, main
+│   ├── scripts/        # GDScript, grouped by domain
+│   └── assets/         # Future art/audio. Slice uses engine primitives.
+├── tools/              # Developer scripts
+├── .github/            # CI, issue/PR templates
+├── CHANGELOG.md
+├── CONTRIBUTING.md
+└── LICENSE
+```
+
+## Documentation
+
+The full index is in [`docs/README.md`](docs/README.md). If you are new to game development,
+read [`docs/00-start-here.md`](docs/00-start-here.md) first — it explains every term used here.
+
+Highlights:
+
+- [Vision & pillars](docs/01-vision/vision.md)
+- [Game design document](docs/02-game-design/gdd.md)
+- [Technical design document](docs/03-technical/tdd.md)
+- [Roadmap](docs/05-production/roadmap.md)
+- [Milestone 0.1 scope](docs/05-production/milestone-0.1-vertical-slice.md)
+- [Risk register](docs/05-production/risk-register.md)
+- [Architecture decisions](docs/06-adr/)
+
+## Development workflow
+
+- `main` is always playable.
+- Every change lands through a small, reviewed commit or PR.
+- A change is done only when it is documented, tested in-editor, and the changelog is updated.
+- Issues are tracked on GitHub with labels and milestones.
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) and
+[`docs/05-production/workflow.md`](docs/05-production/workflow.md).
+
+## License
+
+- **Source code:** MIT — see [`LICENSE`](LICENSE)
+- **Original art, audio, and writing:** CC BY 4.0
+- **Name and branding:** all rights reserved
+
+Nightfall City is an original work. It is not affiliated with, endorsed by, or derived from
+Rockstar Games or the *Grand Theft Auto* series.

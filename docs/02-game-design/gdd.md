@@ -1,0 +1,291 @@
+# Game Design Document — Nightfall City
+
+**Status:** Active (living document)
+**Version:** 0.1
+**Owner:** Design
+**Last updated:** 2026-11-14
+
+This is the master design reference. It describes the intended game, not only the current build.
+Where the slice differs, it is called out explicitly. Technical implementation lives in the
+[Technical Design Document](../03-technical/tdd.md).
+
+---
+
+## 1. Overview
+
+| Item | Value |
+| --- | --- |
+| Genre | Third-person open-world crime sandbox |
+| Fantasy | Rise from nobody to somebody in a corrupt harbour city |
+| Tone | Neon-noir; grounded, tense, occasionally warm |
+| Perspective | Third person, over-the-shoulder on foot; chase camera in vehicles |
+| Camera | Mouse/right-stick orbit on foot; auto-follow while driving |
+| Target rating | ESRB M / PEGI 18 |
+| Platforms | Windows, macOS, Linux first; web/console later if justified |
+| Session | 20–90 minutes |
+| Engine | Godot 4.7.2 |
+
+## 2. Player experience goals
+
+1. **Orientation within 60 seconds.** The player knows where they are, what they can do, and what
+   to do next.
+2. **A city that reads.** Landmarks, lighting, and district identity make navigation intuitive.
+3. **Competence fantasy.** Controls respond immediately; failure is understandable; mastery is
+   visible.
+4. **Stories worth retelling.** Systems collide in ways that produce anecdotes, not just outcomes.
+
+## 3. Core loop
+
+```
+Explore → Notice opportunity → Prepare → Execute → Get paid → Upgrade → Explore
+```
+
+- **Explore:** walk, drive, observe. Discover jobs, shops, shortcuts, ambient events.
+- **Notice:** a marker, a phone call, a conversation, a suspicious truck.
+- **Prepare:** choose vehicle, route, tools, approach.
+- **Execute:** travel, infiltrate, steal, negotiate, escape, fight if needed.
+- **Get paid:** cash, items, contacts, access, reputation.
+- **Upgrade:** safer cars, better tools, new safehouse, new jobs.
+
+The full breakdown is in [core-loop.md](core-loop.md).
+
+## 4. World and traversal
+
+### 4.1 City identity
+
+Nightfall City is a fictional harbour metropolis on the north-east coast. It rains often. The
+economic core is the port; the money lives uptown; the music lives in the clubs; the drugs move
+through the docks. The game begins at dusk and the slice holds that moment permanently.
+
+### 4.2 Structure
+
+The city is a grid of blocks separated by roads, interrupted by a diagonal avenue, a waterfront,
+a rail corridor, and elevated highways. The full game targets **four districts** within roughly
+**4 km²**. The slice is a **5×5-block greybox neighbourhood** — see
+[world-design.md](world-design.md).
+
+### 4.3 Traversal
+
+| Method | Status | Notes |
+| --- | --- | --- |
+| Walking / sprinting | Slice | 6 m/s walk, 10 m/s sprint, jump |
+| Cars | Slice | Arcade handling, enter/exit |
+| Motorbikes | Planned | Faster, more fragile, lane-splitting |
+| Boats | Planned | Waterfront district |
+| Trains | Planned | Scripted rail line, no driving |
+| Helicopters | Late | Mission-specific, expensive |
+| Fast travel | Planned | Taxi/train, costs money and time |
+
+Traversal must remain fun without a destination. Handling and camera comfort are reviewed as
+features, not as polish.
+
+## 5. Player character
+
+### 5.1 Fantasy
+
+The player is an ambitious outsider with a useful skill set and no reputation. They are not a
+superhero. They get tired, bleed, and can be talked out of a job.
+
+### 5.2 Verbs (on foot)
+
+| Verb | Slice | Full game |
+| --- | --- | --- |
+| Walk / sprint / jump | ✅ | ✅ |
+| Enter / exit vehicle | ✅ | ✅ |
+| Interact (pick up, talk, use) | ✅ basic | Context actions |
+| Melee attack | — | Punch, grab, throw |
+| Firearms | — | Aim, cover, reload |
+| Stealth | — | Crouch, takedown, visibility meter |
+| Phone | — | Contacts, jobs, map, camera |
+| Inventory | — | Small, diegetic (pockets, trunk) |
+
+### 5.3 Health and failure
+
+- Health regenerates only outside combat after a delay (full game).
+- Slice: fixed 100, no damage sources yet; the HUD exists for layout validation.
+- Death: respawn at nearest safehouse or hospital, lose a percentage of carried cash.
+- Mission failure: retry from a checkpoint, not the beginning.
+
+## 6. Vehicles
+
+### 6.1 Handling philosophy
+
+Arcade-first. Cars should feel heavy enough to matter, light enough to drift, and predictable at
+speed. A sedan is not a sports car; a sports car is not a tank. Surface and weather change grip.
+
+### 6.2 Vehicle classes (full game)
+
+| Class | Role | Example |
+| --- | --- | --- |
+| Sedan | Starter, cheap, stable | "Marrow 4-door" |
+| Coupe | Fast, fragile | "Vesper GT" |
+| Muscle | Drift, loud | "Rook V8" |
+| Van | Cargo missions | "Hauler" |
+| Truck | Heavy, slow, ramming | "Bison" |
+| Motorbike | Agility, risk | "Wasp" |
+| Boat | Waterfront | "Skipjack" |
+
+### 6.3 Vehicle systems
+
+- Fuel: **no** (busywork without fun).
+- Damage: visual deformation and performance loss (full game); slice has none.
+- Persistence: owned vehicles stored in garages; damaged cars can be repaired for a fee.
+- Radio: district-aware stations; off in the slice.
+- Enter/exit: anywhere, with a short animation in production. Slice: instant.
+
+## 7. City life
+
+### 7.1 Pedestrians
+
+- Walk sidewalk loops, wait at crossings, react to danger and horns.
+- Slice: loop walkers with no collision; enough to read as population.
+- Full game: schedule-based destinations, small group conversations, phone use, umbrellas in rain.
+
+### 7.2 Traffic
+
+- Lane-based, right-hand traffic, intersections with right-of-way.
+- Slice: straight-line loops that wrap at the city edge.
+- Full game: lane graph, turn decisions, traffic lights, jams, police response.
+
+See [AI and traffic](../03-technical/ai-traffic.md).
+
+### 7.3 Ambient events
+
+- Street races, mugging in progress, delivery breakdown, police stop, shop robbery, stray dog.
+- Ambient events are **not** quests; they can be ignored and they resolve themselves.
+
+## 8. Missions and crime systems
+
+### 8.1 Mission philosophy
+
+A mission is a **situation**, not a script:
+
+1. A goal the player understands.
+2. A location with multiple approaches.
+3. Constraints that create pressure (time, witnesses, cargo fragility, heat).
+4. A consequence that persists (money, reputation, police heat, world state).
+
+Missions should be completable in at least two meaningfully different ways.
+
+### 8.2 Mission types
+
+| Type | Core verb | Example |
+| --- | --- | --- |
+| Delivery | Drive / protect | Take a package across town without losing it |
+| Theft | Steal / escape | Lift a car from a locked lot |
+| Intimidation | Threaten / brawl | Convince a shopkeeper to pay |
+| Heist | Plan / execute | Multi-stage, high payout, high heat |
+| Favour | Help / negotiate | Drive a contact's relative to the hospital |
+| Race | Drive / optimise | Point-to-point through traffic |
+| Investigation | Observe / follow | Tail a target without being seen |
+
+### 8.3 Slice mission: "First Job"
+
+The complete specification is in [mission-design.md](mission-design.md). Summary: pick up a
+package from a corner, deliver it across the neighbourhood, earn $500. It validates objective
+tracking, interaction, markers, money, and save/load.
+
+### 8.4 Wanted / police (post-slice)
+
+- Heat is a per-district meter, not a universal star count.
+- Police escalate from patrol → pursuit → roadblocks → tactical.
+- Escape by breaking line of sight, changing vehicle, or reaching a safehouse.
+- The slice has no police.
+
+## 9. Progression and economy
+
+### 9.1 Currencies
+
+| Currency | Meaning | Slice |
+| --- | --- | --- |
+| Cash | Spendable money; lost on death | ✅ |
+| Reputation | Access and job quality per contact/faction | — |
+| Favours | One-use social currency | — |
+
+### 9.2 Progression axes
+
+1. **Money** — buy tools, cars, safehouses, clothes.
+2. **Access** — districts, contacts, job tiers, shops.
+3. **Skill (player)** — driving, shooting, route knowledge. No stat grind.
+4. **Story** — the city's power map changes after key missions.
+
+### 9.3 Slice economy
+
+Start with **$250**. One mission pays **$500**. No shops yet. Numbers are placeholders for
+testing feedback and save persistence. See [economy.md](economy.md).
+
+## 10. UI and UX
+
+- Minimal, diegetic where possible, readable at 1080p and on a TV.
+- HUD: money, health, objective, interaction prompt, vehicle speed.
+- No minimap in the slice; a rotating minimap is planned for the sandbox phase.
+- Full rules in [ui-ux.md](ui-ux.md).
+
+## 11. Audio
+
+- Diegetic-first: city hum, distant sirens, rain, radio, engine.
+- Music is sparse and reactive; silence is a tool.
+- Slice has no audio assets. Direction in [audio-direction.md](../04-art-audio/audio-direction.md).
+
+## 12. Accessibility
+
+Target baseline from day one:
+
+- Remappable keyboard and controller bindings.
+- Subtitles for all dialogue with speaker labels and size options.
+- Colour-blind-safe objective markers (shape + text, not colour alone).
+- Adjustable camera sensitivity, invert Y, FOV.
+- No quick-time events that require rapid repeated presses.
+- Pause always available in single-player.
+- Motion blur and camera shake toggles.
+
+Slice: mouse sensitivity and invert Y are planned; subtitles and remapping are not yet present.
+See [controls.md](controls.md).
+
+## 13. Technical constraints that shape design
+
+- Single-player only; no server dependency.
+- 60 FPS at 1080p on a 4-year-old mid-range GPU.
+- Streaming city chunks; never load the whole map at once (post-slice).
+- Save anywhere outside missions; mission checkpoints in production.
+- Content must be authorable by a small team; prefer modular kits and data files.
+
+## 14. Slice vs full game
+
+| Area | Slice (0.1) | Full game target |
+| --- | --- | --- |
+| Map | 5×5 greybox blocks, ~270 m across | 4 districts, ~4 km² |
+| Missions | 1 delivery | 20+ authored + systemic jobs |
+| Vehicles | 3 drivable + ambient traffic | 25+ models, 7 classes |
+| Combat | None | Melee, firearms, cover |
+| Police | None | District heat and pursuit |
+| Characters | None | 12+ speaking roles |
+| Audio | None | Full SFX, radio, score |
+| Art | Primitives | Stylised realistic, custom assets |
+| Save | JSON quick save | Slots, autosave, migration |
+| Platforms | Desktop | Desktop first, console/web evaluated |
+
+## 15. Content plan (post-slice)
+
+1. **Core sandbox:** combat, police, shops, garage, three mission types, one art-passed district.
+2. **Vertical content:** six authored missions, two contacts, one safehouse, radio station.
+3. **City build:** four districts, 20 missions, vehicle classes, dynamic weather.
+4. **Story:** 8–12 hour campaign, endings, credits.
+5. **Polish:** accessibility, performance, localisation, certification.
+
+## 16. Open design questions
+
+| # | Question | Owner | Needed by |
+| --- | --- | --- | --- |
+| D1 | Silent protagonist or voiced? | Narrative | Core sandbox |
+| D2 | Fixed dusk vs day-night cycle? | Design | Core sandbox |
+| D3 | Wanted system scope? | Design | Core sandbox |
+| D4 | Mission checkpoints: manual or automatic? | Design | Core sandbox |
+| D5 | How much interior space? | Level design | City build |
+| D6 | Melee depth vs firearm focus? | Combat | Core sandbox |
+
+## 17. Change log
+
+| Version | Date | Change |
+| --- | --- | --- |
+| 0.1 | 2026-11-14 | Initial GDD created from the vertical-slice plan. |

@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to Nightfall City are documented here.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/). While the game is pre-1.0, minor versions may break
+save compatibility; migrations are documented in `docs/03-technical/save-system.md`.
+
+## [Unreleased]
+
+### Added
+
+- Professional production documentation set: vision, GDD, TDD, art/audio direction, roadmap,
+  risk register, QA plan, and architecture decision records.
+- Godot 4.7.2 project skeleton.
+
+## [0.1.0] — 2026-11-14
+
+### Added
+
+- Playable greybox vertical slice of Nightfall City.
+- Procedural 5×5-block city with roads, sidewalks, buildings, neon signs, and dusk lighting.
+- Third-person character controller with mouse-look, sprint, and jump.
+- Arcade vehicle with enter/exit (`F`).
+- Ambient traffic and pedestrian loops.
+- Mission "First Job": pick up a package, deliver it, earn $500.
+- HUD: money, health, objective tracker, interaction prompts, speed readout, notifications.
+- Save/load via `F5` / `F9` using a versioned JSON save.
+- GitHub Actions validation workflow and issue/PR templates.
