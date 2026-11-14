@@ -1,0 +1,36 @@
+# Label definitions for gh / label sync.
+# Apply with: bash tools/setup_github.sh
+#
+# Format: name|color|description
+
+bug|D73A4A|Something is broken
+feature|0E8A16|New gameplay, content, or capability
+docs|0075CA|Documentation and planning
+tech|5319E7|Technical work, refactor, tooling
+art|FF9F1C|Visual assets and art pipeline
+audio|8B5CF6|Sound, music, voice
+qa|FBCA04|Testing, verification, quality
+chore|CFD3D7|Maintenance and process
+
+P0: critical|B60205|Blocks launch or loses data; fix now
+P1: high|D93F0B|Required for the current milestone
+P2: normal|FBCA04|Scheduled, not urgent
+P3: low|0E8A16|Backlog or nice to have
+
+area:player|1D76DB|Player controller and camera
+area:vehicles|1D76DB|Vehicles and driving
+area:world|1D76DB|City, environment, streaming
+area:ai|1D76DB|Traffic, pedestrians, police
+area:mission|1D76DB|Missions and objectives
+area:ui|1D76DB|HUD, menus, UX
+area:save|1D76DB|Persistence and settings
+area:build|1D76DB|CI, export, release
+
+status:blocked|000000|Cannot proceed until a dependency is resolved
+status:needs-review|FF8C00|Awaiting review or playtest
+status:good-first-issue|7057FF|Small, well-scoped entry task
+
+size:S|C2E0C6|Less than one day
+size:M|BFDADC|One to three days
+size:L|FEF2C0|About one week
+size:XL|F9D0C4|More than one week

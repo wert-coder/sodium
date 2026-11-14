@@ -1,0 +1,48 @@
+name: Validate Godot project
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  validate:
+    name: Import, parse, and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Download Godot
+        run: |
+          curl -fL --retry 3 -o godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          chmod +x godot
+
+      - name: Import project
+        run: |
+          ./godot --headless --path game --editor --quit
+          echo "Godot import completed without parse errors."
+
+      - name: Run integration smoke test
+        run: |
+          ./godot --headless --path game res://tests/smoke_test.tscn
+
+      - name: Check required files
+        run: |
+          test -f game/project.godot
+          test -f game/scenes/main.tscn
+          test -f README.md
+          test -f CHANGELOG.md
+          echo "Required files present."

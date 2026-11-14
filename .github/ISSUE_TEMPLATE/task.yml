@@ -1,0 +1,56 @@
+name: Task
+description: A concrete unit of work (docs, tech, art, audio, QA, chore).
+title: "task: "
+labels: ["chore", "P2: normal"]
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Outcome
+      description: What is true when this is done?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Tasks
+      placeholder: |
+        - [ ] Step one
+        - [ ] Step two
+        - [ ] Update docs
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Testable conditions.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - player
+        - vehicles
+        - world
+        - ai
+        - mission
+        - ui
+        - save
+        - build
+        - docs
+        - production
+    validations:
+      required: true
+  - type: input
+    id: estimate
+    attributes:
+      label: Estimate
+      placeholder: S / M / L / XL
+  - type: input
+    id: depends
+    attributes:
+      label: Depends on
+      placeholder: "#12, #15"

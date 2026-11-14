@@ -1,0 +1,64 @@
+name: Feature / design proposal
+description: Propose a gameplay, content, or technical feature.
+title: "feat: "
+labels: ["feature", "P2: normal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Features must belong to the current milestone. Read the vision, pillars, and roadmap first.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What player or developer problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: Describe the feature and how it works.
+    validations:
+      required: true
+  - type: dropdown
+    id: pillar
+    attributes:
+      label: Primary pillar
+      options:
+        - A city with a pulse
+        - Crime is a toolkit
+        - Every trip is a story
+        - Earn the view
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and cost
+      description: Estimate the work, assets, and risks.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Testable statements that define done.
+    validations:
+      required: true
+  - type: dropdown
+    id: milestone
+    attributes:
+      label: Target milestone
+      options:
+        - M0.1 — Vertical slice
+        - M0.2 — Core sandbox foundations
+        - M0.3 — Combat
+        - M0.4 — Economy and city life
+        - M0.5 — Production district
+        - M1.0 — Release
+        - Not scheduled
