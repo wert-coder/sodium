@@ -92,15 +92,15 @@ A milestone is accepted only when all of these are true:
 
 ## Known issues / accepted shortcuts
 
-| Issue | Impact | Decision |
-| --- | --- | --- |
-| Traffic passes through the player and other cars | Minor immersion break | Accepted for slice; lane graph in 0.2 |
-| Save while driving restores player on foot | Minor | Documented; save v2 will store vehicle state |
-| No audio | Quiet, less feedback | Accepted; audio in 0.2 |
-| Sidewalk has no step collision | Player walks through curb | Accepted; visual only |
-| Mission markers render through walls | Can reveal location | Accepted; occlusion icons later |
-| No pause menu | `Esc` only releases mouse | Accepted; menu in 0.2 |
-| Health is static | HUD layout test only | Accepted; damage in 0.3 |
+| Issue | Impact | Decision | Tracking |
+| --- | --- | --- | --- |
+| Traffic passes through the player and other cars | Minor immersion break | Accepted for slice; lane graph in 0.2 | E2-8 (#11) |
+| Save while driving restores player on foot | Minor | Documented; save v2 will store vehicle state | E2-6 (#9) |
+| No audio | Quiet, less feedback | Accepted; audio in 0.2 | E2-1 (#4), E2-2 (#5) |
+| Sidewalk has no step collision | Player walks through curb | Accepted for slice; fix with curb collision | #22 |
+| Mission markers render through walls | Can reveal location | Accepted; occlusion pass in 0.2 | #23 |
+| No pause menu | `Esc` only releases mouse | Accepted; menu in 0.2 | E2-3 (#6) |
+| Health is static | HUD layout test only | Accepted; damage in 0.3 | E3-3 (#17) |
 
 ## Exit review checklist
 
@@ -108,7 +108,7 @@ A milestone is accepted only when all of these are true:
 - [ ] Test plan smoke checklist passes.
 - [ ] Performance numbers recorded in
   [`performance-budgets.md`](../03-technical/performance-budgets.md).
-- [ ] Known issues entered as GitHub issues with milestone 0.2.
+- [x] Known issues entered as GitHub issues with milestone 0.2.
 - [ ] Changelog `0.1.0` is accurate.
 - [x] `v0.1.0` tag pushed; GitHub Release created with the demo capture.
 - [ ] Retrospective note written: what worked, what to change.
