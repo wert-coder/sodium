@@ -35,6 +35,23 @@ Or from a terminal:
 
 The first launch imports assets and may take a few seconds.
 
+### Validate and test
+
+```bash
+# Import/parse validation
+./tools/verify_project.sh
+
+# Headless integration test (24 checks: mission, economy, save/load, vehicles)
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
+
+# Capture a deterministic view for visual review
+/Applications/Godot.app/Contents/MacOS/Godot --path game -- --screenshot=pickup
+```
+
+Screenshot scenarios are `spawn`, `pickup`, and `car`. Images are written to
+`~/Library/Application Support/Godot/app_userdata/Nightfall City/` on macOS
+(`user://nightfall_screenshot_<scenario>.png` in Godot paths).
+
 ### Controls
 
 | Action | Key |
@@ -47,6 +64,14 @@ The first launch imports assets and may take a few seconds.
 | Interact (missions) | `E` |
 | Save / load | `F5` / `F9` |
 | Release mouse | `Esc` |
+
+### Screenshots
+
+| Spawn | Pickup | Driving |
+| --- | --- | --- |
+| ![Spawn view](docs/media/screenshot-spawn.png) | ![Pickup marker and prompt](docs/media/screenshot-pickup.png) | ![Driving at dusk](docs/media/screenshot-car.png) |
+
+Captured from the current build with the in-project screenshot harness.
 
 ### What works in 0.1
 
@@ -74,6 +99,8 @@ nightfall-city/
 ├── game/               # Godot project (open this folder in Godot)
 │   ├── scenes/         # Reusable scenes: player, vehicles, main
 │   ├── scripts/        # GDScript, grouped by domain
+│   ├── tests/          # Headless integration smoke test
+│   ├── tools/          # Dev-only screenshot harness
 │   └── assets/         # Future art/audio. Slice uses engine primitives.
 ├── tools/              # Developer scripts
 ├── .github/            # CI, issue/PR templates

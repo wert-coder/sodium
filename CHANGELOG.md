@@ -27,3 +27,13 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 - HUD: money, health, objective tracker, interaction prompts, speed readout, notifications.
 - Save/load via `F5` / `F9` using a versioned JSON save.
 - GitHub Actions validation workflow and issue/PR templates.
+- Headless integration smoke test (24 checks) covering mission flow, economy, save/load, and
+  vehicle transitions; wired into CI.
+- Development screenshot harness (`--screenshot=spawn|pickup|car`) and verified captures in
+  `docs/media/`.
+
+### Changed
+
+- Lighting polish for the dusk slice: higher ambient exposure, readable player fill, and working
+  headlight beams on drivable cars.
+- Corrected spawn-to-pickup distance in design docs from 26 m to 20 m.

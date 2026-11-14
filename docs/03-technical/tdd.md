@@ -1,0 +1,351 @@
+# Technical Design Document — Nightfall City
+
+**Status:** Active
+**Version:** 0.1
+**Engine:** Godot 4.7.2 (standard, GDScript)
+**Last updated:** 2026-11-14
+
+This document describes how the game is built. Gameplay intent lives in the
+[GDD](../02-game-design/gdd.md). Decisions with long-term consequences are recorded as
+[ADRs](../06-adr/).
+
+---
+
+## 1. Technical goals
+
+1. **Playable at every commit.** `main` always launches and can complete the slice mission.
+2. **Small, understandable systems.** A new contributor can read any script in under ten minutes.
+3. **Data over hard-coding.** Tuning values are exported or defined as named constants.
+4. **Deterministic world generation.** The same seed produces the same city.
+5. **Save safety.** A save never loses the player's progress silently.
+6. **60 FPS at 1080p** on the development machine, with headroom for production content.
+7. **Redistributable.** Code MIT, original assets CC BY 4.0, no unlicensed dependencies.
+
+## 2. Constraints
+
+- Single-player offline game. No server, accounts, or telemetry.
+- Desktop-first: macOS (development), Windows and Linux (export targets).
+- No native extensions in the slice; pure GDScript and engine primitives.
+- No art dependencies: the slice generates all geometry and materials at runtime.
+- Repository size stays small; binary assets enter only with a recorded license.
+
+## 3. Engine decision
+
+Godot 4.7.2 was chosen for:
+
+- Zero licensing cost and an MIT-licensed runtime.
+- Fast iteration (open project → press F5, no compile step for GDScript).
+- Built-in 3D renderer, physics, navigation, audio, and UI.
+- First-class scene composition, which maps well to a modular city.
+- Reliable desktop export from macOS.
+- A large, current documentation base and an active community.
+
+Alternatives and trade-offs: [ADR-0001](../06-adr/0001-use-godot-4.md).
+
+## 4. Technology stack
+
+| Layer | Technology | Notes |
+| --- | --- | --- |
+| Engine | Godot 4.7.2 | Standard build (not .NET) |
+| Language | GDScript 2.0 | Static typing used for public APIs |
+| Renderer | Forward+ | Glow, fog, shadows; Metal on macOS |
+| Physics | Godot Physics 3D | CharacterBody3D controllers |
+| UI | Godot Control nodes | Built in code for the slice |
+| Persistence | JSON via `FileAccess` | Versioned schema |
+| Version control | Git + GitHub | Trunk-based, CI on every push |
+| CI | GitHub Actions | Headless import/parse validation |
+| Art (future) | Blender → glTF | Source files outside the Godot project |
+| Audio (future) | Ogg Vorbis / WAV | Licensed or original only |
+
+## 5. Repository layout
+
+```
+game/
+├── project.godot
+├── icon.svg
+├── scenes/
+│   ├── main.tscn              # Entry scene; builds world and wires systems
+│   ├── player/player.tscn     # CharacterBody3D + camera rig + visual
+│   └── vehicles/car.tscn      # Drivable arcade vehicle
+├── scripts/
+│   ├── autoload/
+│   │   ├── input_setup.gd     # Registers input actions at runtime
+│   │   ├── game_state.gd      # Money, signals, session state
+│   │   └── save_manager.gd    # Quick save/load, F5/F9
+│   ├── player/
+│   │   ├── player.gd          # Movement, vehicle enter/exit
+│   │   └── camera_rig.gd      # Mouse orbit + spring arm
+│   ├── vehicles/car.gd        # Arcade driving
+│   ├── world/
+│   │   ├── main.gd            # Composition root
+│   │   └── city_generator.gd  # Procedural blocks, roads, props, spawns
+│   ├── ai/
+│   │   ├── traffic_car.gd     # Ambient loop traffic
+│   │   └── pedestrian.gd      # Sidewalk loop walkers
+│   ├── missions/mission_manager.gd
+│   └── ui/hud.gd              # HUD constructed in code
+├── tests/
+│   ├── smoke_test.gd          # Headless integration checks
+│   └── smoke_test.tscn        # Test entry scene
+├── tools/screenshot_tool.gd   # Dev-only PNG capture autoload
+└── assets/                    # Reserved for production assets
+```
+
+## 6. Runtime architecture
+
+```mermaid
+flowchart TD
+    Main[main.tscn / main.gd] --> Env[WorldEnvironment + Sun]
+    Main --> City[CityGenerator]
+    Main --> Player[Player]
+    Main --> Mission[MissionManager]
+    Main --> HUD[HUD CanvasLayer]
+
+    City --> Buildings[Static buildings + roads]
+    City --> Cars[Drivable cars]
+    City --> Traffic[Traffic cars]
+    City --> Peds[Pedestrians]
+
+    Player --> Camera[CameraRig]
+    Player --> Car[Current vehicle]
+
+    Mission --> Player
+    Mission --> HUD
+    Mission --> Markers[Pickup / delivery markers]
+
+    HUD --> GameState[(GameState autoload)]
+    SaveManager[(SaveManager autoload)] --> Player
+    SaveManager --> Mission
+    SaveManager --> GameState
+```
+
+### Composition root
+
+`main.gd` is the only place that knows about every system. It:
+
+1. Builds the environment (sky, fog, sun).
+2. Instantiates `CityGenerator`, which creates the static world and ambient actors.
+3. Instantiates the player at a fixed spawn.
+4. Instantiates the HUD.
+5. Instantiates `MissionManager` and calls `setup(player, hud)`.
+6. Connects global signals.
+
+No other script may reach across the tree to find a sibling. Dependencies are passed explicitly
+or discovered through groups at well-defined points.
+
+## 7. Scenes
+
+### 7.1 `main.tscn`
+
+- Root: `Node3D` with `main.gd`.
+- Children are created at runtime to keep the scene file small and reviewable.
+- Owns the world lifetime; changing scenes unloads everything.
+
+### 7.2 `player.tscn`
+
+```
+Player (CharacterBody3D, player.gd)
+├── Collision (CollisionShape3D, capsule 0.4 × 1.8)
+├── Visual (Node3D)
+│   ├── Body (MeshInstance3D, capsule)
+│   ├── Head (MeshInstance3D, sphere)
+│   └── Facing (MeshInstance3D, small box)
+└── CameraRig (Node3D, camera_rig.gd)
+    └── SpringArm3D
+        └── Camera3D (current)
+```
+
+- The body never rotates; the `Visual` rotates toward movement. This keeps the camera stable.
+- On foot: collision layer 2, mask 1 + 4 (world + drivable cars).
+- In a vehicle: layer and mask set to 0, visual hidden, position follows the car.
+
+### 7.3 `car.tscn`
+
+```
+Car (CharacterBody3D, car.gd)
+├── Collision (BoxShape3D 1.8 × 1.2 × 4.2)
+└── Visual
+    ├── Body (BoxMesh)
+    ├── Cabin (BoxMesh)
+    ├── Four wheels (CylinderMesh)
+    ├── Headlights (emissive boxes)
+    └── Taillights (emissive boxes)
+```
+
+- Layer 4 (drivable cars), mask 1 + 2 + 4 (world, player, other drivable cars).
+- The driver is tracked by the player script; the car never reparents the player.
+- No VehicleBody3D in the slice: `CharacterBody3D` gives predictable arcade motion and avoids
+  suspension tuning that would block the vertical slice.
+
+## 8. Systems
+
+### 8.1 Input
+
+`InputSetup` registers actions at startup with physical keycodes:
+
+- `move_forward`, `move_back`, `move_left`, `move_right`
+- `sprint`, `jump`, `interact`, `enter_vehicle`
+- `save_game`, `load_game`
+
+Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
+
+### 8.2 Player controller
+
+- Camera-relative movement using `Input.get_vector`.
+- Ground acceleration and deceleration with `move_toward`.
+- Gravity from project settings; jump impulse; floor snap 0.5 m.
+- Visual yaw uses `lerp_angle` toward movement direction.
+- `enter_vehicle` checks the nearest node in group `cars` within 4.5 m.
+- While driving, the player body is collisionless and follows the car; camera yaw follows car yaw.
+- Exiting places the player 2.2 m to the car's left, restores collision, and zeroes velocity.
+
+### 8.3 Camera
+
+- `CameraRig` yaw from mouse X, pitch from mouse Y, clamped to [−1.2, 0.4] rad.
+- `SpringArm3D` length 5 m on foot, 7 m driving; sphere shape radius 0.25 m.
+- Collision mask 1 (world only), margin 0.2 m, so buildings pull the camera in.
+- Mouse capture is enabled on start; `Esc` releases; clicking recaptures.
+
+### 8.4 City generation
+
+- Deterministic `RandomNumberGenerator` seeded with `20261114`.
+- 5×5 blocks, 40 m plot, 14 m roads, 54 m pitch.
+- One ground body (700 × 700 m), one visual slab per block (no step collision).
+- 1–4 building boxes per block, 8–40 m tall, with matching static collision.
+- Neon facade strips on ~35% of blocks (emissive material).
+- Lane dashes and streetlights as lightweight MeshInstance3D nodes.
+- Spawns three drivable cars, fourteen traffic cars, fourteen pedestrians.
+
+Buildings and ground share collision layer 1. All generated meshes use shared materials to keep
+material count low.
+
+### 8.5 Vehicles
+
+- Arcade model: scalar `speed`, acceleration, braking, speed-sensitive steering.
+- Forward is `-global_transform.basis.z`; steering rotates the body around Y.
+- `move_and_slide()` with gravity applied for ground contact.
+- Driver flag gates input; ambient traffic uses its own script, not `car.gd`.
+- Top speed 22 m/s, acceleration 12 m/s², brake 25 m/s², turn 1.8 rad/s at speed.
+
+### 8.6 Ambient traffic and pedestrians
+
+- Traffic: straight lane travel with wrap-around at ±140 m. Layer 8, mask 1. Other actors ignore
+  traffic to avoid gridlock in the slice.
+- Pedestrians: `Node3D` walkers looping a 19 m square around a block. No collision.
+- Both are intentionally cheap and will be replaced by a lane graph in the sandbox phase. See
+  [ai-traffic.md](ai-traffic.md).
+
+### 8.7 Mission system
+
+`MissionManager` is a small state machine:
+
+```
+goto_pickup → deliver → done
+```
+
+- Owns two markers (yellow pickup, green delivery).
+- Each frame, updates the objective distance in the HUD.
+- `E` within 3 m advances the state exactly once.
+- Rewards $500 through `GameState.add_money`.
+- Save/load state is `"pickup"`, `"deliver"`, or `"done"`.
+
+Production will replace this with a data-driven mission runner; the slice deliberately keeps the
+logic visible in one file.
+
+### 8.8 HUD
+
+Built in code as a `CanvasLayer` with a full-rect `Control`:
+
+- Cash label (top-left), objective panel (top-right), health bar (bottom-left),
+  interaction prompt (bottom-centre), speed (bottom-right), toast (top-centre), controls hint.
+- Connects to `GameState.money_changed` and `GameState.toast`.
+- All text uses theme overrides; no external font in the slice.
+
+### 8.9 Save system
+
+- `F5` saves, `F9` loads. JSON at `user://savegame.json`.
+- Schema version 1. See [save-system.md](save-system.md).
+- Save data: player position/rotation/health, money, mission state, timestamp.
+- Load validates version and types; on failure it shows a toast and leaves the session untouched.
+- Known limitation: saving while driving restores the player on foot at the car's position.
+
+## 9. Collision layers
+
+| Bit | Layer | Used by | Mask |
+| --- | --- | --- | --- |
+| 1 (1) | World | Ground, buildings | — |
+| 2 (2) | Player | Player body | world, drivable cars |
+| 3 (4) | Drivable cars | `car.tscn` | world, player, drivable cars |
+| 4 (8) | Traffic | `traffic_car.gd` | world |
+| 5 (16) | Reserved | Pedestrians, props | — |
+
+Camera mask: world only (1). Traffic intentionally passes through the player and other cars in
+the slice; documented as a known shortcut.
+
+## 10. Data flow
+
+- **Input → player/car:** actions are polled in `_physics_process` for movement; discrete actions
+  use `_unhandled_input`.
+- **Player ↔ car:** direct calls (`car.set_driver(true)`) plus player state flags.
+- **Mission → HUD:** direct method calls (`hud.set_objective`), because the mission owns the HUD
+  reference.
+- **GameState → HUD:** signals (`money_changed`, `toast`) for global events.
+- **SaveManager → systems:** group lookup once per save/load, then public `get_save_data` /
+  `load_save_data` methods.
+
+## 11. Performance
+
+Targets and measurement method are in [performance-budgets.md](performance-budgets.md). Slice
+expectations: < 250 draw calls, < 300k triangles, 14 traffic cars + 14 pedestrians, one shadowed
+directional light, no real-time GI.
+
+## 12. Testing and CI
+
+- Local smoke test: [test plan](../07-qa-release/test-plan.md).
+- CI: download Godot 4.7.2 headless, import with `--editor --quit`, then run
+  `res://tests/smoke_test.tscn`; any failed check exits non-zero.
+- The smoke test covers mission flow, cash, save/load (including a save made while driving), and
+  vehicle enter/exit.
+- Manual save/load test is mandatory for any persistence change.
+- New gameplay systems should extend `game/tests/smoke_test.gd` where they can be exercised
+  headlessly.
+
+## 13. Build and export
+
+| Target | Preset | Status |
+| --- | --- | --- |
+| macOS | Universal | Manual export tested; preset to be added |
+| Windows | x86_64 | Planned |
+| Linux | x86_64 | Planned |
+| Web | Compatibility renderer | Evaluated later |
+
+Exports are not committed. Release builds are produced from tagged commits and attached to GitHub
+Releases. See [release checklist](../07-qa-release/release-checklist.md).
+
+## 14. Risks
+
+| Risk | Impact | Mitigation |
+| --- | --- | --- |
+| Scope explosion | Project never ships | Hard milestone gates, pillar tests |
+| GDScript performance at city scale | Frame drops | Budgets, profiling, C# or GDExtension escape hatch |
+| Procedural city feels repetitive | Weak pillar 1 | Hand-authored kits and district rules in production |
+| Save corruption | Lost progress | Versioning, validation, backup, migration tests |
+| Asset licensing | Legal block | Asset register, license gate in PRs |
+| Solo/AI knowledge gaps | Rework | Documentation-first, small vertical slices |
+
+## 15. Future architecture
+
+1. **World streaming:** chunked scenes, LOD, collision activation.
+2. **Data-driven missions:** resource-based mission definitions and a runner.
+3. **AI:** lane graph, NavigationAgent3D, traffic lights, crowd simulation.
+4. **Combat:** weapon resources, hit reactions, cover queries, damage events.
+5. **Police:** heat model per district, pursuit director, roadblocks.
+6. **Save v2:** slots, autosave, migration pipeline, binary or encrypted option.
+7. **Localisation:** CSV translation keys from the start of production dialogue.
+8. **Modding:** exported data packs after 1.0, never a launch requirement.
+
+## 16. Change log
+
+| Version | Date | Change |
+| --- | --- | --- |
+| 0.1 | 2026-11-14 | Initial TDD for the vertical slice. |

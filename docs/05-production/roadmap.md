@@ -1,0 +1,168 @@
+# Roadmap
+
+**Status:** Active
+**Last updated:** 2026-11-14
+**Planning assumption:** one developer working 10–15 hours/week with AI assistance. Calendar
+estimates are ranges, not promises. Content scope may shrink; quality gates may not.
+
+## Phase overview
+
+```mermaid
+timeline
+    title Nightfall City — production phases
+    Phase 0 : Foundation : repo, docs, toolchain, CI
+    Phase 1 : Vertical slice 0.1 : greybox city, drive, mission, save
+    Phase 2 : Core sandbox 0.2–0.4 : streaming, combat, police, shops, audio
+    Phase 3 : Production district 0.5 : art pass, 6 missions, characters
+    Phase 4 : Content build 0.6–0.9 : 4 districts, 20+ missions, story, radio
+    Phase 5 : Polish and release 1.0 : performance, accessibility, certification
+```
+
+| Phase | Version | Duration (part-time) | Exit criterion |
+| --- | --- | --- | --- |
+| 0 — Foundation | — | 1 week | Repo, docs, engine, CI, first push |
+| 1 — Vertical slice | 0.1 | 1–2 weeks | Walk → drive → mission → save, 60 FPS |
+| 2 — Core sandbox | 0.2–0.4 | 6–10 weeks | Combat, police, shops, streaming prototype, audio, 3 mission types |
+| 3 — Production district | 0.5 | 8–12 weeks | One art-passed district, 6 authored missions, 2 contacts |
+| 4 — Content build | 0.6–0.9 | 4–8 months | 4 districts, 20+ missions, story campaign, radio |
+| 5 — Polish & release | 1.0 | 2–3 months | 60 FPS, accessibility pass, QA, store build |
+
+**Total to 1.0:** realistically **9–15 months** part-time. A smaller "1.0" (one district, 8
+missions, 4–6 hours) is a valid de-scope and is the recommended fallback.
+
+## Phase 0 — Foundation ✅
+
+**Goal:** a place to build that will not collapse under its own history.
+
+- [x] Git repository, MIT/CC BY split licensing
+- [x] Production bible: vision, GDD, TDD, art, audio, QA
+- [x] Godot 4.7.2 installed and project scaffolded
+- [x] GitHub repository, issue/PR templates, CI
+- [x] First commit and push
+
+**Exit:** a new contributor can clone, read the docs, and run the project.
+
+## Phase 1 — Vertical slice (0.1) — current
+
+**Goal:** prove the spine of the game: a city you can walk and drive through, a mission you can
+complete, and progress you can save.
+
+**In scope**
+
+- Greybox 5×5-block city with dusk lighting and neon accents
+- Third-person movement, sprint, jump, camera
+- Arcade vehicle with enter/exit
+- Ambient traffic and pedestrians
+- One delivery mission with reward
+- HUD and save/load
+- CI validation
+
+**Out of scope:** combat, police, shops, interiors, audio, minimap, story, production art.
+
+**Exit criteria** (see [milestone doc](milestone-0.1-vertical-slice.md)):
+
+1. A new player can complete the mission without external help.
+2. Save → quit → load restores position, cash, and mission state.
+3. 60 FPS at 1080p on the development machine.
+4. No crash in a 30-minute session.
+5. Changelog and docs updated; tagged `v0.1.0`.
+
+## Phase 2 — Core sandbox (0.2–0.4)
+
+**Goal:** the game becomes a sandbox, not a demo. One district can be played for an hour without
+running out of things to do.
+
+### 0.2 — Systems foundations (2–3 weeks)
+
+- Audio buses and settings; footsteps, engine, UI sounds, ambience
+- Pause menu, settings, mouse sensitivity, invert Y
+- Mission framework: data-driven definitions, triggers, checkpoints, fail/retry
+- Minimap prototype and map screen
+- Save v2: slots, atomic writes, autosave
+- Traffic lane graph (first pass) and pedestrian sidewalk graph
+
+### 0.3 — Combat and consequences (2–3 weeks)
+
+- Melee: punch, block, grab, throw; stamina
+- Firearms: aim, fire, reload, hit reactions, damage model
+- Cover queries and simple cover AI
+- Health, death, respawn, cash penalty
+- Police heat model and patrol response (no full pursuit yet)
+
+### 0.4 — Economy and city life (2–4 weeks)
+
+- Shops, garage, safehouse, vehicle purchase/repair
+- Three repeatable job types: delivery, theft, intimidation
+- Ambient events: street race, mugging, breakdown
+- Radio framework and one station (original/CC0 music)
+- Streaming prototype for one 128 m cell
+
+**Exit criteria:** one district, 45–60 minutes of self-directed play, 60 FPS, save/load of owned
+vehicles and world state. Playtest with 5 people outside the project.
+
+## Phase 3 — Production district (0.5)
+
+**Goal:** prove the visual and narrative quality bar.
+
+- Art-pass one district (Lowline recommended) with kits, signage, props, interiors
+- Six authored missions with dialogue, VO placeholders, and branching approaches
+- Two contacts with relationship state
+- One safehouse, one garage, three shops
+- Full HUD art pass, minimap, map screen, phone UI
+- Dynamic weather (rain) and reflections
+- Character base mesh and 8–10 NPC variants
+- Performance pass and memory budget validation
+
+**Exit:** a 30-minute vertical slice of the *final* game that can be shown publicly. This is the
+first good trailer moment.
+
+## Phase 4 — Content build (0.6–0.9)
+
+**Goal:** enough city and story to be a game.
+
+| Build | Content |
+| --- | --- |
+| 0.6 | Second district, 6 more missions, 2 contacts, vehicle classes |
+| 0.7 | Third district, 8 missions, story act 1 complete, radio stations 1–2 |
+| 0.8 | Fourth district, 10 missions, story act 2, police pursuit, boats |
+| 0.9 | Story act 3, endings, 20+ missions, full radio, collectibles, activities |
+
+**Exit:** campaign playable start to finish (8–12 hours), all districts art-passed, no placeholder
+gameplay. Content lock.
+
+## Phase 5 — Polish and release (1.0)
+
+- Performance: 60 FPS minimum-spec, 30 FPS floor, streaming stable
+- Accessibility: remapping, subtitles, colour-blind modes, motion options
+- Localisation: English first; string table ready for more
+- QA: full pass, bug triage to zero blockers
+- Store pages, trailer, press kit, credits, EULA/privacy
+- Platform builds: Windows, macOS, Linux
+- Release candidate and post-launch patch plan
+
+**Exit:** 1.0 tagged, store builds approved, 30-minute soak test clean, no open blocker bugs.
+
+## De-scope ladder
+
+If time runs short, cut in this order — never quality:
+
+1. Fourth district → three districts.
+2. Boats and helicopters.
+3. 20 missions → 12 missions.
+4. Radio stations 4 → 2.
+5. Console/web ports.
+6. Full voice acting → text with barks.
+
+**Never cut:** save reliability, 60 FPS target, accessibility basics, mission quality, licensing
+compliance.
+
+## Cadence
+
+- **Weekly:** one playable build, one changelog entry, one risk review.
+- **Per milestone:** demo capture, retrospective note, roadmap update.
+- **Per release:** tag, GitHub Release, release checklist.
+
+## Current focus
+
+**Phase 1 — Vertical slice.** See
+[milestone-0.1-vertical-slice.md](milestone-0.1-vertical-slice.md).

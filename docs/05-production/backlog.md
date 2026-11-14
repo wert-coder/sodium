@@ -1,0 +1,126 @@
+# Backlog
+
+**Status:** Active
+**Last updated:** 2026-11-14
+
+The backlog is ordered by value, not by ease. Priority: **P0** blocks the current milestone,
+**P1** required for the next milestone, **P2** valuable but deferrable, **P3** idea parking lot.
+Estimates: S (< 1 day), M (1–3 days), L (1 week), XL (> 1 week).
+
+GitHub issues are the live tracker; this file is the curated view and planning record.
+
+## Epic E0 — Foundation ✅
+
+| ID | Story | Priority | Est. | Status |
+| --- | --- | --- | --- | --- |
+| E0-1 | Document vision, pillars, GDD, TDD | P0 | M | ✅ |
+| E0-2 | Set up git, GitHub, licensing, templates | P0 | S | ✅ |
+| E0-3 | Install Godot and scaffold project | P0 | S | ✅ |
+| E0-4 | CI headless import check | P0 | S | ✅ |
+
+## Epic E1 — Vertical slice 0.1 ✅
+
+| ID | Story | Priority | Est. | Status |
+| --- | --- | --- | --- | --- |
+| E1-1 | Player movement, sprint, jump | P0 | M | ✅ |
+| E1-2 | Third-person camera with collision | P0 | M | ✅ |
+| E1-3 | Procedural city | P0 | L | ✅ |
+| E1-4 | Drivable arcade car + enter/exit | P0 | L | ✅ |
+| E1-5 | Ambient traffic and pedestrians | P1 | M | ✅ |
+| E1-6 | Mission "First Job" | P0 | M | ✅ |
+| E1-7 | HUD | P0 | M | ✅ |
+| E1-8 | Save/load v1 | P0 | M | ✅ |
+| E1-9 | Tag v0.1.0 + release notes | P0 | S | ⬜ |
+| E1-10 | Demo capture + 3 playtests | P0 | S | ⬜ |
+
+## Epic E2 — Core sandbox foundations (0.2)
+
+| ID | Story | Priority | Est. | Milestone |
+| --- | --- | --- | --- | --- |
+| E2-1 | Audio buses + settings (master/music/SFX) | P0 | M | 0.2 |
+| E2-2 | Footsteps, engine loop, UI sounds | P0 | M | 0.2 |
+| E2-3 | Pause menu + settings (sensitivity, invert Y, FOV) | P0 | M | 0.2 |
+| E2-4 | Data-driven mission definitions + runner | P0 | L | 0.2 |
+| E2-5 | Mission checkpoints and fail/retry | P0 | L | 0.2 |
+| E2-6 | Save v2: slots, atomic write, autosave | P0 | L | 0.2 |
+| E2-7 | Minimap + map screen | P1 | L | 0.2 |
+| E2-8 | Traffic lane graph, turns, lights | P0 | XL | 0.2 |
+| E2-9 | Sidewalk graph + pedestrian navigation | P1 | L | 0.2 |
+| E2-10 | Controller support and glyphs | P1 | M | 0.2 |
+| E2-11 | Streaming prototype: one 128 m cell | P1 | XL | 0.2 |
+
+## Epic E3 — Combat and consequences (0.3)
+
+| ID | Story | Priority | Est. | Milestone |
+| --- | --- | --- | --- | --- |
+| E3-1 | Melee: punch, block, grab, throw | P0 | L | 0.3 |
+| E3-2 | Firearms: aim, fire, reload, hit reactions | P0 | XL | 0.3 |
+| E3-3 | Damage/health/death/respawn + cash penalty | P0 | M | 0.3 |
+| E3-4 | Cover system and cover AI | P1 | L | 0.3 |
+| E3-5 | Police heat model and patrols | P0 | L | 0.3 |
+| E3-6 | Pursuit director (first pass) | P1 | XL | 0.3 |
+| E3-7 | Combat audio and feedback | P1 | M | 0.3 |
+
+## Epic E4 — Economy and city life (0.4)
+
+| ID | Story | Priority | Est. | Milestone |
+| --- | --- | --- | --- | --- |
+| E4-1 | Shops, garage, safehouse, repairs | P0 | L | 0.4 |
+| E4-2 | Vehicle purchase and persistence | P0 | L | 0.4 |
+| E4-3 | Repeatable delivery job | P0 | M | 0.4 |
+| E4-4 | Repeatable theft job | P0 | M | 0.4 |
+| E4-5 | Intimidation job | P1 | M | 0.4 |
+| E4-6 | Ambient events (race, mugging, breakdown) | P1 | L | 0.4 |
+| E4-7 | Radio framework + one station | P1 | L | 0.4 |
+| E4-8 | Vehicle damage and repair | P1 | L | 0.4 |
+
+## Epic E5 — Production district (0.5)
+
+| ID | Story | Priority | Est. | Milestone |
+| --- | --- | --- | --- | --- |
+| E5-1 | Art-pass Lowline district with kits | P0 | XL | 0.5 |
+| E5-2 | Six authored missions | P0 | XL | 0.5 |
+| E5-3 | Two contacts + relationship state | P0 | L | 0.5 |
+| E5-4 | Safehouse, garage, three shops | P0 | L | 0.5 |
+| E5-5 | Character base mesh + NPC variants | P0 | XL | 0.5 |
+| E5-6 | Full HUD/UI art pass + phone | P0 | L | 0.5 |
+| E5-7 | Rain weather + wet materials | P1 | L | 0.5 |
+| E5-8 | Public demo build | P0 | M | 0.5 |
+
+## Epic E6 — Content build (0.6–0.9)
+
+| ID | Story | Priority | Est. | Milestone |
+| --- | --- | --- | --- | --- |
+| E6-1 | Second district + 6 missions | P0 | XL | 0.6 |
+| E6-2 | Vehicle classes + bikes | P1 | XL | 0.6 |
+| E6-3 | Third district + 8 missions | P0 | XL | 0.7 |
+| E6-4 | Story act 1 + radio stations | P0 | XL | 0.7 |
+| E6-5 | Fourth district + 10 missions | P0 | XL | 0.8 |
+| E6-6 | Story act 2 + pursuit | P0 | XL | 0.8 |
+| E6-7 | Boats and waterfront | P1 | XL | 0.8 |
+| E6-8 | Story act 3, endings | P0 | XL | 0.9 |
+| E6-9 | Collectibles, activities, 20+ missions | P1 | XL | 0.9 |
+
+## Epic E7 — Polish and release (1.0)
+
+| ID | Story | Priority | Est. | Milestone |
+| --- | --- | --- | --- | --- |
+| E7-1 | Performance pass + streaming stability | P0 | XL | 1.0 |
+| E7-2 | Accessibility: remap, subtitles, colour-blind | P0 | L | 1.0 |
+| E7-3 | Localisation string pass | P1 | L | 1.0 |
+| E7-4 | Full QA + bug zero | P0 | XL | 1.0 |
+| E7-5 | Store pages, trailer, press kit, credits | P0 | L | 1.0 |
+| E7-6 | Windows/macOS/Linux builds | P0 | M | 1.0 |
+| E7-7 | Release candidate + soak test | P0 | M | 1.0 |
+
+## Idea parking lot (P3)
+
+- Photo mode with depth of field and filters.
+- Taxi passenger mode (sit in the back, skip driving).
+- Dynamic gang territory changes.
+- Fishing minigame at the docks.
+- Retro arcade cabinet in a safehouse playing a mini-game.
+- New Game+ with increased heat and payouts.
+- Mod support via data packs.
+
+These are not scheduled and must not be started without an ADR and a milestone change.

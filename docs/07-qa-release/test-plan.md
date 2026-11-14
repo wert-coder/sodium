@@ -1,0 +1,168 @@
+# Test Plan
+
+**Status:** Active
+**Version:** 0.1
+**Last updated:** 2026-11-14
+
+## Test levels
+
+| Level | What | When | Who |
+| --- | --- | --- | --- |
+| L0 — Parse/import | Project imports, scripts parse, resources resolve | Every push (CI) | Automated |
+| L1 — Smoke | Launch, move, drive, mission, save | Every PR | Author |
+| L2 — Acceptance | Milestone criteria | Milestone end | Author + playtesters |
+| L3 — Regression | Previously fixed bugs stay fixed | Before release | Author |
+| L4 — Soak | 30-minute continuous session | Milestone end / RC | Author |
+| L5 — Platform | Clean-machine launch, export | Release | Author |
+
+## L0 — Automated (CI)
+
+The `Validate Godot project` workflow:
+
+1. Downloads Godot 4.7.2 headless for Linux.
+2. Imports `game/` with `--editor --quit`.
+3. Runs `res://tests/smoke_test.tscn` headlessly; the test quits non-zero on any failed check.
+4. Fails the job if either process exits non-zero.
+
+This catches syntax errors, missing resources, broken scene references, import failures, and
+regressions in the mission/economy/save/vehicle spine. It does **not** replace visual and feel
+testing; manual testing is still mandatory.
+
+## L1 — Smoke checklist (every PR)
+
+Run from the editor with F5.
+
+- [ ] Main scene loads within 5 seconds; no red errors in Output.
+- [ ] Player spawns on the road, visible, facing the city.
+- [ ] WASD moves camera-relative; sprint and jump work.
+- [ ] Mouse look works; `Esc` releases; clicking recaptures.
+- [ ] Camera does not clip through buildings when backed into a wall.
+- [ ] A car can be entered with `F` and exited with `F`; no duplicate player or stuck state.
+- [ ] Driving accelerates, brakes, reverses, and steers; car does not fall through ground.
+- [ ] Traffic and pedestrians are visible and moving.
+- [ ] Yellow pickup marker is visible; `E` within 3 m collects it.
+- [ ] Objective and distance update; delivery marker appears.
+- [ ] Delivery adds $500 exactly once; objective becomes complete.
+- [ ] `F5` shows "Game saved"; `F9` restores position, cash, and mission state.
+- [ ] No crash or script error in the Output panel.
+
+## L2 — Milestone acceptance tests
+
+### Movement
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| M1 | Spawn, press W for 3 s | Player moves forward relative to camera |
+| M2 | Hold Shift + W | Speed noticeably increases |
+| M3 | Press Space on flat ground | Player jumps and lands without jitter |
+| M4 | Walk into a building | Player stops; no clipping |
+| M5 | Rotate camera 180°, press W | Player moves toward camera-forward |
+| M6 | Run off the sidewalk edge | Player remains grounded, no fall |
+
+### Camera
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| C1 | Move mouse horizontally | Camera orbits; player does not spin |
+| C2 | Move mouse to extremes | Pitch clamps; no flip |
+| C3 | Back into a wall | Camera moves closer, then returns smoothly |
+| C4 | Press Esc | Mouse released; no camera movement |
+| C5 | Click the window | Mouse recaptured |
+
+### Vehicles
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| V1 | Walk to a car, press F | Player enters; visual hidden; camera follows car |
+| V2 | Hold W | Car accelerates to ~79 km/h |
+| V3 | Hold S | Car brakes, then reverses |
+| V4 | Steer at speed | Car turns; speed-sensitive |
+| V5 | Press F while driving | Player exits at the left side; camera returns |
+| V6 | Exit near a building | Player does not spawn inside geometry |
+| V7 | Enter with E pressed | No interaction conflict (E is mission-only) |
+| V8 | Drive through traffic | Traffic passes through (known limitation, no crash) |
+
+### Mission
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| J1 | Spawn, read HUD | Objective "First Job", distance visible |
+| J2 | Walk within 3 m of pickup | Prompt "E — Pick up package" |
+| J3 | Press E | Marker disappears, toast, objective updates |
+| J4 | Press E again | No duplicate collection, no error |
+| J5 | Go to delivery, press E | +$500, objective complete |
+| J6 | Check cash | Started $250, now $750 |
+| J7 | Press E after completion | Nothing happens |
+| J8 | Reload from a save made at pickup | Pickup marker present, cash correct |
+| J9 | Reload from a save made at delivery | Pickup gone, delivery marker present |
+| J10 | Reload from a save after completion | No markers, objective complete |
+
+### Save/load
+
+See [save-system.md](../03-technical/save-system.md) tests S1–S8. All must pass.
+
+### Performance
+
+| ID | Scene | Expected |
+| --- | --- | --- |
+| P1 | Spawn on foot | 60 FPS at 1080p |
+| P2 | Drive through centre | 60 FPS, no hitch > 33 ms |
+| P3 | Look at skyline | 60 FPS |
+| P4 | 30-minute session | No memory growth beyond 10% |
+
+Record actual numbers in
+[performance-budgets.md](../03-technical/performance-budgets.md).
+
+## L4 — Soak test
+
+Run for 30 minutes while alternating:
+
+- Walk a full block perimeter.
+- Drive the full map twice.
+- Enter/exit vehicles 10 times.
+- Complete the mission (if not already done).
+- Save/load 5 times.
+
+Pass criteria: no crash, no script error spam, no stuck state, no progressive frame-time
+degradation, no memory leak.
+
+## L5 — Platform test
+
+On a clean machine or account:
+
+1. Clone the repo.
+2. Install Godot 4.7.2.
+3. Open `game/project.godot`.
+4. Press F5.
+5. Complete the mission and save/load.
+
+For exported builds, also test:
+
+- Launch from a path with spaces and non-ASCII characters.
+- Window resize and fullscreen.
+- Alt-tab and refocus.
+- No editor installed.
+
+## Regression suite
+
+Maintain a list of fixed bugs with their reproduction steps. Before a release, re-run each. Add a
+regression entry for every bug that reaches `main`.
+
+| ID | Regression | Last verified |
+| --- | --- | --- |
+| — | — | — |
+
+## Test data
+
+- Fresh save: delete `user://savegame.json`.
+- Completed save: complete the mission, F5.
+- Mid-mission save: collect the package, F5.
+- Corrupt save: truncate the JSON manually for S6.
+- Low-spec test: cap FPS or use a lower-end machine for P1–P3.
+
+## Reporting
+
+- Log bugs as GitHub issues with the bug template.
+- Include: build/commit, OS, steps, expected, actual, screenshot/video, console log.
+- Severity and priority per [bug-triage.md](bug-triage.md).
+- Do not log the same bug twice; search first.

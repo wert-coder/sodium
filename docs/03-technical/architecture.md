@@ -1,0 +1,171 @@
+# Architecture
+
+**Status:** Active
+**Last updated:** 2026-11-14
+
+This is the map of the codebase: what exists, who owns what, and which direction dependencies may
+flow. Keep it current when modules move.
+
+## Module map
+
+```mermaid
+flowchart LR
+    subgraph Autoloads
+        IS[InputSetup]
+        GS[GameState]
+        SM[SaveManager]
+    end
+
+    subgraph Composition
+        MAIN[main.gd]
+    end
+
+    subgraph Gameplay
+        PLAYER[player.gd]
+        CAM[camera_rig.gd]
+        CAR[car.gd]
+        MISSION[mission_manager.gd]
+    end
+
+    subgraph World
+        CITY[city_generator.gd]
+        TRAFFIC[traffic_car.gd]
+        PED[pedestrian.gd]
+    end
+
+    subgraph Presentation
+        HUD[hud.gd]
+    end
+
+    MAIN --> CITY
+    MAIN --> PLAYER
+    MAIN --> MISSION
+    MAIN --> HUD
+    MAIN --> GS
+
+    PLAYER --> CAM
+    PLAYER --> CAR
+    MISSION --> HUD
+    MISSION --> GS
+    MISSION --> PLAYER
+    HUD --> GS
+    SM --> PLAYER
+    SM --> MISSION
+    SM --> GS
+    CITY --> TRAFFIC
+    CITY --> PED
+    CITY --> CAR
+```
+
+`ScreenshotTool` (`game/tools/screenshot_tool.gd`) is a dormant development-only autoload. It
+does nothing unless `--screenshot=<scenario>` is passed on the command line; when active it
+positions the player, waits for the scene to settle, writes a PNG, and quits. It is excluded from
+the gameplay dependency map above.
+
+## Responsibility table
+
+| Script | Owns | Must not |
+| --- | --- | --- |
+| `main.gd` | Wiring, environment, spawn order | Contain gameplay rules |
+| `player.gd` | Movement, camera input, vehicle transition | Know about missions or money |
+| `camera_rig.gd` | Yaw/pitch, spring arm behaviour | Move the player |
+| `car.gd` | Driving physics and driver flag | Spawn itself; manage traffic |
+| `city_generator.gd` | Static world, ambient spawns | Hold gameplay state |
+| `traffic_car.gd` | Lane movement and wrap | Use player input |
+| `pedestrian.gd` | Sidewalk loop | Collide with the player |
+| `mission_manager.gd` | Mission state, markers, rewards | Move the player directly |
+| `hud.gd` | Presentation of state | Own game state |
+| `game_state.gd` | Money, global signals | Reference scene nodes |
+| `save_manager.gd` | Serialise/restore | Contain gameplay logic |
+| `input_setup.gd` | Action registration | Handle gameplay input |
+
+## Dependency rules
+
+1. **Downward only.** Composition (`main`) may depend on gameplay; gameplay may depend on
+   autoloads and the engine; autoloads may not depend on scene nodes.
+2. **No sibling spelunking.** Do not `get_node("../../SomeSibling")`. Pass references or use
+   groups at the composition root.
+3. **Signals for broadcast, calls for ownership.** A child calling its owner is fine; a global
+   event uses a signal.
+4. **Autoloads are infrastructure.** They may not assume a specific scene is loaded.
+5. **One public entry point per system.** `setup()`, `generate()`, `save_game()`, etc.
+
+## Groups
+
+| Group | Members | Used for |
+| --- | --- | --- |
+| `player` | Player body | Save/load, mission distance |
+| `cars` | Drivable cars | Nearest-car lookup on `F` |
+| `mission` | MissionManager | Save/load |
+| `world` | Ground and buildings | Future queries |
+
+## Signals
+
+| Signal | Emitted by | Consumed by | Payload |
+| --- | --- | --- | --- |
+| `money_changed` | `GameState` | HUD, mission | `int` new total |
+| `toast` | `GameState` | HUD | `String` message |
+| `mission_state_changed` | `MissionManager` | HUD (future) | `String` state |
+
+Signals are connected in `_ready` and disconnected automatically when nodes are freed. Do not
+connect the same signal twice; guard with `is_connected` if a system re-initialises.
+
+## Collision layers (authoritative)
+
+| Layer name | Bit value | Nodes | Collides with |
+| --- | --- | --- | --- |
+| World | 1 | Ground, buildings | Everything that masks it |
+| Player | 2 | Player | World, drivable cars |
+| Vehicles | 4 | Drivable cars | World, player, drivable cars |
+| Traffic | 8 | Ambient traffic | World |
+| Props | 16 | Reserved | — |
+
+Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4, layer 5 = value
+16. Set both `collision_layer` and `collision_mask` explicitly on every physics body.
+
+## Scene ownership and lifetime
+
+- `main.tscn` is the root scene. Everything below it dies with it.
+- The player is instantiated once and never freed during a session.
+- Cars are owned by the city generator. The player only holds a reference while driving.
+- Mission markers are owned by `MissionManager` and freed immediately after use.
+- HUD is a `CanvasLayer` owned by `main` and persists for the session.
+
+## Data and save boundaries
+
+Systems expose two methods for persistence:
+
+```gdscript
+func get_save_data() -> Dictionary
+func load_save_data(data: Dictionary) -> void
+```
+
+`SaveManager` composes the root dictionary and owns versioning. Systems never write files.
+
+## Naming and files
+
+- One script per file, file name matches the primary class (`mission_manager.gd`).
+- Scenes mirror script paths: `scenes/player/player.tscn` ↔ `scripts/player/player.gd`.
+- Domain folders (`player`, `vehicles`, `world`, `ai`, `missions`, `ui`, `autoload`).
+- New global behaviour goes in an autoload only if it truly outlives scenes.
+
+## Extension points (planned)
+
+| Need | Extension point |
+| --- | --- |
+| New mission | Replace hard-coded state with `MissionDefinition` Resource + runner |
+| New vehicle class | `VehicleSpec` Resource (mass, speed, grip, model) |
+| Streaming | `WorldChunk` scenes + `StreamingManager` in `main` |
+| Combat | `Damageable` component + hitbox/hurtbox layers |
+| Police | `HeatSystem` autoload + `PursuitDirector` |
+| Remapping | Input map persisted in `user://settings.cfg` |
+| Localisation | `TranslationServer` + CSV keys |
+
+## Review checklist
+
+- [ ] New dependency follows the downward rule.
+- [ ] No hard-coded scene paths outside the composition root.
+- [ ] Collision layer/mask documented if changed.
+- [ ] Public methods typed.
+- [ ] Signal connections cleaned up or scene-lifetime safe.
+- [ ] Architecture doc and TDD updated.
