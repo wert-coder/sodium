@@ -1,0 +1,173 @@
+class_name PlayerController
+extends CharacterBody3D
+## On-foot movement, camera input, and vehicle enter/exit.
+## The body never rotates; the visual mesh faces the movement direction.
+
+const WALK_SPEED := 6.0
+const SPRINT_SPEED := 10.0
+const JUMP_VELOCITY := 5.0
+const ACCELERATION := 30.0
+const AIR_ACCELERATION := 8.0
+const TURN_RATE := 12.0
+const ENTER_RANGE := 4.5
+const EXIT_OFFSET := 2.2
+
+@onready var camera_rig: CameraRig = $CameraRig
+@onready var visual: Node3D = $Visual
+
+var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+var health := 100.0
+var in_vehicle := false
+var current_car: Car = null
+var hud: HUD = null
+
+
+func _ready() -> void:
+	add_to_group("player")
+	floor_snap_length = 0.5
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not in_vehicle:
+		camera_rig.apply_look(event.relative)
+
+	if event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+	if event.is_action_pressed("release_mouse"):
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+	if event.is_action_pressed("enter_vehicle"):
+		if in_vehicle:
+			exit_vehicle()
+		else:
+			try_enter_vehicle()
+
+
+func _physics_process(delta: float) -> void:
+	if in_vehicle:
+		_follow_vehicle(delta)
+		return
+
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+
+	if Input.is_action_just_pressed("jump") and is_on_floor():
+		velocity.y = JUMP_VELOCITY
+
+	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var direction := camera_rig.global_basis * Vector3(input_dir.x, 0.0, input_dir.y)
+	direction.y = 0.0
+	if direction.length_squared() > 0.001:
+		direction = direction.normalized()
+
+	var target_speed := SPRINT_SPEED if Input.is_action_pressed("sprint") else WALK_SPEED
+	var target := direction * target_speed
+	var accel := ACCELERATION if is_on_floor() else AIR_ACCELERATION
+	velocity.x = move_toward(velocity.x, target.x, accel * delta)
+	velocity.z = move_toward(velocity.z, target.z, accel * delta)
+
+	if direction.length_squared() > 0.01:
+		var target_yaw := atan2(-direction.x, -direction.z)
+		visual.rotation.y = lerp_angle(visual.rotation.y, target_yaw, TURN_RATE * delta)
+
+	move_and_slide()
+
+
+func _follow_vehicle(delta: float) -> void:
+	if not is_instance_valid(current_car):
+		exit_vehicle()
+		return
+	global_position = current_car.global_position + Vector3.UP * 0.9
+	velocity = Vector3.ZERO
+	camera_rig.rotation.y = lerp_angle(camera_rig.rotation.y, current_car.rotation.y, 6.0 * delta)
+	if hud:
+		hud.set_speed(absf(current_car.speed) * 3.6)
+
+
+func try_enter_vehicle() -> void:
+	var nearest: Car = null
+	var best := ENTER_RANGE
+	for node in get_tree().get_nodes_in_group("cars"):
+		if not is_instance_valid(node):
+			continue
+		var car := node as Car
+		if car == null:
+			continue
+		var distance := global_position.distance_to(car.global_position)
+		if distance < best:
+			best = distance
+			nearest = car
+
+	if nearest == null:
+		GameState.show_toast("No vehicle nearby")
+		return
+
+	enter_vehicle(nearest)
+
+
+func enter_vehicle(car: Car) -> void:
+	if car == null or in_vehicle:
+		return
+	in_vehicle = true
+	current_car = car
+	visual.visible = false
+	collision_layer = 0
+	collision_mask = 0
+	velocity = Vector3.ZERO
+	car.set_driver(true)
+	camera_rig.rotation.y = car.rotation.y
+	camera_rig.set_driving(true)
+	global_position = car.global_position + Vector3.UP * 0.9
+
+
+func exit_vehicle() -> void:
+	if not in_vehicle:
+		return
+
+	var car := current_car
+	in_vehicle = false
+	current_car = null
+	visual.visible = true
+	collision_layer = 2
+	collision_mask = 5
+	velocity = Vector3.ZERO
+
+	if is_instance_valid(car):
+		var side := car.global_basis.x.normalized()
+		global_position = car.global_position + side * -EXIT_OFFSET + Vector3.UP * 0.15
+		car.set_driver(false)
+		camera_rig.rotation.y = car.rotation.y
+		camera_rig.set_driving(false)
+	else:
+		global_position += Vector3.UP
+
+	if hud:
+		hud.set_speed(0.0)
+
+
+func get_save_data() -> Dictionary:
+	return {
+		"position": [global_position.x, global_position.y, global_position.z],
+		"rotation_y": rotation.y,
+		"health": health,
+	}
+
+
+func load_save_data(data: Dictionary) -> void:
+	if in_vehicle:
+		exit_vehicle()
+
+	var position_data: Variant = data.get("position", [0.0, 0.2, 27.0])
+	if typeof(position_data) == TYPE_ARRAY and position_data.size() == 3:
+		global_position = Vector3(
+			float(position_data[0]),
+			maxf(float(position_data[1]), 0.1),
+			float(position_data[2])
+		)
+
+	rotation.y = float(data.get("rotation_y", 0.0))
+	health = clampf(float(data.get("health", 100.0)), 0.0, 100.0)
+	velocity = Vector3.ZERO
+	camera_rig.rotation.y = rotation.y

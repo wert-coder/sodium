@@ -1,0 +1,127 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicles/car.gd" id="1_car"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_body"]
+size = Vector3(1.8, 1.2, 4.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_paint"]
+albedo_color = Color(0.62, 0.14, 0.16, 1)
+metallic = 0.35
+roughness = 0.35
+
+[sub_resource type="BoxMesh" id="BoxMesh_body"]
+material = SubResource("StandardMaterial3D_paint")
+size = Vector3(1.8, 0.55, 4.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_glass"]
+albedo_color = Color(0.06, 0.09, 0.12, 1)
+metallic = 0.6
+roughness = 0.15
+
+[sub_resource type="BoxMesh" id="BoxMesh_cabin"]
+material = SubResource("StandardMaterial3D_glass")
+size = Vector3(1.55, 0.5, 1.9)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tyre"]
+albedo_color = Color(0.03, 0.03, 0.035, 1)
+roughness = 0.95
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_wheel"]
+material = SubResource("StandardMaterial3D_tyre")
+top_radius = 0.34
+bottom_radius = 0.34
+height = 0.24
+radial_segments = 10
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_headlight"]
+albedo_color = Color(1, 0.95, 0.8, 1)
+emission_enabled = true
+emission = Color(1, 0.92, 0.7, 1)
+emission_energy_multiplier = 3.0
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_taillight"]
+albedo_color = Color(0.8, 0.05, 0.05, 1)
+emission_enabled = true
+emission = Color(1, 0.05, 0.03, 1)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_light"]
+size = Vector3(0.28, 0.12, 0.08)
+
+[node name="Car" type="CharacterBody3D"]
+collision_layer = 4
+collision_mask = 7
+script = ExtResource("1_car")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.6, 0)
+shape = SubResource("BoxShape3D_body")
+
+[node name="Visual" type="Node3D" parent="."]
+
+[node name="Body" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 0.62, 0)
+mesh = SubResource("BoxMesh_body")
+
+[node name="Cabin" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 1.12, 0.1)
+mesh = SubResource("BoxMesh_cabin")
+
+[node name="WheelFL" type="MeshInstance3D" parent="Visual"]
+position = Vector3(-0.88, 0.34, -1.35)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("CylinderMesh_wheel")
+
+[node name="WheelFR" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0.88, 0.34, -1.35)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("CylinderMesh_wheel")
+
+[node name="WheelRL" type="MeshInstance3D" parent="Visual"]
+position = Vector3(-0.88, 0.34, 1.35)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("CylinderMesh_wheel")
+
+[node name="WheelRR" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0.88, 0.34, 1.35)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("CylinderMesh_wheel")
+
+[node name="HeadlightL" type="MeshInstance3D" parent="Visual"]
+position = Vector3(-0.55, 0.72, -2.12)
+mesh = SubResource("BoxMesh_light")
+material_override = SubResource("StandardMaterial3D_headlight")
+
+[node name="HeadlightR" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0.55, 0.72, -2.12)
+mesh = SubResource("BoxMesh_light")
+material_override = SubResource("StandardMaterial3D_headlight")
+
+[node name="TaillightL" type="MeshInstance3D" parent="Visual"]
+position = Vector3(-0.55, 0.72, 2.12)
+mesh = SubResource("BoxMesh_light")
+material_override = SubResource("StandardMaterial3D_taillight")
+
+[node name="TaillightR" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0.55, 0.72, 2.12)
+mesh = SubResource("BoxMesh_light")
+material_override = SubResource("StandardMaterial3D_taillight")
+
+[node name="HeadlightBeamL" type="SpotLight3D" parent="Visual"]
+position = Vector3(-0.55, 0.72, -2.1)
+rotation = Vector3(-0.08, 0, 0)
+light_color = Color(1, 0.92, 0.76, 1)
+light_energy = 18.0
+shadow_enabled = false
+spot_range = 42.0
+spot_angle = 36.0
+
+[node name="HeadlightBeamR" type="SpotLight3D" parent="Visual"]
+position = Vector3(0.55, 0.72, -2.1)
+rotation = Vector3(-0.08, 0, 0)
+light_color = Color(1, 0.92, 0.76, 1)
+light_energy = 18.0
+shadow_enabled = false
+spot_range = 42.0
+spot_angle = 36.0
