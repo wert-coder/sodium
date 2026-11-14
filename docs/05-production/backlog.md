@@ -8,6 +8,8 @@ The backlog is ordered by value, not by ease. Priority: **P0** blocks the curren
 Estimates: S (< 1 day), M (1–3 days), L (1 week), XL (> 1 week).
 
 GitHub issues are the live tracker; this file is the curated view and planning record.
+**Tracker state (2026-11-14):** issues are open for milestones 0.1–0.3. Later epics stay in this
+curated view and are filed during milestone grooming.
 
 ## Epic E0 — Foundation ✅
 
@@ -30,7 +32,7 @@ GitHub issues are the live tracker; this file is the curated view and planning r
 | E1-6 | Mission "First Job" | P0 | M | ✅ |
 | E1-7 | HUD | P0 | M | ✅ |
 | E1-8 | Save/load v1 | P0 | M | ✅ |
-| E1-9 | Tag v0.1.0 + release notes | P0 | S | ⬜ |
+| E1-9 | Tag v0.1.0 + release notes | P0 | S | ✅ |
 | E1-10 | Demo capture + 3 playtests | P0 | S | ⬜ |
 
 ## Epic E2 — Core sandbox foundations (0.2)

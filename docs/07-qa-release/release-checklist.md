@@ -90,3 +90,15 @@ build, changelog, tag, and release notes.
 ### Thanks
 - …
 ```
+
+## Release record — v0.1.0
+
+| Field | Value |
+| --- | --- |
+| Date | 2026-11-14 |
+| Type | Source-only vertical slice preview |
+| CI | Import + 24-check headless smoke test: passing |
+| Manual verification | Spawn, pickup prompt, driving, and save/load smoke test: passing |
+| Capture | `docs/media/screenshot-spawn.png`, `screenshot-pickup.png`, `screenshot-car.png` |
+| Known limitations | See [milestone 0.1](../05-production/milestone-0.1-vertical-slice.md) |
+| Playtests | Pending — tracked as E1-10 |

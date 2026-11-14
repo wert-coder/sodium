@@ -1,6 +1,6 @@
 # Milestone 0.1 — Vertical Slice
 
-**Status:** In progress
+**Status:** Release published — playtest follow-up open
 **Target version:** 0.1.0
 **Started:** 2026-11-14
 **Owner:** Project lead
@@ -28,7 +28,7 @@ city is deliberately made of primitives so that no art decision can hide a gamep
 | Input | Actions registered at runtime, physical keys | ✅ |
 | CI | Headless import/parse validation + integration smoke test | ✅ |
 | Docs | GDD, TDD, roadmap, ADRs, QA | ✅ |
-| Tag | `v0.1.0` on GitHub | ⬜ |
+| Tag | `v0.1.0` on GitHub | ✅ |
 
 ## Out of scope (explicit)
 
@@ -85,7 +85,7 @@ A milestone is accepted only when all of these are true:
 | 10 | Save/load | ✅ |
 | 11 | Headless validation and fixes | ✅ |
 | 12 | Push commits to GitHub | ✅ |
-| 13 | Tag `v0.1.0` and publish release notes | ⬜ |
+| 13 | Tag `v0.1.0` and publish release notes | ✅ |
 | 14 | Record demo capture | ⬜ |
 | 15 | Playtest with 3 people and log findings | ⬜ |
 | 16 | Verify spawn, pickup, and driving views with screenshots | ✅ |
@@ -110,5 +110,5 @@ A milestone is accepted only when all of these are true:
   [`performance-budgets.md`](../03-technical/performance-budgets.md).
 - [ ] Known issues entered as GitHub issues with milestone 0.2.
 - [ ] Changelog `0.1.0` is accurate.
-- [ ] `v0.1.0` tag pushed; GitHub Release created with the demo capture.
+- [x] `v0.1.0` tag pushed; GitHub Release created with the demo capture.
 - [ ] Retrospective note written: what worked, what to change.

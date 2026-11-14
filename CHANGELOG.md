@@ -8,16 +8,14 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ## [Unreleased]
 
-### Added
-
-- Professional production documentation set: vision, GDD, TDD, art/audio direction, roadmap,
-  risk register, QA plan, and architecture decision records.
-- Godot 4.7.2 project skeleton.
+No unreleased changes.
 
 ## [0.1.0] — 2026-11-14
 
 ### Added
 
+- Professional production documentation set: vision, GDD, TDD, art/audio direction, roadmap,
+  risk register, QA plan, and architecture decision records.
 - Playable greybox vertical slice of Nightfall City.
 - Procedural 5×5-block city with roads, sidewalks, buildings, neon signs, and dusk lighting.
 - Third-person character controller with mouse-look, sprint, and jump.

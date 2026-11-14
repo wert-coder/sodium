@@ -12,8 +12,8 @@ audio|8B5CF6|Sound, music, voice
 qa|FBCA04|Testing, verification, quality
 chore|CFD3D7|Maintenance and process
 
-P0: critical|B60205|Blocks launch or loses data; fix now
-P1: high|D93F0B|Required for the current milestone
+P0: critical|B60205|Blocks the current milestone; do now
+P1: high|D93F0B|Required for the next milestone
 P2: normal|FBCA04|Scheduled, not urgent
 P3: low|0E8A16|Backlog or nice to have
 
