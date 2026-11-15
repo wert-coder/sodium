@@ -80,7 +80,8 @@ Run from the editor with F5.
 | V5 | Press F while driving | Player exits at the left side; camera returns |
 | V6 | Exit near a building | Player does not spawn inside geometry |
 | V7 | Enter with E pressed | No interaction conflict (E is mission-only) |
-| V8 | Drive through traffic | Traffic passes through (known limitation, no crash) |
+| V8 | Drive into oncoming traffic | Traffic is solid; both vehicles stop or deflect without clipping |
+| V9 | Stand in a traffic lane ahead of a car | The car brakes and stops; brake lights brighten |
 
 ### Mission
 

@@ -41,7 +41,7 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (24 checks: mission, economy, save/load, vehicles)
+# Headless integration test (31 checks: mission, economy, save/load, vehicles, traffic)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Capture a deterministic view for visual review
@@ -87,7 +87,8 @@ Captured from the current build with the in-project screenshot harness.
 - Third-person character controller with mouse-look camera
 - Procedurally generated 5×5-block city with roads, sidewalks, buildings, neon signs, and lighting
 - Arcade vehicle driving with enter/exit
-- Ambient traffic and pedestrians
+- Solid ambient traffic that brakes for obstacles, with headlights and brake lights
+- Pedestrians
 - One complete mission: **First Job** (pickup → delivery → cash reward)
 - HUD with money, health, objective, prompts, and speed
 - Save/load to `user://savegame.json`

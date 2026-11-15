@@ -18,7 +18,7 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9
 func _ready() -> void:
 	add_to_group("cars")
 	collision_layer = 4
-	collision_mask = 7
+	collision_mask = 15
 	_apply_paint()
 
 

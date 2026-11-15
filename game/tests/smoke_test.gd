@@ -99,8 +99,43 @@ func _run() -> void:
 		await _wait_frames(2)
 		_check(not player.in_vehicle, "loading a driving save restores on foot")
 
+	# Traffic must be solid and must brake for what is in front of it.
+	var traffic := get_tree().get_nodes_in_group("traffic")
+	_check(not traffic.is_empty(), "ambient traffic exists")
+	if not traffic.is_empty():
+		var ambient := traffic[0] as TrafficCar
+		_check(ambient.collision_layer == 8, "traffic occupies the traffic layer")
+		_check((ambient.collision_mask & 2) != 0, "traffic collides with the player")
+		_check((ambient.collision_mask & 4) != 0, "traffic collides with drivable cars")
+		_check((player.collision_mask & 8) != 0, "player collides with traffic")
+		_check(ambient.get_node_or_null("ForwardSensor") != null, "traffic has a forward sensor")
+		await _check_traffic_braking()
+
 	# Cleanup so the test does not leave progress behind.
 	_clean_save()
+
+
+func _check_traffic_braking() -> void:
+	var probe := TrafficCar.new()
+	probe.setup(Vector3.RIGHT, Vector3(0, 0.05, 300), 10.0, Color.WHITE)
+	add_child(probe)
+
+	var wall := StaticBody3D.new()
+	wall.position = Vector3(6, 1.5, 300)
+	wall.collision_layer = 1
+	wall.collision_mask = 0
+	var wall_collision := CollisionShape3D.new()
+	var wall_shape := BoxShape3D.new()
+	wall_shape.size = Vector3(1.0, 3.0, 4.0)
+	wall_collision.shape = wall_shape
+	wall.add_child(wall_collision)
+	add_child(wall)
+
+	await _wait_physics(90)
+	_check(probe._current_speed < 2.0, "traffic brakes for an obstacle ahead")
+	probe.queue_free()
+	wall.queue_free()
+	await _wait_physics(2)
 
 
 func _interact(target: MissionManager) -> void:
@@ -113,6 +148,11 @@ func _interact(target: MissionManager) -> void:
 func _wait_frames(count: int) -> void:
 	for index in count:
 		await get_tree().process_frame
+
+
+func _wait_physics(count: int) -> void:
+	for index in count:
+		await get_tree().physics_frame
 
 
 func _check(condition: bool, label: String) -> void:

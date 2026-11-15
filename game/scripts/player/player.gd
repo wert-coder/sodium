@@ -131,7 +131,7 @@ func exit_vehicle() -> void:
 	current_car = null
 	visual.visible = true
 	collision_layer = 2
-	collision_mask = 5
+	collision_mask = 13
 	velocity = Vector3.ZERO
 
 	if is_instance_valid(car):

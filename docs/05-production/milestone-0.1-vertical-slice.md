@@ -94,7 +94,7 @@ A milestone is accepted only when all of these are true:
 
 | Issue | Impact | Decision | Tracking |
 | --- | --- | --- | --- |
-| Traffic passes through the player and other cars | Minor immersion break | Accepted for slice; lane graph in 0.2 | E2-8 (#11) |
+| Traffic passed through the player and other cars | Immersion break | Fixed after v0.1.0 with solid player/car collision and forward-sensor braking; mutual traffic collision stays deferred to the lane graph | E2-8 (#11) |
 | Save while driving restores player on foot | Minor | Documented; save v2 will store vehicle state | E2-6 (#9) |
 | No audio | Quiet, less feedback | Accepted; audio in 0.2 | E2-1 (#4), E2-2 (#5) |
 | Sidewalk has no step collision | Player walks through curb | Accepted for slice; fix with curb collision | #22 |

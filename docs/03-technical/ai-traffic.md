@@ -1,27 +1,29 @@
 # AI and Traffic
 
 **Status:** Active for the slice; target design is proposed
-**Last updated:** 2026-11-14
+**Last updated:** 2026-11-15
 
-## Current implementation (0.1)
+## Current implementation (0.1 + post-release polish)
 
 ### Traffic cars
 
-- Spawned by `CityGenerator` on road lanes.
-- Each has a direction (`+X`, `−X`, `+Z`, `−Z`), a fixed speed (9–13 m/s), and a lane offset.
-- Moves with `move_and_slide()` on collision layer 8, masking only the world.
+- Spawned by `CityGenerator` on the correct right-hand lane, offset 3 m from the road centre.
+- Each has a direction (`+X`, `−X`, `+Z`, `−Z`), a cruise speed (9–13 m/s), and a lane offset.
+- Moves with `move_and_slide()` on collision layer 8, masking world, player, and drivable cars.
 - Wraps to the opposite edge at ±140 m.
-- Ignores the player, other traffic, and pedestrians (no collisions).
-- Visual: box body, cabin, wheels, emissive headlights.
+- Solid against the player and drivable cars. Traffic deliberately ignores other traffic until the
+  lane graph exists, so perpendicular lanes cannot deadlock.
+- A 9 m forward `RayCast3D` brakes for obstacles; the red tail lamps brighten while braking.
+- Visual: layered chassis, hood, trunk, roof, bumpers, skirts, wheels, emissive head and tail
+  lamps, and one unshadowed spot beam per car.
 
-**Purpose:** make the streets read as alive with almost zero CPU cost and zero gridlock risk.
+**Purpose:** make the streets read as alive and physical with zero gridlock risk.
 
 **Known limitations:**
 
-- No turning at intersections.
-- No stopping for the player or obstacles.
-- Cars pass through each other and the player.
-- No lights, sounds, or reactions.
+- No turning at intersections; cars drive straight through and wrap.
+- No mutual traffic avoidance or inter-traffic collision yet.
+- No sounds or reactions.
 
 ### Pedestrians
 

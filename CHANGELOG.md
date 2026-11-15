@@ -12,6 +12,23 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 - Deterministic demo capture driver (`--demo`) and the 34-second v0.1.0 demo video, published as
   a release asset.
+- Forward obstacle sensor and brake lights on ambient traffic.
+- Headlight beams on ambient traffic.
+- Raised curbs, double-yellow centre lines, white edge lines, and zebra crosswalks. Lane paint
+  stops at intersections.
+- Layered car silhouettes (hood, trunk, roof, bumpers, skirts) and a player model with legs, arms,
+  and shoes.
+
+### Changed
+
+- Ambient traffic is now solid against the player and drivable cars.
+- Brighter asphalt, sidewalk, curb, and lane-paint materials for dusk readability.
+
+### Fixed
+
+- The ground mesh sat 0.4 m above its collision surface, burying sidewalks, curbs, lane paint,
+  and vehicle wheels.
+- Player and drivable-car collision masks now include the traffic layer.
 
 ## [0.1.0] — 2026-11-14
 

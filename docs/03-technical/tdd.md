@@ -3,7 +3,7 @@
 **Status:** Active
 **Version:** 0.1
 **Engine:** Godot 4.7.2 (standard, GDScript)
-**Last updated:** 2026-11-14
+**Last updated:** 2026-11-15
 
 This document describes how the game is built. Gameplay intent lives in the
 [GDD](../02-game-design/gdd.md). Decisions with long-term consequences are recorded as
@@ -148,16 +148,17 @@ or discovered through groups at well-defined points.
 Player (CharacterBody3D, player.gd)
 ├── Collision (CollisionShape3D, capsule 0.4 × 1.8)
 ├── Visual (Node3D)
-│   ├── Body (MeshInstance3D, capsule)
-│   ├── Head (MeshInstance3D, sphere)
-│   └── Facing (MeshInstance3D, small box)
+│   ├── Body (capsule)
+│   ├── Head (sphere) + Face (small box)
+│   ├── Legs and shoes
+│   └── Arms
 └── CameraRig (Node3D, camera_rig.gd)
     └── SpringArm3D
         └── Camera3D (current)
 ```
 
 - The body never rotates; the `Visual` rotates toward movement. This keeps the camera stable.
-- On foot: collision layer 2, mask 1 + 4 (world + drivable cars).
+- On foot: collision layer 2, mask 1 + 4 + 8 (world, drivable cars, traffic).
 - In a vehicle: layer and mask set to 0, visual hidden, position follows the car.
 
 ### 7.3 `car.tscn`
@@ -166,14 +167,15 @@ Player (CharacterBody3D, player.gd)
 Car (CharacterBody3D, car.gd)
 ├── Collision (BoxShape3D 1.8 × 1.2 × 4.2)
 └── Visual
-    ├── Body (BoxMesh)
-    ├── Cabin (BoxMesh)
+    ├── Body, hood, trunk, roof (BoxMesh)
+    ├── Cabin (glass BoxMesh)
     ├── Four wheels (CylinderMesh)
-    ├── Headlights (emissive boxes)
-    └── Taillights (emissive boxes)
+    ├── Bumpers, skirts, grille, mirrors, plate
+    ├── Headlights and taillights (emissive boxes)
+    └── Two headlight spot beams
 ```
 
-- Layer 4 (drivable cars), mask 1 + 2 + 4 (world, player, other drivable cars).
+- Layer 4 (drivable cars), mask 1 + 2 + 4 + 8 (world, player, other drivable cars, traffic).
 - The driver is tracked by the player script; the car never reparents the player.
 - No VehicleBody3D in the slice: `CharacterBody3D` gives predictable arcade motion and avoids
   suspension tuning that would block the vertical slice.
@@ -211,10 +213,13 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
 
 - Deterministic `RandomNumberGenerator` seeded with `20261114`.
 - 5×5 blocks, 40 m plot, 14 m roads, 54 m pitch.
-- One ground body (700 × 700 m), one visual slab per block (no step collision).
+- One ground body (700 × 700 m) whose visual top matches its collision surface at y = 0.
+- One sidewalk slab per block (40 × 40 m, 0.12 m above the road) with a raised curb ring.
 - 1–4 building boxes per block, 8–40 m tall, with matching static collision.
 - Neon facade strips on ~35% of blocks (emissive material).
-- Lane dashes and streetlights as lightweight MeshInstance3D nodes.
+- Double-yellow centre lines, white edge lines, and zebra crosswalks as MultiMesh paint.
+  Centre and edge paint stops at every intersection; crosswalks occupy the gap.
+- Streetlights as lightweight MeshInstance3D nodes plus a small OmniLight3D.
 - Spawns three drivable cars, fourteen traffic cars, fourteen pedestrians.
 
 Buildings and ground share collision layer 1. All generated meshes use shared materials to keep
@@ -230,8 +235,12 @@ material count low.
 
 ### 8.6 Ambient traffic and pedestrians
 
-- Traffic: straight lane travel with wrap-around at ±140 m. Layer 8, mask 1. Other actors ignore
-  traffic to avoid gridlock in the slice.
+- Traffic: straight lane travel with wrap-around at ±140 m. Layer 8, mask 1 + 2 + 4
+  (world, player, drivable cars).
+- Each traffic car has a 9 m forward `RayCast3D`; it coasts to a stop for obstacles and emits
+  brighter brake lights while slowing.
+- Traffic cars deliberately ignore each other's bodies until the lane graph lands, so
+  perpendicular lanes cannot gridlock.
 - Pedestrians: `Node3D` walkers looping a 19 m square around a block. No collision.
 - Both are intentionally cheap and will be replaced by a lane graph in the sandbox phase. See
   [ai-traffic.md](ai-traffic.md).
@@ -275,13 +284,13 @@ Built in code as a `CanvasLayer` with a full-rect `Control`:
 | Bit | Layer | Used by | Mask |
 | --- | --- | --- | --- |
 | 1 (1) | World | Ground, buildings | — |
-| 2 (2) | Player | Player body | world, drivable cars |
-| 3 (4) | Drivable cars | `car.tscn` | world, player, drivable cars |
-| 4 (8) | Traffic | `traffic_car.gd` | world |
+| 2 (2) | Player | Player body | world, drivable cars, traffic |
+| 3 (4) | Drivable cars | `car.tscn` | world, player, drivable cars, traffic |
+| 4 (8) | Traffic | `traffic_car.gd` | world, player, drivable cars |
 | 5 (16) | Reserved | Pedestrians, props | — |
 
-Camera mask: world only (1). Traffic intentionally passes through the player and other cars in
-the slice; documented as a known shortcut.
+Camera mask: world only (1). Traffic is solid against the player and drivable cars. Traffic does
+not mask its own layer yet: without a lane graph, mutual collision can deadlock intersections.
 
 ## 10. Data flow
 
@@ -305,8 +314,8 @@ directional light, no real-time GI.
 - Local smoke test: [test plan](../07-qa-release/test-plan.md).
 - CI: download Godot 4.7.2 headless, import with `--editor --quit`, then run
   `res://tests/smoke_test.tscn`; any failed check exits non-zero.
-- The smoke test covers mission flow, cash, save/load (including a save made while driving), and
-  vehicle enter/exit.
+- The smoke test covers mission flow, cash, save/load (including a save made while driving),
+  vehicle enter/exit, traffic collision layers, and traffic obstacle braking (31 checks).
 - Manual save/load test is mandatory for any persistence change.
 - New gameplay systems should extend `game/tests/smoke_test.gd` where they can be exercised
   headlessly.

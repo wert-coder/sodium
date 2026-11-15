@@ -52,6 +52,7 @@ func generate() -> void:
 	_create_materials()
 	_create_ground()
 	_create_blocks()
+	_create_curbs()
 	_create_lane_markings()
 	_spawn_drivable_cars()
 	_spawn_traffic()
@@ -75,9 +76,11 @@ func _block_center(i: int, j: int) -> Vector3:
 ## Materials
 
 func _create_materials() -> void:
-	_materials["asphalt"] = _make_material(Color("#2A2E35"), 0.6, 0.0)
-	_materials["sidewalk"] = _make_material(Color("#52524F"), 0.9, 0.0)
-	_materials["lane"] = _make_material(Color("#D8D5CA"), 0.8, 0.0)
+	_materials["asphalt"] = _make_material(Color("#23262D"), 0.65, 0.0)
+	_materials["sidewalk"] = _make_material(Color("#6A6861"), 0.9, 0.0)
+	_materials["curb"] = _make_material(Color("#8C897E"), 0.9, 0.0)
+	_materials["lane"] = _make_material(Color("#DCD8CB"), 0.75, 0.0)
+	_materials["centerline"] = _make_material(Color("#D8A63A"), 0.75, 0.0)
 	_materials["metal"] = _make_material(Color("#43505A"), 0.4, 0.7)
 
 
@@ -118,7 +121,10 @@ func _create_ground() -> void:
 
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
-	box.size = Vector3(700, 1, 700)
+	# Keep the visual top at y=0, matching the collision shape. The old slab
+	# was 0.4 m tall above the collision surface, which buried the sidewalks,
+	# lane paint, and vehicle wheels.
+	box.size = Vector3(700, 0.2, 700)
 	mesh.mesh = box
 	mesh.material_override = _materials["asphalt"]
 	body.add_child(mesh)
@@ -259,29 +265,116 @@ func _create_streetlight(center: Vector3) -> void:
 	add_child(light)
 
 
-func _create_lane_markings() -> void:
-	var dash_mesh := BoxMesh.new()
-	dash_mesh.size = Vector3(2.0, 0.02, 0.18)
+func _create_curbs() -> void:
+	var transforms: Array[Transform3D] = []
+	var thickness := 0.3
+	var height := 0.16
+	var y := height * 0.5
+	var edge := BLOCK_SIZE * 0.5 - thickness * 0.5
+	for i in GRID_SIZE:
+		for j in GRID_SIZE:
+			var center := _block_center(i, j)
+			transforms.append(_box_transform(center + Vector3(0, y, -edge), Vector3(BLOCK_SIZE, height, thickness)))
+			transforms.append(_box_transform(center + Vector3(0, y, edge), Vector3(BLOCK_SIZE, height, thickness)))
+			transforms.append(_box_transform(center + Vector3(-edge, y, 0), Vector3(thickness, height, BLOCK_SIZE)))
+			transforms.append(_box_transform(center + Vector3(edge, y, 0), Vector3(thickness, height, BLOCK_SIZE)))
+	_add_multimesh("Curbs", BoxMesh.new(), transforms, _materials["curb"])
 
+
+func _create_lane_markings() -> void:
+	_create_center_lines()
+	_create_edge_lines()
+	_create_crosswalks()
+
+
+func _create_center_lines() -> void:
 	var transforms: Array[Transform3D] = []
 	for z in road_centers:
-		for x in range(-128, 129, 6):
-			transforms.append(Transform3D(Basis(), Vector3(float(x), 0.011, z)))
+		for segment in _lane_segments():
+			var length: float = segment.y - segment.x
+			var middle: float = (segment.x + segment.y) * 0.5
+			for offset in [-0.14, 0.14]:
+				transforms.append(_box_transform(Vector3(middle, 0.018, z + offset), Vector3(length, 0.02, 0.12)))
 	for x in road_centers:
-		var basis := Basis(Vector3.UP, PI * 0.5)
-		for z in range(-128, 129, 6):
-			transforms.append(Transform3D(basis, Vector3(x, 0.011, float(z))))
+		for segment in _lane_segments():
+			var length: float = segment.y - segment.x
+			var middle: float = (segment.x + segment.y) * 0.5
+			for offset in [-0.14, 0.14]:
+				transforms.append(_box_transform(Vector3(x + offset, 0.018, middle), Vector3(0.12, 0.02, length)))
+	_add_multimesh("CenterLines", BoxMesh.new(), transforms, _materials["centerline"])
 
+
+func _create_edge_lines() -> void:
+	var transforms: Array[Transform3D] = []
+	var offset := 6.15
+	for z in road_centers:
+		for segment in _lane_segments():
+			var length: float = segment.y - segment.x
+			var middle: float = (segment.x + segment.y) * 0.5
+			for side in [-1.0, 1.0]:
+				transforms.append(_box_transform(Vector3(middle, 0.016, z + side * offset), Vector3(length, 0.02, 0.1)))
+	for x in road_centers:
+		for segment in _lane_segments():
+			var length: float = segment.y - segment.x
+			var middle: float = (segment.x + segment.y) * 0.5
+			for side in [-1.0, 1.0]:
+				transforms.append(_box_transform(Vector3(x + side * offset, 0.016, middle), Vector3(0.1, 0.02, length)))
+	_add_multimesh("EdgeLines", BoxMesh.new(), transforms, _materials["lane"])
+
+
+## Paint runs between crossings, not through them. Each intersection reserves
+## its crosswalk band plus a small apron on both sides.
+func _lane_segments() -> Array[Vector2]:
+	var centers := road_centers.duplicate()
+	centers.sort()
+	var edges: Array[float] = [-128.0]
+	for center in centers:
+		edges.append(center - 9.3)
+		edges.append(center + 9.3)
+	edges.append(128.0)
+
+	var segments: Array[Vector2] = []
+	for index in range(0, edges.size() - 1, 2):
+		var start := edges[index]
+		var end := edges[index + 1]
+		if end - start > 1.0:
+			segments.append(Vector2(start, end))
+	return segments
+
+
+func _create_crosswalks() -> void:
+	var transforms: Array[Transform3D] = []
+	var stripe_size := Vector3(2.2, 0.02, 0.45)
+	for x in road_centers:
+		for z in road_centers:
+			for side in [-1.0, 1.0]:
+				var band_x: float = x + side * 8.2
+				for step in range(-6, 7):
+					transforms.append(_box_transform(Vector3(band_x, 0.02, z + step * 1.0), stripe_size))
+				var band_z: float = z + side * 8.2
+				for step in range(-6, 7):
+					transforms.append(_box_transform(Vector3(x + step * 1.0, 0.02, band_z), stripe_size, PI * 0.5))
+	_add_multimesh("Crosswalks", BoxMesh.new(), transforms, _materials["lane"])
+
+
+func _box_transform(position: Vector3, size: Vector3, yaw := 0.0) -> Transform3D:
+	var basis := Basis(Vector3.UP, yaw).scaled(size)
+	return Transform3D(basis, position)
+
+
+func _add_multimesh(node_name: String, mesh: Mesh, transforms: Array[Transform3D], material: Material) -> void:
+	if transforms.is_empty():
+		return
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = dash_mesh
+	multimesh.mesh = mesh
 	multimesh.instance_count = transforms.size()
 	for index in transforms.size():
 		multimesh.set_instance_transform(index, transforms[index])
-
 	var instance := MultiMeshInstance3D.new()
+	instance.name = node_name
 	instance.multimesh = multimesh
-	instance.material_override = _materials["lane"]
+	instance.material_override = material
 	add_child(instance)
 
 
