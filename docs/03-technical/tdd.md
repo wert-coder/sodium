@@ -238,7 +238,8 @@ material count low.
 - Traffic: straight lane travel with wrap-around at ±140 m. Layer 8, mask 1 + 2 + 4
   (world, player, drivable cars).
 - Each traffic car has a 9 m forward `RayCast3D`; it coasts to a stop for obstacles and emits
-  brighter brake lights while slowing.
+  brighter brake lights while slowing. The sensor watches other traffic even though traffic
+  bodies do not collide with each other yet.
 - Traffic cars deliberately ignore each other's bodies until the lane graph lands, so
   perpendicular lanes cannot gridlock.
 - Pedestrians: `Node3D` walkers looping a 19 m square around a block. No collision.

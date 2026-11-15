@@ -13,7 +13,8 @@
 - Wraps to the opposite edge at ±140 m.
 - Solid against the player and drivable cars. Traffic deliberately ignores other traffic until the
   lane graph exists, so perpendicular lanes cannot deadlock.
-- A 9 m forward `RayCast3D` brakes for obstacles; the red tail lamps brighten while braking.
+- A 9 m forward `RayCast3D` brakes for obstacles, including the player, drivable cars, and other
+  traffic; the red tail lamps brighten while braking.
 - Visual: layered chassis, hood, trunk, roof, bumpers, skirts, wheels, emissive head and tail
   lamps, and one unshadowed spot beam per car.
 

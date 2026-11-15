@@ -141,7 +141,10 @@ func _build_sensor() -> void:
 	_sensor.name = "ForwardSensor"
 	_sensor.position = Vector3(0, 0.7, 0)
 	_sensor.target_position = Vector3(0, 0, -SENSOR_LENGTH)
-	_sensor.collision_mask = 7
+	# Body collision with other traffic is deferred to the lane graph, but the
+	# sensor still watches traffic so cars do not drive through one another when
+	# following the same lane.
+	_sensor.collision_mask = 15
 	_sensor.exclude_parent = true
 	_sensor.enabled = true
 	add_child(_sensor)
