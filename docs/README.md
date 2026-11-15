@@ -57,6 +57,7 @@ until proven otherwise — fix it in the same change.
 - [risk-register.md](05-production/risk-register.md) — what could go wrong and what we do about it
 - [workflow.md](05-production/workflow.md) — GitHub process, commits, reviews, releases
 - [definition-of-done.md](05-production/definition-of-done.md) — the quality gate
+- [retrospective-0.1.md](05-production/retrospective-0.1.md) — what worked and what changes next
 
 ### 06 — Architecture decision records
 

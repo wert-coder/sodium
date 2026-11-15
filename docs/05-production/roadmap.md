@@ -42,7 +42,7 @@ missions, 4–6 hours) is a valid de-scope and is the recommended fallback.
 
 **Exit:** a new contributor can clone, read the docs, and run the project.
 
-## Phase 1 — Vertical slice (0.1) — current
+## Phase 1 — Vertical slice (0.1) — released as preview
 
 **Goal:** prove the spine of the game: a city you can walk and drive through, a mission you can
 complete, and progress you can save.

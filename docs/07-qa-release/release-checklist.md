@@ -60,7 +60,7 @@ build, changelog, tag, and release notes.
 
 - [ ] Monitor issues for crash reports and regressions for 72 hours.
 - [ ] Patch immediately for save corruption or launch failures.
-- [ ] Retrospective note added to the milestone document.
+- [x] Retrospective note added to the milestone document.
 - [ ] Backlog and roadmap updated.
 
 ## Release notes template

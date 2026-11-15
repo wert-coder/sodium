@@ -111,4 +111,5 @@ A milestone is accepted only when all of these are true:
 - [x] Known issues entered as GitHub issues with milestone 0.2.
 - [ ] Changelog `0.1.0` is accurate.
 - [x] `v0.1.0` tag pushed; GitHub Release created with the demo capture.
-- [ ] Retrospective note written: what worked, what to change.
+- [x] Retrospective note written: what worked, what to change.
+  See [retrospective-0.1.md](retrospective-0.1.md).
