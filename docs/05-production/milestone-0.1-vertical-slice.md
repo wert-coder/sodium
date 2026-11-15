@@ -86,7 +86,7 @@ A milestone is accepted only when all of these are true:
 | 11 | Headless validation and fixes | ✅ |
 | 12 | Push commits to GitHub | ✅ |
 | 13 | Tag `v0.1.0` and publish release notes | ✅ |
-| 14 | Record demo capture | ⬜ |
+| 14 | Record demo capture | ✅ |
 | 15 | Playtest with 3 people and log findings | ⬜ |
 | 16 | Verify spawn, pickup, and driving views with screenshots | ✅ |
 

@@ -1,7 +1,7 @@
 # Backlog
 
 **Status:** Active
-**Last updated:** 2026-11-14
+**Last updated:** 2026-11-15
 
 The backlog is ordered by value, not by ease. Priority: **P0** blocks the current milestone,
 **P1** required for the next milestone, **P2** valuable but deferrable, **P3** idea parking lot.
@@ -33,7 +33,8 @@ curated view and are filed during milestone grooming.
 | E1-7 | HUD | P0 | M | ✅ |
 | E1-8 | Save/load v1 | P0 | M | ✅ |
 | E1-9 | Tag v0.1.0 + release notes | P0 | S | ✅ |
-| E1-10 | Demo capture + 3 playtests | P0 | S | ⬜ |
+| E1-10 | Demo capture + release asset | P0 | S | ✅ |
+| E1-11 | Three first-time playtests + findings | P0 | S | ⬜ |
 
 ## Epic E2 — Core sandbox foundations (0.2)
 

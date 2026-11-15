@@ -1,7 +1,7 @@
 # Release Checklist
 
 **Status:** Active
-**Last updated:** 2026-11-14
+**Last updated:** 2026-11-15
 
 Use this for every tagged release. For 0.1, ignore the store/publish items and complete the
 build, changelog, tag, and release notes.
@@ -99,6 +99,6 @@ build, changelog, tag, and release notes.
 | Type | Source-only vertical slice preview |
 | CI | Import + 24-check headless smoke test: passing |
 | Manual verification | Spawn, pickup prompt, driving, and save/load smoke test: passing |
-| Capture | `docs/media/screenshot-spawn.png`, `screenshot-pickup.png`, `screenshot-car.png` |
+| Capture | `docs/media/screenshot-spawn.png`, `screenshot-pickup.png`, `screenshot-car.png`; `nightfall-v0.1.0-demo.mp4` (release asset) |
 | Known limitations | See [milestone 0.1](../05-production/milestone-0.1-vertical-slice.md) |
 | Playtests | Pending — tracked as E1-10 |

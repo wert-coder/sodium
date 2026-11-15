@@ -8,7 +8,10 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ## [Unreleased]
 
-No unreleased changes.
+### Added
+
+- Deterministic demo capture driver (`--demo`) and the 34-second v0.1.0 demo video, published as
+  a release asset.
 
 ## [0.1.0] — 2026-11-14
 

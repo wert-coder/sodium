@@ -1,7 +1,7 @@
 # Architecture
 
 **Status:** Active
-**Last updated:** 2026-11-14
+**Last updated:** 2026-11-15
 
 This is the map of the codebase: what exists, who owns what, and which direction dependencies may
 flow. Keep it current when modules move.
@@ -57,10 +57,10 @@ flowchart LR
     CITY --> CAR
 ```
 
-`ScreenshotTool` (`game/tools/screenshot_tool.gd`) is a dormant development-only autoload. It
-does nothing unless `--screenshot=<scenario>` is passed on the command line; when active it
-positions the player, waits for the scene to settle, writes a PNG, and quits. It is excluded from
-the gameplay dependency map above.
+`ScreenshotTool` and `DemoTool` (`game/tools/`) are dormant development-only autoloads. They do
+nothing unless `--screenshot=<scenario>` or `--demo` is passed on the command line; when active
+they position the player, play a scripted sequence, write a PNG/video, and quit. They are excluded
+from the gameplay dependency map above.
 
 ## Responsibility table
 

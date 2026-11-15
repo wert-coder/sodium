@@ -46,6 +46,10 @@ The first launch imports assets and may take a few seconds.
 
 # Capture a deterministic view for visual review
 /Applications/Godot.app/Contents/MacOS/Godot --path game -- --screenshot=pickup
+
+# Record the scripted demo through Movie Maker (AVI; encode to MP4 separately)
+/Applications/Godot.app/Contents/MacOS/Godot --path game --resolution 1280x720 \
+  --write-movie demo.avi --fixed-fps 30 -- --demo
 ```
 
 Screenshot scenarios are `spawn`, `pickup`, and `car`. Images are written to
@@ -72,6 +76,11 @@ Screenshot scenarios are `spawn`, `pickup`, and `car`. Images are written to
 | ![Spawn view](docs/media/screenshot-spawn.png) | ![Pickup marker and prompt](docs/media/screenshot-pickup.png) | ![Driving at dusk](docs/media/screenshot-car.png) |
 
 Captured from the current build with the in-project screenshot harness.
+
+### Demo
+
+[Watch the 34-second demo](https://github.com/wert-coder/nightfall-city/releases/download/v0.1.0/nightfall-v0.1.0-demo.mp4)
+— spawn, walking, driving, First Job completion, and save/load, recorded from the build.
 
 ### What works in 0.1
 
@@ -100,7 +109,7 @@ nightfall-city/
 │   ├── scenes/         # Reusable scenes: player, vehicles, main
 │   ├── scripts/        # GDScript, grouped by domain
 │   ├── tests/          # Headless integration smoke test
-│   ├── tools/          # Dev-only screenshot harness
+│   ├── tools/          # Dev-only screenshot and demo capture harness
 │   └── assets/         # Future art/audio. Slice uses engine primitives.
 ├── tools/              # Developer scripts
 ├── .github/            # CI, issue/PR templates

@@ -88,6 +88,7 @@ game/
 │   ├── smoke_test.gd          # Headless integration checks
 │   └── smoke_test.tscn        # Test entry scene
 ├── tools/screenshot_tool.gd   # Dev-only PNG capture autoload
+├── tools/demo_tool.gd         # Dev-only scripted demo capture autoload
 └── assets/                    # Reserved for production assets
 ```
 
