@@ -201,6 +201,8 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
 - `enter_vehicle` checks the nearest node in group `cars` within 4.5 m.
 - While driving, the player body is collisionless and follows the car; camera yaw follows car yaw.
 - Exiting places the player 2.2 m to the car's left, restores collision, and zeroes velocity.
+- A `test_move` step assist lifts the body up to 0.35 m when forward motion is blocked at foot
+  height but clear at knee height. Walls still block; curbs and low steps are walkable.
 
 ### 8.3 Camera
 
@@ -214,7 +216,8 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
 - Deterministic `RandomNumberGenerator` seeded with `20261114`.
 - 5×5 blocks, 40 m plot, 14 m roads, 54 m pitch.
 - One ground body (700 × 700 m) whose visual top matches its collision surface at y = 0.
-- One sidewalk slab per block (40 × 40 m, 0.12 m above the road) with a raised curb ring.
+- One sidewalk slab per block (40 × 40 m, 0.12 m above the road) with matching static collision
+  and a raised curb ring.
 - 1–4 building boxes per block, 8–40 m tall, with matching static collision.
 - Neon facade strips on ~35% of blocks (emissive material).
 - Double-yellow centre lines, white edge lines, and zebra crosswalks as MultiMesh paint.
@@ -222,8 +225,8 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
 - Streetlights as lightweight MeshInstance3D nodes plus a small OmniLight3D.
 - Spawns three drivable cars, fourteen traffic cars, fourteen pedestrians.
 
-Buildings and ground share collision layer 1. All generated meshes use shared materials to keep
-material count low.
+Buildings, ground, and sidewalks share collision layer 1. All generated meshes use shared materials
+to keep material count low.
 
 ### 8.5 Vehicles
 
@@ -235,13 +238,14 @@ material count low.
 
 ### 8.6 Ambient traffic and pedestrians
 
-- Traffic: straight lane travel with wrap-around at ±140 m. Layer 8, mask 1 + 2 + 4
-  (world, player, drivable cars).
+- Traffic: straight lane travel with wrap-around at ±140 m. Layer 8, mask 1 + 2 + 4 + 8
+  (world, player, drivable cars, other traffic).
 - Each traffic car has a 9 m forward `RayCast3D`; it coasts to a stop for obstacles and emits
-  brighter brake lights while slowing. The sensor watches other traffic even though traffic
-  bodies do not collide with each other yet.
-- Traffic cars deliberately ignore each other's bodies until the lane graph lands, so
-  perpendicular lanes cannot gridlock.
+  brighter brake lights while slowing.
+- Cross traffic yields: vertical cars hold before a crossing while a horizontal car is inside or
+  approaching. The asymmetry prevents mutual waits and intersection deadlock.
+- A 30-second soak test (`res://tests/traffic_soak.tscn`) fails if fewer than three cars move in
+  any half-second window.
 - Pedestrians: `Node3D` walkers looping a 19 m square around a block. No collision.
 - Both are intentionally cheap and will be replaced by a lane graph in the sandbox phase. See
   [ai-traffic.md](ai-traffic.md).
@@ -287,11 +291,11 @@ Built in code as a `CanvasLayer` with a full-rect `Control`:
 | 1 (1) | World | Ground, buildings | — |
 | 2 (2) | Player | Player body | world, drivable cars, traffic |
 | 3 (4) | Drivable cars | `car.tscn` | world, player, drivable cars, traffic |
-| 4 (8) | Traffic | `traffic_car.gd` | world, player, drivable cars |
+| 4 (8) | Traffic | `traffic_car.gd` | world, player, drivable cars, traffic |
 | 5 (16) | Reserved | Pedestrians, props | — |
 
-Camera mask: world only (1). Traffic is solid against the player and drivable cars. Traffic does
-not mask its own layer yet: without a lane graph, mutual collision can deadlock intersections.
+Camera mask: world only (1). Traffic bodies collide with each other, and vertical traffic yields
+to horizontal traffic at crossings so mutual collision cannot deadlock an intersection.
 
 ## 10. Data flow
 
@@ -316,7 +320,8 @@ directional light, no real-time GI.
 - CI: download Godot 4.7.2 headless, import with `--editor --quit`, then run
   `res://tests/smoke_test.tscn`; any failed check exits non-zero.
 - The smoke test covers mission flow, cash, save/load (including a save made while driving),
-  vehicle enter/exit, traffic collision layers, and traffic obstacle braking (31 checks).
+  vehicle enter/exit, traffic collision and yielding, physical sidewalks, and curb step-up
+  (37 checks).
 - Manual save/load test is mandatory for any persistence change.
 - New gameplay systems should extend `game/tests/smoke_test.gd` where they can be exercised
   headlessly.

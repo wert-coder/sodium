@@ -1,18 +1,22 @@
 class_name TrafficCar
 extends CharacterBody3D
-## Ambient traffic: drives straight along a lane, brakes for obstacles, and wraps
-## at the city edge. Collides with the player, drivable cars, and static world.
-## Inter-traffic avoidance arrives with the lane graph in 0.2; traffic cars
-## currently ignore each other's bodies so perpendicular lanes cannot gridlock.
+## Ambient traffic: drives straight along a lane, brakes for obstacles, yields to
+## cross traffic on the priority road, and wraps at the city edge.
+## Traffic bodies now collide with each other; the yield rule prevents gridlock
+## until the lane graph arrives in 0.2.
 
 const BOUNDS := 140.0
 const SENSOR_LENGTH := 9.0
 const CRUISE_ACCELERATION := 7.0
 const BRAKE_DECELERATION := 26.0
+const CROSSING_ZONE := 8.5
+const CROSSING_APPROACH := 14.0
+const PRIORITY_SCAN := 26.0
 
 var direction := Vector3.RIGHT
 var body_color := Color(0.55, 0.55, 0.58)
 var cruise_speed := 10.0
+var crossings: Array[Vector2] = []
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
 var _current_speed := 0.0
@@ -30,9 +34,10 @@ func setup(move_direction: Vector3, start_position: Vector3, move_speed: float, 
 
 func _ready() -> void:
 	collision_layer = 8
-	# 1 world + 2 player + 4 drivable cars. Traffic layer 8 is deliberately
-	# excluded to avoid gridlock at intersections before the lane graph exists.
-	collision_mask = 7
+	# 1 world + 2 player + 4 drivable cars + 8 other traffic. Cross traffic yields
+	# to the priority (horizontal) road so mutual collision cannot deadlock an
+	# intersection before the lane graph exists.
+	collision_mask = 15
 	add_to_group("traffic")
 	look_at(global_position + direction, Vector3.UP)
 	_build_visual()
@@ -141,9 +146,8 @@ func _build_sensor() -> void:
 	_sensor.name = "ForwardSensor"
 	_sensor.position = Vector3(0, 0.7, 0)
 	_sensor.target_position = Vector3(0, 0, -SENSOR_LENGTH)
-	# Body collision with other traffic is deferred to the lane graph, but the
-	# sensor still watches traffic so cars do not drive through one another when
-	# following the same lane.
+	# The body collides with traffic too; the sensor is what keeps same-lane
+	# follow distance sane before the lane graph exists.
 	_sensor.collision_mask = 15
 	_sensor.exclude_parent = true
 	_sensor.enabled = true
@@ -152,7 +156,9 @@ func _build_sensor() -> void:
 
 func _physics_process(delta: float) -> void:
 	var target_speed := cruise_speed
-	if _sensor != null and _sensor.is_colliding():
+	if _should_yield_at_crossing():
+		target_speed = 0.0
+	elif _sensor != null and _sensor.is_colliding():
 		var gap := global_position.distance_to(_sensor.get_collision_point())
 		target_speed = 0.0 if gap < 4.5 else cruise_speed * 0.3
 
@@ -166,6 +172,47 @@ func _physics_process(delta: float) -> void:
 	velocity.y -= gravity * delta
 	move_and_slide()
 	_wrap_at_bounds()
+
+
+## Horizontal traffic has priority. Vertical traffic holds before the crosswalk
+## while a horizontal car is inside or approaching the crossing, then commits
+## when the gap is clear. This is intentionally asymmetric: both directions
+## cannot wait on each other.
+func _should_yield_at_crossing() -> bool:
+	if crossings.is_empty() or absf(direction.x) > 0.1:
+		return false
+
+	var crossing := _next_crossing()
+	if crossing == Vector2.INF:
+		return false
+
+	for node in get_tree().get_nodes_in_group("traffic"):
+		if node == self:
+			continue
+		var other := node as TrafficCar
+		if other == null or absf(other.direction.x) < 0.1:
+			continue
+		if (
+			absf(other.global_position.z - crossing.y) < CROSSING_ZONE
+			and absf(other.global_position.x - crossing.x) < PRIORITY_SCAN
+		):
+			return true
+	return false
+
+
+func _next_crossing() -> Vector2:
+	var best := INF
+	var result := Vector2.INF
+	for crossing in crossings:
+		if absf(global_position.x - crossing.x) > CROSSING_ZONE:
+			continue
+		var along: float = (crossing.y - global_position.z) * signf(direction.z)
+		if along < -2.0 or along > CROSSING_APPROACH:
+			continue
+		if along < best:
+			best = along
+			result = crossing
+	return result
 
 
 func _set_brake_lights(active: bool) -> void:

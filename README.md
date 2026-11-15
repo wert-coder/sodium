@@ -41,8 +41,11 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (31 checks: mission, economy, save/load, vehicles, traffic)
+# Headless integration test (37 checks: mission, economy, save/load, vehicles, traffic, curbs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
+
+# Manual 30-second traffic soak (intersection deadlock check)
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/traffic_soak.tscn
 
 # Capture a deterministic view for visual review
 /Applications/Godot.app/Contents/MacOS/Godot --path game -- --screenshot=pickup
@@ -52,7 +55,7 @@ The first launch imports assets and may take a few seconds.
   --write-movie demo.avi --fixed-fps 30 -- --demo
 ```
 
-Screenshot scenarios are `spawn`, `pickup`, and `car`. Images are written to
+Screenshot scenarios are `spawn`, `pickup`, `car`, and `sidewalk`. Images are written to
 `~/Library/Application Support/Godot/app_userdata/Nightfall City/` on macOS
 (`user://nightfall_screenshot_<scenario>.png` in Godot paths).
 
@@ -71,9 +74,13 @@ Screenshot scenarios are `spawn`, `pickup`, and `car`. Images are written to
 
 ### Screenshots
 
-| Spawn | Pickup | Driving |
-| --- | --- | --- |
-| ![Spawn view](docs/media/screenshot-spawn.png) | ![Pickup marker and prompt](docs/media/screenshot-pickup.png) | ![Driving at dusk](docs/media/screenshot-car.png) |
+| Spawn | Pickup |
+| --- | --- |
+| ![Spawn view](docs/media/screenshot-spawn.png) | ![Pickup marker and prompt](docs/media/screenshot-pickup.png) |
+
+| Driving | Physical sidewalk and curb |
+| --- | --- |
+| ![Driving at dusk](docs/media/screenshot-car.png) | ![Player standing on the raised sidewalk](docs/media/screenshot-sidewalk.png) |
 
 Captured from the current build with the in-project screenshot harness.
 
@@ -87,7 +94,8 @@ Captured from the current build with the in-project screenshot harness.
 - Third-person character controller with mouse-look camera
 - Procedurally generated 5×5-block city with roads, sidewalks, buildings, neon signs, and lighting
 - Arcade vehicle driving with enter/exit
-- Solid ambient traffic that brakes for obstacles, with headlights and brake lights
+- Solid ambient traffic that brakes for obstacles and cross traffic, with headlights and brake lights
+- Walkable raised sidewalks and curbs
 - Pedestrians
 - One complete mission: **First Job** (pickup → delivery → cash reward)
 - HUD with money, health, objective, prompts, and speed

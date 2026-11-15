@@ -107,9 +107,37 @@ func _run() -> void:
 		_check(ambient.collision_layer == 8, "traffic occupies the traffic layer")
 		_check((ambient.collision_mask & 2) != 0, "traffic collides with the player")
 		_check((ambient.collision_mask & 4) != 0, "traffic collides with drivable cars")
+		_check((ambient.collision_mask & 8) != 0, "traffic collides with traffic")
 		_check((player.collision_mask & 8) != 0, "player collides with traffic")
 		_check(ambient.get_node_or_null("ForwardSensor") != null, "traffic has a forward sensor")
+		_check(not ambient.crossings.is_empty(), "traffic knows the crossings")
 		await _check_traffic_braking()
+
+		# With mutual collision, cross traffic must still make progress.
+		var start_positions: Array[Vector3] = []
+		for node in traffic:
+			start_positions.append((node as Node3D).global_position)
+		await _wait_physics(120)
+		var moving := 0
+		for index in traffic.size():
+			if (traffic[index] as Node3D).global_position.distance_to(start_positions[index]) > 1.0:
+				moving += 1
+		_check(moving >= 3, "traffic keeps moving with mutual collision")
+
+	# Curbs and sidewalks must be physical, with a step the player can climb.
+	var sidewalks := get_tree().get_nodes_in_group("sidewalks")
+	_check(not sidewalks.is_empty(), "sidewalks are physics bodies")
+	if not sidewalks.is_empty():
+		var sidewalk := sidewalks[0] as StaticBody3D
+		_check(sidewalk != null, "sidewalk uses StaticBody3D")
+		var has_collision := false
+		if sidewalk != null:
+			for child in sidewalk.get_children():
+				if child is CollisionShape3D:
+					has_collision = true
+		_check(has_collision, "sidewalk has a collision shape")
+		_check(PlayerController.STEP_HEIGHT >= 0.12, "player step height clears the curb")
+	await _check_curb_step()
 
 	# Cleanup so the test does not leave progress behind.
 	_clean_save()
@@ -135,6 +163,36 @@ func _check_traffic_braking() -> void:
 	_check(probe._current_speed < 2.0, "traffic brakes for an obstacle ahead")
 	probe.queue_free()
 	wall.queue_free()
+	await _wait_physics(2)
+
+
+func _check_curb_step() -> void:
+	player.set_physics_process(false)
+
+	var sidewalk := StaticBody3D.new()
+	sidewalk.position = Vector3(0, 0.06, 300)
+	sidewalk.collision_layer = 1
+	sidewalk.collision_mask = 0
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(20, 0.12, 10)
+	collision.shape = shape
+	sidewalk.add_child(collision)
+	add_child(sidewalk)
+
+	var climber := preload("res://scenes/player/player.tscn").instantiate() as PlayerController
+	climber.position = Vector3(0, 0.2, 308)
+	add_child(climber)
+	await _wait_physics(20)
+	var start_y := climber.global_position.y
+	Input.action_press("move_forward")
+	await _wait_physics(70)
+	Input.action_release("move_forward")
+	_check(climber.global_position.y > start_y + 0.08, "player steps up onto a 12 cm curb")
+	_check(climber.global_position.z < 306.0, "player advances onto the sidewalk")
+	climber.queue_free()
+	sidewalk.queue_free()
+	player.set_physics_process(true)
 	await _wait_physics(2)
 
 

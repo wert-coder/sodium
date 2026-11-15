@@ -117,7 +117,7 @@ connect the same signal twice; guard with `is_connected` if a system re-initiali
 | World | 1 | Ground, buildings | Everything that masks it |
 | Player | 2 | Player | World, drivable cars, traffic |
 | Vehicles | 4 | Drivable cars | World, player, drivable cars, traffic |
-| Traffic | 8 | Ambient traffic | World, player, drivable cars |
+| Traffic | 8 | Ambient traffic | World, player, drivable cars, traffic |
 | Props | 16 | Reserved | — |
 
 Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4, layer 5 = value

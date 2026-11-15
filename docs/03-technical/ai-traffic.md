@@ -9,10 +9,12 @@
 
 - Spawned by `CityGenerator` on the correct right-hand lane, offset 3 m from the road centre.
 - Each has a direction (`+X`, `−X`, `+Z`, `−Z`), a cruise speed (9–13 m/s), and a lane offset.
-- Moves with `move_and_slide()` on collision layer 8, masking world, player, and drivable cars.
+- Moves with `move_and_slide()` on collision layer 8, masking world, player, drivable cars, and
+  other traffic.
 - Wraps to the opposite edge at ±140 m.
-- Solid against the player and drivable cars. Traffic deliberately ignores other traffic until the
-  lane graph exists, so perpendicular lanes cannot deadlock.
+- Solid against the player, drivable cars, and other traffic.
+- Vertical (north–south) traffic yields before a crossing while horizontal traffic is inside or
+  approaching. The rule is asymmetric by design, so cross traffic cannot deadlock.
 - A 9 m forward `RayCast3D` brakes for obstacles, including the player, drivable cars, and other
   traffic; the red tail lamps brighten while braking.
 - Visual: layered chassis, hood, trunk, roof, bumpers, skirts, wheels, emissive head and tail
@@ -23,7 +25,7 @@
 **Known limitations:**
 
 - No turning at intersections; cars drive straight through and wrap.
-- No mutual traffic avoidance or inter-traffic collision yet.
+- The yield rule is a placeholder for lights and a real lane graph.
 - No sounds or reactions.
 
 ### Pedestrians

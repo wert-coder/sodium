@@ -9,6 +9,7 @@ extends Node
 ##   Godot --path game -- --screenshot=pickup
 ##   Godot --path game -- --screenshot=car
 ##   Godot --path game -- --screenshot=spawn
+##   Godot --path game -- --screenshot=sidewalk
 ##
 ## Output: user://nightfall_screenshot_<scenario>.png
 
@@ -78,6 +79,11 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.global_position = Vector3(18.0, 0.2, 20.5)
 			if camera_rig:
 				camera_rig.rotation.y = -0.25
+		"sidewalk":
+			# Stand on the raised slab looking out over the curb and road.
+			player.global_position = Vector3(18.6, 0.32, -16.5)
+			if camera_rig:
+				camera_rig.rotation.y = -PI * 0.5
 		"car":
 			var cars := get_tree().get_nodes_in_group("cars")
 			if cars.is_empty():

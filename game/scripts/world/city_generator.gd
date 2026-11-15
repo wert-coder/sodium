@@ -151,13 +151,28 @@ func _create_blocks() -> void:
 
 
 func _create_sidewalk(center: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.position = center + Vector3(0, 0.06, 0)
+	body.collision_layer = 1
+	body.collision_mask = 0
+
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = Vector3(BLOCK_SIZE, 0.12, BLOCK_SIZE)
 	mesh.mesh = box
 	mesh.material_override = _materials["sidewalk"]
-	mesh.position = center + Vector3(0, 0.06, 0)
-	add_child(mesh)
+	body.add_child(mesh)
+
+	# The sidewalk is a real 12 cm step, not paint. Without this, the player and
+	# cars sink through the curb and slab.
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(BLOCK_SIZE, 0.12, BLOCK_SIZE)
+	collision.shape = shape
+	body.add_child(collision)
+
+	add_child(body)
+	body.add_to_group("sidewalks")
 
 
 func _create_buildings(center: Vector3, i: int, j: int) -> Array:
@@ -398,6 +413,11 @@ func _spawn_drivable_cars() -> void:
 
 
 func _spawn_traffic() -> void:
+	var crossings: Array[Vector2] = []
+	for x in road_centers:
+		for z in road_centers:
+			crossings.append(Vector2(x, z))
+
 	for index in TRAFFIC_COUNT:
 		var horizontal := index % 2 == 0
 		var direction_sign := 1.0 if rng.randf() < 0.5 else -1.0
@@ -416,6 +436,7 @@ func _spawn_traffic() -> void:
 
 		var color: Color = TRAFFIC_COLORS[rng.randi_range(0, TRAFFIC_COLORS.size() - 1)]
 		var car: TrafficCar = TrafficCarScript.new()
+		car.crossings = crossings
 		car.setup(direction, start, rng.randf_range(9.0, 13.0), color)
 		add_child(car)
 

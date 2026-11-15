@@ -18,16 +18,21 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   stops at intersections.
 - Layered car silhouettes (hood, trunk, roof, bumpers, skirts) and a player model with legs, arms,
   and shoes.
+- Physical sidewalk slabs and curb steps, with player step-up assistance.
+- Cross-traffic yielding at intersections and a 30-second traffic soak test.
 
 ### Changed
 
-- Ambient traffic is now solid against the player and drivable cars.
+- Ambient traffic is now solid against the player, drivable cars, and other traffic. Traffic on
+  the priority road keeps moving while cross traffic yields, so intersections cannot deadlock.
 - Brighter asphalt, sidewalk, curb, and lane-paint materials for dusk readability.
 
 ### Fixed
 
 - The ground mesh sat 0.4 m above its collision surface, burying sidewalks, curbs, lane paint,
   and vehicle wheels.
+- Curbs and sidewalks were visual only; the player and cars now collide with them and the player
+  steps onto the slab instead of clipping through it.
 - Player and drivable-car collision masks now include the traffic layer.
 
 ## [0.1.0] — 2026-11-14

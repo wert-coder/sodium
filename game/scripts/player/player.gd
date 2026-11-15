@@ -11,6 +11,7 @@ const AIR_ACCELERATION := 8.0
 const TURN_RATE := 12.0
 const ENTER_RANGE := 4.5
 const EXIT_OFFSET := 2.2
+const STEP_HEIGHT := 0.35
 
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var visual: Node3D = $Visual
@@ -72,7 +73,28 @@ func _physics_process(delta: float) -> void:
 		var target_yaw := atan2(-direction.x, -direction.z)
 		visual.rotation.y = lerp_angle(visual.rotation.y, target_yaw, TURN_RATE * delta)
 
+	_try_step_up(delta)
 	move_and_slide()
+
+
+## CharacterBody3D cannot climb a ledge on its own. If forward motion is blocked
+## but the same motion clears at knee height, lift the body so curbs and low
+## steps are walkable while walls still block.
+func _try_step_up(delta: float) -> void:
+	if not is_on_floor():
+		return
+	var motion := Vector3(velocity.x, 0.0, velocity.z) * delta
+	if motion.length_squared() < 0.000001:
+		return
+	if not test_move(global_transform, motion):
+		return
+	if test_move(global_transform, Vector3.UP * STEP_HEIGHT):
+		return
+	var raised := global_transform
+	raised.origin.y += STEP_HEIGHT
+	if test_move(raised, motion):
+		return
+	global_position.y += STEP_HEIGHT
 
 
 func _follow_vehicle(delta: float) -> void:

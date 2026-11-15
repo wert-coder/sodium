@@ -66,9 +66,10 @@ S2 and below may ship if documented as known issues.
 | ID | Summary | Severity | Priority | Status |
 | --- | --- | --- | --- | --- |
 | T1 | Camera can clip at extreme angles near tall buildings | S3 | P3 | Deferred |
-| T2 | Traffic passed through the player | S3 | P2 | Fixed after v0.1.0: solid collision + braking |
+| T2 | Traffic passed through the player and other traffic | S3 | P2 | Fixed after v0.1.0: solid bodies + cross-traffic yield |
 | T3 | Saving while driving restores on foot | S3 | P2 | Deferred to save v2 |
 | T4 | No audio feedback for interactions | S2 | P1 | Deferred to 0.2 |
+| T5 | Curbs and sidewalks had no collision | S3 | P2 | Fixed after v0.1.0: physical slabs + step-up |
 
 ## Writing a good bug report
 
