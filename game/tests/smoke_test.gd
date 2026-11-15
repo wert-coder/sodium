@@ -110,8 +110,13 @@ func _run() -> void:
 		_check((ambient.collision_mask & 8) != 0, "traffic collides with traffic")
 		_check((player.collision_mask & 8) != 0, "player collides with traffic")
 		_check(ambient.get_node_or_null("ForwardSensor") != null, "traffic has a forward sensor")
-		_check(not ambient.crossings.is_empty(), "traffic knows the crossings")
+		var sensor := ambient.get_node_or_null("ForwardSensor") as RayCast3D
+		_check(sensor != null and (sensor.collision_mask & 2) == 0, "traffic sensor ignores the player on foot")
+		_check(not ambient.road_centers.is_empty(), "traffic knows the road graph")
+		_check(ambient.director != null, "traffic has an intersection director")
+		_check_director()
 		await _check_traffic_braking()
+		await _check_player_impact()
 
 		# With mutual collision, cross traffic must still make progress.
 		var start_positions: Array[Vector3] = []
@@ -163,6 +168,47 @@ func _check_traffic_braking() -> void:
 	_check(probe._current_speed < 2.0, "traffic brakes for an obstacle ahead")
 	probe.queue_free()
 	wall.queue_free()
+	await _wait_physics(2)
+
+
+func _check_director() -> void:
+	var director := TrafficDirector.new()
+	add_child(director)
+	var first := Node3D.new()
+	var second := Node3D.new()
+	add_child(first)
+	add_child(second)
+	var key := Vector2i(1, 2)
+	_check(director.request(key, first), "intersection grant is first come first served")
+	_check(not director.request(key, second), "intersection denies a second car")
+	director.release(key, first)
+	_check(director.request(key, second), "intersection releases for the next car")
+	director.release(key, second)
+	_check(director.reserved_count() == 0, "released reservations are cleared")
+	director.queue_free()
+	first.queue_free()
+	second.queue_free()
+
+
+func _check_player_impact() -> void:
+	# A traffic car aimed at a stationary player must hit and knock them back.
+	# The forward sensor excludes the player layer, so the car cannot pre-brake.
+	var probe := TrafficCar.new()
+	probe.setup(Vector3.RIGHT, Vector3(0, 0.05, 320), 12.0, Color.WHITE)
+	add_child(probe)
+
+	var victim := preload("res://scenes/player/player.tscn").instantiate() as PlayerController
+	victim.position = Vector3(10, 0.2, 320)
+	add_child(victim)
+	await _wait_physics(10)
+
+	var start := victim.global_position
+	await _wait_physics(100)
+	_check(victim.health < PlayerController.MAX_HEALTH, "traffic hits the player instead of braking")
+	_check(victim.global_position.distance_to(start) > 0.5, "traffic impact knocks the player back")
+
+	probe.queue_free()
+	victim.queue_free()
 	await _wait_physics(2)
 
 

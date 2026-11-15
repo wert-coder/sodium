@@ -13,6 +13,7 @@ const PEDESTRIAN_COUNT := 14
 
 const CarScene := preload("res://scenes/vehicles/car.tscn")
 const TrafficCarScript := preload("res://scripts/ai/traffic_car.gd")
+const TrafficDirectorScript := preload("res://scripts/ai/traffic_director.gd")
 const PedestrianScript := preload("res://scripts/ai/pedestrian.gd")
 
 const BUILDING_COLORS := [
@@ -44,6 +45,7 @@ var road_centers: Array[float] = []
 
 var _materials: Dictionary = {}
 var _building_materials: Dictionary = {}
+var _traffic_director: TrafficDirector = null
 
 
 func generate() -> void:
@@ -54,6 +56,9 @@ func generate() -> void:
 	_create_blocks()
 	_create_curbs()
 	_create_lane_markings()
+	_traffic_director = TrafficDirectorScript.new()
+	_traffic_director.name = "TrafficDirector"
+	add_child(_traffic_director)
 	_spawn_drivable_cars()
 	_spawn_traffic()
 	_spawn_pedestrians()
@@ -413,11 +418,6 @@ func _spawn_drivable_cars() -> void:
 
 
 func _spawn_traffic() -> void:
-	var crossings: Array[Vector2] = []
-	for x in road_centers:
-		for z in road_centers:
-			crossings.append(Vector2(x, z))
-
 	for index in TRAFFIC_COUNT:
 		var horizontal := index % 2 == 0
 		var direction_sign := 1.0 if rng.randf() < 0.5 else -1.0
@@ -436,7 +436,8 @@ func _spawn_traffic() -> void:
 
 		var color: Color = TRAFFIC_COLORS[rng.randi_range(0, TRAFFIC_COLORS.size() - 1)]
 		var car: TrafficCar = TrafficCarScript.new()
-		car.crossings = crossings
+		car.road_centers = road_centers
+		car.director = _traffic_director
 		car.setup(direction, start, rng.randf_range(9.0, 13.0), color)
 		add_child(car)
 

@@ -6,8 +6,6 @@ const CityGeneratorScript := preload("res://scripts/world/city_generator.gd")
 const MissionManagerScript := preload("res://scripts/missions/mission_manager.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
 
-const PLAYER_SPAWN := Vector3(0.0, 0.2, 27.0)
-
 
 func _ready() -> void:
 	_setup_environment()
@@ -19,7 +17,7 @@ func _ready() -> void:
 
 	var player: PlayerController = PlayerScene.instantiate() as PlayerController
 	add_child(player)
-	player.global_position = PLAYER_SPAWN
+	player.global_position = PlayerController.SPAWN_POSITION
 	# Look east down the street so the first frame shows the city, not a wall.
 	player.camera_rig.rotation.y = -PI * 0.5
 
@@ -27,6 +25,7 @@ func _ready() -> void:
 	hud.name = "HUD"
 	add_child(hud)
 	player.hud = hud
+	hud.set_health(player.health)
 
 	GameState.reset()
 

@@ -71,7 +71,8 @@ from the gameplay dependency map above.
 | `camera_rig.gd` | Yaw/pitch, spring arm behaviour | Move the player |
 | `car.gd` | Driving physics and driver flag | Spawn itself; manage traffic |
 | `city_generator.gd` | Static world, ambient spawns | Hold gameplay state |
-| `traffic_car.gd` | Lane movement and wrap | Use player input |
+| `traffic_car.gd` | Lane-graph driving, turns, and impact response | Use player input |
+| `traffic_director.gd` | First-come-first-served intersection reservations | Move cars |
 | `pedestrian.gd` | Sidewalk loop | Collide with the player |
 | `mission_manager.gd` | Mission state, markers, rewards | Move the player directly |
 | `hud.gd` | Presentation of state | Own game state |

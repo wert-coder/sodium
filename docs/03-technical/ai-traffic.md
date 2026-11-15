@@ -8,25 +8,43 @@
 ### Traffic cars
 
 - Spawned by `CityGenerator` on the correct right-hand lane, offset 3 m from the road centre.
-- Each has a direction (`+X`, `−X`, `+Z`, `−Z`), a cruise speed (9–13 m/s), and a lane offset.
+- Follows a small lane graph built from `CityGenerator.road_centers`: each car drives to a lane
+  point short of the next intersection, then continues straight or takes a random turn.
+- Turn mix is 55% straight, 25% right, 20% left. Corners use a quadratic Bezier through the point
+  where the two lane lines meet, so cars stay on asphalt instead of cutting the corner.
+- `TrafficDirector` owns first-come-first-served reservations for every intersection. A car
+  requests one 20 m out and releases it after clearing the exit. A denied car creeps to the stop
+  line and waits, so two perpendicular turns can never deadlock the box.
 - Moves with `move_and_slide()` on collision layer 8, masking world, player, drivable cars, and
   other traffic.
-- Wraps to the opposite edge at ±140 m.
+- Wraps to the opposite edge at ±140 m, then plans its next leg from there.
 - Solid against the player, drivable cars, and other traffic.
-- Vertical (north–south) traffic yields before a crossing while horizontal traffic is inside or
-  approaching. The rule is asymmetric by design, so cross traffic cannot deadlock.
-- A 9 m forward `RayCast3D` brakes for obstacles, including the player, drivable cars, and other
-  traffic; the red tail lamps brighten while braking.
+- A 9 m forward `RayCast3D` brakes for the world, drivable cars, and other traffic; the red tail
+  lamps brighten while braking. The sensor deliberately masks out the player layer, so traffic
+  never pre-brakes for someone standing in the road.
+- On body contact with the player, the car reports its impact speed and direction.
+  `PlayerController.hit_by_vehicle()` applies knockback and damage, with a short cooldown so one
+  bumper cannot drain health across many frames. At zero health the player respawns on the south
+  street. The car sheds speed on impact and keeps moving.
 - Visual: layered chassis, hood, trunk, roof, bumpers, skirts, wheels, emissive head and tail
   lamps, and one unshadowed spot beam per car.
 
-**Purpose:** make the streets read as alive and physical with zero gridlock risk.
+**Purpose:** make the streets read as alive, physical, and navigable: traffic follows the grid
+instead of sliding on rails, intersections resolve without gridlock, and a car that hits you is a
+real event rather than a polite stop.
+
+**Validation:** the 46-check smoke test asserts the sensor ignores the player layer, the director
+grants/denies/releases reservations correctly, and a traffic car actually hits an idle player.
+The 30-second soak passes only if at least three cars move in every half-second window, at least
+three turns happen, and no car escapes the bounds.
 
 **Known limitations:**
 
-- No turning at intersections; cars drive straight through and wrap.
-- The yield rule is a placeholder for lights and a real lane graph.
-- No sounds or reactions.
+- Fixed 3 m lane offset, no lane changes, and no overtaking; a stopped car blocks its lane.
+- No traffic lights or stop signs yet; reservations do that job.
+- Turns are random per leg, not destination-driven.
+- No horns, skid marks, or vehicle damage.
+- Pedestrians do not react to traffic.
 
 ### Pedestrians
 
@@ -131,11 +149,11 @@ Agents beyond 150 m cost < 0.05 ms each via statistical simulation.
 
 ## Migration plan from the slice
 
-1. Keep `traffic_car.gd` as a visual-only fallback.
-2. Add `LaneGraph` resource and a debug renderer.
-3. Replace straight-line motion with lane following, one axis at a time.
-4. Add intersection turns and lights.
-5. Add collision layers and avoidance.
+1. Keep the current road-centre graph and reservations as the fallback mode.
+2. Promote them into a `LaneGraph` resource with explicit lane nodes and turn permissions.
+3. Replace the per-car random turn roll with destination-driven routing.
+4. Add traffic lights on intersection nodes and let reservations honor them.
+5. Add same-lane following, overtaking, and merge behavior.
 6. Replace pedestrian loops with sidewalk graph navigation.
 7. Profile, then raise agent counts.
 

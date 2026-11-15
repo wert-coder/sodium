@@ -19,12 +19,19 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 - Layered car silhouettes (hood, trunk, roof, bumpers, skirts) and a player model with legs, arms,
   and shoes.
 - Physical sidewalk slabs and curb steps, with player step-up assistance.
-- Cross-traffic yielding at intersections and a 30-second traffic soak test.
+- A small lane graph for ambient traffic: waypoints between intersections, 55/25/20
+  straight/right/left turns, and quadratic Bezier corner paths.
+- `TrafficDirector` first-come-first-served intersection reservations.
+- Player traffic-impact response: knockback, hit damage, and respawn at zero health.
+- A 30-second traffic soak test that checks movement, turns, and city bounds.
 
 ### Changed
 
-- Ambient traffic is now solid against the player, drivable cars, and other traffic. Traffic on
-  the priority road keeps moving while cross traffic yields, so intersections cannot deadlock.
+- Ambient traffic is now solid against the player, drivable cars, and other traffic, follows the
+  road grid, and turns at intersections. Intersection reservations replace the old asymmetric
+  cross-traffic yield, so turning traffic cannot gridlock.
+- Ambient traffic no longer pre-brakes for the on-foot player. It hits and knocks them back
+  instead, while still braking for the world, drivable cars, and other traffic.
 - Brighter asphalt, sidewalk, curb, and lane-paint materials for dusk readability.
 
 ### Fixed
@@ -34,6 +41,8 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 - Curbs and sidewalks were visual only; the player and cars now collide with them and the player
   steps onto the slab instead of clipping through it.
 - Player and drivable-car collision masks now include the traffic layer.
+- Traffic used to stop short of the player; it now makes contact, knocks the player back, and
+  applies damage with a short invulnerability window.
 
 ## [0.1.0] — 2026-11-14
 

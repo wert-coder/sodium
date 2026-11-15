@@ -81,9 +81,10 @@ Run from the editor with F5.
 | V6 | Exit near a building | Player does not spawn inside geometry |
 | V7 | Enter with E pressed | No interaction conflict (E is mission-only) |
 | V8 | Drive into oncoming traffic | Traffic is solid; both vehicles stop or deflect without clipping |
-| V9 | Stand in a traffic lane ahead of a car | The car brakes and stops; brake lights brighten |
-| V10 | Watch traffic cross an intersection | Cars collide physically and cross traffic yields; no overlap, no permanent jam |
+| V9 | Stand in a traffic lane ahead of a car | The car does not pre-brake; it hits, knocks the player back, and reduces health |
+| V10 | Watch traffic cross and turn at intersections | Cars follow their lane, take turns, and reserve each intersection; no overlap, no permanent jam |
 | V11 | Walk from road onto a sidewalk | Player steps up 12 cm; feet rest on the slab; walls still block |
+| V12 | Take repeated traffic hits until health reaches zero | Player respawns on the south street with full health |
 
 ### Mission
 

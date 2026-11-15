@@ -1,28 +1,46 @@
 class_name TrafficCar
 extends CharacterBody3D
-## Ambient traffic: drives straight along a lane, brakes for obstacles, yields to
-## cross traffic on the priority road, and wraps at the city edge.
-## Traffic bodies now collide with each other; the yield rule prevents gridlock
-## until the lane graph arrives in 0.2.
+## Ambient traffic: follows lane waypoints through a small road graph, turns at
+## intersections, reserves intersections to avoid gridlock, and wraps at the
+## city edge.
+##
+## Traffic brakes for the world, drivable cars, and other traffic, but never for
+## the player on foot. A car that touches the player hits them and knocks them
+## back instead of stopping short.
 
 const BOUNDS := 140.0
+const LANE_OFFSET := 3.0
 const SENSOR_LENGTH := 9.0
 const CRUISE_ACCELERATION := 7.0
 const BRAKE_DECELERATION := 26.0
-const CROSSING_ZONE := 8.5
-const CROSSING_APPROACH := 14.0
-const PRIORITY_SCAN := 26.0
+const STEER_ACCELERATION := 24.0
+const STEER_RATE := 8.0
+const TURN_SPEED := 6.5
+const APPROACH_DISTANCE := 10.0
+const EXIT_DISTANCE := 10.0
+const RESERVE_DISTANCE := 20.0
+const TURN_SPEED_DISTANCE := 17.0
 
 var direction := Vector3.RIGHT
 var body_color := Color(0.55, 0.55, 0.58)
 var cruise_speed := 10.0
-var crossings: Array[Vector2] = []
+var road_centers: Array[float] = []
+var director: TrafficDirector = null
+var turns_taken := 0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
 var _current_speed := 0.0
 var _sensor: RayCast3D
 var _taillight_material: StandardMaterial3D
 var _braking := false
+var _rng := RandomNumberGenerator.new()
+
+var _path: Array[Vector3] = []
+var _next_direction := Vector3.ZERO
+var _intersection_center := Vector3.ZERO
+var _intersection_key := Vector2i(-1, -1)
+var _has_reservation := false
+var _waiting := false
 
 
 func setup(move_direction: Vector3, start_position: Vector3, move_speed: float, color: Color) -> void:
@@ -34,15 +52,16 @@ func setup(move_direction: Vector3, start_position: Vector3, move_speed: float, 
 
 func _ready() -> void:
 	collision_layer = 8
-	# 1 world + 2 player + 4 drivable cars + 8 other traffic. Cross traffic yields
-	# to the priority (horizontal) road so mutual collision cannot deadlock an
-	# intersection before the lane graph exists.
+	# 1 world + 2 player + 4 drivable cars + 8 other traffic. The body hits the
+	# player; only the forward sensor ignores them.
 	collision_mask = 15
 	add_to_group("traffic")
+	_rng.seed = hash(Vector2i(int(position.x * 10.0), int(position.z * 10.0))) ^ int(cruise_speed * 1000.0)
 	look_at(global_position + direction, Vector3.UP)
 	_build_visual()
 	_build_sensor()
 	_current_speed = cruise_speed
+	_plan_next_leg()
 
 
 func _build_visual() -> void:
@@ -61,21 +80,16 @@ func _build_visual() -> void:
 	glass.metallic = 0.6
 	glass.roughness = 0.12
 
-	# Lower chassis, hood, and trunk give the silhouette a car-like profile
-	# instead of a floating box.
 	_add_box("Chassis", Vector3(1.8, 0.42, 4.3), Vector3(0, 0.56, 0), paint)
 	_add_box("Hood", Vector3(1.72, 0.12, 1.35), Vector3(0, 0.8, -1.35), paint)
 	_add_box("Trunk", Vector3(1.72, 0.1, 1.05), Vector3(0, 0.79, 1.55), paint)
 	_add_box("Cabin", Vector3(1.5, 0.5, 1.8), Vector3(0, 1.02, 0.05), glass)
 	_add_box("Roof", Vector3(1.44, 0.09, 1.52), Vector3(0, 1.3, 0.05), paint)
-
-	# Bumpers and side skirts.
 	_add_box("BumperFront", Vector3(1.86, 0.22, 0.3), Vector3(0, 0.42, -2.13), trim)
 	_add_box("BumperRear", Vector3(1.86, 0.22, 0.3), Vector3(0, 0.42, 2.13), trim)
 	_add_box("SkirtLeft", Vector3(0.12, 0.16, 2.6), Vector3(-0.9, 0.36, 0), trim)
 	_add_box("SkirtRight", Vector3(0.12, 0.16, 2.6), Vector3(0.9, 0.36, 0), trim)
 
-	# Wheels sit with their bottom at y=0 so they visibly meet the asphalt.
 	var tyre := StandardMaterial3D.new()
 	tyre.albedo_color = Color(0.025, 0.025, 0.03)
 	tyre.roughness = 0.95
@@ -101,7 +115,6 @@ func _build_visual() -> void:
 	for x in [-0.55, 0.55]:
 		_add_box("Headlight", Vector3(0.3, 0.13, 0.06), Vector3(x, 0.68, -2.16), headlight)
 
-	# Red rear lamps double as brake lights.
 	_taillight_material = StandardMaterial3D.new()
 	_taillight_material.albedo_color = Color(0.55, 0.03, 0.03)
 	_taillight_material.emission_enabled = true
@@ -110,7 +123,6 @@ func _build_visual() -> void:
 	for x in [-0.58, 0.58]:
 		_add_box("Taillight", Vector3(0.32, 0.12, 0.06), Vector3(x, 0.68, 2.16), _taillight_material)
 
-	# One beam per car: readable at night without flooding the scene.
 	var beam := SpotLight3D.new()
 	beam.position = Vector3(0, 0.7, -2.05)
 	beam.rotation.x = -0.06
@@ -129,14 +141,14 @@ func _build_visual() -> void:
 	add_child(collision)
 
 
-func _add_box(node_name: String, size: Vector3, position: Vector3, material: Material) -> MeshInstance3D:
+func _add_box(node_name: String, size: Vector3, box_position: Vector3, material: Material) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = size
 	mesh.name = node_name
 	mesh.mesh = box
 	mesh.material_override = material
-	mesh.position = position
+	mesh.position = box_position
 	add_child(mesh)
 	return mesh
 
@@ -146,73 +158,228 @@ func _build_sensor() -> void:
 	_sensor.name = "ForwardSensor"
 	_sensor.position = Vector3(0, 0.7, 0)
 	_sensor.target_position = Vector3(0, 0, -SENSOR_LENGTH)
-	# The body collides with traffic too; the sensor is what keeps same-lane
-	# follow distance sane before the lane graph exists.
-	_sensor.collision_mask = 15
+	# World + drivable cars + traffic. Layer 2 (player on foot) is deliberately
+	# excluded so cars do not pre-brake for someone standing in the lane.
+	_sensor.collision_mask = 13
 	_sensor.exclude_parent = true
 	_sensor.enabled = true
 	add_child(_sensor)
 
 
 func _physics_process(delta: float) -> void:
-	var target_speed := cruise_speed
-	if _should_yield_at_crossing():
-		target_speed = 0.0
-	elif _sensor != null and _sensor.is_colliding():
-		var gap := global_position.distance_to(_sensor.get_collision_point())
-		target_speed = 0.0 if gap < 4.5 else cruise_speed * 0.3
+	if _path.is_empty():
+		_plan_next_leg()
+	if _path.is_empty():
+		return
 
-	_braking = target_speed < cruise_speed - 0.1
+	_update_reservation()
+
+	var target_speed := cruise_speed
+	if _waiting:
+		# Creep to the stop line, then hold until the intersection is granted.
+		var gap := global_position.distance_to(_path[0])
+		target_speed = clampf(gap * 0.8, 0.0, cruise_speed)
+		if gap < 1.6:
+			target_speed = 0.0
+	elif not _inside_reserved_turn():
+		if _sensor != null and _sensor.is_colliding():
+			var gap := global_position.distance_to(_sensor.get_collision_point())
+			target_speed = 0.0 if gap < 4.5 else cruise_speed * 0.3
+	if _is_turning() and global_position.distance_to(_intersection_center) < TURN_SPEED_DISTANCE:
+		target_speed = minf(target_speed, TURN_SPEED)
+
+	_braking = target_speed < _current_speed - 0.1
 	var rate := BRAKE_DECELERATION if target_speed < _current_speed else CRUISE_ACCELERATION
 	_current_speed = move_toward(_current_speed, target_speed, rate * delta)
 	_set_brake_lights(_braking)
 
-	velocity.x = direction.x * _current_speed
-	velocity.z = direction.z * _current_speed
+	var to_waypoint := _path[0] - global_position
+	to_waypoint.y = 0.0
+	if to_waypoint.length() < 1.2:
+		_path.pop_front()
+		if _path.is_empty():
+			_complete_leg()
+	else:
+		var desired := to_waypoint.normalized() * _current_speed
+		velocity.x = move_toward(velocity.x, desired.x, STEER_ACCELERATION * delta)
+		velocity.z = move_toward(velocity.z, desired.z, STEER_ACCELERATION * delta)
+		if velocity.length_squared() > 0.25:
+			rotation.y = lerp_angle(rotation.y, atan2(-velocity.x, -velocity.z), STEER_RATE * delta)
+
 	velocity.y -= gravity * delta
 	move_and_slide()
-	_wrap_at_bounds()
+	_handle_player_impact()
+	if _wrap_at_bounds():
+		_plan_next_leg()
 
 
-## Horizontal traffic has priority. Vertical traffic holds before the crosswalk
-## while a horizontal car is inside or approaching the crossing, then commits
-## when the gap is clear. This is intentionally asymmetric: both directions
-## cannot wait on each other.
-func _should_yield_at_crossing() -> bool:
-	if crossings.is_empty() or absf(direction.x) > 0.1:
-		return false
+###### Road graph ######
 
-	var crossing := _next_crossing()
-	if crossing == Vector2.INF:
-		return false
+func _plan_next_leg() -> void:
+	_path.clear()
+	_has_reservation = false
+	_waiting = false
+	_intersection_key = Vector2i(-1, -1)
 
-	for node in get_tree().get_nodes_in_group("traffic"):
-		if node == self:
-			continue
-		var other := node as TrafficCar
-		if other == null or absf(other.direction.x) < 0.1:
-			continue
-		if (
-			absf(other.global_position.z - crossing.y) < CROSSING_ZONE
-			and absf(other.global_position.x - crossing.x) < PRIORITY_SCAN
-		):
-			return true
-	return false
+	if road_centers.is_empty():
+		# Test probes and fallback mode: drive straight forever.
+		_next_direction = direction
+		_path.append(global_position + direction * 20.0)
+		return
+
+	var horizontal := absf(direction.x) > 0.1
+	var sign_axis := signf(direction.x) if horizontal else signf(direction.z)
+	var origin := global_position.x if horizontal else global_position.z
+	var current_road := _nearest_road(
+		global_position.z - LANE_OFFSET * signf(direction.x)
+		if horizontal
+		else global_position.x + LANE_OFFSET * signf(direction.z)
+	)
+
+	var candidates: Array[float] = []
+	for road in road_centers:
+		if (road - origin) * sign_axis > 12.0:
+			candidates.append(road)
+	if candidates.is_empty():
+		# Beyond the last road line: teleport to the opposite edge, then plan
+		# the first intersection from there.
+		if horizontal:
+			global_position.x = -BOUNDS * sign_axis
+		else:
+			global_position.z = -BOUNDS * sign_axis
+		_plan_next_leg()
+		return
+
+	candidates.sort()
+	var next_road: float = candidates[0] if sign_axis > 0.0 else candidates[-1]
+	var center := (
+		Vector3(next_road, 0.0, current_road)
+		if horizontal
+		else Vector3(current_road, 0.0, next_road)
+	)
+	_intersection_center = center
+	_intersection_key = (
+		Vector2i(_index_of(next_road), _index_of(current_road))
+		if horizontal
+		else Vector2i(_index_of(current_road), _index_of(next_road))
+	)
+
+	_next_direction = _choose_turn()
+	var entry := center - direction * APPROACH_DISTANCE + _lane_offset(direction)
+	var exit := center + _next_direction * EXIT_DISTANCE + _lane_offset(_next_direction)
+
+	_path.append(entry)
+	if _next_direction == direction:
+		_path.append(exit)
+	else:
+		# Quadratic Bezier through the corner where the two lane lines meet.
+		# This keeps turns on the road instead of cutting across the sidewalk.
+		var control := (
+			Vector3(exit.x, 0.0, entry.z)
+			if horizontal
+			else Vector3(entry.x, 0.0, exit.z)
+		)
+		_path.append(_bezier(entry, control, exit, 0.35))
+		_path.append(_bezier(entry, control, exit, 0.7))
+		_path.append(exit)
 
 
-func _next_crossing() -> Vector2:
-	var best := INF
-	var result := Vector2.INF
-	for crossing in crossings:
-		if absf(global_position.x - crossing.x) > CROSSING_ZONE:
-			continue
-		var along: float = (crossing.y - global_position.z) * signf(direction.z)
-		if along < -2.0 or along > CROSSING_APPROACH:
-			continue
-		if along < best:
-			best = along
-			result = crossing
+func _choose_turn() -> Vector3:
+	var roll := _rng.randf()
+	var result := direction
+	if roll >= 0.55 and roll < 0.8:
+		result = direction.rotated(Vector3.UP, -PI * 0.5)
+	elif roll >= 0.8:
+		result = direction.rotated(Vector3.UP, PI * 0.5)
+	result = _snap_axis(result)
+	if result != direction:
+		turns_taken += 1
 	return result
+
+
+func _lane_offset(travel_direction: Vector3) -> Vector3:
+	if absf(travel_direction.x) > 0.1:
+		return Vector3(0, 0, LANE_OFFSET * signf(travel_direction.x))
+	return Vector3(-LANE_OFFSET * signf(travel_direction.z), 0, 0)
+
+
+func _bezier(a: Vector3, control: Vector3, b: Vector3, t: float) -> Vector3:
+	var inverse := 1.0 - t
+	return a * inverse * inverse + control * 2.0 * inverse * t + b * t * t
+
+
+func _snap_axis(value: Vector3) -> Vector3:
+	if absf(value.x) > absf(value.z):
+		return Vector3(signf(value.x), 0, 0)
+	return Vector3(0, 0, signf(value.z))
+
+
+func _nearest_road(value: float) -> float:
+	var best := road_centers[0]
+	for road in road_centers:
+		if absf(road - value) < absf(best - value):
+			best = road
+	return best
+
+
+func _index_of(value: float) -> int:
+	for index in road_centers.size():
+		if is_equal_approx(road_centers[index], value):
+			return index
+	return 0
+
+
+func _update_reservation() -> void:
+	if _has_reservation or director == null:
+		return
+	var along := (_intersection_center - global_position).dot(direction)
+	if along > 0.0 and along < RESERVE_DISTANCE:
+		if director.request(_intersection_key, self):
+			_has_reservation = true
+			_waiting = false
+		else:
+			_waiting = true
+
+
+func _inside_reserved_turn() -> bool:
+	return _has_reservation and global_position.distance_to(_intersection_center) < 14.0
+
+
+func _is_turning() -> bool:
+	return _next_direction != direction
+
+
+func _complete_leg() -> void:
+	if _has_reservation and director != null:
+		director.release(_intersection_key, self)
+	_has_reservation = false
+	_waiting = false
+	direction = _next_direction
+	_plan_next_leg()
+
+
+func _exit_tree() -> void:
+	if _has_reservation and director != null:
+		director.release(_intersection_key, self)
+
+
+###### Impacts and bounds ######
+
+func _handle_player_impact() -> void:
+	for index in get_slide_collision_count():
+		var collider := get_slide_collision(index).get_collider()
+		if collider is not PlayerController:
+			continue
+		var player := collider as PlayerController
+		var push := player.global_position - global_position
+		push.y = 0.0
+		if push.length_squared() < 0.01:
+			push = -global_transform.basis.z
+		push = (push.normalized() + global_transform.basis.x * _rng.randf_range(-0.35, 0.35)).normalized()
+		var impact := maxf(_current_speed, 6.0)
+		player.hit_by_vehicle(push * (5.0 + impact * 0.7) + Vector3.UP * 2.2, 8.0 + impact * 1.1)
+		_current_speed = minf(_current_speed, 3.5)
+		break
 
 
 func _set_brake_lights(active: bool) -> void:
@@ -221,14 +388,19 @@ func _set_brake_lights(active: bool) -> void:
 	_taillight_material.emission_energy_multiplier = 5.0 if active else 2.0
 
 
-func _wrap_at_bounds() -> void:
+func _wrap_at_bounds() -> bool:
 	if absf(direction.x) > 0.1:
 		if global_position.x > BOUNDS:
 			global_position.x = -BOUNDS
+			return true
 		elif global_position.x < -BOUNDS:
 			global_position.x = BOUNDS
+			return true
 	else:
 		if global_position.z > BOUNDS:
 			global_position.z = -BOUNDS
+			return true
 		elif global_position.z < -BOUNDS:
 			global_position.z = BOUNDS
+			return true
+	return false

@@ -12,15 +12,22 @@ const TURN_RATE := 12.0
 const ENTER_RANGE := 4.5
 const EXIT_OFFSET := 2.2
 const STEP_HEIGHT := 0.35
+const SPAWN_POSITION := Vector3(0.0, 0.2, 27.0)
+const MAX_HEALTH := 100.0
+const HIT_COOLDOWN := 0.55
+const KNOCKBACK_TIME := 0.5
+const KNOCKBACK_DRAG := 7.0
 
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var visual: Node3D = $Visual
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
-var health := 100.0
+var health := MAX_HEALTH
 var in_vehicle := false
 var current_car: Car = null
 var hud: HUD = null
+var _hit_cooldown := 0.0
+var _knockback_time := 0.0
 
 
 func _ready() -> void:
@@ -47,8 +54,21 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_hit_cooldown = maxf(0.0, _hit_cooldown - delta)
+
 	if in_vehicle:
 		_follow_vehicle(delta)
+		return
+
+	if _knockback_time > 0.0:
+		# A vehicle hit wins over player input for a moment: keep the launch arc
+		# and bleed horizontal speed so the knockback reads as an impact.
+		_knockback_time = maxf(0.0, _knockback_time - delta)
+		if not is_on_floor():
+			velocity.y -= gravity * delta
+		velocity.x = move_toward(velocity.x, 0.0, KNOCKBACK_DRAG * delta)
+		velocity.z = move_toward(velocity.z, 0.0, KNOCKBACK_DRAG * delta)
+		move_and_slide()
 		return
 
 	if not is_on_floor():
@@ -169,6 +189,34 @@ func exit_vehicle() -> void:
 		hud.set_speed(0.0)
 
 
+## Called by ambient traffic on body contact. Applies knockback and damage; the
+## short cooldown prevents one bumper from draining health across many frames.
+func hit_by_vehicle(impulse: Vector3, damage: float) -> void:
+	if in_vehicle or _hit_cooldown > 0.0:
+		return
+	_hit_cooldown = HIT_COOLDOWN
+	_knockback_time = KNOCKBACK_TIME
+	velocity = impulse
+	health = maxf(0.0, health - damage)
+	if hud:
+		hud.set_health(health)
+	GameState.show_toast("Hit by traffic! -%d health" % int(round(damage)))
+	if health <= 0.0:
+		respawn()
+
+
+func respawn() -> void:
+	global_position = SPAWN_POSITION
+	velocity = Vector3.ZERO
+	health = MAX_HEALTH
+	_knockback_time = 0.0
+	_hit_cooldown = 1.5
+	if hud:
+		hud.set_speed(0.0)
+		hud.set_health(health)
+	GameState.show_toast("Knocked out. Back on the south street")
+
+
 func get_save_data() -> Dictionary:
 	return {
 		"position": [global_position.x, global_position.y, global_position.z],
@@ -190,6 +238,10 @@ func load_save_data(data: Dictionary) -> void:
 		)
 
 	rotation.y = float(data.get("rotation_y", 0.0))
-	health = clampf(float(data.get("health", 100.0)), 0.0, 100.0)
+	health = clampf(float(data.get("health", MAX_HEALTH)), 0.0, MAX_HEALTH)
 	velocity = Vector3.ZERO
+	_hit_cooldown = 0.0
+	_knockback_time = 0.0
 	camera_rig.rotation.y = rotation.y
+	if hud:
+		hud.set_health(health)

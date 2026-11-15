@@ -203,6 +203,8 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
 - Exiting places the player 2.2 m to the car's left, restores collision, and zeroes velocity.
 - A `test_move` step assist lifts the body up to 0.35 m when forward motion is blocked at foot
   height but clear at knee height. Walls still block; curbs and low steps are walkable.
+- `hit_by_vehicle()` locks input for 0.5 s, sets the launch velocity, and subtracts health with a
+  0.55 s cooldown. Zero health respawns at `SPAWN_POSITION` with full health.
 
 ### 8.3 Camera
 
@@ -238,16 +240,24 @@ to keep material count low.
 
 ### 8.6 Ambient traffic and pedestrians
 
-- Traffic: straight lane travel with wrap-around at ±140 m. Layer 8, mask 1 + 2 + 4 + 8
-  (world, player, drivable cars, other traffic).
-- Each traffic car has a 9 m forward `RayCast3D`; it coasts to a stop for obstacles and emits
-  brighter brake lights while slowing.
-- Cross traffic yields: vertical cars hold before a crossing while a horizontal car is inside or
-  approaching. The asymmetry prevents mutual waits and intersection deadlock.
+- Traffic: lane-graph travel with random turns and wrap-around at ±140 m. Layer 8, mask
+  1 + 2 + 4 + 8 (world, player, drivable cars, other traffic).
+- `CityGenerator` passes its road centres to each car. The car drives to a lane point short of the
+  next intersection, then goes straight (55%) or turns right (25%) / left (20%).
+- Corners are quadratic Beziers through the lane-line corner, sampled at three points, which keeps
+  turns on the asphalt.
+- `TrafficDirector` grants first-come-first-served intersection reservations. A car requests one
+  20 m out, holds it until it clears the exit, and creeps to the stop line while denied.
+- Each traffic car has a 9 m forward `RayCast3D`; it coasts to a stop for the world, drivable
+  cars, and other traffic and emits brighter brake lights while slowing. The sensor masks out the
+  player layer so cars do not pre-brake for someone on foot.
+- Traffic bodies collide with the player. `hit_by_vehicle()` applies knockback, 0.55 s of damage
+  invulnerability, and an impulse-scaled hit; at zero health the player respawns at the south
+  street spawn.
 - A 30-second soak test (`res://tests/traffic_soak.tscn`) fails if fewer than three cars move in
-  any half-second window.
+  any half-second window, if fewer than three turns happen, or if a car escapes the bounds.
 - Pedestrians: `Node3D` walkers looping a 19 m square around a block. No collision.
-- Both are intentionally cheap and will be replaced by a lane graph in the sandbox phase. See
+- Both are intentionally cheap and will be replaced by a full lane graph in the sandbox phase. See
   [ai-traffic.md](ai-traffic.md).
 
 ### 8.7 Mission system
@@ -294,8 +304,8 @@ Built in code as a `CanvasLayer` with a full-rect `Control`:
 | 4 (8) | Traffic | `traffic_car.gd` | world, player, drivable cars, traffic |
 | 5 (16) | Reserved | Pedestrians, props | — |
 
-Camera mask: world only (1). Traffic bodies collide with each other, and vertical traffic yields
-to horizontal traffic at crossings so mutual collision cannot deadlock an intersection.
+Camera mask: world only (1). Traffic bodies collide with each other, and `TrafficDirector`
+reserves each intersection for one car at a time so turns cannot deadlock.
 
 ## 10. Data flow
 
@@ -320,8 +330,8 @@ directional light, no real-time GI.
 - CI: download Godot 4.7.2 headless, import with `--editor --quit`, then run
   `res://tests/smoke_test.tscn`; any failed check exits non-zero.
 - The smoke test covers mission flow, cash, save/load (including a save made while driving),
-  vehicle enter/exit, traffic collision and yielding, physical sidewalks, and curb step-up
-  (37 checks).
+  vehicle enter/exit, traffic collision, the lane graph, intersection reservation grants and
+  releases, traffic impacts on the player, physical sidewalks, and curb step-up (46 checks).
 - Manual save/load test is mandatory for any persistence change.
 - New gameplay systems should extend `game/tests/smoke_test.gd` where they can be exercised
   headlessly.
