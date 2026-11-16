@@ -1,8 +1,8 @@
 # Test Plan
 
 **Status:** Active
-**Version:** 0.1
-**Last updated:** 2026-11-14
+**Version:** 0.2-dev
+**Last updated:** 2026-11-16
 
 ## Test levels
 
@@ -35,11 +35,13 @@ Run from the editor with F5.
 - [ ] Main scene loads within 5 seconds; no red errors in Output.
 - [ ] Player spawns on the road, visible, facing the city.
 - [ ] WASD moves camera-relative; sprint and jump work.
-- [ ] Mouse look works; `Esc` releases; clicking recaptures.
+- [ ] Mouse look works; `Esc` opens the pause menu and releases the mouse.
+- [ ] Pause menu sliders change volume live; mute silences the game; `Esc` resumes.
 - [ ] Camera does not clip through buildings when backed into a wall.
 - [ ] A car can be entered with `F` and exited with `F`; no duplicate player or stuck state.
 - [ ] Driving accelerates, brakes, reverses, and steers; car does not fall through ground.
-- [ ] Traffic and pedestrians are visible and moving.
+- [ ] Traffic and pedestrians are visible and moving; cars turn at intersections.
+- [ ] Standing in a traffic lane gets the player hit and knocked back, not pre-braked for.
 - [ ] Yellow pickup marker is visible; `E` within 3 m collects it.
 - [ ] Objective and distance update; delivery marker appears.
 - [ ] Delivery adds $500 exactly once; objective becomes complete.
@@ -66,8 +68,19 @@ Run from the editor with F5.
 | C1 | Move mouse horizontally | Camera orbits; player does not spin |
 | C2 | Move mouse to extremes | Pitch clamps; no flip |
 | C3 | Back into a wall | Camera moves closer, then returns smoothly |
-| C4 | Press Esc | Mouse released; no camera movement |
-| C5 | Click the window | Mouse recaptured |
+| C4 | Press Esc | Pause menu opens; mouse released; game paused |
+| C5 | Press Esc again or click Resume | Menu closes; mouse recaptured; game resumes |
+
+### Audio and pause
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| A1 | Press Esc | Game pauses; Master, Music, SFX sliders and Mute all appear |
+| A2 | Drag each slider | Value updates; the matching bus level changes immediately |
+| A3 | Enable Mute all | Master reaches silence without errors; disabling restores the mix |
+| A4 | Change volumes, quit, relaunch | Sliders and levels match the previous session |
+| A5 | Press Reset audio | Defaults restore and persist |
+| A6 | Open pause while driving | Game pauses; Resume returns to the same driving state |
 
 ### Vehicles
 

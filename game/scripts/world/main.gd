@@ -5,6 +5,7 @@ const PlayerScene := preload("res://scenes/player/player.tscn")
 const CityGeneratorScript := preload("res://scripts/world/city_generator.gd")
 const MissionManagerScript := preload("res://scripts/missions/mission_manager.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
+const PauseMenuScript := preload("res://scripts/ui/pause_menu.gd")
 
 
 func _ready() -> void:
@@ -26,6 +27,10 @@ func _ready() -> void:
 	add_child(hud)
 	player.hud = hud
 	hud.set_health(player.health)
+
+	var pause_menu: PauseMenu = PauseMenuScript.new()
+	pause_menu.name = "PauseMenu"
+	add_child(pause_menu)
 
 	GameState.reset()
 

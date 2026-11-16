@@ -74,7 +74,8 @@ running out of things to do.
 
 ### 0.2 — Systems foundations (2–3 weeks)
 
-- Audio buses and settings; footsteps, engine, UI sounds, ambience
+- ✅ Audio buses, persistent volume/mute settings, pause mixer
+- Footsteps, engine loop, UI sounds, ambience
 - Pause menu, settings, mouse sensitivity, invert Y
 - Mission framework: data-driven definitions, triggers, checkpoints, fail/retry
 - Minimap prototype and map screen
@@ -164,5 +165,7 @@ compliance.
 
 ## Current focus
 
-**Phase 1 — Vertical slice.** See
-[milestone-0.1-vertical-slice.md](milestone-0.1-vertical-slice.md).
+**Phase 2 — Core sandbox (0.2).** The vertical slice shipped as `v0.1.0`; post-release polish
+finished physical roads/curbs and landed the first traffic lane graph (issue #11). The next
+planned work is the audio foundation (E2-1/E2-2), followed by pause/settings (E2-3). Traffic
+lights, debug drawing, and the 10-minute soak remain on #11.

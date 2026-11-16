@@ -294,6 +294,19 @@ Built in code as a `CanvasLayer` with a full-rect `Control`:
 - Load validates version and types; on failure it shows a toast and leaves the session untouched.
 - Known limitation: saving while driving restores the player on foot at the car's position.
 
+### 8.10 Audio
+
+- `game/default_bus_layout.tres` defines Master, Music, SFX, Dialogue, Radio, and Ambience.
+  Radio sends to Music; everything else sends to Master.
+- `AudioManager` autoload owns bus volumes, master mute, and `user://settings.json`. It is the
+  only script that calls `AudioServer`.
+- Volumes are stored linear 0–1, clamped on read/write, converted with `linear_to_db()`, and
+  applied immediately. Zero mutes the bus at −80 dB.
+- Changes debounce-save after 0.4 s and flush on exit. Missing or malformed settings fall back to
+  defaults without affecting the save game.
+- `PauseMenu` (`Esc`) pauses the tree, releases the mouse, and exposes Master/Music/SFX sliders
+  plus a mute toggle. See [audio.md](audio.md).
+
 ## 9. Collision layers
 
 | Bit | Layer | Used by | Mask |
@@ -317,6 +330,8 @@ reserves each intersection for one car at a time so turns cannot deadlock.
 - **GameState → HUD:** signals (`money_changed`, `toast`) for global events.
 - **SaveManager → systems:** group lookup once per save/load, then public `get_save_data` /
   `load_save_data` methods.
+- **AudioManager → AudioServer:** one-way application of persisted volumes and mute.
+- **PauseMenu → AudioManager:** UI writes volume/mute; it never owns audio state.
 
 ## 11. Performance
 
@@ -331,7 +346,8 @@ directional light, no real-time GI.
   `res://tests/smoke_test.tscn`; any failed check exits non-zero.
 - The smoke test covers mission flow, cash, save/load (including a save made while driving),
   vehicle enter/exit, traffic collision, the lane graph, intersection reservation grants and
-  releases, traffic impacts on the player, physical sidewalks, and curb step-up (46 checks).
+  releases, traffic impacts on the player, physical sidewalks, curb step-up, audio buses/settings,
+  and the pause menu (65 checks).
 - Manual save/load test is mandatory for any persistence change.
 - New gameplay systems should extend `game/tests/smoke_test.gd` where they can be exercised
   headlessly.

@@ -21,6 +21,9 @@
 The exact Godot user-data directory depends on `application/config/name`. Use
 `ProjectSettings.globalize_path("user://")` when debugging.
 
+Audio settings live in a separate `user://settings.json`, so deleting or migrating a save never
+resets the player's mix. See [audio.md](audio.md).
+
 ## Format (version 1)
 
 ```json
@@ -98,6 +101,7 @@ The exact Godot user-data directory depends on `application/config/name`. Use
 | Money | Vehicle damage (not implemented) |
 | Mission state | Camera orbit |
 | (Future) inventory, owned vehicles, world flags | UI state, mouse capture |
+| Audio mix in `settings.json` (separate file) | Pause state |
 
 Persistent world objects (doors, mission props, destroyed cars) will use stable IDs and a global
 state dictionary, not scene paths. See [world-streaming.md](world-streaming.md).
@@ -121,3 +125,4 @@ state dictionary, not scene paths. See [world-streaming.md](world-streaming.md).
 | S6 | Corrupt the JSON, `F9` | Error toast, current session unchanged |
 | S7 | Delete save, `F9` | "No save found" toast, no crash |
 | S8 | Save while driving, reload | Player on foot at car position, no stuck state |
+| S9 | Change audio volumes, delete `savegame.json`, relaunch | Audio mix persists from `settings.json` |

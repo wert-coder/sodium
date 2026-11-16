@@ -41,7 +41,7 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (46 checks: mission, economy, save/load, vehicles, traffic, curbs)
+# Headless integration test (65 checks: mission, economy, save/load, vehicles, traffic, curbs, audio)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Manual 30-second traffic soak (intersection deadlock check)
@@ -55,7 +55,7 @@ The first launch imports assets and may take a few seconds.
   --write-movie demo.avi --fixed-fps 30 -- --demo
 ```
 
-Screenshot scenarios are `spawn`, `pickup`, `car`, and `sidewalk`. Images are written to
+Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, and `pause`. Images are written to
 `~/Library/Application Support/Godot/app_userdata/Nightfall City/` on macOS
 (`user://nightfall_screenshot_<scenario>.png` in Godot paths).
 
@@ -70,7 +70,7 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, and `sidewalk`. Images are wr
 | Enter / exit vehicle | `F` |
 | Interact (missions) | `E` |
 | Save / load | `F5` / `F9` |
-| Release mouse | `Esc` |
+| Pause / release mouse | `Esc` |
 
 ### Screenshots
 
@@ -82,6 +82,10 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, and `sidewalk`. Images are wr
 | --- | --- |
 | ![Driving at dusk](docs/media/screenshot-car.png) | ![Player standing on the raised sidewalk](docs/media/screenshot-sidewalk.png) |
 
+| Pause and audio settings |
+| --- |
+| ![Pause menu with Master, Music, and SFX sliders](docs/media/screenshot-pause.png) |
+
 Captured from the current build with the in-project screenshot harness.
 
 ### Demo
@@ -89,7 +93,7 @@ Captured from the current build with the in-project screenshot harness.
 [Watch the 34-second demo](https://github.com/wert-coder/nightfall-city/releases/download/v0.1.0/nightfall-v0.1.0-demo.mp4)
 — spawn, walking, driving, First Job completion, and save/load, recorded from the build.
 
-### What works in 0.1
+### What works today
 
 - Third-person character controller with mouse-look camera
 - Procedurally generated 5×5-block city with roads, sidewalks, buildings, neon signs, and lighting
@@ -97,6 +101,7 @@ Captured from the current build with the in-project screenshot harness.
 - Ambient traffic that follows the grid, turns at intersections, and hits the player instead of
   braking for them, with headlights and brake lights
 - Walkable raised sidewalks and curbs
+- Pause menu with persistent Master, Music, and SFX settings plus master mute
 - Pedestrians
 - One complete mission: **First Job** (pickup → delivery → cash reward)
 - HUD with money, health, objective, prompts, and speed

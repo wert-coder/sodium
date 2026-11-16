@@ -1,7 +1,7 @@
 # Audio Direction
 
-**Status:** Proposed (no audio in the slice)
-**Last updated:** 2026-11-14
+**Status:** Active (buses, volume settings, and pause mixer implemented; no audible assets yet)
+**Last updated:** 2026-11-16
 
 ## Identity
 
@@ -74,22 +74,26 @@ Music is sparse, source-driven, and used to mark places and people, not to fill 
 
 | Phase | Work |
 | --- | --- |
-| 0.2 | Audio buses (Master, Music, SFX, Dialogue, Radio, Ambience), settings sliders |
+| 0.2 | ✅ Audio buses (Master, Music, SFX, Dialogue, Radio, Ambience), persistent settings, pause sliders and mute |
 | 0.2 | Footsteps and vehicle engine prototype |
 | 0.3 | Ambience beds, UI sounds, mission stingers |
 | 0.4 | Radio framework, district beds, occlusion |
 | 0.5 | Full SFX pass, mix, loudness normalisation |
 
+Bus names are stable identifiers. `Radio` sends to `Music`; `Music`, `SFX`, `Dialogue`, and
+`Ambience` send to `Master`. Defaults and the settings file are documented in
+[audio.md](../03-technical/audio.md).
+
 Godot nodes:
 
 - `AudioStreamPlayer` for music/UI.
 - `AudioStreamPlayer3D` for world SFX with attenuation and Doppler.
-- `AudioBusLayout` resource committed to `game/assets/audio/default_bus_layout.tres`.
+- `AudioBusLayout` resource at `game/default_bus_layout.tres`, registered in `project.godot`.
 - Occlusion via raycast to listener, low-pass filter when blocked (future).
 
 ## Placeholder policy
 
-- The slice ships **silent**. This is honest: no unlicensed or misleading placeholders.
+- The current build is **silent**: buses and settings exist, but no audible assets ship yet.
 - Prototype sounds may be generated tones or CC0 freesound assets, recorded in the asset register.
 - Any placeholder audible in a public build must be licensed and credited.
 

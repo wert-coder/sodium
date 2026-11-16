@@ -33,7 +33,7 @@
 instead of sliding on rails, intersections resolve without gridlock, and a car that hits you is a
 real event rather than a polite stop.
 
-**Validation:** the 46-check smoke test asserts the sensor ignores the player layer, the director
+**Validation:** the smoke test asserts the sensor ignores the player layer, the director
 grants/denies/releases reservations correctly, and a traffic car actually hits an idle player.
 The 30-second soak passes only if at least three cars move in every half-second window, at least
 three turns happen, and no car escapes the bounds.

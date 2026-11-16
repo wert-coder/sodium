@@ -22,7 +22,7 @@
 | Interact | `E` | X / Square | Mission markers |
 | Save | `F5` | — | Quick save |
 | Load | `F9` | — | Quick load |
-| Release mouse | `Esc` | Start | Click window to recapture |
+| Pause / release mouse | `Esc` | Start | Opens the pause menu; `Esc` again resumes |
 
 ## Driving bindings
 
@@ -34,6 +34,13 @@
 | Exit vehicle | `F` | Places player on the left side |
 
 A handbrake is planned for the core sandbox phase (`Space` while driving).
+
+## Pause and audio
+
+`Esc` opens a pause overlay, pauses the simulation, and releases the mouse. From there the player
+can resume, change Master/Music/SFX volume with live feedback, mute everything, or reset audio to
+defaults. Audio settings are stored in `user://settings.json`, separately from the save game. See
+[audio.md](../03-technical/audio.md).
 
 ## Input implementation
 
@@ -63,9 +70,10 @@ recovers with a short delay.
 
 ### Slice
 
-- Mouse capture can be released with `Esc`.
+- `Esc` opens pause and releases the mouse.
 - Objective uses text + shape, not colour alone.
 - HUD text is high-contrast and scalable in code.
+- Master, Music, and SFX volumes plus a master mute are available at any time.
 
 ### Core sandbox
 
@@ -88,7 +96,7 @@ recovers with a short delay.
 - [ ] Every action can be triggered without touching a debug key.
 - [ ] Prompt text matches the actual key.
 - [ ] No action fires twice on one press.
-- [ ] `Esc` always returns the mouse, even during driving.
+- [ ] `Esc` always opens pause and returns the mouse, even during driving.
 - [ ] Input works after load.
 - [ ] Keyboard layout independence verified on AZERTY (physical keycodes).
 - [ ] Alt-tab releases the mouse (Godot default) and refocus recaptures on click.

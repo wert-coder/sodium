@@ -24,6 +24,9 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 - `TrafficDirector` first-come-first-served intersection reservations.
 - Player traffic-impact response: knockback, hit damage, and respawn at zero health.
 - A 30-second traffic soak test that checks movement, turns, and city bounds.
+- Six-bus audio layout (Master, Music, SFX, Dialogue, Radio, Ambience), persistent volume and mute
+  settings in `user://settings.json`, and a pause menu with live Master/Music/SFX sliders.
+- 65-check headless smoke coverage including audio buses, settings persistence, and the pause menu.
 
 ### Changed
 
@@ -32,6 +35,7 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   cross-traffic yield, so turning traffic cannot gridlock.
 - Ambient traffic no longer pre-brakes for the on-foot player. It hits and knocks them back
   instead, while still braking for the world, drivable cars, and other traffic.
+- `Esc` now opens the pause menu instead of only releasing the mouse; resuming recaptures it.
 - Brighter asphalt, sidewalk, curb, and lane-paint materials for dusk readability.
 
 ### Fixed

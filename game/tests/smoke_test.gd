@@ -144,6 +144,19 @@ func _run() -> void:
 		_check(PlayerController.STEP_HEIGHT >= 0.12, "player step height clears the curb")
 	await _check_curb_step()
 
+	# Audio foundation: buses, live volume changes, persistence, pause menu.
+	var audio := get_node_or_null("/root/AudioManager")
+	_check(audio != null, "audio manager autoload exists")
+	if audio != null:
+		for bus_name in AudioManager.BUS_NAMES:
+			_check(AudioServer.get_bus_index(bus_name) >= 0, "audio bus '%s' exists" % bus_name)
+		_check_audio_settings()
+
+	var pause_menu := scene.get_node_or_null("PauseMenu") as PauseMenu
+	_check(pause_menu != null, "pause menu exists")
+	if pause_menu != null:
+		_check_pause_menu(pause_menu)
+
 	# Cleanup so the test does not leave progress behind.
 	_clean_save()
 
@@ -240,6 +253,56 @@ func _check_curb_step() -> void:
 	sidewalk.queue_free()
 	player.set_physics_process(true)
 	await _wait_physics(2)
+
+
+func _check_audio_settings() -> void:
+	var original := AudioManager.get_volumes()
+	var original_muted := AudioManager.is_muted()
+
+	AudioManager.set_volume("Music", 0.25)
+	var music_index := AudioServer.get_bus_index("Music")
+	_check(is_equal_approx(AudioManager.get_volume("Music"), 0.25), "audio manager stores a volume change")
+	_check(
+		absf(AudioServer.get_bus_volume_db(music_index) - linear_to_db(0.25)) < 0.01,
+		"audio volume reaches the bus"
+	)
+
+	AudioManager.save_settings()
+	_check(FileAccess.file_exists("user://settings.json"), "audio settings save to disk")
+	AudioManager.set_volume("Music", 0.95)
+	AudioManager.load_settings()
+	_check(is_equal_approx(AudioManager.get_volume("Music"), 0.25), "audio settings reload from disk")
+
+	AudioManager.set_muted(true)
+	var master_index := AudioServer.get_bus_index("Master")
+	_check(AudioServer.is_bus_mute(master_index), "master mute reaches silence")
+	AudioManager.set_muted(false)
+
+	# Leave the player's previous mix untouched.
+	for bus_name in original:
+		AudioManager.set_volume(bus_name, float(original[bus_name]))
+	AudioManager.set_muted(original_muted)
+	AudioManager.save_settings()
+
+
+func _check_pause_menu(menu: PauseMenu) -> void:
+	_check(not menu.visible, "pause menu starts closed")
+	menu.open()
+	_check(menu.visible and get_tree().paused, "pause menu opens and pauses the tree")
+	menu.close()
+	_check(not menu.visible and not get_tree().paused, "pause menu closes and resumes the tree")
+
+	var music_slider := menu.sliders.get("Music") as HSlider
+	_check(music_slider != null, "pause menu has a music slider")
+	if music_slider != null:
+		var before := AudioManager.get_volume("Music")
+		music_slider.value = 37.0
+		_check(is_equal_approx(AudioManager.get_volume("Music"), 0.37), "music slider changes volume live")
+		AudioManager.set_volume("Music", before)
+
+	menu.mute_button.button_pressed = true
+	_check(AudioManager.is_muted(), "mute toggle mutes the master bus")
+	menu.mute_button.button_pressed = false
 
 
 func _interact(target: MissionManager) -> void:

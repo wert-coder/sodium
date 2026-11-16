@@ -14,6 +14,7 @@ flowchart LR
         IS[InputSetup]
         GS[GameState]
         SM[SaveManager]
+        AM[AudioManager]
     end
 
     subgraph Composition
@@ -35,17 +36,20 @@ flowchart LR
 
     subgraph Presentation
         HUD[hud.gd]
+        PAUSE[pause_menu.gd]
     end
 
     MAIN --> CITY
     MAIN --> PLAYER
     MAIN --> MISSION
     MAIN --> HUD
+    MAIN --> PAUSE
     MAIN --> GS
 
     PLAYER --> CAM
     PLAYER --> CAR
     MISSION --> HUD
+    PAUSE --> AM
     MISSION --> GS
     MISSION --> PLAYER
     HUD --> GS
@@ -76,6 +80,8 @@ from the gameplay dependency map above.
 | `pedestrian.gd` | Sidewalk loop | Collide with the player |
 | `mission_manager.gd` | Mission state, markers, rewards | Move the player directly |
 | `hud.gd` | Presentation of state | Own game state |
+| `pause_menu.gd` | Pause overlay and audio controls | Own audio state |
+| `audio_manager.gd` | Bus volumes, mute, settings persistence | Play sounds or know scenes |
 | `game_state.gd` | Money, global signals | Reference scene nodes |
 | `save_manager.gd` | Serialise/restore | Contain gameplay logic |
 | `input_setup.gd` | Action registration | Handle gameplay input |
