@@ -71,7 +71,7 @@ Run from the editor with F5.
 | C4 | Press Esc | Pause menu opens; mouse released; game paused |
 | C5 | Press Esc again or click Resume | Menu closes; mouse recaptured; game resumes |
 
-### Audio and pause
+### Pause, audio, and camera
 
 | ID | Steps | Expected |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ Run from the editor with F5.
 | A2 | Drag each slider | Value updates; the matching bus level changes immediately |
 | A3 | Enable Mute all | Master reaches silence without errors; disabling restores the mix |
 | A4 | Change volumes, quit, relaunch | Sliders and levels match the previous session |
-| A5 | Press Reset audio | Defaults restore and persist |
+| A5 | Press Reset settings | Audio and camera defaults restore and persist |
 | A6 | Open pause while driving | Game pauses; Resume returns to the same driving state |
 | A7 | Walk on the road and sidewalk | Footsteps play about every 2.2 m, audible but not harsh |
 | A8 | Enter a car and accelerate, then brake and exit | Engine loop starts, rises in pitch with speed, and stops on exit |
@@ -87,6 +87,12 @@ Run from the editor with F5.
 | A10 | Let traffic hit the player | Impact cue plays with knockback; no missing-sound warnings |
 | A11 | Trigger an unavailable action (no car nearby) | Error cue plays and the HUD toast still appears |
 | A12 | Press F5, then F9 | Confirmation cue plays on both; saved and loaded toasts appear |
+| A13 | Change Sensitivity, then look around | Look speed changes immediately; persists after relaunch |
+| A14 | Enable Invert Y and move the mouse up | Camera pitch reverses immediately; persists after relaunch |
+| A15 | Drag Field of view | Camera FOV changes live; persists after relaunch |
+| A16 | Press Save game, then Load game | Status reports saved/loaded; player, cash, and mission restore |
+| A17 | Delete `savegame.json`, press Load game | "No save loaded" status appears; no crash |
+| A18 | Press Quit to desktop | Game exits cleanly; no implicit save is written |
 
 ### Vehicles
 
@@ -122,7 +128,7 @@ Run from the editor with F5.
 
 ### Save/load
 
-See [save-system.md](../03-technical/save-system.md) tests S1–S8. All must pass.
+See [save-system.md](../03-technical/save-system.md) tests S1–S10. All must pass.
 
 ### Performance
 

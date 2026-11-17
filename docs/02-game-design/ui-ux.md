@@ -74,8 +74,8 @@ a shared theme resource.
 
 | Screen | Contents | Status |
 | --- | --- | --- |
-| Pause | Resume, settings, save/load, quit | Not built |
-| Settings | Audio, video, controls, accessibility | Not built |
+| Pause | Resume, settings, save/load, quit | Built (0.2) |
+| Settings | Audio, video, controls, accessibility | Partial: audio and camera (0.2) |
 | Map | Districts, POIs, player, mission markers | Not built |
 | Phone | Contacts, jobs, messages | Not built |
 | Garage | Vehicle list, repair, customise | Not built |

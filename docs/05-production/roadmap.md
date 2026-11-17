@@ -76,7 +76,7 @@ running out of things to do.
 
 - ✅ Audio buses, persistent volume/mute settings, pause mixer
 - ✅ Footsteps, engine loop, UI sounds (ambience pending)
-- Pause menu, settings, mouse sensitivity, invert Y
+- ✅ Pause menu with save/load/quit, audio and camera settings, mouse sensitivity, invert Y, FOV
 - Mission framework: data-driven definitions, triggers, checkpoints, fail/retry
 - Minimap prototype and map screen
 - Save v2: slots, atomic writes, autosave
@@ -167,5 +167,6 @@ compliance.
 
 **Phase 2 — Core sandbox (0.2).** The vertical slice shipped as `v0.1.0`; post-release polish
 finished physical roads/curbs and landed the first traffic lane graph (issue #11). E2-1 audio
-foundation and E2-2 sound prototypes are complete; the next planned step is E2-3 pause settings
-for camera/input. Traffic lights, debug drawing, and the 10-minute soak remain on #11.
+foundation, E2-2 sound prototypes, and E2-3 pause/settings are complete; the next planned step is
+E2-4, the data-driven mission framework. Traffic lights, debug drawing, and the 10-minute soak
+remain on #11.

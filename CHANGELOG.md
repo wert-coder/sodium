@@ -31,8 +31,11 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   confirmation and error cues.
 - `Sfx` autoload with an eight-voice one-shot pool, a single engine loop that follows speed, and
   runtime audibility checks.
-- 74-check headless smoke coverage including audio buses, settings persistence, the pause menu,
-  the sound library, and walking footsteps.
+- Camera settings for mouse sensitivity, invert Y, and FOV, applied live and persisted in
+  `user://camera_settings.json`.
+- Pause menu save/load/quit actions with in-menu status feedback, plus a combined settings reset.
+- 101-check headless smoke coverage including audio buses, settings persistence, pause controls,
+  the sound library, walking footsteps, and camera look behavior.
 
 ### Changed
 
@@ -42,6 +45,7 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 - Ambient traffic no longer pre-brakes for the on-foot player. It hits and knocks them back
   instead, while still braking for the world, drivable cars, and other traffic.
 - `Esc` now opens the pause menu instead of only releasing the mouse; resuming recaptures it.
+  The menu now also holds camera settings, save/load, reset, and quit.
 - Brighter asphalt, sidewalk, curb, and lane-paint materials for dusk readability.
 
 ### Fixed

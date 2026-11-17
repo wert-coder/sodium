@@ -41,7 +41,7 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (74 checks: mission, economy, save/load, vehicles, traffic, curbs, audio)
+# Headless integration test (101 checks: mission, economy, save/load, vehicles, traffic, curbs, audio, settings)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Manual 30-second traffic soak (intersection deadlock check)
@@ -84,7 +84,7 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, and `pause`. Imag
 
 | Pause and audio settings |
 | --- |
-| ![Pause menu with Master, Music, and SFX sliders](docs/media/screenshot-pause.png) |
+| ![Pause menu with audio and camera settings, save/load, and quit](docs/media/screenshot-pause.png) |
 
 Captured from the current build with the in-project screenshot harness.
 
@@ -101,7 +101,7 @@ Captured from the current build with the in-project screenshot harness.
 - Ambient traffic that follows the grid, turns at intersections, and hits the player instead of
   braking for them, with headlights and brake lights
 - Walkable raised sidewalks and curbs
-- Pause menu with persistent Master, Music, and SFX settings plus master mute
+- Pause menu with persistent audio, camera sensitivity/invert/FOV settings, save/load, and quit
 - Original footsteps, speed-following engine loop, and UI/mission/impact sounds
 - Pedestrians
 - One complete mission: **First Job** (pickup → delivery → cash reward)
@@ -126,7 +126,7 @@ nightfall-city/
 │   ├── scripts/        # GDScript, grouped by domain
 │   ├── tests/          # Headless integration smoke test
 │   ├── tools/          # Dev-only screenshot and demo capture harness
-│   └── assets/         # Future art/audio. Slice uses engine primitives.
+│   └── assets/         # Original audio; future art. Slice uses engine primitives.
 ├── tools/              # Developer scripts
 ├── .github/            # CI, issue/PR templates
 ├── CHANGELOG.md

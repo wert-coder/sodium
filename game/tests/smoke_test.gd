@@ -152,6 +152,12 @@ func _run() -> void:
 			_check(AudioServer.get_bus_index(bus_name) >= 0, "audio bus '%s' exists" % bus_name)
 		_check_audio_settings()
 
+	# Camera settings: sensitivity, invert Y, FOV, persistence, and live apply.
+	var camera_settings := get_node_or_null("/root/CameraSettings")
+	_check(camera_settings != null, "camera settings autoload exists")
+	if camera_settings != null:
+		_check_camera_settings()
+
 	var pause_menu := scene.get_node_or_null("PauseMenu") as PauseMenu
 	_check(pause_menu != null, "pause menu exists")
 	if pause_menu != null:
@@ -294,7 +300,72 @@ func _check_audio_settings() -> void:
 	AudioManager.save_settings()
 
 
+func _check_camera_settings() -> void:
+	var original := CameraSettings.get_values()
+
+	_check(
+		is_equal_approx(float(CameraSettings.DEFAULTS["mouse_sensitivity"]), 1.0),
+		"camera sensitivity defaults to 100%"
+	)
+	_check(not bool(CameraSettings.DEFAULTS["invert_y"]), "invert Y defaults to off")
+	_check(is_equal_approx(float(CameraSettings.DEFAULTS["fov"]), 70.0), "camera FOV defaults to 70")
+
+	CameraSettings.set_mouse_sensitivity(1.75)
+	CameraSettings.set_invert_y(true)
+	CameraSettings.set_fov(88.0)
+	CameraSettings.save_settings()
+	_check(FileAccess.file_exists("user://camera_settings.json"), "camera settings save to disk")
+
+	CameraSettings.set_mouse_sensitivity(0.5)
+	CameraSettings.set_invert_y(false)
+	CameraSettings.set_fov(60.0)
+	CameraSettings.load_settings()
+	_check(is_equal_approx(CameraSettings.get_mouse_sensitivity(), 1.75), "camera sensitivity reloads from disk")
+	_check(CameraSettings.is_inverted_y(), "invert Y reloads from disk")
+	_check(is_equal_approx(CameraSettings.get_fov(), 88.0), "camera FOV reloads from disk")
+	_check(
+		is_equal_approx(player.camera_rig.camera.fov, 88.0),
+		"camera applies the saved FOV immediately"
+	)
+
+	CameraSettings.set_mouse_sensitivity(0.0)
+	_check(
+		is_equal_approx(CameraSettings.get_mouse_sensitivity(), CameraSettings.MIN_SENSITIVITY),
+		"camera sensitivity clamps low"
+	)
+	CameraSettings.set_fov(500.0)
+	_check(
+		is_equal_approx(CameraSettings.get_fov(), CameraSettings.MAX_FOV),
+		"camera FOV clamps high"
+	)
+
+	var rig := player.camera_rig
+	CameraSettings.set_mouse_sensitivity(2.0)
+	CameraSettings.set_invert_y(false)
+	rig.pitch = -0.2
+	rig.spring_arm.rotation.x = rig.pitch
+	var yaw_before := rig.rotation.y
+	rig.apply_look(Vector2(100.0, 0.0))
+	_check(absf(rig.rotation.y - (yaw_before - 0.5)) < 0.001, "sensitivity scales mouse look")
+	var pitch_before := rig.pitch
+	rig.apply_look(Vector2(0.0, 100.0))
+	_check(rig.pitch < pitch_before, "normal mouse look pitches down")
+	CameraSettings.set_invert_y(true)
+	pitch_before = rig.pitch
+	rig.apply_look(Vector2(0.0, 100.0))
+	_check(rig.pitch > pitch_before, "invert Y reverses pitch")
+
+	rig.rotation.y = 0.0
+	rig.pitch = -0.22
+	rig.spring_arm.rotation.x = rig.pitch
+	CameraSettings.set_mouse_sensitivity(float(original["mouse_sensitivity"]))
+	CameraSettings.set_invert_y(bool(original["invert_y"]))
+	CameraSettings.set_fov(float(original["fov"]))
+	CameraSettings.save_settings()
+
+
 func _check_pause_menu(menu: PauseMenu) -> void:
+	var camera_original := CameraSettings.get_values()
 	_check(not menu.visible, "pause menu starts closed")
 	menu.open()
 	_check(menu.visible and get_tree().paused, "pause menu opens and pauses the tree")
@@ -312,6 +383,44 @@ func _check_pause_menu(menu: PauseMenu) -> void:
 	menu.mute_button.button_pressed = true
 	_check(AudioManager.is_muted(), "mute toggle mutes the master bus")
 	menu.mute_button.button_pressed = false
+
+	_check(menu.sensitivity_slider != null, "pause menu has a sensitivity slider")
+	_check(menu.invert_check != null, "pause menu has an invert Y toggle")
+	_check(menu.fov_slider != null, "pause menu has an FOV slider")
+	_check(menu.save_button != null, "pause menu has a save button")
+	_check(menu.load_button != null, "pause menu has a load button")
+	_check(menu.resume_button != null, "pause menu has a resume button")
+	_check(menu.quit_button != null, "pause menu has a quit button")
+	_check(menu.status_label != null, "pause menu has a status label")
+
+	if menu.sensitivity_slider != null:
+		menu.sensitivity_slider.value = 180.0
+		_check(
+			is_equal_approx(CameraSettings.get_mouse_sensitivity(), 1.8),
+			"sensitivity slider changes the camera live"
+		)
+	if menu.fov_slider != null:
+		menu.fov_slider.value = 82.0
+		_check(
+			is_equal_approx(player.camera_rig.camera.fov, 82.0),
+			"FOV slider changes the camera live"
+		)
+	if menu.invert_check != null:
+		menu.invert_check.button_pressed = true
+		_check(CameraSettings.is_inverted_y(), "invert toggle changes the camera setting")
+
+	if menu.save_button != null and menu.load_button != null and menu.status_label != null:
+		menu.open()
+		menu._on_save_pressed()
+		_check(FileAccess.file_exists("user://savegame.json"), "pause save button writes a save")
+		menu._on_load_pressed()
+		_check(menu.status_label.text == "Game loaded", "pause load button reports success")
+		menu.close()
+
+	CameraSettings.set_mouse_sensitivity(float(camera_original["mouse_sensitivity"]))
+	CameraSettings.set_invert_y(bool(camera_original["invert_y"]))
+	CameraSettings.set_fov(float(camera_original["fov"]))
+	CameraSettings.save_settings()
 
 
 func _check_sound_library() -> void:

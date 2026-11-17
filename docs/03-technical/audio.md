@@ -50,7 +50,8 @@ exit.
 
 ### Persistence format
 
-`user://settings.json` is separate from the save game so deleting a save never resets audio:
+`user://settings.json` is separate from the save game so deleting a save never resets audio.
+Camera preferences use their own file; see [settings.md](settings.md).
 
 ```json
 {
@@ -114,6 +115,10 @@ mixed in code until they have sources.
 `Esc` toggles it, pauses the scene tree, and releases the mouse. It exposes Master, Music, and SFX
 sliders plus a mute toggle; the remaining buses are mixed in code until they have sources. Sliders
 write through `AudioManager`, so changes are immediate and persist on the next launch.
+
+The same overlay owns the camera controls (sensitivity, invert Y, FOV), save/load actions, reset,
+and quit. Camera preferences live in `user://camera_settings.json`; see
+[settings.md](settings.md).
 
 ## Rules
 

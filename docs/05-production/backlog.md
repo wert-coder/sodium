@@ -40,14 +40,14 @@ curated view and are filed during milestone grooming.
 
 **In progress:** E2-8 traffic lane graph first pass landed after 0.1 (waypoints, turns,
 reservations, player impacts). Traffic lights, debug drawing, and a 10-minute soak remain on
-issue #11. E2-1 audio foundation and E2-2 sound prototypes are complete; next planned step is
-E2-3 pause settings for camera/input.
+issue #11. E2-1 audio, E2-2 sounds, and E2-3 pause/settings are complete; next is E2-4, the
+data-driven mission framework.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
 | E2-1 | Audio buses + settings (master/music/SFX) | P0 | M | 0.2 ✅ |
 | E2-2 | Footsteps, engine loop, UI sounds | P0 | M | 0.2 ✅ |
-| E2-3 | Pause menu + settings (sensitivity, invert Y, FOV) | P0 | M | 0.2 |
+| E2-3 | Pause menu + settings (sensitivity, invert Y, FOV) | P0 | M | 0.2 ✅ |
 | E2-4 | Data-driven mission definitions + runner | P0 | L | 0.2 |
 | E2-5 | Mission checkpoints and fail/retry | P0 | L | 0.2 |
 | E2-6 | Save v2: slots, atomic write, autosave | P0 | L | 0.2 |

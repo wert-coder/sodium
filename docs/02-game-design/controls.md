@@ -35,12 +35,15 @@
 
 A handbrake is planned for the core sandbox phase (`Space` while driving).
 
-## Pause and audio
+## Pause and settings
 
 `Esc` opens a pause overlay, pauses the simulation, and releases the mouse. From there the player
-can resume, change Master/Music/SFX volume with live feedback, mute everything, or reset audio to
-defaults. Audio settings are stored in `user://settings.json`, separately from the save game. See
-[audio.md](../03-technical/audio.md).
+can resume, change Master/Music/SFX volume with live feedback, mute everything, adjust mouse
+sensitivity, invert Y, and FOV, save or load the game, reset settings, or quit to desktop.
+
+Audio settings are stored in `user://settings.json`; camera settings are stored in
+`user://camera_settings.json`. Both are separate from the save game. See
+[settings.md](../03-technical/settings.md) and [audio.md](../03-technical/audio.md).
 
 ## Input implementation
 
@@ -74,11 +77,12 @@ recovers with a short delay.
 - Objective uses text + shape, not colour alone.
 - HUD text is high-contrast and scalable in code.
 - Master, Music, and SFX volumes plus a master mute are available at any time.
+- Mouse sensitivity, invert Y, and FOV are adjustable from pause and persist.
 
 ### Core sandbox
 
 - Full remapping for keyboard and controller.
-- Invert Y, sensitivity, FOV, camera shake toggle.
+- Invert Y, sensitivity, and FOV are implemented; camera shake toggle remains.
 - Subtitles with size, background, and speaker labels.
 - Colour-blind presets and marker shapes.
 - Hold-to-press alternatives for any rapid input.

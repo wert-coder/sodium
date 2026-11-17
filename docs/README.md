@@ -40,6 +40,7 @@ until proven otherwise — fix it in the same change.
 - [world-streaming.md](03-technical/world-streaming.md) — current single scene and the streaming plan
 - [ai-traffic.md](03-technical/ai-traffic.md) — ambient traffic/pedestrian design and evolution
 - [audio.md](03-technical/audio.md) — buses, volume settings, pause mixer, and the sound library
+- [settings.md](03-technical/settings.md) — audio/camera preference files, pause actions, persistence
 - [save-system.md](03-technical/save-system.md) — save schema, versioning, migration
 - [coding-standards.md](03-technical/coding-standards.md) — GDScript style and review rules
 - [performance-budgets.md](03-technical/performance-budgets.md) — frame, memory, and content budgets
