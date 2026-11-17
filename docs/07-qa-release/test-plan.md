@@ -81,6 +81,12 @@ Run from the editor with F5.
 | A4 | Change volumes, quit, relaunch | Sliders and levels match the previous session |
 | A5 | Press Reset audio | Defaults restore and persist |
 | A6 | Open pause while driving | Game pauses; Resume returns to the same driving state |
+| A7 | Walk on the road and sidewalk | Footsteps play about every 2.2 m, audible but not harsh |
+| A8 | Enter a car and accelerate, then brake and exit | Engine loop starts, rises in pitch with speed, and stops on exit |
+| A9 | Complete the pickup and delivery | Confirmation and cash cues play; no clipping |
+| A10 | Let traffic hit the player | Impact cue plays with knockback; no missing-sound warnings |
+| A11 | Trigger an unavailable action (no car nearby) | Error cue plays and the HUD toast still appears |
+| A12 | Press F5, then F9 | Confirmation cue plays on both; saved and loaded toasts appear |
 
 ### Vehicles
 

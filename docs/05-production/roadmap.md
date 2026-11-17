@@ -75,7 +75,7 @@ running out of things to do.
 ### 0.2 — Systems foundations (2–3 weeks)
 
 - ✅ Audio buses, persistent volume/mute settings, pause mixer
-- Footsteps, engine loop, UI sounds, ambience
+- ✅ Footsteps, engine loop, UI sounds (ambience pending)
 - Pause menu, settings, mouse sensitivity, invert Y
 - Mission framework: data-driven definitions, triggers, checkpoints, fail/retry
 - Minimap prototype and map screen
@@ -166,6 +166,6 @@ compliance.
 ## Current focus
 
 **Phase 2 — Core sandbox (0.2).** The vertical slice shipped as `v0.1.0`; post-release polish
-finished physical roads/curbs and landed the first traffic lane graph (issue #11). The next
-planned work is the audio foundation (E2-1/E2-2), followed by pause/settings (E2-3). Traffic
-lights, debug drawing, and the 10-minute soak remain on #11.
+finished physical roads/curbs and landed the first traffic lane graph (issue #11). E2-1 audio
+foundation and E2-2 sound prototypes are complete; the next planned step is E2-3 pause settings
+for camera/input. Traffic lights, debug drawing, and the 10-minute soak remain on #11.

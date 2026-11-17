@@ -17,6 +17,7 @@ const MAX_HEALTH := 100.0
 const HIT_COOLDOWN := 0.55
 const KNOCKBACK_TIME := 0.5
 const KNOCKBACK_DRAG := 7.0
+const STEP_DISTANCE := 2.2
 
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var visual: Node3D = $Visual
@@ -26,8 +27,11 @@ var health := MAX_HEALTH
 var in_vehicle := false
 var current_car: Car = null
 var hud: HUD = null
+var footsteps_played := 0
 var _hit_cooldown := 0.0
 var _knockback_time := 0.0
+var _step_distance := 0.0
+var _step_variant := 0
 
 
 func _ready() -> void:
@@ -61,6 +65,7 @@ func _physics_process(delta: float) -> void:
 		# A vehicle hit wins over player input for a moment: keep the launch arc
 		# and bleed horizontal speed so the knockback reads as an impact.
 		_knockback_time = maxf(0.0, _knockback_time - delta)
+		_step_distance = 0.0
 		if not is_on_floor():
 			velocity.y -= gravity * delta
 		velocity.x = move_toward(velocity.x, 0.0, KNOCKBACK_DRAG * delta)
@@ -92,6 +97,26 @@ func _physics_process(delta: float) -> void:
 
 	_try_step_up(delta)
 	move_and_slide()
+	_update_footsteps(delta)
+
+
+## Plays a deterministic footstep every STEP_DISTANCE metres while grounded.
+func _update_footsteps(delta: float) -> void:
+	if not is_on_floor():
+		_step_distance = 0.0
+		return
+	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
+	if horizontal_speed < 1.0:
+		_step_distance = 0.0
+		return
+	_step_distance += horizontal_speed * delta
+	if _step_distance < STEP_DISTANCE:
+		return
+	_step_distance = fmod(_step_distance, STEP_DISTANCE)
+	_step_variant = (_step_variant + 1) % 3
+	footsteps_played += 1
+	var loudness := -10.0 + minf(horizontal_speed, 10.0) * 0.2
+	Sfx.play("footstep_%d" % (_step_variant + 1), loudness, 0.96 + 0.03 * _step_variant)
 
 
 ## CharacterBody3D cannot climb a ledge on its own. If forward motion is blocked
@@ -140,6 +165,7 @@ func try_enter_vehicle() -> void:
 			nearest = car
 
 	if nearest == null:
+		Sfx.play("error", -10.0)
 		GameState.show_toast("No vehicle nearby")
 		return
 
@@ -155,6 +181,7 @@ func enter_vehicle(car: Car) -> void:
 	collision_layer = 0
 	collision_mask = 0
 	velocity = Vector3.ZERO
+	Sfx.play("door", -8.0, 0.95)
 	car.set_driver(true)
 	camera_rig.rotation.y = car.rotation.y
 	camera_rig.set_driving(true)
@@ -172,6 +199,7 @@ func exit_vehicle() -> void:
 	collision_layer = 2
 	collision_mask = 13
 	velocity = Vector3.ZERO
+	Sfx.play("door", -8.0, 1.05)
 
 	if is_instance_valid(car):
 		var side := car.global_basis.x.normalized()
@@ -195,6 +223,7 @@ func hit_by_vehicle(impulse: Vector3, damage: float) -> void:
 	_knockback_time = KNOCKBACK_TIME
 	velocity = impulse
 	health = maxf(0.0, health - damage)
+	Sfx.play("impact", -2.0, 0.9)
 	if hud:
 		hud.set_health(health)
 	GameState.show_toast("Hit by traffic! -%d health" % int(round(damage)))
@@ -208,6 +237,7 @@ func respawn() -> void:
 	health = MAX_HEALTH
 	_knockback_time = 0.0
 	_hit_cooldown = 1.5
+	Sfx.play("error", -8.0, 0.9)
 	if hud:
 		hud.set_speed(0.0)
 		hud.set_health(health)

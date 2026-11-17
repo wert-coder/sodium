@@ -15,6 +15,7 @@ flowchart LR
         GS[GameState]
         SM[SaveManager]
         AM[AudioManager]
+        SX[Sfx]
     end
 
     subgraph Composition
@@ -48,8 +49,12 @@ flowchart LR
 
     PLAYER --> CAM
     PLAYER --> CAR
+    PLAYER --> SX
+    CAR --> SX
     MISSION --> HUD
+    MISSION --> SX
     PAUSE --> AM
+    PAUSE --> SX
     MISSION --> GS
     MISSION --> PLAYER
     HUD --> GS
@@ -82,6 +87,7 @@ from the gameplay dependency map above.
 | `hud.gd` | Presentation of state | Own game state |
 | `pause_menu.gd` | Pause overlay and audio controls | Own audio state |
 | `audio_manager.gd` | Bus volumes, mute, settings persistence | Play sounds or know scenes |
+| `sfx.gd` | One-shot voice pool, engine loop, sound library | Know gameplay state or scenes |
 | `game_state.gd` | Money, global signals | Reference scene nodes |
 | `save_manager.gd` | Serialise/restore | Contain gameplay logic |
 | `input_setup.gd` | Action registration | Handle gameplay input |

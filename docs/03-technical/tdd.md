@@ -347,7 +347,7 @@ directional light, no real-time GI.
 - The smoke test covers mission flow, cash, save/load (including a save made while driving),
   vehicle enter/exit, traffic collision, the lane graph, intersection reservation grants and
   releases, traffic impacts on the player, physical sidewalks, curb step-up, audio buses/settings,
-  and the pause menu (65 checks).
+  and the pause menu (74 checks).
 - Manual save/load test is mandatory for any persistence change.
 - New gameplay systems should extend `game/tests/smoke_test.gd` where they can be exercised
   headlessly.

@@ -46,6 +46,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if _is_near(PICKUP_POSITION):
 				state = "deliver"
 				_refresh_markers()
+				Sfx.play("ui_confirm", -6.0)
 				GameState.show_toast("Package secured")
 				_refresh_objective()
 		"deliver":
@@ -59,6 +60,7 @@ func _complete() -> void:
 	state = "done"
 	_refresh_markers()
 	GameState.add_money(REWARD)
+	Sfx.play("cash", -4.0)
 	GameState.show_toast("+$500 — job complete")
 	if hud:
 		hud.set_prompt("")

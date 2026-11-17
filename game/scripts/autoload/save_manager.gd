@@ -27,23 +27,27 @@ func save_game() -> void:
 
 	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file == null:
+		Sfx.play("error", -8.0)
 		GameState.show_toast("Save failed — could not open file")
 		push_error("[Save] Could not open %s (error %s)" % [SAVE_PATH, FileAccess.get_open_error()])
 		return
 
 	file.store_string(JSON.stringify(data, "\t"))
 	file.close()
+	Sfx.play("ui_confirm", -8.0)
 	GameState.show_toast("Game saved")
 	print("[Save] Saved to %s" % SAVE_PATH)
 
 
 func load_game() -> void:
 	if not FileAccess.file_exists(SAVE_PATH):
+		Sfx.play("error", -8.0)
 		GameState.show_toast("No save found")
 		return
 
 	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
 	if file == null:
+		Sfx.play("error", -8.0)
 		GameState.show_toast("Load failed — could not read save")
 		return
 	var text := file.get_as_text()
@@ -51,6 +55,7 @@ func load_game() -> void:
 
 	var parsed: Variant = JSON.parse_string(text)
 	if typeof(parsed) != TYPE_DICTIONARY:
+		Sfx.play("error", -8.0)
 		GameState.show_toast("Load failed — save is corrupted")
 		push_error("[Save] Invalid JSON")
 		return
@@ -58,6 +63,7 @@ func load_game() -> void:
 	var data: Dictionary = parsed
 	var version := int(data.get("version", 0))
 	if version != SAVE_VERSION:
+		Sfx.play("error", -8.0)
 		GameState.show_toast("Unsupported save version")
 		push_error("[Save] Unsupported save version: %s" % version)
 		return
@@ -77,4 +83,5 @@ func load_game() -> void:
 			player.load_save_data(player_data)
 
 	GameState.show_toast("Game loaded")
+	Sfx.play("ui_confirm", -8.0)
 	print("[Save] Loaded from %s" % SAVE_PATH)

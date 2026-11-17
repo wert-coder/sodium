@@ -1,7 +1,7 @@
 # Asset Register
 
 **Status:** Active
-**Last updated:** 2026-11-14
+**Last updated:** 2026-11-16
 
 Every asset added to the project is recorded here. No entry, no merge.
 
@@ -20,6 +20,16 @@ Every asset added to the project is recorded here. No entry, no merge.
 | Runtime primitive meshes | 3D | Generated in code | Project | Original — CC BY 4.0 | N/A | 2026-11-14 | Boxes, cylinders, spheres, capsules |
 | Procedural sky | Environment | Generated in code | Project | Original — CC BY 4.0 | N/A | 2026-11-14 | `ProceduralSkyMaterial` |
 | HUD text | UI | Runtime theme | Project | Original — CC BY 4.0 | N/A | 2026-11-14 | Godot default font |
+| `footstep_1.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Synthesized concrete footstep, 0.16 s |
+| `footstep_2.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Synthesized concrete footstep, 0.16 s |
+| `footstep_3.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Synthesized concrete footstep, 0.16 s |
+| `engine_loop.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Seamless 2 s engine loop, sample-exact |
+| `ui_click.wav` | UI | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Menu click, 0.07 s |
+| `ui_confirm.wav` | UI | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Two-tone confirmation, 0.23 s |
+| `cash.wav` | UI | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Reward arpeggio, 0.42 s |
+| `door.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Car door thump and click, 0.24 s |
+| `error.wav` | UI | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Low square-wave negative cue, 0.25 s |
+| `impact.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Body impact thump and noise, 0.28 s |
 
 ## Approved sources (pre-cleared)
 
@@ -47,7 +57,8 @@ These sources are acceptable for prototypes and, with registration, for release:
 | Item | Needed for | Owner | Status |
 | --- | --- | --- | --- |
 | UI font (licensed grotesk) | Core sandbox | Art | Not started |
-| Vehicle engine loop | Core sandbox | Audio | Not started |
-| Footstep set | Core sandbox | Audio | Not started |
+| Production vehicle engine layers | Core sandbox | Audio | Prototype loop done; RPM layers pending |
+| Footstep material sets | Core sandbox | Audio | Concrete prototype done; other surfaces pending |
+| Ambience beds (city, traffic, wind) | Core sandbox | Audio | Not started |
 | Radio tracks (4 stations) | Content build | Audio/Music | Not started |
 | Character base mesh | Content build | Art | Not started |

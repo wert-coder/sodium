@@ -1,6 +1,6 @@
 # Audio Direction
 
-**Status:** Active (buses, volume settings, and pause mixer implemented; no audible assets yet)
+**Status:** Active (buses, settings, pause mixer, and original prototype sounds implemented)
 **Last updated:** 2026-11-16
 
 ## Identity
@@ -53,13 +53,15 @@ Music is sparse, source-driven, and used to mark places and people, not to fill 
 
 ## SFX priority list
 
-### Slice (none implemented)
+### Slice (prototype pass implemented)
 
-1. Footsteps: concrete, asphalt, wet, grass (future).
-2. Vehicle: engine loop with RPM layers, tyre roll, skid, door open/close, horn.
-3. UI: objective update, cash, interaction, error.
-4. Ambience: city bed, distant traffic, wind.
-5. Markers: pickup hum, delivery confirmation.
+1. ✅ Footsteps: three original concrete variants with speed-scaled volume.
+2. ✅ Vehicle: seamless engine loop that follows speed; door open/close.
+3. ✅ UI: confirmation, cash, interaction error, pause click.
+4. ✅ Impact: player hit by traffic, paired with knockback.
+5. ⬜ Ambience: city bed, distant traffic, wind.
+6. ⬜ Tyre roll, skid, horn, damage.
+7. ⬜ Markers: pickup hum, delivery confirmation.
 
 ### Core sandbox
 
@@ -75,8 +77,8 @@ Music is sparse, source-driven, and used to mark places and people, not to fill 
 | Phase | Work |
 | --- | --- |
 | 0.2 | ✅ Audio buses (Master, Music, SFX, Dialogue, Radio, Ambience), persistent settings, pause sliders and mute |
-| 0.2 | Footsteps and vehicle engine prototype |
-| 0.3 | Ambience beds, UI sounds, mission stingers |
+| 0.2 | ✅ Footsteps, engine loop, UI, cash, door, error, and impact prototypes |
+| 0.3 | Ambience beds, mission stingers, tyre and skid layers |
 | 0.4 | Radio framework, district beds, occlusion |
 | 0.5 | Full SFX pass, mix, loudness normalisation |
 
@@ -93,8 +95,11 @@ Godot nodes:
 
 ## Placeholder policy
 
-- The current build is **silent**: buses and settings exist, but no audible assets ship yet.
-- Prototype sounds may be generated tones or CC0 freesound assets, recorded in the asset register.
+- The current build ships **original synthesized prototypes**: footsteps, an engine loop, and
+  interaction/UI cues. They are intentionally simple and are replaced or layered as the mix grows.
+- Regenerate them with `python3 tools/generate_audio.py`; every file is deterministic and
+  project-owned, so there is no sample-licensing dependency.
+- Prototype sounds may also use CC0 sources, recorded in the asset register.
 - Any placeholder audible in a public build must be licensed and credited.
 
 ## Licensing rules

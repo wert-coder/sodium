@@ -26,7 +26,13 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 - A 30-second traffic soak test that checks movement, turns, and city bounds.
 - Six-bus audio layout (Master, Music, SFX, Dialogue, Radio, Ambience), persistent volume and mute
   settings in `user://settings.json`, and a pause menu with live Master/Music/SFX sliders.
-- 65-check headless smoke coverage including audio buses, settings persistence, and the pause menu.
+- Original synthesized sound prototypes with a reproducible generator: three footsteps, a seamless
+  engine loop, UI click/confirm, cash, door, error, and impact. Save/load success and failure play
+  confirmation and error cues.
+- `Sfx` autoload with an eight-voice one-shot pool, a single engine loop that follows speed, and
+  runtime audibility checks.
+- 74-check headless smoke coverage including audio buses, settings persistence, the pause menu,
+  the sound library, and walking footsteps.
 
 ### Changed
 

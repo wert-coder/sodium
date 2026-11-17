@@ -39,7 +39,7 @@ until proven otherwise — fix it in the same change.
 - [architecture.md](03-technical/architecture.md) — module map, scenes, signals, collision layers
 - [world-streaming.md](03-technical/world-streaming.md) — current single scene and the streaming plan
 - [ai-traffic.md](03-technical/ai-traffic.md) — ambient traffic/pedestrian design and evolution
-- [audio.md](03-technical/audio.md) — bus layout, volume settings, and pause mixer
+- [audio.md](03-technical/audio.md) — buses, volume settings, pause mixer, and the sound library
 - [save-system.md](03-technical/save-system.md) — save schema, versioning, migration
 - [coding-standards.md](03-technical/coding-standards.md) — GDScript style and review rules
 - [performance-budgets.md](03-technical/performance-budgets.md) — frame, memory, and content budgets

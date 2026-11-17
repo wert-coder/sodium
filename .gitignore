@@ -27,5 +27,9 @@ release/
 .env.*
 !.env.example
 
+# Local runtime data (normally written outside the repo)
+savegame.json
+settings.json
+
 # Logs
 *.log

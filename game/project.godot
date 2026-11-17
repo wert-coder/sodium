@@ -16,6 +16,7 @@ InputSetup="*res://scripts/autoload/input_setup.gd"
 GameState="*res://scripts/autoload/game_state.gd"
 SaveManager="*res://scripts/autoload/save_manager.gd"
 AudioManager="*res://scripts/autoload/audio_manager.gd"
+Sfx="*res://scripts/autoload/sfx.gd"
 ScreenshotTool="*res://tools/screenshot_tool.gd"
 DemoTool="*res://tools/demo_tool.gd"
 

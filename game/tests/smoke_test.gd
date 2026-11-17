@@ -157,8 +157,17 @@ func _run() -> void:
 	if pause_menu != null:
 		_check_pause_menu(pause_menu)
 
+	# Sound prototypes and their integrations.
+	var sfx := get_node_or_null("/root/Sfx")
+	_check(sfx != null, "sound player autoload exists")
+	if sfx != null:
+		_check_sound_library()
+	await _check_footsteps()
+
 	# Cleanup so the test does not leave progress behind.
 	_clean_save()
+	Sfx.stop_all()
+	await _wait_frames(2)
 
 
 func _check_traffic_braking() -> void:
@@ -303,6 +312,45 @@ func _check_pause_menu(menu: PauseMenu) -> void:
 	menu.mute_button.button_pressed = true
 	_check(AudioManager.is_muted(), "mute toggle mutes the master bus")
 	menu.mute_button.button_pressed = false
+
+
+func _check_sound_library() -> void:
+	var missing: Array[String] = []
+	for sound_name in Sfx.sound_names():
+		if not Sfx.has_sound(sound_name):
+			missing.append(sound_name)
+	_check(missing.is_empty(), "all sound prototypes load")
+	_check(Sfx.sound_names().size() >= 10, "sound library includes footsteps, engine, and UI")
+	var silent: Array[String] = []
+	for sound_name in Sfx.sound_names():
+		if not Sfx.is_sound_audible(sound_name):
+			silent.append(sound_name)
+	_check(silent.is_empty(), "all sound prototypes contain audible samples")
+
+	_check(Sfx.play("ui_click", -12.0), "a one-shot sound starts")
+	_check(Sfx.active_voice_count() > 0, "a sound voice is active")
+	Sfx.start_engine()
+	_check(Sfx.engine_playing(), "the engine loop starts")
+	Sfx.update_engine(0.8)
+	Sfx.stop_engine()
+	_check(not Sfx.engine_playing(), "the engine loop stops")
+
+
+func _check_footsteps() -> void:
+	if player.in_vehicle:
+		player.exit_vehicle()
+	player.global_position = PlayerController.SPAWN_POSITION
+	player.velocity = Vector3.ZERO
+	player.camera_rig.rotation.y = -PI * 0.5
+	await _wait_physics(3)
+	var before := player.footsteps_played
+	Input.action_press("move_forward")
+	await _wait_physics(60)
+	Input.action_release("move_forward")
+	_check(player.footsteps_played > before, "walking triggers footsteps")
+	player.global_position = PlayerController.SPAWN_POSITION
+	player.velocity = Vector3.ZERO
+	await _wait_physics(2)
 
 
 func _interact(target: MissionManager) -> void:

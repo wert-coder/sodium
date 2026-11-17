@@ -41,7 +41,7 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (65 checks: mission, economy, save/load, vehicles, traffic, curbs, audio)
+# Headless integration test (74 checks: mission, economy, save/load, vehicles, traffic, curbs, audio)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Manual 30-second traffic soak (intersection deadlock check)
@@ -102,6 +102,7 @@ Captured from the current build with the in-project screenshot harness.
   braking for them, with headlights and brake lights
 - Walkable raised sidewalks and curbs
 - Pause menu with persistent Master, Music, and SFX settings plus master mute
+- Original footsteps, speed-following engine loop, and UI/mission/impact sounds
 - Pedestrians
 - One complete mission: **First Job** (pickup → delivery → cash reward)
 - HUD with money, health, objective, prompts, and speed

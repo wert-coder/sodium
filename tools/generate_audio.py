@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Generate the original audio prototypes used by the slice.
+
+Everything here is synthesized from sine waves and deterministic noise; no
+third-party samples are involved. Re-run from the repo root:
+
+    python3 tools/generate_audio.py
+
+Outputs 16-bit mono 22.05 kHz WAV files in game/assets/audio/.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+import wave
+from array import array
+from pathlib import Path
+
+SAMPLE_RATE = 22050
+OUTPUT_DIR = Path(__file__).resolve().parents[1] / "game" / "assets" / "audio"
+
+
+def _write_wav(name: str, samples: list[float], peak: float = 0.8) -> None:
+    highest = max((abs(value) for value in samples), default=0.0)
+    gain = peak / highest if highest > 0.0 else 1.0
+    pcm = array("h", (int(max(-1.0, min(1.0, value * gain)) * 32767) for value in samples))
+    path = OUTPUT_DIR / name
+    with wave.open(str(path), "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(SAMPLE_RATE)
+        handle.writeframes(pcm.tobytes())
+    print(f"wrote {path.relative_to(OUTPUT_DIR.parents[1])} ({len(samples) / SAMPLE_RATE:.2f}s)")
+
+
+def _footstep(seed: int, base_pitch: float) -> list[float]:
+    rng = random.Random(seed)
+    count = int(SAMPLE_RATE * 0.16)
+    samples: list[float] = []
+    lowpass = 0.0
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        attack = min(1.0, time / 0.004)
+        envelope = math.exp(-time * 32.0) * attack
+        lowpass += (rng.uniform(-1.0, 1.0) - lowpass) * 0.16
+        thump = math.sin(2.0 * math.pi * base_pitch * time) * math.exp(-time * 24.0)
+        samples.append((lowpass * 1.4 + thump * 0.9) * envelope)
+    return samples
+
+
+def _engine_loop() -> list[float]:
+    # 2.0 s at 48 Hz = 96 whole cycles. Every partial and modulation rate is an
+    # integer number of cycles, so the loop point is sample-exact.
+    duration = 2.0
+    count = int(SAMPLE_RATE * duration)
+    fundamental = 48.0
+    partials = [(1, 1.0), (2, 0.55), (3, 0.34), (4, 0.2), (5, 0.12)]
+    samples: list[float] = []
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        value = 0.0
+        for harmonic, amplitude in partials:
+            value += math.sin(2.0 * math.pi * fundamental * harmonic * time) * amplitude
+        value += math.sin(2.0 * math.pi * 24.0 * time) * 0.3
+        value *= 1.0 + 0.12 * math.sin(2.0 * math.pi * 6.0 * time)
+        samples.append(math.tanh(value * 1.4))
+    return samples
+
+
+def _tone(
+    frequency: float,
+    duration: float,
+    decay: float,
+    amplitude: float = 1.0,
+    waveform: str = "sine",
+) -> list[float]:
+    count = int(SAMPLE_RATE * duration)
+    samples: list[float] = []
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        envelope = min(1.0, time / 0.004) * math.exp(-time * decay)
+        phase = 2.0 * math.pi * frequency * time
+        if waveform == "square":
+            value = 1.0 if math.sin(phase) >= 0.0 else -1.0
+        elif waveform == "triangle":
+            value = 2.0 / math.pi * math.asin(math.sin(phase))
+        else:
+            value = math.sin(phase)
+        samples.append(value * envelope * amplitude)
+    samples.append(0.0)
+    return samples
+
+
+def _mix(target: list[float], source: list[float], offset_seconds: float, gain: float = 1.0) -> None:
+    offset = int(offset_seconds * SAMPLE_RATE)
+    needed = offset + len(source)
+    if len(target) < needed:
+        target.extend([0.0] * (needed - len(target)))
+    for index, value in enumerate(source):
+        target[offset + index] += value * gain
+
+
+def _ui_click() -> list[float]:
+    samples: list[float] = []
+    _mix(samples, _tone(1250.0, 0.05, 55.0), 0.0)
+    _mix(samples, _tone(620.0, 0.07, 40.0), 0.004, 0.5)
+    return samples
+
+
+def _ui_confirm() -> list[float]:
+    samples: list[float] = []
+    _mix(samples, _tone(660.0, 0.12, 18.0), 0.0)
+    _mix(samples, _tone(990.0, 0.14, 16.0), 0.09)
+    return samples
+
+
+def _cash() -> list[float]:
+    samples: list[float] = []
+    _mix(samples, _tone(880.0, 0.18, 16.0), 0.0)
+    _mix(samples, _tone(1174.66, 0.18, 14.0), 0.07)
+    _mix(samples, _tone(1318.51, 0.24, 10.0), 0.14)
+    _mix(samples, _tone(1760.0, 0.2, 12.0), 0.22, 0.35)
+    return samples
+
+
+def _door() -> list[float]:
+    rng = random.Random(77)
+    samples: list[float] = []
+    count = int(SAMPLE_RATE * 0.24)
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        thump = math.sin(2.0 * math.pi * 82.0 * time) * math.exp(-time * 22.0)
+        click = rng.uniform(-1.0, 1.0) * math.exp(-time * 90.0) * 0.4
+        samples.append(thump + click)
+    return samples
+
+
+def _error() -> list[float]:
+    samples: list[float] = []
+    _mix(samples, _tone(196.0, 0.11, 12.0, waveform="square"), 0.0, 0.4)
+    _mix(samples, _tone(147.0, 0.13, 11.0, waveform="square"), 0.12, 0.4)
+    return samples
+
+
+def _impact() -> list[float]:
+    rng = random.Random(113)
+    count = int(SAMPLE_RATE * 0.28)
+    samples: list[float] = []
+    lowpass = 0.0
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        lowpass += (rng.uniform(-1.0, 1.0) - lowpass) * 0.1
+        thump = math.sin(2.0 * math.pi * 58.0 * time) * math.exp(-time * 14.0)
+        samples.append((thump * 1.3 + lowpass * 1.6) * math.exp(-time * 8.0))
+    return samples
+
+
+def main() -> None:
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    _write_wav("footstep_1.wav", _footstep(11, 74.0), peak=0.55)
+    _write_wav("footstep_2.wav", _footstep(23, 82.0), peak=0.5)
+    _write_wav("footstep_3.wav", _footstep(37, 66.0), peak=0.5)
+    _write_wav("engine_loop.wav", _engine_loop(), peak=0.72)
+    _write_wav("ui_click.wav", _ui_click(), peak=0.45)
+    _write_wav("ui_confirm.wav", _ui_confirm(), peak=0.5)
+    _write_wav("cash.wav", _cash(), peak=0.55)
+    _write_wav("door.wav", _door(), peak=0.55)
+    _write_wav("error.wav", _error(), peak=0.4)
+    _write_wav("impact.wav", _impact(), peak=0.7)
+
+
+if __name__ == "__main__":
+    main()

@@ -43,6 +43,8 @@ func open() -> void:
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Sfx.play("ui_click", -8.0)
+	Sfx.set_engine_paused(true)
 	_sync_from_settings()
 	if resume_button != null:
 		resume_button.grab_focus()
@@ -52,6 +54,8 @@ func close() -> void:
 	visible = false
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Sfx.play("ui_click", -8.0, 1.05)
+	Sfx.set_engine_paused(false)
 
 
 func is_open() -> bool:
@@ -193,6 +197,7 @@ func _on_mute_changed(muted: bool) -> void:
 
 
 func _on_reset_pressed() -> void:
+	Sfx.play("ui_click", -8.0)
 	AudioManager.reset_to_defaults()
 
 

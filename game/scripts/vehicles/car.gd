@@ -35,7 +35,10 @@ func _apply_paint() -> void:
 
 func set_driver(value: bool) -> void:
 	driver = value
-	if not driver:
+	if driver:
+		Sfx.start_engine()
+	else:
+		Sfx.stop_engine()
 		speed = 0.0
 		velocity = Vector3.ZERO
 
@@ -61,3 +64,9 @@ func _physics_process(delta: float) -> void:
 	velocity.z = forward.z * speed
 	velocity.y -= gravity * delta
 	move_and_slide()
+	Sfx.update_engine(clampf(absf(speed) / TOP_SPEED, 0.0, 1.0))
+
+
+func _exit_tree() -> void:
+	if driver:
+		Sfx.stop_engine()
