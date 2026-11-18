@@ -102,8 +102,10 @@ superhero. They get tired, bleed, and can be talked out of a job.
 ### 5.3 Health and failure
 
 - Health regenerates only outside combat after a delay (full game).
-- Slice: fixed 100, no damage sources yet; the HUD exists for layout validation.
-- Death: respawn at nearest safehouse or hospital, lose a percentage of carried cash.
+- Slice: 100 max health; traffic impacts damage and can knock the player out.
+- Death: the active mission fails; the player respawns on the south street and can retry from the
+  last mission checkpoint.
+- Full game: respawn at the nearest safehouse or hospital and lose a percentage of carried cash.
 - Mission failure: retry from a checkpoint, not the beginning.
 
 ## 6. Vehicles
@@ -247,7 +249,7 @@ See [controls.md](controls.md).
 - Single-player only; no server dependency.
 - 60 FPS at 1080p on a 4-year-old mid-range GPU.
 - Streaming city chunks; never load the whole map at once (post-slice).
-- Save anywhere outside missions; mission checkpoints in production.
+- Quick save anywhere; mid-mission saves record the active step and checkpoint.
 - Content must be authorable by a small team; prefer modular kits and data files.
 
 ## 14. Slice vs full game
@@ -275,12 +277,12 @@ See [controls.md](controls.md).
 
 ## 16. Open design questions
 
-| # | Question | Owner | Needed by |
+| # | Question | Owner | Status / needed by |
 | --- | --- | --- | --- |
 | D1 | Silent protagonist or voiced? | Narrative | Core sandbox |
 | D2 | Fixed dusk vs day-night cycle? | Design | Core sandbox |
 | D3 | Wanted system scope? | Design | Core sandbox |
-| D4 | Mission checkpoints: manual or automatic? | Design | Core sandbox |
+| D4 | Mission checkpoints: manual or automatic? | Design | ✅ Automatic at mission start and each objective (0.2) |
 | D5 | How much interior space? | Level design | City build |
 | D6 | Melee depth vs firearm focus? | Combat | Core sandbox |
 
@@ -289,3 +291,4 @@ See [controls.md](controls.md).
 | Version | Date | Change |
 | --- | --- | --- |
 | 0.1 | 2026-11-14 | Initial GDD created from the vertical-slice plan. |
+| 0.2 | 2026-11-18 | Automatic mission checkpoints, failure, and retry; slice health reflects traffic damage. |

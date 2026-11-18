@@ -5,31 +5,47 @@ extends Node
 ## The manager owns one active definition at a time, shows one marker per step,
 ## advances when the player interacts within the step radius, and pays the
 ## definition reward on the final step. Adding a mission never changes this file.
+##
+## Each step begins a checkpoint. Death, leaving a step that requires a vehicle,
+## or a step timeout fails the mission; R retries from the checkpoint.
 
 const DEFAULT_MISSION_PATH := "res://data/missions/first_job.json"
+const RETRY_HEIGHT := 0.2
 
 var definition: MissionDefinition = null
 var state := ""
 var step_index := 0
-var player: CharacterBody3D = null
+var player: PlayerController = null
 var hud: HUD = null
 var markers: Array[Node3D] = []
+
+var failed := false
+var failure_reason := ""
+var checkpoint_step := ""
+var checkpoint_position := Vector3.ZERO
+var reward_paid := false
+var step_time_left := 0.0
+
+var _step_had_vehicle := false
 
 
 func _ready() -> void:
 	add_to_group("mission")
 
 
-func setup(player_ref: CharacterBody3D, hud_ref: HUD) -> void:
+func setup(player_ref: PlayerController, hud_ref: HUD) -> void:
 	player = player_ref
 	hud = hud_ref
+	if player and not player.died.is_connected(_on_player_died):
+		player.died.connect(_on_player_died)
 	if not start_mission(DEFAULT_MISSION_PATH):
 		if hud:
 			hud.set_objective("Mission data failed to load")
 			hud.set_prompt("")
 
 
-## Loads a definition and starts it from its declared first step.
+## Loads a definition and starts it from its declared first step. The player's
+## current position becomes the initial checkpoint.
 func start_mission(path: String) -> bool:
 	var loaded := MissionDefinition.load_file(path)
 	if loaded == null:
@@ -38,8 +54,13 @@ func start_mission(path: String) -> bool:
 
 	_clear_markers()
 	definition = loaded
-	step_index = definition.start_step
-	state = definition.step_id(step_index)
+	failed = false
+	failure_reason = ""
+	reward_paid = false
+	var start_position := definition.step_position(definition.start_step)
+	if player:
+		start_position = player.global_position
+	_begin_step(definition.start_step, start_position)
 	_build_markers()
 	_refresh_markers()
 	_refresh_objective()
@@ -47,17 +68,24 @@ func start_mission(path: String) -> bool:
 
 
 func _process(delta: float) -> void:
-	if definition == null:
+	if definition == null or failed:
 		return
 	for marker in markers:
 		_animate_marker(marker, delta)
+	_update_failure_conditions(delta)
+	if failed:
+		return
 	_refresh_objective()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("retry_mission"):
+		if failed:
+			retry_mission()
+		return
 	if not event.is_action_pressed("interact") or player == null or definition == null:
 		return
-	if state == "done":
+	if state == "done" or failed:
 		return
 	var step := current_step()
 	if step.is_empty():
@@ -67,7 +95,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func current_step() -> Dictionary:
-	if definition == null or state == "done":
+	if definition == null or state == "done" or failed:
 		return {}
 	if step_index < 0 or step_index >= definition.steps.size():
 		return {}
@@ -91,6 +119,84 @@ func is_done() -> bool:
 	return state == "done"
 
 
+func is_failed() -> bool:
+	return failed
+
+
+## Fails the active run once and freezes mission progress until a retry.
+func fail_mission(reason: String) -> void:
+	if definition == null or state == "done" or failed:
+		return
+	failed = true
+	failure_reason = reason
+	_refresh_markers()
+	if hud:
+		hud.set_objective(_failure_text())
+		hud.set_prompt("R — Retry mission")
+	Sfx.play("error", -5.0)
+	GameState.show_toast("Mission failed — %s" % reason)
+
+
+## Restores the player and mission to the last checkpoint. Returns false when
+## there is nothing to retry, so callers can ignore the call safely.
+func retry_mission() -> bool:
+	if definition == null or not failed:
+		return false
+	failed = false
+	failure_reason = ""
+	var index := definition.find_step_index(checkpoint_step)
+	if index < 0:
+		index = definition.start_step
+		checkpoint_position = definition.step_position(index)
+	step_index = index
+	state = definition.step_id(index)
+	step_time_left = _current_step_limit()
+	_step_had_vehicle = false
+	if player:
+		player.teleport_to(checkpoint_position + Vector3.UP * RETRY_HEIGHT)
+		player.restore_health()
+	_refresh_markers()
+	_refresh_objective()
+	Sfx.play("ui_confirm", -5.0)
+	GameState.show_toast("Mission retried")
+	return true
+
+
+func _on_player_died() -> void:
+	fail_mission("You were knocked out")
+
+
+func _begin_step(index: int, checkpoint: Vector3) -> void:
+	if definition == null or definition.steps.is_empty():
+		return
+	step_index = clampi(index, 0, definition.steps.size() - 1)
+	state = definition.step_id(step_index)
+	checkpoint_step = state
+	checkpoint_position = checkpoint
+	step_time_left = _current_step_limit()
+	_step_had_vehicle = player != null and player.in_vehicle
+
+
+func _update_failure_conditions(delta: float) -> void:
+	if player == null:
+		return
+	var step := current_step()
+	if step.is_empty():
+		return
+
+	if _current_step_limit() > 0.0:
+		step_time_left = maxf(0.0, step_time_left - delta)
+		if step_time_left <= 0.0:
+			fail_mission("Out of time")
+			return
+
+	if bool(step.get("vehicle_required", false)):
+		if player.in_vehicle:
+			_step_had_vehicle = true
+		elif _step_had_vehicle:
+			fail_mission("You left the vehicle")
+
+
 func _advance(step: Dictionary) -> void:
 	var sound := str(step.get("sound", ""))
 	if not sound.is_empty():
@@ -106,8 +212,8 @@ func _advance(step: Dictionary) -> void:
 		_complete()
 		return
 
-	step_index += 1
-	state = definition.step_id(step_index)
+	# The completed objective is the checkpoint for the next step.
+	_begin_step(step_index + 1, step["position"])
 	_refresh_markers()
 	_refresh_objective()
 
@@ -117,9 +223,13 @@ func _complete() -> void:
 		return
 	state = "done"
 	step_index = definition.steps.size()
+	failed = false
+	failure_reason = ""
+	if not reward_paid:
+		reward_paid = true
+		if definition.reward > 0:
+			GameState.add_money(definition.reward)
 	_refresh_markers()
-	if definition.reward > 0:
-		GameState.add_money(definition.reward)
 	if hud:
 		hud.set_prompt("")
 		hud.set_objective(definition.complete_objective)
@@ -127,6 +237,11 @@ func _complete() -> void:
 
 func _refresh_objective() -> void:
 	if hud == null or player == null or definition == null:
+		return
+
+	if failed:
+		hud.set_objective(_failure_text())
+		hud.set_prompt("R — Retry mission")
 		return
 
 	if state == "done":
@@ -138,14 +253,28 @@ func _refresh_objective() -> void:
 	if step.is_empty():
 		return
 	var distance := int(round(player.global_position.distance_to(step["position"])))
-	hud.set_objective("%s\n%s — %d m" % [definition.title, step["objective"], distance])
+	var objective := "%s\n%s — %d m" % [definition.title, step["objective"], distance]
+	if _current_step_limit() > 0.0:
+		objective += "\n%d s left" % int(ceilf(step_time_left))
+	hud.set_objective(objective)
 	var radius := float(step["radius"])
 	hud.set_prompt(str(step["prompt"]) if distance <= radius else "")
 
 
+func _failure_text() -> String:
+	return "%s\nMission failed — %s\nPress R to retry" % [definition.title, failure_reason]
+
+
+func _current_step_limit() -> float:
+	var step := current_step()
+	if step.is_empty():
+		return 0.0
+	return float(step.get("time_limit", 0.0))
+
+
 func _refresh_markers() -> void:
 	for index in markers.size():
-		markers[index].visible = state != "done" and index == step_index
+		markers[index].visible = not failed and state != "done" and index == step_index
 
 
 func _animate_marker(marker: Node3D, delta: float) -> void:
@@ -209,6 +338,18 @@ func get_save_data() -> Dictionary:
 	return {
 		"state": state,
 		"mission_id": definition.id if definition != null else "",
+		"checkpoint": {
+			"step": checkpoint_step,
+			"position": [
+				checkpoint_position.x,
+				checkpoint_position.y,
+				checkpoint_position.z,
+			],
+		},
+		"reward_paid": reward_paid,
+		"failed": failed,
+		"failure_reason": failure_reason,
+		"time_left": step_time_left,
 	}
 
 
@@ -222,8 +363,10 @@ func load_save_data(data: Dictionary) -> void:
 			"[Mission] Save belongs to '%s' but '%s' is active; restarting"
 			% [mission_id, definition.id]
 		)
-		step_index = definition.start_step
-		state = definition.step_id(step_index)
+		failed = false
+		failure_reason = ""
+		reward_paid = false
+		_begin_step(definition.start_step, definition.step_position(definition.start_step))
 		_refresh_markers()
 		_refresh_objective()
 		return
@@ -239,5 +382,52 @@ func load_save_data(data: Dictionary) -> void:
 		step_index = definition.start_step
 		state = definition.step_id(step_index)
 
+	failed = bool(data.get("failed", false)) and state != "done"
+	failure_reason = str(data.get("failure_reason", "Mission failed")) if failed else ""
+	reward_paid = bool(data.get("reward_paid", state == "done"))
+	_step_had_vehicle = false
+
+	var checkpoint_data: Variant = data.get("checkpoint", {})
+	var has_checkpoint := false
+	if typeof(checkpoint_data) == TYPE_DICTIONARY:
+		var checkpoint := checkpoint_data as Dictionary
+		var saved_step := str(checkpoint.get("step", ""))
+		var saved_position: Variant = checkpoint.get("position")
+		if _is_position(saved_position) and definition.find_step_index(saved_step) >= 0:
+			checkpoint_step = saved_step
+			checkpoint_position = _to_vector(saved_position as Array)
+			has_checkpoint = true
+	if not has_checkpoint:
+		# Legacy saves predate checkpoints. The previous objective is the safest
+		# equivalent of "where this step began"; retry must still resume the
+		# active step stored in the save.
+		var fallback_index := maxi(0, step_index - 1)
+		checkpoint_step = (
+			state if state != "done" else definition.step_id(definition.steps.size() - 1)
+		)
+		checkpoint_position = definition.step_position(fallback_index)
+
+	var limit := _current_step_limit()
+	if limit > 0.0:
+		step_time_left = clampf(float(data.get("time_left", limit)), 0.01, limit)
+	else:
+		step_time_left = maxf(0.0, float(data.get("time_left", 0.0)))
+
 	_refresh_markers()
 	_refresh_objective()
+
+
+static func _is_position(value: Variant) -> bool:
+	if typeof(value) != TYPE_ARRAY:
+		return false
+	var position := value as Array
+	if position.size() != 3:
+		return false
+	for component in position:
+		if typeof(component) != TYPE_INT and typeof(component) != TYPE_FLOAT:
+			return false
+	return true
+
+
+static func _to_vector(position: Array) -> Vector3:
+	return Vector3(float(position[0]), float(position[1]), float(position[2]))

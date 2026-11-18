@@ -41,7 +41,7 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (113 checks: missions, economy, save/load, vehicles, traffic, curbs, audio, settings)
+# Headless integration test (157 checks: missions, checkpoints, economy, save/load, vehicles, traffic, curbs, audio, settings)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Manual 30-second traffic soak (intersection deadlock check)
@@ -55,7 +55,7 @@ The first launch imports assets and may take a few seconds.
   --write-movie demo.avi --fixed-fps 30 -- --demo
 ```
 
-Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, and `pause`. Images are written to
+Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, and `failed`. Images are written to
 `~/Library/Application Support/Godot/app_userdata/Nightfall City/` on macOS
 (`user://nightfall_screenshot_<scenario>.png` in Godot paths).
 
@@ -69,6 +69,7 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, and `pause`. Imag
 | Jump | `Space` |
 | Enter / exit vehicle | `F` |
 | Interact (missions) | `E` |
+| Retry after mission failure | `R` |
 | Save / load | `F5` / `F9` |
 | Pause / release mouse | `Esc` |
 
@@ -82,9 +83,9 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, and `pause`. Imag
 | --- | --- |
 | ![Driving at dusk](docs/media/screenshot-car.png) | ![Player standing on the raised sidewalk](docs/media/screenshot-sidewalk.png) |
 
-| Pause and audio settings |
-| --- |
-| ![Pause menu with audio and camera settings, save/load, and quit](docs/media/screenshot-pause.png) |
+| Pause and audio settings | Mission failure and retry |
+| --- | --- |
+| ![Pause menu with audio and camera settings, save/load, and quit](docs/media/screenshot-pause.png) | ![Mission failed HUD with retry prompt](docs/media/screenshot-failed.png) |
 
 Captured from the current build with the in-project screenshot harness.
 
@@ -104,7 +105,8 @@ Captured from the current build with the in-project screenshot harness.
 - Pause menu with persistent audio, camera sensitivity/invert/FOV settings, save/load, and quit
 - Original footsteps, speed-following engine loop, and UI/mission/impact sounds
 - Pedestrians
-- Data-driven mission runner: JSON definitions, schema validation, and one marker per step
+- Data-driven mission runner: JSON definitions, schema validation, one marker per step, checkpoints,
+  death/timeout/vehicle failure, and `R` retry
 - One complete mission, **First Job** (pickup → delivery → cash reward), plus a second test definition
 - HUD with money, health, objective, prompts, and speed
 - Save/load to `user://savegame.json`

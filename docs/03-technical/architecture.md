@@ -1,7 +1,7 @@
 # Architecture
 
 **Status:** Active
-**Last updated:** 2026-11-15
+**Last updated:** 2026-11-18
 
 This is the map of the codebase: what exists, who owns what, and which direction dependencies may
 flow. Keep it current when modules move.
@@ -88,7 +88,7 @@ from the gameplay dependency map above.
 | `traffic_car.gd` | Lane-graph driving, turns, and impact response | Use player input |
 | `traffic_director.gd` | First-come-first-served intersection reservations | Move cars |
 | `pedestrian.gd` | Sidewalk loop | Collide with the player |
-| `mission_manager.gd` | Active definition, step transitions, markers, rewards | Hardcode mission content |
+| `mission_manager.gd` | Active definition, checkpoints, failure/retry, markers, rewards | Hardcode mission content |
 | `mission_definition.gd` | JSON parsing and schema validation | Run missions or touch the HUD |
 | `hud.gd` | Presentation of state | Own game state |
 | `pause_menu.gd` | Pause overlay and audio controls | Own audio state |
@@ -125,7 +125,7 @@ from the gameplay dependency map above.
 | --- | --- | --- | --- |
 | `money_changed` | `GameState` | HUD, mission | `int` new total |
 | `toast` | `GameState` | HUD | `String` message |
-| `mission_state_changed` | `MissionManager` | HUD (future) | `String` state |
+| `died` | `PlayerController` | `MissionManager` | none |
 
 Signals are connected in `_ready` and disconnected automatically when nodes are freed. Do not
 connect the same signal twice; guard with `is_connected` if a system re-initialises.
@@ -149,6 +149,7 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
 - The player is instantiated once and never freed during a session.
 - Cars are owned by the city generator. The player only holds a reference while driving.
 - Mission markers are owned by `MissionManager`, one per step, and freed when a mission restarts.
+  Markers hide while a mission is failed or complete.
 - HUD is a `CanvasLayer` owned by `main` and persists for the session.
 
 ## Data and save boundaries
@@ -160,7 +161,9 @@ func get_save_data() -> Dictionary
 func load_save_data(data: Dictionary) -> void
 ```
 
-`SaveManager` composes the root dictionary and owns versioning. Systems never write files.
+`SaveManager` composes the root dictionary and owns versioning. Systems never write files. Mission
+saves include the checkpoint, active step, timer, failure state, and reward-paid flag; legacy saves
+without those fields still load.
 
 ## Naming and files
 

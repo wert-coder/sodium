@@ -1,7 +1,7 @@
 # Backlog
 
 **Status:** Active
-**Last updated:** 2026-11-15
+**Last updated:** 2026-11-18
 
 The backlog is ordered by value, not by ease. Priority: **P0** blocks the current milestone,
 **P1** required for the next milestone, **P2** valuable but deferrable, **P3** idea parking lot.
@@ -40,8 +40,8 @@ curated view and are filed during milestone grooming.
 
 **In progress:** E2-8 traffic lane graph first pass landed after 0.1 (waypoints, turns,
 reservations, player impacts). Traffic lights, debug drawing, and a 10-minute soak remain on
-issue #11. E2-1 audio, E2-2 sounds, E2-3 pause/settings, and E2-4 data-driven missions are
-complete; next is E2-5, mission checkpoints and fail/retry.
+issue #11. E2-1 audio, E2-2 sounds, E2-3 pause/settings, E2-4 data-driven missions, and E2-5
+checkpoints/fail/retry are complete; next is E2-6, save v2 with slots, atomic writes, and autosave.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -49,7 +49,7 @@ complete; next is E2-5, mission checkpoints and fail/retry.
 | E2-2 | Footsteps, engine loop, UI sounds | P0 | M | 0.2 ✅ |
 | E2-3 | Pause menu + settings (sensitivity, invert Y, FOV) | P0 | M | 0.2 ✅ |
 | E2-4 | Data-driven mission definitions + runner | P0 | L | 0.2 ✅ |
-| E2-5 | Mission checkpoints and fail/retry | P0 | L | 0.2 |
+| E2-5 | Mission checkpoints and fail/retry | P0 | L | 0.2 ✅ |
 | E2-6 | Save v2: slots, atomic write, autosave | P0 | L | 0.2 |
 | E2-7 | Minimap + map screen | P1 | L | 0.2 |
 | E2-8 | Traffic lane graph, turns, lights | P0 | XL | 0.2 (first pass done) |

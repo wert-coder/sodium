@@ -3,6 +3,8 @@ extends CharacterBody3D
 ## On-foot movement, camera input, and vehicle enter/exit.
 ## The body never rotates; the visual mesh faces the movement direction.
 
+signal died
+
 const WALK_SPEED := 6.0
 const SPRINT_SPEED := 10.0
 const JUMP_VELOCITY := 5.0
@@ -228,7 +230,29 @@ func hit_by_vehicle(impulse: Vector3, damage: float) -> void:
 		hud.set_health(health)
 	GameState.show_toast("Hit by traffic! -%d health" % int(round(damage)))
 	if health <= 0.0:
+		died.emit()
 		respawn()
+
+
+## Puts the body at a mission checkpoint and clears transient movement state.
+## Used by mission retry; does not change money or mission progress.
+func teleport_to(target: Vector3) -> void:
+	if in_vehicle:
+		exit_vehicle()
+	global_position = target
+	velocity = Vector3.ZERO
+	_knockback_time = 0.0
+	_hit_cooldown = 0.0
+	if hud:
+		hud.set_speed(0.0)
+
+
+## Restores health after a retry and grants a brief hit grace period.
+func restore_health() -> void:
+	health = MAX_HEALTH
+	_hit_cooldown = 1.0
+	if hud:
+		hud.set_health(health)
 
 
 func respawn() -> void:

@@ -37,7 +37,7 @@ Every mission document uses this template:
 
 ## Slice mission — "First Job"
 
-**Status:** Implemented (data-driven; marker occlusion open)
+**Status:** Implemented (data-driven; checkpoints/retry; marker occlusion open)
 **Type:** Delivery / tutorial
 **Pillar:** Crime is a toolkit; every trip is a story
 **Length:** 1–3 minutes
@@ -73,14 +73,23 @@ Pick up the package, deliver it, and collect $500.
 
 ### Failure and recovery
 
-The slice mission cannot fail. There is no timer, combat, or damage. This is intentional: the
-first mission must prove the interaction loop, not punish the player.
+The mission has no scripted timer, but the city can still end it: traffic damage can reduce health
+to zero. Leaving a step that declares `vehicle_required` after entering a vehicle, and exceeding a
+step `time_limit`, are also failures.
+
+Failure freezes progress, hides markers, and shows the reason with `R — Retry mission`. Retry
+restores the player at the last checkpoint with full health, the active step, and a reset step
+timer. Checkpoints are the mission-start position and then each completed objective. Retrying never
+creates extra markers or pays the reward.
+
+The slice remains forgiving: there is no scripted enemy and no mission-specific failure state.
 
 ### Reward and consequence
 
-- **$500** added to cash.
+- **$500** added to cash once per completion.
 - Objective becomes *"Mission complete — explore the city."*
-- State persists in the save file as `mission.mission_id` plus `mission.state` (`"done"`).
+- State persists in the save file as `mission.mission_id`, `mission.state` (`"done"`), the
+  checkpoint, and whether the reward was paid.
 
 ### Technical hooks
 
@@ -89,9 +98,16 @@ first mission must prove the interaction loop, not punish the player.
 - Markers: one per step, created from the step `position` and `marker_color`; only the active step
   is visible.
 - Interaction: `E` within the step `radius` (default 3 m) advances exactly once.
-- HUD: definition title, step objective, live distance, prompt, toast, and completion text.
+- Checkpoints: the mission-start position, then each completed objective. The checkpoint stores the
+  active step id and the position used by retry.
+- Failure: player death, leaving a vehicle-required step, or a step timeout. Progress freezes and
+  markers hide until retry.
+- Retry: `R` restores the checkpoint position, full health, the active step, and the step timer.
+- HUD: definition title, step objective, live distance, prompt, toast, completion text, failure
+  reason, and retry prompt.
 - Audio: each step names a sound from the `Sfx` library; unknown names warn without blocking.
-- Save keys: `mission.mission_id` (definition id) and `mission.state` (step id or `done`).
+- Save keys: `mission.mission_id`, `mission.state`, `mission.checkpoint`, `mission.reward_paid`,
+  `mission.failed`, `mission.failure_reason`, and `mission.time_left`.
 
 ### Definition schema
 
@@ -134,11 +150,20 @@ Missions are plain JSON so content can be edited without touching GDScript:
 | `steps[].sound` | no | Name from the `Sfx` library |
 | `steps[].position` | yes | `[x, y, z]` world position |
 | `steps[].radius` | no | Positive interaction radius; default 3 m |
+| `steps[].time_limit` | no | Seconds allowed for the step; omitted/0 disables the timer |
+| `steps[].vehicle_required` | no | Boolean. Once the player enters a vehicle, exiting fails the step; default false |
 | `steps[].marker_color` | no | HTML colour; default gold |
 
 `MissionDefinition.validate()` rejects malformed definitions and logs every error with the file
 path; the runner refuses to start an invalid mission instead of crashing. `test_run.json` is a
-one-step example used by the smoke test to prove a second mission runs through the same code.
+one-step example used by the smoke test to prove a second mission runs through the same code;
+`checkpoint_run.json` adds a vehicle-required step, a timed step, and a reward for the
+failure/retry checks.
+
+Each mission starts with a checkpoint at the player's position. Completing an objective moves the
+checkpoint to that objective and records the next active step. Death, leaving a vehicle-required
+step, or a timeout fails the run; `R` retries from the checkpoint with full health. The save file
+stores the checkpoint, timer, failure state, and reward-paid flag.
 
 ### Acceptance criteria
 
@@ -152,6 +177,12 @@ one-step example used by the smoke test to prove a second mission runs through t
 - [x] First Job content lives in JSON, with no hardcoded coordinates in the runner.
 - [x] A malformed definition is rejected at load time.
 - [x] A second mission runs through the same runner and pays its own reward.
+- [x] Death fails the active mission; `R` retries at the last checkpoint.
+- [x] Retry restores position, full health, active step, and timer.
+- [x] A `vehicle_required` step fails after the player exits a vehicle.
+- [x] A `time_limit` step fails when its timer reaches zero.
+- [x] A mid-mission save restores the active step and checkpoint.
+- [x] Failing and retrying never duplicates markers or pays the reward twice.
 - [ ] Marker is readable from 30 m and does not clip through buildings. *(issue #23)*
 
 ## Mission types for the full game

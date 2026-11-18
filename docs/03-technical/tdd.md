@@ -3,7 +3,7 @@
 **Status:** Active
 **Version:** 0.1
 **Engine:** Godot 4.7.2 (standard, GDScript)
-**Last updated:** 2026-11-15
+**Last updated:** 2026-11-18
 
 This document describes how the game is built. Gameplay intent lives in the
 [GDD](../02-game-design/gdd.md). Decisions with long-term consequences are recorded as
@@ -283,10 +283,19 @@ definition → step 0 → step 1 → … → done
 - The runner creates one marker per step from data and shows only the active step.
 - Each frame, updates the objective distance in the HUD from the step radius.
 - `E` inside the active step radius advances exactly once; the final step pays `reward`.
-- Save state is `mission_id` plus the active step id, or `done`. Legacy saves without an id load.
+- Each completed objective becomes a checkpoint (active step plus resume position); mission start
+  also records the player's position.
+- Death (`PlayerController.died`), leaving a `vehicle_required` step after entering a vehicle, or a
+  `time_limit` step reaching zero fails the run.
+- Failure hides markers and shows the reason with `R — Retry mission`.
+- `R` restores the checkpoint position, full health, the active step, and a fresh step timer.
+- A `reward_paid` flag prevents retries or reloads from paying the completion reward twice.
+- Save state is `mission_id`, active step id, checkpoint, timer, failure state, and reward flag.
+  Legacy saves without a `mission_id` load normally.
 - Invalid definitions log every schema error and never start.
 
-`test_run.json` is a one-step second mission used by the smoke test to prove reusability.
+`test_run.json` proves a second one-step mission runs through the same code. `checkpoint_run.json`
+adds a vehicle-required step and a timed step for failure/retry coverage.
 
 ### 8.8 HUD
 
@@ -301,7 +310,8 @@ Built in code as a `CanvasLayer` with a full-rect `Control`:
 
 - `F5` saves, `F9` loads. JSON at `user://savegame.json`.
 - Schema version 1. See [save-system.md](save-system.md).
-- Save data: player position/rotation/health, money, mission state, timestamp.
+- Save data: player position/rotation/health, money, mission state, checkpoint, timer, failure
+  state, reward flag, timestamp.
 - Load validates version and types; on failure it shows a toast and leaves the session untouched.
 - Known limitation: saving while driving restores the player on foot at the car's position.
 
@@ -358,7 +368,11 @@ directional light, no real-time GI.
 - The smoke test covers mission flow, cash, save/load (including a save made while driving),
   vehicle enter/exit, traffic collision, the lane graph, intersection reservation grants and
   releases, traffic impacts on the player, physical sidewalks, curb step-up, audio buses/settings,
-  the pause menu, camera settings and look behavior, and two data-driven missions (113 checks).
+  the pause menu, camera settings and look behavior, and three data-driven mission fixtures
+  (157 checks).
+- Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
+  abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
+  and reward duplication guards, and a mid-mission save restoring the checkpoint.
 - Manual save/load test is mandatory for any persistence change.
 - New gameplay systems should extend `game/tests/smoke_test.gd` where they can be exercised
   headlessly.

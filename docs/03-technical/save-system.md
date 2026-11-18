@@ -1,7 +1,7 @@
 # Save System
 
 **Status:** Active (v1 implemented)
-**Last updated:** 2026-11-14
+**Last updated:** 2026-11-18
 
 ## Goals
 
@@ -34,7 +34,15 @@ Audio settings live in a separate `user://settings.json`, and camera preferences
   "money": 750,
   "mission": {
     "mission_id": "first_job",
-    "state": "deliver"
+    "state": "deliver",
+    "checkpoint": {
+      "step": "deliver",
+      "position": [18.0, 0.13, 18.0]
+    },
+    "reward_paid": false,
+    "failed": false,
+    "failure_reason": "",
+    "time_left": 0.0
   },
   "player": {
     "position": [12.5, 0.2, 18.0],
@@ -53,6 +61,12 @@ Audio settings live in a separate `user://settings.json`, and camera preferences
 | `money` | int | ≥ 0; clamped on load. |
 | `mission.mission_id` | string | Definition id. Missing legacy field is accepted; a mismatch restarts the active mission. |
 | `mission.state` | string | Active step id or `done`. Unknown → first step. |
+| `mission.checkpoint.step` | string | Active step id to resume on retry. Missing legacy field → active step. |
+| `mission.checkpoint.position` | [x, y, z] | Floats; resume position. Missing legacy field → previous objective. |
+| `mission.reward_paid` | bool | True once the completion reward is paid; prevents duplicate payouts. |
+| `mission.failed` | bool | True if the save was taken while failed. Load restores the failure HUD. |
+| `mission.failure_reason` | string | Display text for a failed save. Ignored when `failed` is false. |
+| `mission.time_left` | float | ≥ 0. Remaining seconds on a timed step; 0 when the step has no timer. |
 | `player.position` | [x, y, z] | Floats; clamped to world bounds; y ≥ 0. |
 | `player.rotation_y` | float | Radians. |
 | `player.health` | float | 0–100. |
@@ -102,7 +116,7 @@ Audio settings live in a separate `user://settings.json`, and camera preferences
 | --- | --- |
 | Player position, health, facing | Ambient traffic/pedestrians |
 | Money | Vehicle damage (not implemented) |
-| Mission state (definition id and step) | Camera orbit |
+| Mission state (definition id, step, checkpoint, timer, reward flag) | Camera orbit |
 | (Future) inventory, owned vehicles, world flags | UI state, mouse capture |
 | Audio mix in `settings.json` (separate file) | Pause state |
 | Camera sensitivity, invert Y, FOV in `camera_settings.json` (separate file) | Camera orbit |
@@ -132,3 +146,5 @@ state dictionary, not scene paths. See [world-streaming.md](world-streaming.md).
 | S9 | Change audio volumes, delete `savegame.json`, relaunch | Audio mix persists from `settings.json` |
 | S10 | Change sensitivity, invert Y, and FOV, relaunch | Camera preferences persist from `camera_settings.json` |
 | S11 | Save in First Job, start `test_run`, reload the save | Mission id mismatch restarts the active definition safely |
+| S12 | Save during `deliver`, reload, fail, `R` | Active step and checkpoint restore; retry does not pay the reward |
+| S13 | Save while failed, reload | Failure HUD returns; `R` retries at the saved checkpoint |

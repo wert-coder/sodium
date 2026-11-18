@@ -11,6 +11,7 @@ extends Node
 ##   Godot --path game -- --screenshot=spawn
 ##   Godot --path game -- --screenshot=sidewalk
 ##   Godot --path game -- --screenshot=pause
+##   Godot --path game -- --screenshot=failed
 ##
 ## Output: user://nightfall_screenshot_<scenario>.png
 
@@ -91,6 +92,15 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				menu.open()
 			else:
 				push_warning("[Screenshot] PauseMenu not found")
+		"failed":
+			player.global_position = Vector3(18.0, 0.2, 20.5)
+			if camera_rig:
+				camera_rig.rotation.y = -0.25
+			var mission := player.get_parent().get_node_or_null("Mission") as MissionManager
+			if mission != null:
+				mission.fail_mission("You were knocked out")
+			else:
+				push_warning("[Screenshot] MissionManager not found")
 		"car":
 			var cars := get_tree().get_nodes_in_group("cars")
 			if cars.is_empty():

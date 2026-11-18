@@ -1,0 +1,31 @@
+{
+  "id": "checkpoint_run",
+  "title": "Checkpoint Run",
+  "reward": 10,
+  "complete_objective": "Checkpoint run complete.",
+  "start_step": 0,
+  "steps": [
+    {
+      "id": "drive",
+      "objective": "Confirm the car",
+      "prompt": "E — Confirm the car",
+      "toast": "Car secured",
+      "sound": "ui_confirm",
+      "position": [18.0, 0.13, 18.0],
+      "radius": 3.0,
+      "marker_color": "#FFC857",
+      "vehicle_required": true
+    },
+    {
+      "id": "timed",
+      "objective": "Reach the timed marker",
+      "prompt": "E — Finish on time",
+      "toast": "+$10 — checkpoint run complete",
+      "sound": "cash",
+      "position": [72.0, 0.13, 72.0],
+      "radius": 3.0,
+      "marker_color": "#45E0D0",
+      "time_limit": 1.0
+    }
+  ]
+}

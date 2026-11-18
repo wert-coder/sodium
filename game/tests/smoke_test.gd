@@ -65,6 +65,21 @@ func _run() -> void:
 		}).size() > 0,
 		"bad step data is rejected"
 	)
+	_check(
+		MissionDefinition.validate({
+			"id": "broken_failure",
+			"title": "Broken Failure",
+			"steps": [{
+				"id": "only",
+				"objective": "x",
+				"prompt": "y",
+				"position": [0.0, 0.0, 0.0],
+				"time_limit": -1.0,
+				"vehicle_required": "yes",
+			}],
+		}).size() >= 2,
+		"invalid failure fields are rejected"
+	)
 
 	# Mission: pick up.
 	player.global_position = mission.current_target_position() + Vector3(0, 0.2, 0)
@@ -187,6 +202,9 @@ func _run() -> void:
 		_check_sound_library()
 	await _check_footsteps()
 	await _check_second_mission(mission)
+	await _check_mission_failures(mission)
+	await _check_checkpoint_save(mission)
+	await _check_mission_death(mission)
 
 	# Cleanup so the test does not leave progress behind.
 	_clean_save()
@@ -507,6 +525,135 @@ func _interact(target: MissionManager) -> void:
 	event.action = "interact"
 	event.pressed = true
 	target._unhandled_input(event)
+
+
+func _check_mission_failures(target: MissionManager) -> void:
+	if player.in_vehicle:
+		player.exit_vehicle()
+	player.global_position = Vector3(18.0, 0.2, 72.0)
+	await _wait_frames(2)
+
+	var started := target.start_mission("res://data/missions/checkpoint_run.json")
+	_check(started, "checkpoint mission starts")
+	_check(target.state == "drive", "checkpoint mission starts at its first step")
+	_check(
+		target.checkpoint_position.distance_to(Vector3(18.0, 0.2, 72.0)) < 0.5,
+		"mission start records a checkpoint"
+	)
+	_check(target.markers.size() == 2, "one marker per step is created")
+
+	var cars := get_tree().get_nodes_in_group("cars")
+	if cars.is_empty():
+		_check(false, "vehicle failure test needs a drivable car")
+		return
+	var car_count := cars.size()
+	player.enter_vehicle(cars[0] as Car)
+	await _wait_frames(2)
+	_check(player.in_vehicle, "vehicle step observes a driver")
+	player.exit_vehicle()
+	await _wait_frames(3)
+	_check(target.failed, "leaving the vehicle fails the mission")
+	_check(target.failure_reason.contains("vehicle"), "vehicle failure names the reason")
+	_check(not target.markers[0].visible, "markers hide while failed")
+
+	var start_money := GameState.money
+	player.global_position = Vector3.ZERO
+	_check(target.retry_mission(), "retry resumes a failed mission")
+	_check(not target.failed and target.state == "drive", "retry restores the active step")
+	_check(
+		player.global_position.distance_to(Vector3(18.0, 0.2, 72.0)) < 0.3,
+		"retry restores the checkpoint position"
+	)
+	_check(player.health == PlayerController.MAX_HEALTH, "retry restores full health")
+	_check(target.markers.size() == 2, "retry does not duplicate markers")
+	_check(get_tree().get_nodes_in_group("cars").size() == car_count, "retry does not duplicate cars")
+	_check(GameState.money == start_money, "retry does not pay the reward")
+
+	player.global_position = target.current_target_position() + Vector3(0, 0.2, 0)
+	await _wait_frames(2)
+	_interact(target)
+	_check(target.state == "timed", "finishing an objective advances the checkpoint mission")
+	_check(target.checkpoint_step == "timed", "the active step is recorded in the checkpoint")
+	_check(
+		target.checkpoint_position.distance_to(target.get_step_position("drive")) < 0.1,
+		"the completed objective sets the checkpoint position"
+	)
+
+	await get_tree().create_timer(1.15).timeout
+	await _wait_frames(2)
+	_check(target.failed, "a step timeout fails the mission")
+	_check(target.failure_reason.contains("time"), "timeout failure names the reason")
+
+	_check(target.retry_mission(), "retry resumes after a timeout")
+	_check(target.state == "timed", "timeout retry restores the timed step")
+	_check(target.step_time_left > 0.5, "retry resets the step timer")
+	_check(
+		target.checkpoint_position.distance_to(target.get_step_position("drive")) < 0.1,
+		"retry uses the objective checkpoint"
+	)
+
+	var money_before := GameState.money
+	player.global_position = target.current_target_position() + Vector3(0, 0.2, 0)
+	await _wait_frames(1)
+	_interact(target)
+	_check(target.state == "done", "checkpoint mission completes after retry")
+	_check(GameState.money == money_before + 10, "checkpoint mission pays once")
+	_check(not target.retry_mission(), "retry is ignored after completion")
+	_check(GameState.money == money_before + 10, "post-completion retry pays nothing")
+
+
+func _check_checkpoint_save(target: MissionManager) -> void:
+	player.global_position = Vector3(18.0, 0.2, 18.0)
+	await _wait_frames(2)
+	var started := target.start_mission("res://data/missions/first_job.json")
+	_check(started, "First Job restarts for the checkpoint save")
+	player.global_position = target.current_target_position() + Vector3(0, 0.2, 0)
+	await _wait_frames(2)
+	_interact(target)
+	_check(target.state == "deliver", "checkpoint save starts after pickup")
+	_check(target.checkpoint_step == "deliver", "checkpoint records the active step")
+	_check(
+		target.checkpoint_position.distance_to(target.get_step_position("pickup")) < 0.1,
+		"checkpoint records the pickup position"
+	)
+	var saved_checkpoint := target.checkpoint_position
+
+	save_manager.save_game()
+	await _wait_frames(2)
+	target.start_mission("res://data/missions/first_job.json")
+	_check(target.state == "pickup", "live mission reset before load")
+	save_manager.load_game()
+	await _wait_frames(2)
+	_check(target.state == "deliver", "load restores the mid-mission step")
+	_check(target.checkpoint_step == "deliver", "load restores the checkpoint step")
+	_check(
+		target.checkpoint_position.distance_to(saved_checkpoint) < 0.01,
+		"load restores the checkpoint position"
+	)
+
+
+func _check_mission_death(target: MissionManager) -> void:
+	if player.in_vehicle:
+		player.exit_vehicle()
+	player.global_position = Vector3(18.0, 0.2, 72.0)
+	player.health = PlayerController.MAX_HEALTH
+	await _wait_frames(2)
+	var started := target.start_mission("res://data/missions/first_job.json")
+	_check(started, "First Job starts for the death test")
+	var checkpoint := target.checkpoint_position
+
+	player.health = 10.0
+	player.hit_by_vehicle(Vector3.ZERO, 25.0)
+	await _wait_frames(3)
+	_check(target.failed, "death fails the active mission")
+	_check(target.failure_reason.contains("knocked out"), "death failure names the reason")
+	_check(player.health == PlayerController.MAX_HEALTH, "respawn restores health before retry")
+	_check(target.retry_mission(), "retry after death restores the mission")
+	_check(target.state == "pickup", "death retry restores the active step")
+	_check(
+		player.global_position.distance_to(checkpoint) < 0.3,
+		"death retry restores the checkpoint"
+	)
 
 
 func _wait_frames(count: int) -> void:

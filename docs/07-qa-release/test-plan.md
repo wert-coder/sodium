@@ -2,7 +2,7 @@
 
 **Status:** Active
 **Version:** 0.2-dev
-**Last updated:** 2026-11-16
+**Last updated:** 2026-11-18
 
 ## Test levels
 
@@ -109,7 +109,7 @@ Run from the editor with F5.
 | V9 | Stand in a traffic lane ahead of a car | The car does not pre-brake; it hits, knocks the player back, and reduces health |
 | V10 | Watch traffic cross and turn at intersections | Cars follow their lane, take turns, and reserve each intersection; no overlap, no permanent jam |
 | V11 | Walk from road onto a sidewalk | Player steps up 12 cm; feet rest on the slab; walls still block |
-| V12 | Take repeated traffic hits until health reaches zero | Player respawns on the south street with full health |
+| V12 | Take repeated traffic hits until health reaches zero | Mission fails; player respawns on the south street with full health; `R` retries the checkpoint |
 
 ### Mission
 
@@ -127,10 +127,16 @@ Run from the editor with F5.
 | J10 | Reload from a save after completion | No markers, objective complete |
 | J11 | Edit a mission JSON title or prompt, relaunch | HUD reflects the change with no code edits |
 | J12 | Break a definition (remove `steps`), relaunch | Console lists the validation errors; HUD shows failure text; no crash |
+| J13 | Enter a vehicle on a `vehicle_required` step, then exit | Mission fails; reason names the vehicle; markers hide |
+| J14 | Press `R` after J13 | Player returns to the checkpoint with full health; the same step resumes |
+| J15 | Wait for a `time_limit` step to expire, then press `R` | Failure appears; retry resets the timer at the checkpoint |
+| J16 | Save during delivery, reload, die, press `R` | Delivery step and checkpoint restore; cash does not change on retry |
+| J17 | Fail and retry repeatedly | Exactly one marker for the active step; reward pays at most once per completion |
+| J18 | Press `R` after completion | Nothing happens; no extra cash, no marker |
 
 ### Save/load
 
-See [save-system.md](../03-technical/save-system.md) tests S1–S11. All must pass.
+See [save-system.md](../03-technical/save-system.md) tests S1–S13. All must pass.
 
 ### Performance
 

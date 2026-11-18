@@ -10,6 +10,7 @@ const ACTION_KEYS := {
 	"sprint": [KEY_SHIFT],
 	"jump": [KEY_SPACE],
 	"interact": [KEY_E],
+	"retry_mission": [KEY_R],
 	"enter_vehicle": [KEY_F],
 	"save_game": [KEY_F5],
 	"load_game": [KEY_F9],

@@ -1,7 +1,7 @@
 # Controls
 
 **Status:** Active
-**Last updated:** 2026-11-14
+**Last updated:** 2026-11-18
 
 ## Principles
 
@@ -20,6 +20,7 @@
 | Jump | `Space` | A / Cross | 5 m/s launch |
 | Enter / exit vehicle | `F` | Y / Triangle | Within 4.5 m of a car |
 | Interact | `E` | X / Square | Mission markers |
+| Retry after mission failure | `R` | — | Checkpoint retry; only active while failed |
 | Save | `F5` | — | Quick save |
 | Load | `F9` | — | Quick load |
 | Pause / release mouse | `Esc` | Start | Opens the pause menu; `Esc` again resumes |
@@ -44,6 +45,12 @@ sensitivity, invert Y, and FOV, save or load the game, reset settings, or quit t
 Audio settings are stored in `user://settings.json`; camera settings are stored in
 `user://camera_settings.json`. Both are separate from the save game. See
 [settings.md](../03-technical/settings.md) and [audio.md](../03-technical/audio.md).
+
+## Mission retry
+
+When the active mission fails (death, leaving a vehicle-required step, or a timeout), the HUD shows
+the reason and markers hide. `R` retries from the last checkpoint with full health and the same
+step; it does nothing when no mission is failed. The key is ignored after completion.
 
 ## Input implementation
 

@@ -1,7 +1,7 @@
 # UI / UX
 
 **Status:** Active (slice rules implemented)
-**Last updated:** 2026-11-14
+**Last updated:** 2026-11-18
 
 ## UX principles
 
@@ -25,7 +25,7 @@
 │                                                              │
 │ HEALTH ██████████                       [ E ] Pick up package│
 │                                                              │
-│               W A S D move · Shift sprint · F vehicle         │
+│               W A S D move · Shift sprint · F vehicle · R retry│
 │                                     72 km/h                  │
 └──────────────────────────────────────────────────────────────┘
 ```
@@ -49,7 +49,7 @@ a shared theme resource.
 
 - **Interaction:** prompt appears only when the action is valid; it names the key and the verb.
 - **Success:** toast + cash pulse + sound (audio planned).
-- **Failure:** red flash, cause text, immediate retry route.
+- **Failure:** error sound + cause text + immediate retry prompt; markers hide.
 - **Vehicle:** speed appears on entry, hides on exit; engine audio carries most feedback.
 - **Objectives:** distance updates continuously; the marker is visible through geometry in the
   slice (production will use occlusion-aware icons).
@@ -88,6 +88,8 @@ a shared theme resource.
 4. Press `E` → marker disappears, toast "Package secured", objective changes.
 5. Travel to green marker → prompt "`E` Deliver package".
 6. Press `E` → toast "+$500", objective becomes "Mission complete — explore the city."
+7. Death, timeout, or leaving a required vehicle → objective panel shows the failure and
+   "Press R to retry"; `R` returns to the checkpoint.
 
 ## Accessibility
 

@@ -28,7 +28,7 @@ until proven otherwise — fix it in the same change.
 - [gdd.md](02-game-design/gdd.md) — the master game design document
 - [core-loop.md](02-game-design/core-loop.md) — moment-to-moment and long-term loops
 - [world-design.md](02-game-design/world-design.md) — city structure, districts, slice map
-- [mission-design.md](02-game-design/mission-design.md) — mission template and "First Job" spec
+- [mission-design.md](02-game-design/mission-design.md) — mission template, JSON schema, checkpoints/failure, and the "First Job" spec
 - [controls.md](02-game-design/controls.md) — input scheme and accessibility
 - [economy.md](02-game-design/economy.md) — money sources, sinks, and tuning
 - [ui-ux.md](02-game-design/ui-ux.md) — HUD, menus, and feedback rules

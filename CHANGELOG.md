@@ -37,14 +37,22 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 - Data-driven mission definitions: JSON schema, validation with file/line errors, a reusable
   objective runner, and one marker per step. First Job was rebuilt as data; `test_run.json` is a
   second one-step mission used by the smoke test.
-- 113-check headless smoke coverage including audio buses, settings persistence, pause controls,
-  the sound library, walking footsteps, camera look behavior, and two missions run sequentially.
+- Mission checkpoints at mission start and after each objective, with `R` retry. Death, leaving a
+  `vehicle_required` step, and `time_limit` expiry fail the run; failure hides markers and shows
+  the reason. `checkpoint_run.json` is a third fixture that exercises all three conditions.
+- 157-check headless smoke coverage including audio buses, settings persistence, pause controls,
+  the sound library, walking footsteps, camera look behavior, checkpoints/failure/retry, and two
+  missions run sequentially.
+- A `failed` screenshot scenario documenting the failure and retry HUD.
 
 ### Changed
 
 - Mission content now lives in `game/data/missions/*.json`; `MissionManager` runs definitions
-  instead of hardcoded coordinates. Saves record the definition id and active step id, while
-  legacy saves without an id still load.
+  instead of hardcoded coordinates. Saves record the definition id, active step, checkpoint,
+  timer, and reward flag, while legacy saves without those fields still load.
+- Player death now fails the active mission before the normal city respawn. Retrying restores the
+  checkpoint position, full health, the active step, and a fresh timer, and cannot pay a reward
+  twice.
 - Ambient traffic is now solid against the player, drivable cars, and other traffic, follows the
   road grid, and turns at intersections. Intersection reservations replace the old asymmetric
   cross-traffic yield, so turning traffic cannot gridlock.
