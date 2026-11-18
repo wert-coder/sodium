@@ -33,6 +33,7 @@ Audio settings live in a separate `user://settings.json`, and camera preferences
   "saved_at_unix": 1763150400,
   "money": 750,
   "mission": {
+    "mission_id": "first_job",
     "state": "deliver"
   },
   "player": {
@@ -50,7 +51,8 @@ Audio settings live in a separate `user://settings.json`, and camera preferences
 | `version` | int | Required. Reject unknown major versions. |
 | `saved_at_unix` | int | Informational; never used to gate loading. |
 | `money` | int | ≥ 0; clamped on load. |
-| `mission.state` | string | One of `pickup`, `deliver`, `done`. Unknown → `pickup`. |
+| `mission.mission_id` | string | Definition id. Missing legacy field is accepted; a mismatch restarts the active mission. |
+| `mission.state` | string | Active step id or `done`. Unknown → first step. |
 | `player.position` | [x, y, z] | Floats; clamped to world bounds; y ≥ 0. |
 | `player.rotation_y` | float | Radians. |
 | `player.health` | float | 0–100. |
@@ -100,7 +102,7 @@ Audio settings live in a separate `user://settings.json`, and camera preferences
 | --- | --- |
 | Player position, health, facing | Ambient traffic/pedestrians |
 | Money | Vehicle damage (not implemented) |
-| Mission state | Camera orbit |
+| Mission state (definition id and step) | Camera orbit |
 | (Future) inventory, owned vehicles, world flags | UI state, mouse capture |
 | Audio mix in `settings.json` (separate file) | Pause state |
 | Camera sensitivity, invert Y, FOV in `camera_settings.json` (separate file) | Camera orbit |
@@ -129,3 +131,4 @@ state dictionary, not scene paths. See [world-streaming.md](world-streaming.md).
 | S8 | Save while driving, reload | Player on foot at car position, no stuck state |
 | S9 | Change audio volumes, delete `savegame.json`, relaunch | Audio mix persists from `settings.json` |
 | S10 | Change sensitivity, invert Y, and FOV, relaunch | Camera preferences persist from `camera_settings.json` |
+| S11 | Save in First Job, start `test_run`, reload the save | Mission id mismatch restarts the active definition safely |

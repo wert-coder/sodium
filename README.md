@@ -41,7 +41,7 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (101 checks: mission, economy, save/load, vehicles, traffic, curbs, audio, settings)
+# Headless integration test (113 checks: missions, economy, save/load, vehicles, traffic, curbs, audio, settings)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Manual 30-second traffic soak (intersection deadlock check)
@@ -104,7 +104,8 @@ Captured from the current build with the in-project screenshot harness.
 - Pause menu with persistent audio, camera sensitivity/invert/FOV settings, save/load, and quit
 - Original footsteps, speed-following engine loop, and UI/mission/impact sounds
 - Pedestrians
-- One complete mission: **First Job** (pickup → delivery → cash reward)
+- Data-driven mission runner: JSON definitions, schema validation, and one marker per step
+- One complete mission, **First Job** (pickup → delivery → cash reward), plus a second test definition
 - HUD with money, health, objective, prompts, and speed
 - Save/load to `user://savegame.json`
 
@@ -123,6 +124,7 @@ nightfall-city/
 ├── docs/               # The production bible (start with docs/00-start-here.md)
 ├── game/               # Godot project (open this folder in Godot)
 │   ├── scenes/         # Reusable scenes: player, vehicles, main
+│   ├── data/missions/  # JSON mission definitions
 │   ├── scripts/        # GDScript, grouped by domain
 │   ├── tests/          # Headless integration smoke test
 │   ├── tools/          # Dev-only screenshot and demo capture harness

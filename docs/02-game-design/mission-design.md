@@ -1,7 +1,7 @@
 # Mission Design
 
 **Status:** Active
-**Last updated:** 2026-11-14
+**Last updated:** 2026-11-18
 
 ## Philosophy
 
@@ -37,7 +37,7 @@ Every mission document uses this template:
 
 ## Slice mission — "First Job"
 
-**Status:** Implemented
+**Status:** Implemented (data-driven; marker occlusion open)
 **Type:** Delivery / tutorial
 **Pillar:** Crime is a toolkit; every trip is a story
 **Length:** 1–3 minutes
@@ -80,14 +80,65 @@ first mission must prove the interaction loop, not punish the player.
 
 - **$500** added to cash.
 - Objective becomes *"Mission complete — explore the city."*
-- State persists in the save file (`mission_state: "done"`).
+- State persists in the save file as `mission.mission_id` plus `mission.state` (`"done"`).
 
 ### Technical hooks
 
-- Markers: yellow pickup, green delivery, created by `MissionManager`.
-- Interaction: `E`, distance ≤ 3 m, only in the relevant state.
-- HUD: objective text, distance, prompt, toast.
-- Save keys: `mission_state`, `money`.
+- Definitions: `game/data/missions/*.json`, parsed by `MissionDefinition`.
+- Runner: `MissionManager.start_mission(path)` loads and runs any valid definition.
+- Markers: one per step, created from the step `position` and `marker_color`; only the active step
+  is visible.
+- Interaction: `E` within the step `radius` (default 3 m) advances exactly once.
+- HUD: definition title, step objective, live distance, prompt, toast, and completion text.
+- Audio: each step names a sound from the `Sfx` library; unknown names warn without blocking.
+- Save keys: `mission.mission_id` (definition id) and `mission.state` (step id or `done`).
+
+### Definition schema
+
+Missions are plain JSON so content can be edited without touching GDScript:
+
+```json
+{
+  "id": "first_job",
+  "title": "First Job",
+  "reward": 500,
+  "complete_objective": "Mission complete\nExplore Nightfall City.",
+  "start_step": 0,
+  "steps": [
+    {
+      "id": "pickup",
+      "objective": "Pick up the package",
+      "prompt": "E — Pick up package",
+      "toast": "Package secured",
+      "sound": "ui_confirm",
+      "position": [18.0, 0.13, 18.0],
+      "radius": 3.0,
+      "marker_color": "#FFC857"
+    }
+  ]
+}
+```
+
+| Field | Required | Rules |
+| --- | --- | --- |
+| `id` | yes | Stable identifier; saved with progress |
+| `title` | yes | HUD heading |
+| `reward` | no | Cash added on the final step; default 0 |
+| `complete_objective` | no | HUD text after completion; default "Mission complete" |
+| `start_step` | no | Index into `steps`; default 0 |
+| `steps` | yes | Non-empty array of step objects |
+| `steps[].id` | yes | Unique within the mission; saved as the state |
+| `steps[].objective` | yes | HUD objective after the title |
+| `steps[].prompt` | yes | Interaction prompt shown inside the radius |
+| `steps[].toast` | no | Toast shown when the step completes |
+| `steps[].sound` | no | Name from the `Sfx` library |
+| `steps[].position` | yes | `[x, y, z]` world position |
+| `steps[].radius` | no | Positive interaction radius; default 3 m |
+| `steps[].marker_color` | no | HTML colour; default gold |
+
+`MissionDefinition.validate()` rejects malformed definitions and logs every error with the file
+path; the runner refuses to start an invalid mission instead of crashing. `test_run.json` is a
+one-step example used by the smoke test to prove a second mission runs through the same code.
 
 ### Acceptance criteria
 
@@ -98,7 +149,10 @@ first mission must prove the interaction loop, not punish the player.
 - [x] HUD updates at every state change.
 - [x] Save during pickup state, reload, and continue correctly.
 - [x] Save after completion, reload, and the mission does not restart.
-- [ ] Marker is readable from 30 m and does not clip through buildings. *(visual tuning open)*
+- [x] First Job content lives in JSON, with no hardcoded coordinates in the runner.
+- [x] A malformed definition is rejected at load time.
+- [x] A second mission runs through the same runner and pays its own reward.
+- [ ] Marker is readable from 30 m and does not clip through buildings. *(issue #23)*
 
 ## Mission types for the full game
 

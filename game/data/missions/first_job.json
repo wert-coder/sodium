@@ -1,0 +1,29 @@
+{
+  "id": "first_job",
+  "title": "First Job",
+  "reward": 500,
+  "complete_objective": "Mission complete\nExplore Nightfall City.",
+  "start_step": 0,
+  "steps": [
+    {
+      "id": "pickup",
+      "objective": "Pick up the package",
+      "prompt": "E — Pick up package",
+      "toast": "Package secured",
+      "sound": "ui_confirm",
+      "position": [18.0, 0.13, 18.0],
+      "radius": 3.0,
+      "marker_color": "#FFC857"
+    },
+    {
+      "id": "deliver",
+      "objective": "Deliver the package",
+      "prompt": "E — Deliver package",
+      "toast": "+$500 — job complete",
+      "sound": "cash",
+      "position": [72.0, 0.13, 18.0],
+      "radius": 3.0,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

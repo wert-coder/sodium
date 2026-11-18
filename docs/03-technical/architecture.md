@@ -28,6 +28,7 @@ flowchart LR
         CAM[camera_rig.gd]
         CAR[car.gd]
         MISSION[mission_manager.gd]
+        MDEF[mission_definition.gd]
     end
 
     subgraph World
@@ -55,6 +56,7 @@ flowchart LR
     CAM --> CS
     MISSION --> HUD
     MISSION --> SX
+    MISSION --> MDEF
     PAUSE --> AM
     PAUSE --> CS
     PAUSE --> SX
@@ -86,7 +88,8 @@ from the gameplay dependency map above.
 | `traffic_car.gd` | Lane-graph driving, turns, and impact response | Use player input |
 | `traffic_director.gd` | First-come-first-served intersection reservations | Move cars |
 | `pedestrian.gd` | Sidewalk loop | Collide with the player |
-| `mission_manager.gd` | Mission state, markers, rewards | Move the player directly |
+| `mission_manager.gd` | Active definition, step transitions, markers, rewards | Hardcode mission content |
+| `mission_definition.gd` | JSON parsing and schema validation | Run missions or touch the HUD |
 | `hud.gd` | Presentation of state | Own game state |
 | `pause_menu.gd` | Pause overlay and audio controls | Own audio state |
 | `audio_manager.gd` | Bus volumes, mute, settings persistence | Play sounds or know scenes |
@@ -145,7 +148,7 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
 - `main.tscn` is the root scene. Everything below it dies with it.
 - The player is instantiated once and never freed during a session.
 - Cars are owned by the city generator. The player only holds a reference while driving.
-- Mission markers are owned by `MissionManager` and freed immediately after use.
+- Mission markers are owned by `MissionManager`, one per step, and freed when a mission restarts.
 - HUD is a `CanvasLayer` owned by `main` and persists for the session.
 
 ## Data and save boundaries
@@ -170,7 +173,7 @@ func load_save_data(data: Dictionary) -> void
 
 | Need | Extension point |
 | --- | --- |
-| New mission | Replace hard-coded state with `MissionDefinition` Resource + runner |
+| New mission | Add `game/data/missions/<id>.json`; call `start_mission(path)` — no runner edits |
 | New vehicle class | `VehicleSpec` Resource (mass, speed, grip, model) |
 | Streaming | `WorldChunk` scenes + `StreamingManager` in `main` |
 | Combat | `Damageable` component + hitbox/hurtbox layers |

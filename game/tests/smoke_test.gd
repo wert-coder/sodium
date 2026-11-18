@@ -36,7 +36,7 @@ func _run() -> void:
 	player = scene.get_node_or_null("Player") as PlayerController
 	mission = scene.get_node_or_null("Mission") as MissionManager
 	save_manager = get_node_or_null("/root/SaveManager")
-	var hud := scene.get_node_or_null("HUD")
+	var hud := scene.get_node_or_null("HUD") as HUD
 
 	_check(player != null, "player exists")
 	_check(mission != null, "mission exists")
@@ -48,15 +48,32 @@ func _run() -> void:
 	_check(GameState.money == 250, "starting money is $250")
 	_check(GameState.STARTING_MONEY == 250, "starting money constant resolves")
 	_check(mission.state == "pickup", "mission starts at pickup")
+	_check(mission.definition != null, "mission definition loads")
+	if mission.definition != null:
+		_check(mission.definition.id == "first_job", "First Job is a data-driven definition")
+		_check(mission.definition.step_count() == 2, "First Job has two data steps")
+	_check(hud != null and hud.objective_label.text.contains("First Job"), "HUD uses the definition title")
+	_check(
+		MissionDefinition.validate({}).size() >= 2,
+		"invalid mission definitions are rejected"
+	)
+	_check(
+		MissionDefinition.validate({
+			"id": "broken",
+			"title": "Broken",
+			"steps": [{"id": "only", "objective": "x", "prompt": "y", "position": [0.0, 0.0]}],
+		}).size() > 0,
+		"bad step data is rejected"
+	)
 
 	# Mission: pick up.
-	player.global_position = MissionManager.PICKUP_POSITION + Vector3(0, 0.2, 0)
+	player.global_position = mission.current_target_position() + Vector3(0, 0.2, 0)
 	await _wait_frames(2)
 	_interact(mission)
 	_check(mission.state == "deliver", "pickup advances mission to deliver")
 
 	# Mission: deliver.
-	player.global_position = MissionManager.DELIVERY_POSITION + Vector3(0, 0.2, 0)
+	player.global_position = mission.current_target_position() + Vector3(0, 0.2, 0)
 	await _wait_frames(2)
 	_interact(mission)
 	_check(mission.state == "done", "delivery completes the mission")
@@ -72,7 +89,7 @@ func _run() -> void:
 	await _wait_frames(2)
 	_check(GameState.money == 750, "load restores cash")
 	_check(mission.state == "done", "load restores mission state")
-	_check(player.global_position.distance_to(MissionManager.DELIVERY_POSITION) < 3.0, "load restores player position")
+	_check(player.global_position.distance_to(mission.get_step_position("deliver")) < 3.0, "load restores player position")
 
 	# Vehicle enter/exit.
 	var cars := get_tree().get_nodes_in_group("cars")
@@ -169,10 +186,14 @@ func _run() -> void:
 	if sfx != null:
 		_check_sound_library()
 	await _check_footsteps()
+	await _check_second_mission(mission)
 
 	# Cleanup so the test does not leave progress behind.
 	_clean_save()
 	Sfx.stop_all()
+	# Let the audio thread release stopped playbacks before quitting; frame-only
+	# waits can be too short in headless runs and leave a WAV playback alive.
+	await get_tree().create_timer(0.25).timeout
 	await _wait_frames(2)
 
 
@@ -460,6 +481,25 @@ func _check_footsteps() -> void:
 	player.global_position = PlayerController.SPAWN_POSITION
 	player.velocity = Vector3.ZERO
 	await _wait_physics(2)
+
+
+func _check_second_mission(target: MissionManager) -> void:
+	var money_before := GameState.money
+	var started := target.start_mission("res://data/missions/test_run.json")
+	_check(started, "a second mission definition starts")
+	_check(
+		target.definition != null and target.definition.id == "test_run",
+		"second mission loads its own definition"
+	)
+	_check(target.state == "finish", "second mission starts at its own first step")
+	if target.definition != null:
+		_check(target.definition.reward == 25, "second mission carries its own reward")
+
+	player.global_position = target.current_target_position() + Vector3(0, 0.2, 0)
+	await _wait_frames(2)
+	_interact(target)
+	_check(target.state == "done", "second mission completes through the same runner")
+	_check(GameState.money == money_before + 25, "second mission pays its own reward")
 
 
 func _interact(target: MissionManager) -> void:

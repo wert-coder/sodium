@@ -77,7 +77,7 @@ running out of things to do.
 - ✅ Audio buses, persistent volume/mute settings, pause mixer
 - ✅ Footsteps, engine loop, UI sounds (ambience pending)
 - ✅ Pause menu with save/load/quit, audio and camera settings, mouse sensitivity, invert Y, FOV
-- Mission framework: data-driven definitions, triggers, checkpoints, fail/retry
+- ✅ Data-driven mission definitions, schema validation, and objective runner; checkpoints/fail/retry pending (E2-5)
 - Minimap prototype and map screen
 - Save v2: slots, atomic writes, autosave
 - Traffic lane graph (first pass) and pedestrian sidewalk graph
@@ -166,7 +166,7 @@ compliance.
 ## Current focus
 
 **Phase 2 — Core sandbox (0.2).** The vertical slice shipped as `v0.1.0`; post-release polish
-finished physical roads/curbs and landed the first traffic lane graph (issue #11). E2-1 audio
-foundation, E2-2 sound prototypes, and E2-3 pause/settings are complete; the next planned step is
-E2-4, the data-driven mission framework. Traffic lights, debug drawing, and the 10-minute soak
+finished physical roads/curbs and landed the first traffic lane graph (issue #11). E2-1 audio,
+E2-2 sounds, E2-3 pause/settings, and E2-4 data-driven missions are complete; the next planned step
+is E2-5, mission checkpoints and fail/retry. Traffic lights, debug drawing, and the 10-minute soak
 remain on #11.

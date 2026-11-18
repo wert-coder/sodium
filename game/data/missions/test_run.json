@@ -1,0 +1,19 @@
+{
+  "id": "test_run",
+  "title": "Test Run",
+  "reward": 25,
+  "complete_objective": "Test run complete.",
+  "start_step": 0,
+  "steps": [
+    {
+      "id": "finish",
+      "objective": "Reach the test marker",
+      "prompt": "E — Finish test run",
+      "toast": "+$25 — test run complete",
+      "sound": "cash",
+      "position": [18.0, 0.13, 72.0],
+      "radius": 3.0,
+      "marker_color": "#7CC7FF"
+    }
+  ]
+}

@@ -67,11 +67,15 @@ game/
 │   ├── main.tscn              # Entry scene; builds world and wires systems
 │   ├── player/player.tscn     # CharacterBody3D + camera rig + visual
 │   └── vehicles/car.tscn      # Drivable arcade vehicle
+├── data/missions/            # JSON mission definitions (first_job, test_run)
 ├── scripts/
 │   ├── autoload/
 │   │   ├── input_setup.gd     # Registers input actions at runtime
 │   │   ├── game_state.gd      # Money, signals, session state
-│   │   └── save_manager.gd    # Quick save/load, F5/F9
+│   │   ├── save_manager.gd    # Quick save/load, F5/F9
+│   │   ├── audio_manager.gd   # Buses, mute, audio settings
+│   │   ├── camera_settings.gd # Sensitivity, invert Y, FOV
+│   │   └── sfx.gd             # Pooled sounds and engine loop
 │   ├── player/
 │   │   ├── player.gd          # Movement, vehicle enter/exit
 │   │   └── camera_rig.gd      # Mouse orbit + spring arm
@@ -82,14 +86,18 @@ game/
 │   ├── ai/
 │   │   ├── traffic_car.gd     # Ambient loop traffic
 │   │   └── pedestrian.gd      # Sidewalk loop walkers
-│   ├── missions/mission_manager.gd
-│   └── ui/hud.gd              # HUD constructed in code
+│   ├── missions/
+│   │   ├── mission_definition.gd # JSON schema and validation
+│   │   └── mission_manager.gd    # Data-driven objective runner
+│   └── ui/
+│       ├── hud.gd             # HUD constructed in code
+│       └── pause_menu.gd      # Pause, settings, save/load, quit
 ├── tests/
 │   ├── smoke_test.gd          # Headless integration checks
 │   └── smoke_test.tscn        # Test entry scene
 ├── tools/screenshot_tool.gd   # Dev-only PNG capture autoload
 ├── tools/demo_tool.gd         # Dev-only scripted demo capture autoload
-└── assets/                    # Reserved for production assets
+└── assets/audio/              # Original generated WAV prototypes
 ```
 
 ## 6. Runtime architecture
@@ -101,6 +109,8 @@ flowchart TD
     Main --> Player[Player]
     Main --> Mission[MissionManager]
     Main --> HUD[HUD CanvasLayer]
+
+    Mission --> Definition[MissionDefinition JSON]
 
     City --> Buildings[Static buildings + roads]
     City --> Cars[Drivable cars]
@@ -257,25 +267,26 @@ to keep material count low.
 - A 30-second soak test (`res://tests/traffic_soak.tscn`) fails if fewer than three cars move in
   any half-second window, if fewer than three turns happen, or if a car escapes the bounds.
 - Pedestrians: `Node3D` walkers looping a 19 m square around a block. No collision.
-- Both are intentionally cheap and will be replaced by a full lane graph in the sandbox phase. See
+- Traffic already uses the lane graph; pedestrians still use the cheap loop. See
   [ai-traffic.md](ai-traffic.md).
 
 ### 8.7 Mission system
 
-`MissionManager` is a small state machine:
+`MissionManager` is a data-driven objective runner:
 
 ```
-goto_pickup → deliver → done
+definition → step 0 → step 1 → … → done
 ```
 
-- Owns two markers (yellow pickup, green delivery).
-- Each frame, updates the objective distance in the HUD.
-- `E` within 3 m advances the state exactly once.
-- Rewards $500 through `GameState.add_money`.
-- Save/load state is `"pickup"`, `"deliver"`, or `"done"`.
+- Definitions live in `game/data/missions/*.json`; `MissionDefinition` parses and validates them.
+- `start_mission(path)` can switch definitions at runtime; `first_job.json` is the default.
+- The runner creates one marker per step from data and shows only the active step.
+- Each frame, updates the objective distance in the HUD from the step radius.
+- `E` inside the active step radius advances exactly once; the final step pays `reward`.
+- Save state is `mission_id` plus the active step id, or `done`. Legacy saves without an id load.
+- Invalid definitions log every schema error and never start.
 
-Production will replace this with a data-driven mission runner; the slice deliberately keeps the
-logic visible in one file.
+`test_run.json` is a one-step second mission used by the smoke test to prove reusability.
 
 ### 8.8 HUD
 
@@ -347,7 +358,7 @@ directional light, no real-time GI.
 - The smoke test covers mission flow, cash, save/load (including a save made while driving),
   vehicle enter/exit, traffic collision, the lane graph, intersection reservation grants and
   releases, traffic impacts on the player, physical sidewalks, curb step-up, audio buses/settings,
-  the pause menu, camera settings and look behavior (101 checks).
+  the pause menu, camera settings and look behavior, and two data-driven missions (113 checks).
 - Manual save/load test is mandatory for any persistence change.
 - New gameplay systems should extend `game/tests/smoke_test.gd` where they can be exercised
   headlessly.

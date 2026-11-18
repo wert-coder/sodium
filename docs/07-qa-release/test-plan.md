@@ -125,10 +125,12 @@ Run from the editor with F5.
 | J8 | Reload from a save made at pickup | Pickup marker present, cash correct |
 | J9 | Reload from a save made at delivery | Pickup gone, delivery marker present |
 | J10 | Reload from a save after completion | No markers, objective complete |
+| J11 | Edit a mission JSON title or prompt, relaunch | HUD reflects the change with no code edits |
+| J12 | Break a definition (remove `steps`), relaunch | Console lists the validation errors; HUD shows failure text; no crash |
 
 ### Save/load
 
-See [save-system.md](../03-technical/save-system.md) tests S1–S10. All must pass.
+See [save-system.md](../03-technical/save-system.md) tests S1–S11. All must pass.
 
 ### Performance
 

@@ -1,18 +1,19 @@
 class_name MissionManager
 extends Node
-## "First Job": pick up the package, deliver it, get paid.
-## A deliberately small state machine; production replaces this with data-driven missions.
+## Data-driven mission runner. Content lives in game/data/missions/*.json.
+##
+## The manager owns one active definition at a time, shows one marker per step,
+## advances when the player interacts within the step radius, and pays the
+## definition reward on the final step. Adding a mission never changes this file.
 
-const INTERACT_RANGE := 3.0
-const REWARD := 500
-const PICKUP_POSITION := Vector3(18.0, 0.13, 18.0)
-const DELIVERY_POSITION := Vector3(72.0, 0.13, 18.0)
+const DEFAULT_MISSION_PATH := "res://data/missions/first_job.json"
 
-var state := "pickup"
+var definition: MissionDefinition = null
+var state := ""
+var step_index := 0
 var player: CharacterBody3D = null
 var hud: HUD = null
-var pickup_marker: Node3D = null
-var delivery_marker: Node3D = null
+var markers: Array[Node3D] = []
 
 
 func _ready() -> void:
@@ -22,77 +23,129 @@ func _ready() -> void:
 func setup(player_ref: CharacterBody3D, hud_ref: HUD) -> void:
 	player = player_ref
 	hud = hud_ref
-	pickup_marker = _create_marker(PICKUP_POSITION, Color("#FFC857"))
-	delivery_marker = _create_marker(DELIVERY_POSITION, Color("#45E0D0"))
+	if not start_mission(DEFAULT_MISSION_PATH):
+		if hud:
+			hud.set_objective("Mission data failed to load")
+			hud.set_prompt("")
+
+
+## Loads a definition and starts it from its declared first step.
+func start_mission(path: String) -> bool:
+	var loaded := MissionDefinition.load_file(path)
+	if loaded == null:
+		push_error("[Mission] Could not start mission from %s" % path)
+		return false
+
+	_clear_markers()
+	definition = loaded
+	step_index = definition.start_step
+	state = definition.step_id(step_index)
+	_build_markers()
 	_refresh_markers()
 	_refresh_objective()
+	return true
 
 
 func _process(delta: float) -> void:
-	if player == null or hud == null:
+	if definition == null:
 		return
-
-	_animate_marker(pickup_marker, delta)
-	_animate_marker(delivery_marker, delta)
+	for marker in markers:
+		_animate_marker(marker, delta)
 	_refresh_objective()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_action_pressed("interact") or player == null:
+	if not event.is_action_pressed("interact") or player == null or definition == null:
+		return
+	if state == "done":
+		return
+	var step := current_step()
+	if step.is_empty():
+		return
+	if player.global_position.distance_to(step["position"]) <= float(step["radius"]):
+		_advance(step)
+
+
+func current_step() -> Dictionary:
+	if definition == null or state == "done":
+		return {}
+	if step_index < 0 or step_index >= definition.steps.size():
+		return {}
+	return definition.steps[step_index]
+
+
+func current_target_position() -> Vector3:
+	var step := current_step()
+	if step.is_empty():
+		return Vector3.ZERO
+	return step["position"]
+
+
+func get_step_position(step_id_value: String) -> Vector3:
+	if definition == null:
+		return Vector3.ZERO
+	return definition.step_position(definition.find_step_index(step_id_value))
+
+
+func is_done() -> bool:
+	return state == "done"
+
+
+func _advance(step: Dictionary) -> void:
+	var sound := str(step.get("sound", ""))
+	if not sound.is_empty():
+		if Sfx.has_sound(sound):
+			Sfx.play(sound, -5.0)
+		else:
+			push_warning("[Mission] Unknown sound '%s' in %s" % [sound, definition.id])
+	var toast := str(step.get("toast", ""))
+	if not toast.is_empty():
+		GameState.show_toast(toast)
+
+	if step_index + 1 >= definition.steps.size():
+		_complete()
 		return
 
-	match state:
-		"pickup":
-			if _is_near(PICKUP_POSITION):
-				state = "deliver"
-				_refresh_markers()
-				Sfx.play("ui_confirm", -6.0)
-				GameState.show_toast("Package secured")
-				_refresh_objective()
-		"deliver":
-			if _is_near(DELIVERY_POSITION):
-				_complete()
+	step_index += 1
+	state = definition.step_id(step_index)
+	_refresh_markers()
+	_refresh_objective()
 
 
 func _complete() -> void:
 	if state == "done":
 		return
 	state = "done"
+	step_index = definition.steps.size()
 	_refresh_markers()
-	GameState.add_money(REWARD)
-	Sfx.play("cash", -4.0)
-	GameState.show_toast("+$500 — job complete")
+	if definition.reward > 0:
+		GameState.add_money(definition.reward)
 	if hud:
 		hud.set_prompt("")
-		hud.set_objective("Mission complete\nExplore Nightfall City.")
-
-
-func _is_near(target: Vector3) -> bool:
-	return player.global_position.distance_to(target) <= INTERACT_RANGE
+		hud.set_objective(definition.complete_objective)
 
 
 func _refresh_objective() -> void:
-	if hud == null or player == null:
+	if hud == null or player == null or definition == null:
 		return
 
-	match state:
-		"pickup":
-			var distance := int(round(player.global_position.distance_to(PICKUP_POSITION)))
-			hud.set_objective("First Job\nPick up the package — %d m" % distance)
-			hud.set_prompt("E — Pick up package" if distance <= INTERACT_RANGE else "")
-		"deliver":
-			var distance := int(round(player.global_position.distance_to(DELIVERY_POSITION)))
-			hud.set_objective("First Job\nDeliver the package — %d m" % distance)
-			hud.set_prompt("E — Deliver package" if distance <= INTERACT_RANGE else "")
-		"done":
-			hud.set_objective("Mission complete\nExplore Nightfall City.")
+	if state == "done":
+		hud.set_objective(definition.complete_objective)
+		hud.set_prompt("")
+		return
+
+	var step := current_step()
+	if step.is_empty():
+		return
+	var distance := int(round(player.global_position.distance_to(step["position"])))
+	hud.set_objective("%s\n%s — %d m" % [definition.title, step["objective"], distance])
+	var radius := float(step["radius"])
+	hud.set_prompt(str(step["prompt"]) if distance <= radius else "")
 
 
 func _refresh_markers() -> void:
-	if pickup_marker:
-		pickup_marker.visible = state == "pickup"
-	if delivery_marker:
-		delivery_marker.visible = state == "deliver"
+	for index in markers.size():
+		markers[index].visible = state != "done" and index == step_index
 
 
 func _animate_marker(marker: Node3D, delta: float) -> void:
@@ -102,6 +155,20 @@ func _animate_marker(marker: Node3D, delta: float) -> void:
 	var floating := marker.get_node_or_null("Floating") as Node3D
 	if floating:
 		floating.position.y = 1.2 + sin(Time.get_ticks_msec() * 0.002) * 0.12
+
+
+func _build_markers() -> void:
+	for step in definition.steps:
+		var position: Vector3 = step["position"]
+		var color: Color = step["marker_color"]
+		markers.append(_create_marker(position, color))
+
+
+func _clear_markers() -> void:
+	for marker in markers:
+		marker.visible = false
+		marker.queue_free()
+	markers.clear()
 
 
 func _create_marker(world_position: Vector3, color: Color) -> Node3D:
@@ -139,13 +206,38 @@ func _create_marker(world_position: Vector3, color: Color) -> Node3D:
 
 
 func get_save_data() -> Dictionary:
-	return {"state": state}
+	return {
+		"state": state,
+		"mission_id": definition.id if definition != null else "",
+	}
 
 
 func load_save_data(data: Dictionary) -> void:
-	var loaded := str(data.get("state", "pickup"))
-	if loaded != "pickup" and loaded != "deliver" and loaded != "done":
-		loaded = "pickup"
-	state = loaded
+	if definition == null:
+		return
+
+	var mission_id := str(data.get("mission_id", ""))
+	if not mission_id.is_empty() and mission_id != definition.id:
+		push_warning(
+			"[Mission] Save belongs to '%s' but '%s' is active; restarting"
+			% [mission_id, definition.id]
+		)
+		step_index = definition.start_step
+		state = definition.step_id(step_index)
+		_refresh_markers()
+		_refresh_objective()
+		return
+
+	var loaded := str(data.get("state", ""))
+	if loaded == "done":
+		state = "done"
+		step_index = definition.steps.size()
+	elif definition.find_step_index(loaded) >= 0:
+		step_index = definition.find_step_index(loaded)
+		state = loaded
+	else:
+		step_index = definition.start_step
+		state = definition.step_id(step_index)
+
 	_refresh_markers()
 	_refresh_objective()

@@ -34,11 +34,17 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 - Camera settings for mouse sensitivity, invert Y, and FOV, applied live and persisted in
   `user://camera_settings.json`.
 - Pause menu save/load/quit actions with in-menu status feedback, plus a combined settings reset.
-- 101-check headless smoke coverage including audio buses, settings persistence, pause controls,
-  the sound library, walking footsteps, and camera look behavior.
+- Data-driven mission definitions: JSON schema, validation with file/line errors, a reusable
+  objective runner, and one marker per step. First Job was rebuilt as data; `test_run.json` is a
+  second one-step mission used by the smoke test.
+- 113-check headless smoke coverage including audio buses, settings persistence, pause controls,
+  the sound library, walking footsteps, camera look behavior, and two missions run sequentially.
 
 ### Changed
 
+- Mission content now lives in `game/data/missions/*.json`; `MissionManager` runs definitions
+  instead of hardcoded coordinates. Saves record the definition id and active step id, while
+  legacy saves without an id still load.
 - Ambient traffic is now solid against the player, drivable cars, and other traffic, follows the
   road grid, and turns at intersections. Intersection reservations replace the old asymmetric
   cross-traffic yield, so turning traffic cannot gridlock.
