@@ -72,7 +72,7 @@ game/
 │   ├── autoload/
 │   │   ├── input_setup.gd     # Registers input actions at runtime
 │   │   ├── game_state.gd      # Money, signals, session state
-│   │   ├── save_manager.gd    # Quick save/load, F5/F9
+│   │   ├── save_manager.gd    # Slots, atomic writes, migration, autosave
 │   │   ├── audio_manager.gd   # Buses, mute, audio settings
 │   │   ├── camera_settings.gd # Sensitivity, invert Y, FOV
 │   │   └── sfx.gd             # Pooled sounds and engine loop
@@ -82,7 +82,8 @@ game/
 │   ├── vehicles/car.gd        # Arcade driving
 │   ├── world/
 │   │   ├── main.gd            # Composition root
-│   │   └── city_generator.gd  # Procedural blocks, roads, props, spawns
+│   │   ├── city_generator.gd  # Procedural blocks, roads, props, spawns
+│   │   └── safehouse.gd       # Entry trigger and autosave request
 │   ├── ai/
 │   │   ├── traffic_car.gd     # Ambient loop traffic
 │   │   └── pedestrian.gd      # Sidewalk loop walkers
@@ -91,7 +92,7 @@ game/
 │   │   └── mission_manager.gd    # Data-driven objective runner
 │   └── ui/
 │       ├── hud.gd             # HUD constructed in code
-│       └── pause_menu.gd      # Pause, settings, save/load, quit
+│       └── pause_menu.gd      # Pause, settings, save slots, quit
 ├── tests/
 │   ├── smoke_test.gd          # Headless integration checks
 │   └── smoke_test.tscn        # Test entry scene
@@ -290,8 +291,9 @@ definition → step 0 → step 1 → … → done
 - Failure hides markers and shows the reason with `R — Retry mission`.
 - `R` restores the checkpoint position, full health, the active step, and a fresh step timer.
 - A `reward_paid` flag prevents retries or reloads from paying the completion reward twice.
-- Save state is `mission_id`, active step id, checkpoint, timer, failure state, and reward flag.
-  Legacy saves without a `mission_id` load normally.
+- Save state is `mission_id`, title, active step id, checkpoint, timer, failure state, and reward
+  flag. Legacy saves without `mission_id` load normally.
+- Mission start and completion request an autosave; load, retry, and failure do not.
 - Invalid definitions log every schema error and never start.
 
 `test_run.json` proves a second one-step mission runs through the same code. `checkpoint_run.json`
@@ -308,10 +310,18 @@ Built in code as a `CanvasLayer` with a full-rect `Control`:
 
 ### 8.9 Save system
 
-- `F5` saves, `F9` loads. JSON at `user://savegame.json`.
-- Schema version 1. See [save-system.md](save-system.md).
-- Save data: player position/rotation/health, money, mission state, checkpoint, timer, failure
-  state, reward flag, timestamp.
+- `F5` saves to the selected manual slot; `F9` loads it and falls back to the autosave when the
+  slot is empty. The pause menu selects slots and can load the autosave explicitly.
+- Schema version 2. Slots live in `user://saves/slot_0.json` (autosave) and `slot_1.json`–`slot_3.json`
+  (manual), with `.bak` and `.png` sidecars. See [save-system.md](save-system.md).
+- Save data: player position/rotation/health, money, mission id/title/state, checkpoint, timer,
+  failure state, reward flag, playtime, timestamp, and a metadata mirror.
+- Writes go to `.tmp`, are flushed and parsed back, then the old slot is copied to `.bak` and the
+  temp file renames over the slot. A kill before the replace leaves the old slot loadable; a
+  corrupt primary recovers from `.bak` and is repaired on load.
+- Metadata (title, state, cash, playtime, timestamp, thumbnail) is derived from the save file, not
+  a separate index. Thumbnails are 320×180 and best-effort; headless saves skip them.
+- v1 `user://savegame.json` is upgraded into slot 1 at startup and archived as `.migrated`.
 - Load validates version and types; on failure it shows a toast and leaves the session untouched.
 - Known limitation: saving while driving restores the player on foot at the car's position.
 
@@ -365,14 +375,17 @@ directional light, no real-time GI.
 - Local smoke test: [test plan](../07-qa-release/test-plan.md).
 - CI: download Godot 4.7.2 headless, import with `--editor --quit`, then run
   `res://tests/smoke_test.tscn`; any failed check exits non-zero.
-- The smoke test covers mission flow, cash, save/load (including a save made while driving),
-  vehicle enter/exit, traffic collision, the lane graph, intersection reservation grants and
-  releases, traffic impacts on the player, physical sidewalks, curb step-up, audio buses/settings,
-  the pause menu, camera settings and look behavior, and three data-driven mission fixtures
-  (157 checks).
+- The smoke test covers mission flow, cash, save v2 slots (metadata, backup recovery, interrupted
+  writes, migration), autosave, the safehouse, vehicle enter/exit, traffic collision, the lane
+  graph, intersection reservation grants and releases, traffic impacts on the player, physical
+  sidewalks, curb step-up, audio buses/settings, the pause menu, camera settings and look
+  behavior, and three data-driven mission fixtures (231 checks).
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.
+- Save checks include a v1 fixture migration, independent slots, metadata matching the file,
+  overwrite backups, corrupt-primary recovery and repair, a simulated pre-replace kill, autosave
+  on mission start/completion, safehouse entry/re-entry, and manual slots staying untouched.
 - Manual save/load test is mandatory for any persistence change.
 - New gameplay systems should extend `game/tests/smoke_test.gd` where they can be exercised
   headlessly.
@@ -396,7 +409,7 @@ Releases. See [release checklist](../07-qa-release/release-checklist.md).
 | Scope explosion | Project never ships | Hard milestone gates, pillar tests |
 | GDScript performance at city scale | Frame drops | Budgets, profiling, C# or GDExtension escape hatch |
 | Procedural city feels repetitive | Weak pillar 1 | Hand-authored kits and district rules in production |
-| Save corruption | Lost progress | Versioning, validation, backup, migration tests |
+| Save corruption | Lost progress | Versioning, temp+rename, backup recovery, migration tests |
 | Asset licensing | Legal block | Asset register, license gate in PRs |
 | Solo/AI knowledge gaps | Rework | Documentation-first, small vertical slices |
 
@@ -407,7 +420,7 @@ Releases. See [release checklist](../07-qa-release/release-checklist.md).
 3. **AI:** lane graph, NavigationAgent3D, traffic lights, crowd simulation.
 4. **Combat:** weapon resources, hit reactions, cover queries, damage events.
 5. **Police:** heat model per district, pursuit director, roadblocks.
-6. **Save v2:** slots, autosave, migration pipeline, binary or encrypted option.
+6. **Save hardening:** checksum, optional compression, and encrypted payloads for release builds.
 7. **Localisation:** CSV translation keys from the start of production dialogue.
 8. **Modding:** exported data packs after 1.0, never a launch requirement.
 
@@ -416,3 +429,4 @@ Releases. See [release checklist](../07-qa-release/release-checklist.md).
 | Version | Date | Change |
 | --- | --- | --- |
 | 0.1 | 2026-11-14 | Initial TDD for the vertical slice. |
+| 0.2 | 2026-11-18 | Mission checkpoints/failure/retry; save v2 slots, atomic writes, migration, autosave, and safehouse. |

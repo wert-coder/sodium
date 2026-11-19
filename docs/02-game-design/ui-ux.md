@@ -50,6 +50,8 @@ a shared theme resource.
 - **Interaction:** prompt appears only when the action is valid; it names the key and the verb.
 - **Success:** toast + cash pulse + sound (audio planned).
 - **Failure:** error sound + cause text + immediate retry prompt; markers hide.
+- **Save/load:** slot metadata is visible before loading; success names the slot in a toast, and
+  a corrupt slot recovers from its backup with an explicit "recovered backup" note.
 - **Vehicle:** speed appears on entry, hides on exit; engine audio carries most feedback.
 - **Objectives:** distance updates continuously; the marker is visible through geometry in the
   slice (production will use occlusion-aware icons).
@@ -74,7 +76,7 @@ a shared theme resource.
 
 | Screen | Contents | Status |
 | --- | --- | --- |
-| Pause | Resume, settings, save/load, quit | Built (0.2) |
+| Pause | Resume, three save slots with metadata, load autosave, settings, quit | Built (0.2) |
 | Settings | Audio, video, controls, accessibility | Partial: audio and camera (0.2) |
 | Map | Districts, POIs, player, mission markers | Not built |
 | Phone | Contacts, jobs, messages | Not built |
@@ -90,6 +92,9 @@ a shared theme resource.
 6. Press `E` → toast "+$500", objective becomes "Mission complete — explore the city."
 7. Death, timeout, or leaving a required vehicle → objective panel shows the failure and
    "Press R to retry"; `R` returns to the checkpoint.
+8. Step into the cyan safehouse ring near spawn → "Safehouse — game autosaved".<br>
+   The pause menu shows three manual slots with title, state, cash, playtime, timestamp, and a
+   thumbnail; `F5`/`F9` use the selected slot.
 
 ## Accessibility
 

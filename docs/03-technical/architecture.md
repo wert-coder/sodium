@@ -35,6 +35,7 @@ flowchart LR
         CITY[city_generator.gd]
         TRAFFIC[traffic_car.gd]
         PED[pedestrian.gd]
+        SAFE[safehouse.gd]
     end
 
     subgraph Presentation
@@ -47,6 +48,7 @@ flowchart LR
     MAIN --> MISSION
     MAIN --> HUD
     MAIN --> PAUSE
+    MAIN --> SAFE
     MAIN --> GS
 
     PLAYER --> CAM
@@ -66,6 +68,7 @@ flowchart LR
     SM --> PLAYER
     SM --> MISSION
     SM --> GS
+    SAFE --> SM
     CITY --> TRAFFIC
     CITY --> PED
     CITY --> CAR
@@ -85,18 +88,19 @@ from the gameplay dependency map above.
 | `camera_rig.gd` | Yaw/pitch, spring arm behaviour | Move the player |
 | `car.gd` | Driving physics and driver flag | Spawn itself; manage traffic |
 | `city_generator.gd` | Static world, ambient spawns | Hold gameplay state |
+| `safehouse.gd` | Entry trigger and autosave request | Own save data or write files |
 | `traffic_car.gd` | Lane-graph driving, turns, and impact response | Use player input |
 | `traffic_director.gd` | First-come-first-served intersection reservations | Move cars |
 | `pedestrian.gd` | Sidewalk loop | Collide with the player |
-| `mission_manager.gd` | Active definition, checkpoints, failure/retry, markers, rewards | Hardcode mission content |
+| `mission_manager.gd` | Active definition, checkpoints, failure/retry, markers, rewards, autosave requests | Hardcode mission content |
 | `mission_definition.gd` | JSON parsing and schema validation | Run missions or touch the HUD |
 | `hud.gd` | Presentation of state | Own game state |
-| `pause_menu.gd` | Pause overlay and audio controls | Own audio state |
+| `pause_menu.gd` | Pause overlay, slot selection, audio controls | Own audio state or write save files |
 | `audio_manager.gd` | Bus volumes, mute, settings persistence | Play sounds or know scenes |
 | `camera_settings.gd` | Look sensitivity, invert Y, FOV, settings persistence | Move the camera or know scenes |
 | `sfx.gd` | One-shot voice pool, engine loop, sound library | Know gameplay state or scenes |
 | `game_state.gd` | Money, global signals | Reference scene nodes |
-| `save_manager.gd` | Serialise/restore | Contain gameplay logic |
+| `save_manager.gd` | Slot files, atomic writes, migration, metadata, autosave | Contain gameplay logic |
 | `input_setup.gd` | Action registration | Handle gameplay input |
 
 ## Dependency rules
@@ -117,6 +121,7 @@ from the gameplay dependency map above.
 | `player` | Player body | Save/load, mission distance |
 | `cars` | Drivable cars | Nearest-car lookup on `F` |
 | `mission` | MissionManager | Save/load |
+| `safehouse` | Safehouse area | Autosave trigger lookup |
 | `world` | Ground and buildings | Future queries |
 
 ## Signals
@@ -161,9 +166,13 @@ func get_save_data() -> Dictionary
 func load_save_data(data: Dictionary) -> void
 ```
 
-`SaveManager` composes the root dictionary and owns versioning. Systems never write files. Mission
-saves include the checkpoint, active step, timer, failure state, and reward-paid flag; legacy saves
-without those fields still load.
+`SaveManager` composes the root dictionary and owns versioning, slot files, atomic replacement,
+backup recovery, and migration. Systems never write files. Mission saves include the checkpoint,
+active step, timer, failure state, and reward-paid flag; legacy saves without those fields still
+load. Saves live in `user://saves/slot_0.json` (autosave) and `slot_1.json`–`slot_3.json` (manual),
+with a `.bak` beside each slot. Mission start/completion and safehouse entry request an autosave;
+the runner and the safehouse never touch the filesystem. See
+[save-system.md](save-system.md).
 
 ## Naming and files
 

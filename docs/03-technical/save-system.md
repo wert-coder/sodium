@@ -1,39 +1,53 @@
 # Save System
 
-**Status:** Active (v1 implemented)
+**Status:** Active (v2 implemented)
 **Last updated:** 2026-11-18
 
 ## Goals
 
 - Never lose progress silently.
+- Make an interrupted write leave the previous save intact.
 - Survive game updates through explicit versioning and migration.
 - Keep the format human-readable during development.
 - Save and load in under 100 ms for the slice.
 
-## Location
+## Storage layout
 
-| Platform | Path |
+```
+user://saves/
+├── slot_0.json       # Autosave (mission transitions, safehouse)
+├── slot_1.json       # Manual slot 1
+├── slot_2.json       # Manual slot 2
+├── slot_3.json       # Manual slot 3
+├── slot_N.bak        # Previous contents of slot N
+├── slot_N.png        # 320×180 thumbnail (best effort)
+└── slot_N.json.tmp   # In-flight write; ignored by readers
+user://savegame.json           # Legacy v1 save, migrated once
+user://savegame.json.migrated  # Archived legacy file
+```
+
+| Platform | User-data directory |
 | --- | --- |
-| macOS | `~/Library/Application Support/Godot/app_userdata/Nightfall City/savegame.json` |
-| Windows | `%APPDATA%\Godot\app_userdata\Nightfall City\savegame.json` |
-| Linux | `~/.local/share/godot/app_userdata/Nightfall City/savegame.json` |
+| macOS | `~/Library/Application Support/Godot/app_userdata/Nightfall City/` |
+| Windows | `%APPDATA%\Godot\app_userdata\Nightfall City\` |
+| Linux | `~/.local/share/godot/app_userdata/Nightfall City/` |
 
-The exact Godot user-data directory depends on `application/config/name`. Use
-`ProjectSettings.globalize_path("user://")` when debugging.
+Use `ProjectSettings.globalize_path("user://")` when debugging. Audio settings live in
+`user://settings.json`, and camera preferences live in `user://camera_settings.json`, so deleting
+or migrating a save never resets either. See [audio.md](audio.md) and [settings.md](settings.md).
 
-Audio settings live in a separate `user://settings.json`, and camera preferences live in
-`user://camera_settings.json`, so deleting or migrating a save never resets either. See
-[audio.md](audio.md) and [settings.md](settings.md).
-
-## Format (version 1)
+## Format (version 2)
 
 ```json
 {
-  "version": 1,
+  "version": 2,
+  "slot": 1,
   "saved_at_unix": 1763150400,
+  "playtime_seconds": 1840.5,
   "money": 750,
   "mission": {
     "mission_id": "first_job",
+    "mission_title": "First Job",
     "state": "deliver",
     "checkpoint": {
       "step": "deliver",
@@ -48,6 +62,16 @@ Audio settings live in a separate `user://settings.json`, and camera preferences
     "position": [12.5, 0.2, 18.0],
     "rotation_y": 1.5708,
     "health": 100.0
+  },
+  "meta": {
+    "slot": 1,
+    "saved_at_unix": 1763150400,
+    "playtime_seconds": 1840.5,
+    "mission_id": "first_job",
+    "mission_title": "First Job",
+    "mission_state": "deliver",
+    "money": 750,
+    "thumbnail": "user://saves/slot_1.png"
   }
 }
 ```
@@ -56,10 +80,13 @@ Audio settings live in a separate `user://settings.json`, and camera preferences
 
 | Field | Type | Rules |
 | --- | --- | --- |
-| `version` | int | Required. Reject unknown major versions. |
+| `version` | int | Required. v1 files migrate; unknown versions are rejected. |
+| `slot` | int | 0 = autosave, 1–3 = manual. Re-derived from the file name on load. |
 | `saved_at_unix` | int | Informational; never used to gate loading. |
+| `playtime_seconds` | float | ≥ 0. Accrued while the session runs and restored on load. |
 | `money` | int | ≥ 0; clamped on load. |
 | `mission.mission_id` | string | Definition id. Missing legacy field is accepted; a mismatch restarts the active mission. |
+| `mission.mission_title` | string | Display title. Missing legacy field falls back to the mission id. |
 | `mission.state` | string | Active step id or `done`. Unknown → first step. |
 | `mission.checkpoint.step` | string | Active step id to resume on retry. Missing legacy field → active step. |
 | `mission.checkpoint.position` | [x, y, z] | Floats; resume position. Missing legacy field → previous objective. |
@@ -70,45 +97,100 @@ Audio settings live in a separate `user://settings.json`, and camera preferences
 | `player.position` | [x, y, z] | Floats; clamped to world bounds; y ≥ 0. |
 | `player.rotation_y` | float | Radians. |
 | `player.health` | float | 0–100. |
+| `meta.*` | object | Informational mirror of the save. Readers derive metadata from the root fields and ignore a stale mirror. |
 
-## Write procedure (v1)
+## Write procedure (v2)
 
 1. Gather data from the player (group `player`), mission (group `mission`), and `GameState`.
-2. Serialise with `JSON.stringify(data, "\t")` for readability.
-3. Open `user://savegame.json` with `FileAccess.WRITE`.
-4. Write the string and close the file.
-5. Emit a toast: "Game saved".
+2. Capture a thumbnail when possible. Quick saves grab the viewport directly; the pause menu
+   caches one before freezing the tree. Headless runs skip thumbnails.
+3. Build the `meta` mirror, then serialise with `JSON.stringify(data, "\t")`.
+4. Open `slot_N.json.tmp`, write, flush, close, and parse the temp file back. An invalid temp file
+   is deleted and the save fails without touching the slot.
+5. If the slot exists, copy it to `slot_N.bak`.
+6. Rename the temp file over the slot. `rename()` replaces atomically on POSIX. If a platform
+   refuses to replace, remove the old file and retry; the backup covers the gap.
+7. On success, update the current manual slot and show a toast.
 
-**Known risk:** a crash during write can truncate the file. v2 will write to
-`savegame.tmp`, flush, then rename over the previous file, keeping one backup.
+### Interrupted writes
 
-## Read procedure (v1)
+| Killed during | Slot N | Backup | Reader result |
+| --- | --- | --- | --- |
+| Temp write | Old contents | Previous contents | Old save |
+| After validation, before replace | Old contents | Old contents | Old save; stray `.tmp` ignored |
+| Rename (POSIX) | Old **or** new | Previous contents | Old or new save |
+| Fallback remove/rename window | Missing | Old contents | Backup recovery |
 
-1. If the file does not exist, toast "No save found" and do nothing.
-2. Parse JSON. On parse error, toast an error and leave the session untouched.
-3. Check `version == 1`; otherwise reject with a clear message.
-4. Validate each field; use defaults for missing optional fields.
-5. Apply in order: money → mission state → player transform and health.
-6. Clear velocity, exit any vehicle, close menus, toast "Game loaded".
+A successful load from a backup rewrites the corrupt primary, so recovery is self-healing. The
+smoke test exposes `interrupt_before_replace` to simulate the critical pre-replace kill and asserts
+that the old slot still loads.
+
+## Read procedure (v2)
+
+1. If the selected slot is missing and the caller used the default `F9` path, fall back to the
+   autosave slot.
+2. Parse JSON with `JSON.new()`. On failure, try `slot_N.bak`.
+3. Reject unknown versions. Use defaults for missing optional fields.
+4. Apply in order: money → mission state → player transform and health.
+5. Clear velocity, exit any vehicle, close menus, and show "Game loaded from slot N".
+6. If the slot was corrupt, repair it from the backup after a successful read.
+
+## Slots and metadata
+
+The pause menu lists manual slots 1–3 with:
+
+- Mission title and state (or "Free roam").
+- Cash.
+- Playtime.
+- Save timestamp.
+- A 320×180 thumbnail when one exists.
+
+Metadata is derived from the save file itself, not from a separate index, so it cannot disagree
+with what loading applies. The embedded `meta` object is only a convenience for external tools.
+
+`F5` saves to the selected manual slot. `F9` loads it and falls back to the autosave when that slot
+is empty. The menu also has an explicit "Load autosave" button. The autosave slot is never
+overwritten by a manual save and never overwrites a manual slot.
+
+## Autosave
+
+| Trigger | Reason string | Notes |
+| --- | --- | --- |
+| Mission starts | `mission start` | After the first checkpoint and markers exist. |
+| Mission completes | `mission complete` | After the reward and completion HUD state. |
+| Player enters the safehouse | `safehouse` | On entry only; leaving re-arms the trigger. |
+
+Failure and retry do not autosave. The last autosave already contains the checkpoint at the active
+step, so retrying and then quitting still resumes there. Autosave is best-effort and never blocks
+input; a failed autosave logs a warning and leaves all existing slots alone.
+
+The safehouse is the cyan ring on the south sidewalk near the spawn point. Entering it shows
+"Safehouse — game autosaved".
+
+Tests call `SaveManager.use_test_storage()`, which redirects every path under `user://test_saves/`
+and disables autosave until a test explicitly enables it. Tests never read or delete a player's
+real slots.
 
 ## Migration policy
 
-- **Adding a field:** keep the version, provide a default when absent.
+- **Adding a field:** keep the version and provide a default when absent.
 - **Changing meaning/removing a field:** increment the version and add a migration function.
 - **Breaking world coordinates:** increment the version and either remap or start a new save,
   with an explicit user-facing message.
-- Migrations run in order `v1 → v2 → v3` and are unit-tested with fixture files.
+- Migrations run in order `v1 → v2 → v3` and are tested with fixture files.
 - Save files are never silently deleted.
 
-## v2 plan (core sandbox)
+### v1 → v2
 
-- Multiple slots (`slot_0.json` … `slot_3.json`) + autosave.
-- Atomic write with backup (`savegame.bak`).
-- Save metadata for the load menu: timestamp, mission, playtime, screenshot thumbnail.
-- Compressed payload (`.json.gz`) if size becomes a concern.
-- Checksum (SHA-256) to detect corruption.
-- Migration fixtures in `game/tests/fixtures/saves/`.
-- Headless test: load every fixture, assert expected state.
+At startup `SaveManager` looks for `user://savegame.json`. If it is a readable v1 file:
+
+1. Add `version: 2`, `slot: 1`, `playtime_seconds`, and a `meta` mirror.
+2. Write the upgraded data through the normal atomic path to `slot_1.json`.
+3. Rename the legacy file to `savegame.json.migrated`.
+
+An existing slot 1 is never overwritten; the legacy file is archived beside it. Unreadable or
+unknown-version legacy files are left untouched. A v1 mission has no title field, so slot metadata
+shows the mission id until the game saves that slot again.
 
 ## What is saved — and what is not
 
@@ -116,35 +198,60 @@ Audio settings live in a separate `user://settings.json`, and camera preferences
 | --- | --- |
 | Player position, health, facing | Ambient traffic/pedestrians |
 | Money | Vehicle damage (not implemented) |
-| Mission state (definition id, step, checkpoint, timer, reward flag) | Camera orbit |
+| Mission state (definition id, title, step, checkpoint, timer, reward flag) | Camera orbit |
+| Playtime and save timestamp | Current pause state |
 | (Future) inventory, owned vehicles, world flags | UI state, mouse capture |
-| Audio mix in `settings.json` (separate file) | Pause state |
-| Camera sensitivity, invert Y, FOV in `camera_settings.json` (separate file) | Camera orbit |
+| Audio mix in `settings.json` (separate file) | Selected slot between sessions |
+| Camera sensitivity, invert Y, FOV in `camera_settings.json` (separate file) | Save thumbnails in headless runs |
 
 Persistent world objects (doors, mission props, destroyed cars) will use stable IDs and a global
 state dictionary, not scene paths. See [world-streaming.md](world-streaming.md).
 
+## Known limits
+
+- No checksum or compression yet. Corrupt JSON is detected by parse failure and recovered from
+  `.bak`; silent semantic corruption is not detected.
+- Thumbnail capture is best-effort. A headless save has no thumbnail, and a failed capture never
+  fails the save.
+- JSON is intentionally readable, so a player can edit it. There is no anti-cheat requirement in
+  the slice.
+- Only the player, money, and active mission are persisted. Vehicles, traffic, and world props
+  reset on load.
+
 ## Debugging
 
-- Save file is human-readable JSON; open it in any editor.
-- Console prints `[Save] saved to …` and `[Save] loaded …` with field summaries.
-- To reset: delete `savegame.json` in the user-data folder.
-- Never commit save files to git.
+- Open `user://saves/slot_N.json` in any editor. The format is indented JSON.
+- Console prints `[Save] Saved slot N to …`, `[Save] Loaded slot N …`, and backup recovery lines.
+- To reset persistence, delete the `saves/` directory and the legacy `savegame.json` files.
+- Never commit save files, thumbnails, or logs to git.
 
 ## Test cases
 
 | ID | Steps | Expected |
 | --- | --- | --- |
-| S1 | Fresh launch, `F5`, move, `F9` | Player returns to saved position |
-| S2 | Save with $750, restart game, `F9` | Cash displays $750 |
+| S1 | Fresh launch, save slot 1, move, load | Player returns to the saved position |
+| S2 | Save with $750, restart game, load | Cash displays $750 |
 | S3 | Save during `pickup`, reload | Pickup marker present, objective correct |
 | S4 | Save during `deliver`, reload | Pickup gone, delivery marker present |
 | S5 | Save after `done`, reload | No markers, objective says complete |
-| S6 | Corrupt the JSON, `F9` | Error toast, current session unchanged |
-| S7 | Delete save, `F9` | "No save found" toast, no crash |
-| S8 | Save while driving, reload | Player on foot at car position, no stuck state |
-| S9 | Change audio volumes, delete `savegame.json`, relaunch | Audio mix persists from `settings.json` |
+| S6 | Corrupt the primary JSON, load | Backup restores the save; primary is repaired |
+| S7 | Delete every slot, press load | "No save found" toast, no crash |
+| S8 | Save while driving, reload | Player on foot at the car position, no stuck state |
+| S9 | Change audio volumes, delete saves, relaunch | Audio mix persists from `settings.json` |
 | S10 | Change sensitivity, invert Y, and FOV, relaunch | Camera preferences persist from `camera_settings.json` |
-| S11 | Save in First Job, start `test_run`, reload the save | Mission id mismatch restarts the active definition safely |
+| S11 | Save in First Job, start `test_run`, load the save | Mission id mismatch restarts the active definition safely |
 | S12 | Save during `deliver`, reload, fail, `R` | Active step and checkpoint restore; retry does not pay the reward |
 | S13 | Save while failed, reload | Failure HUD returns; `R` retries at the saved checkpoint |
+| S14 | Place a v1 `savegame.json`, launch | Slot 1 is created, legacy file archived, cash/position/mission preserved |
+| S15 | Save slots 1, 2, and 3 with different state, load each | Each slot restores its own contents |
+| S16 | Inspect slot metadata after a save | Title, state, cash, playtime, timestamp, and thumbnail match the file |
+| S17 | Save a slot twice | `.bak` holds the previous contents; the primary holds the new contents |
+| S18 | Simulate a kill before replace | Old slot still loads; the temp file is ignored |
+| S19 | Save again with a stray `.tmp` present | The new save succeeds and removes the temp file |
+| S20 | Start a mission with autosave enabled | Autosave slot records the mission id, title, and active step |
+| S21 | Complete a mission | Autosave slot records the completed state and paid reward |
+| S22 | Enter the safehouse, leave, re-enter | Each entry autosaves; the second entry is not blocked by debounce state |
+| S23 | Autosave over an existing manual slot | Manual slot contents do not change |
+| S24 | Empty the selected manual slot, press `F9` | Autosave loads instead of failing |
+| S25 | Select slot 2 in the pause menu, save, load | Status and metadata name slot 2; slot 1 is untouched |
+| S26 | Save headless after a thumbnail exists | The stale thumbnail is removed; metadata reports none |

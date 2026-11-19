@@ -3,9 +3,12 @@ extends Node3D
 
 const PlayerScene := preload("res://scenes/player/player.tscn")
 const CityGeneratorScript := preload("res://scripts/world/city_generator.gd")
+const SafehouseScript := preload("res://scripts/world/safehouse.gd")
 const MissionManagerScript := preload("res://scripts/missions/mission_manager.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
 const PauseMenuScript := preload("res://scripts/ui/pause_menu.gd")
+
+const SAFEHOUSE_POSITION := Vector3(0.0, 0.13, 36.0)
 
 
 func _ready() -> void:
@@ -21,6 +24,11 @@ func _ready() -> void:
 	player.global_position = PlayerController.SPAWN_POSITION
 	# Look east down the street so the first frame shows the city, not a wall.
 	player.camera_rig.rotation.y = -PI * 0.5
+
+	var safehouse: Safehouse = SafehouseScript.new()
+	safehouse.name = "Safehouse"
+	add_child(safehouse)
+	safehouse.global_position = SAFEHOUSE_POSITION
 
 	var hud: HUD = HudScript.new()
 	hud.name = "HUD"

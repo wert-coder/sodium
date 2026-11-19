@@ -3,8 +3,8 @@
 **Status:** Active (audio and camera settings implemented)
 **Last updated:** 2026-11-17
 
-Player preferences are stored outside the save game. Deleting or migrating `savegame.json` never
-resets the mix or camera.
+Player preferences are stored outside the save game. Deleting or migrating save files never resets
+the mix or camera.
 
 | File | Owner | Contents |
 | --- | --- | --- |
@@ -47,8 +47,10 @@ through the same overlay; it writes through the managers and never owns settings
 | Action | Behavior |
 | --- | --- |
 | Resume | Unpauses the tree and recaptures the mouse |
-| Save game | Writes a normal save, keeps the menu open, reports success or failure |
-| Load game | Restores the last save, keeps the menu open, reports success or failure |
+| Slot selector | Chooses manual slot 1–3; metadata and thumbnail update immediately |
+| Save slot | Writes the selected slot atomically, keeps the menu open, reports success or failure |
+| Load slot | Restores the selected slot, keeps the menu open, reports success or failure |
+| Load autosave | Restores the autosave slot |
 | Quit to desktop | Exits without an implicit save |
 | Reset settings | Restores audio and camera defaults |
 
@@ -62,5 +64,6 @@ with an atomic write, rather than adding another file.
 ## Tests
 
 The headless smoke test checks camera defaults, clamping, disk round-trip, live FOV application,
-sensitivity scaling, invert-Y pitch, every pause control, and save/load actions from the menu.
-Manual persistence checks are in the [test plan](../07-qa-release/test-plan.md).
+sensitivity scaling, invert-Y pitch, every pause control, slot selection, and save/load actions
+from the menu. Manual persistence checks are in the
+[test plan](../07-qa-release/test-plan.md).

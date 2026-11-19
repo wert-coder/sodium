@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "saved_at_unix": 1763150400,
+  "money": 999,
+  "mission": {
+    "mission_id": "first_job",
+    "state": "deliver",
+    "checkpoint": {
+      "step": "deliver",
+      "position": [18.0, 0.13, 18.0]
+    },
+    "reward_paid": false,
+    "failed": false,
+    "failure_reason": "",
+    "time_left": 0.0
+  },
+  "player": {
+    "position": [18.0, 0.2, 16.0],
+    "rotation_y": 1.5708,
+    "health": 87.0
+  }
+}

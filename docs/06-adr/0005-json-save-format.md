@@ -46,6 +46,14 @@ documented schema. Keep serialisation in `SaveManager`; gameplay systems expose
 - Add fixture-based migration tests.
 - Encrypt or obfuscate only if cheating becomes a real concern (not a goal for single-player).
 
+### Update — 2026-11-19
+
+v2 implements the follow-ups relevant to saves: files now live in `user://saves/slot_N.json`, writes
+go to a temp file and rename atomically, a `.bak` holds the previous contents, three manual slots and
+an autosave slot exist, v1 `savegame.json` migrates into slot 1, and fixture-based migration tests
+are in the smoke suite. Checksums remain deferred; parse failures recover from the backup. The JSON
+choice is unchanged.
+
 ## Review date
 
 Before the core sandbox save system ships.

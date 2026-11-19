@@ -64,6 +64,7 @@ func start_mission(path: String) -> bool:
 	_build_markers()
 	_refresh_markers()
 	_refresh_objective()
+	SaveManager.autosave("mission start")
 	return true
 
 
@@ -233,6 +234,7 @@ func _complete() -> void:
 	if hud:
 		hud.set_prompt("")
 		hud.set_objective(definition.complete_objective)
+	SaveManager.autosave("mission complete")
 
 
 func _refresh_objective() -> void:
@@ -338,6 +340,7 @@ func get_save_data() -> Dictionary:
 	return {
 		"state": state,
 		"mission_id": definition.id if definition != null else "",
+		"mission_title": definition.title if definition != null else "",
 		"checkpoint": {
 			"step": checkpoint_step,
 			"position": [

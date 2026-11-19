@@ -1,9 +1,39 @@
 extends Node
-## Quick save/load (F5/F9) for the vertical slice.
-## Owns file IO and schema versioning; gameplay systems expose save data.
+## Save/load with three manual slots, a dedicated autosave slot, atomic
+## writes, metadata, thumbnails, and v1 migration.
+##
+## Files live under user://saves. Each write goes to a temp file, is flushed
+## and parsed back, then the previous slot is copied to .bak and the temp file
+## renames over the slot. A killed process therefore leaves the old slot, the
+## new slot, or a recoverable backup. Tests redirect storage with
+## use_test_storage() so they never touch a player's real saves.
 
-const SAVE_PATH := "user://savegame.json"
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
+const LEGACY_VERSION := 1
+const SLOT_COUNT := 3
+const AUTOSAVE_SLOT := 0
+const THUMBNAIL_SIZE := Vector2i(320, 180)
+
+var current_slot := 1
+var playtime_seconds := 0.0
+var autosave_count := 0
+var autosave_enabled := true
+var save_root := "user://saves"
+var legacy_path := "user://savegame.json"
+
+## Test hook: leaves the temp file in place and returns false just before the
+## atomic replace. The existing slot and its backup must still load.
+var interrupt_before_replace := false
+
+var _started := false
+var _last_tick_msec := 0
+var _cached_thumbnail: Image = null
+
+
+func _ready() -> void:
+	_last_tick_msec = Time.get_ticks_msec()
+	# Deferred so tests can redirect storage before migration touches files.
+	call_deferred("_startup")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -13,67 +43,141 @@ func _unhandled_input(event: InputEvent) -> void:
 		load_game()
 
 
-func save_game() -> bool:
+## Grabs a thumbnail before the pause menu freezes the tree. Quick saves while
+## unpaused capture directly, so the game never pays for a periodic readback.
+func cache_thumbnail() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	_cached_thumbnail = _grab_viewport_image()
+
+
+## Redirects persistence to test-only paths and disables autosave until a test
+## enables it. Called before the main scene is instantiated.
+func use_test_storage() -> void:
+	save_root = "user://test_saves"
+	legacy_path = "user://test_savegame.json"
+	autosave_enabled = false
+	autosave_count = 0
+	playtime_seconds = 0.0
+	current_slot = 1
+	_started = false
+	_cached_thumbnail = null
+	interrupt_before_replace = false
+	_last_tick_msec = Time.get_ticks_msec()
+	_ensure_save_dir()
+
+
+func get_save_dir() -> String:
+	return save_root
+
+
+func get_legacy_path() -> String:
+	return legacy_path
+
+
+func get_slot_path(slot: int) -> String:
+	return "%s/slot_%d.json" % [save_root, slot]
+
+
+func get_backup_path(slot: int) -> String:
+	return "%s/slot_%d.bak" % [save_root, slot]
+
+
+func get_thumbnail_path(slot: int) -> String:
+	return "%s/slot_%d.png" % [save_root, slot]
+
+
+func set_current_slot(slot: int) -> void:
+	if slot >= 1 and slot <= SLOT_COUNT:
+		current_slot = slot
+
+
+func save_game(slot: int = -1, quiet := false) -> bool:
+	_ensure_started()
+	var target := current_slot if slot < 0 else slot
+	if not _is_valid_slot(target):
+		push_error("[Save] Invalid slot %d" % target)
+		return false
+
+	_accrue_playtime()
 	var player := get_tree().get_first_node_in_group("player")
 	var mission := get_tree().get_first_node_in_group("mission")
-
 	var data := {
 		"version": SAVE_VERSION,
+		"slot": target,
 		"saved_at_unix": int(Time.get_unix_time_from_system()),
+		"playtime_seconds": playtime_seconds,
 		"money": GameState.money,
 		"mission": mission.get_save_data() if mission else {},
 		"player": player.get_save_data() if player else {},
 	}
+	var thumbnail := _capture_thumbnail(target)
+	if thumbnail.is_empty():
+		_remove_thumbnail(target)
+	data["meta"] = _build_meta(data, target, thumbnail)
 
-	var file := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if file == null:
-		Sfx.play("error", -8.0)
-		GameState.show_toast("Save failed — could not open file")
-		push_error("[Save] Could not open %s (error %s)" % [SAVE_PATH, FileAccess.get_open_error()])
+	if not _write_slot(target, data):
+		if not quiet:
+			Sfx.play("error", -8.0)
+			GameState.show_toast("Save failed — could not write slot %d" % target)
 		return false
 
-	file.store_string(JSON.stringify(data, "\t"))
-	file.close()
-	Sfx.play("ui_confirm", -8.0)
-	GameState.show_toast("Game saved")
-	print("[Save] Saved to %s" % SAVE_PATH)
+	if target > 0:
+		current_slot = target
+	if not quiet:
+		Sfx.play("ui_confirm", -8.0)
+		GameState.show_toast("Game saved to slot %d" % target)
+	print("[Save] Saved slot %d to %s" % [target, get_slot_path(target)])
 	return true
 
 
-func load_game() -> bool:
-	if not FileAccess.file_exists(SAVE_PATH):
-		Sfx.play("error", -8.0)
-		GameState.show_toast("No save found")
+## Autosaves never overwrite a manual slot. Mission transitions call this after
+## they change state; the safehouse calls it on entry. Tests disable it unless
+## they are explicitly checking autosave.
+func autosave(reason := "") -> bool:
+	if not autosave_enabled:
+		return false
+	var saved := save_game(AUTOSAVE_SLOT, true)
+	if saved:
+		autosave_count += 1
+		if reason == "safehouse":
+			GameState.show_toast("Safehouse — game autosaved")
+			Sfx.play("ui_confirm", -7.0)
+		var suffix := "" if reason.is_empty() else " (%s)" % reason
+		print("[Save] Autosaved%s" % suffix)
+	else:
+		push_warning("[Save] Autosave failed (%s)" % reason)
+	return saved
+
+
+func load_game(slot: int = -1) -> bool:
+	_ensure_started()
+	var target := current_slot if slot < 0 else slot
+	if not _is_valid_slot(target):
+		push_error("[Save] Invalid slot %d" % target)
 		return false
 
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
-	if file == null:
+	var info: Dictionary = {}
+	var data := _read_slot(target, info)
+	if data.is_empty() and slot < 0:
+		# F9 with an empty manual slot falls back to the autosave.
+		var auto := _read_slot(AUTOSAVE_SLOT, info)
+		if not auto.is_empty():
+			target = AUTOSAVE_SLOT
+			data = auto
+	if data.is_empty():
 		Sfx.play("error", -8.0)
-		GameState.show_toast("Load failed — could not read save")
-		return false
-	var text := file.get_as_text()
-	file.close()
-
-	var parsed: Variant = JSON.parse_string(text)
-	if typeof(parsed) != TYPE_DICTIONARY:
-		Sfx.play("error", -8.0)
-		GameState.show_toast("Load failed — save is corrupted")
-		push_error("[Save] Invalid JSON")
+		GameState.show_toast("No save found in slot %d" % target)
 		return false
 
-	var data: Dictionary = parsed
-	var version := int(data.get("version", 0))
-	if version != SAVE_VERSION:
-		Sfx.play("error", -8.0)
-		GameState.show_toast("Unsupported save version")
-		push_error("[Save] Unsupported save version: %s" % version)
-		return false
+	if bool(info.get("recovered", false)):
+		_repair_slot(target)
 
 	var mission := get_tree().get_first_node_in_group("mission")
 	if mission:
 		var mission_data: Variant = data.get("mission", {})
 		if typeof(mission_data) == TYPE_DICTIONARY:
-			mission.load_save_data(mission_data)
+			mission.load_save_data(mission_data as Dictionary)
 
 	GameState.set_money(int(data.get("money", GameState.STARTING_MONEY)))
 
@@ -81,9 +185,336 @@ func load_game() -> bool:
 	if player:
 		var player_data: Variant = data.get("player", {})
 		if typeof(player_data) == TYPE_DICTIONARY:
-			player.load_save_data(player_data)
+			player.load_save_data(player_data as Dictionary)
 
-	GameState.show_toast("Game loaded")
+	playtime_seconds = maxf(0.0, float(data.get("playtime_seconds", 0.0)))
+	_last_tick_msec = Time.get_ticks_msec()
+	if target > 0:
+		current_slot = target
+
+	var suffix := " (recovered backup)" if bool(info.get("recovered", false)) else ""
+	GameState.show_toast("Game loaded from slot %d%s" % [target, suffix])
 	Sfx.play("ui_confirm", -8.0)
-	print("[Save] Loaded from %s" % SAVE_PATH)
+	print("[Save] Loaded slot %d from %s%s" % [target, get_slot_path(target), suffix])
 	return true
+
+
+## Returns autosave first when include_autosave is true, then slots 1–3.
+func list_slots(include_autosave := true) -> Array[Dictionary]:
+	_ensure_started()
+	var result: Array[Dictionary] = []
+	var first := AUTOSAVE_SLOT if include_autosave else 1
+	for slot in range(first, SLOT_COUNT + 1):
+		result.append(get_slot_metadata(slot))
+	return result
+
+
+## Metadata is derived from the save file itself, not trusted from a separate
+## index, so it always matches what loading will apply.
+func get_slot_metadata(slot: int) -> Dictionary:
+	_ensure_started()
+	if not _is_valid_slot(slot):
+		return {"slot": slot, "exists": false, "corrupt": false}
+	var info: Dictionary = {}
+	var data := _read_slot(slot, info)
+	if data.is_empty():
+		return {
+			"slot": slot,
+			"exists": false,
+			"corrupt": _slot_files_exist(slot),
+			"recovered": false,
+		}
+
+	var mission_value: Variant = data.get("mission", {})
+	var mission: Dictionary = mission_value as Dictionary if typeof(mission_value) == TYPE_DICTIONARY else {}
+	var mission_id := str(mission.get("mission_id", ""))
+	var title := str(mission.get("mission_title", ""))
+	if title.is_empty():
+		title = mission_id if not mission_id.is_empty() else "Free roam"
+
+	var thumbnail := ""
+	var thumb_path := get_thumbnail_path(slot)
+	if FileAccess.file_exists(thumb_path):
+		thumbnail = thumb_path
+
+	return {
+		"slot": slot,
+		"exists": true,
+		"corrupt": false,
+		"recovered": bool(info.get("recovered", false)),
+		"version": int(data.get("version", 0)),
+		"saved_at_unix": int(data.get("saved_at_unix", 0)),
+		"playtime_seconds": float(data.get("playtime_seconds", 0.0)),
+		"money": int(data.get("money", 0)),
+		"mission_id": mission_id,
+		"mission_title": title,
+		"mission_state": str(mission.get("state", "")),
+		"thumbnail": thumbnail,
+	}
+
+
+## Copies a v1 savegame.json into slot 1 and archives the legacy file. Safe to
+## call repeatedly: the legacy file is renamed after a successful migration.
+## An existing slot 1 is never overwritten; the legacy file is still archived.
+func migrate_legacy_save() -> bool:
+	_ensure_save_dir()
+	if not FileAccess.file_exists(legacy_path):
+		return false
+
+	var data := _read_json_file(legacy_path)
+	if data.is_empty():
+		push_warning("[Save] Legacy save is unreadable; leaving it untouched")
+		return false
+	var version := int(data.get("version", LEGACY_VERSION))
+	if version != LEGACY_VERSION:
+		push_warning("[Save] Legacy save has unsupported version %d" % version)
+		return false
+
+	var upgraded := _upgrade_save(data, 1)
+	if upgraded.is_empty():
+		return false
+
+	if FileAccess.file_exists(get_slot_path(1)):
+		push_warning("[Save] Slot 1 already exists; archiving legacy save without overwriting")
+	else:
+		if not _write_slot(1, upgraded):
+			push_error("[Save] Could not migrate legacy save into slot 1")
+			return false
+
+	var archive := legacy_path + ".migrated"
+	if FileAccess.file_exists(archive):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(archive))
+	var error := DirAccess.rename_absolute(
+		ProjectSettings.globalize_path(legacy_path),
+		ProjectSettings.globalize_path(archive)
+	)
+	if error != OK:
+		push_warning("[Save] Migrated slot 1 but could not archive the legacy file")
+	else:
+		print("[Save] Migrated legacy save into slot 1")
+	return true
+
+
+func _startup() -> void:
+	if _started:
+		return
+	_started = true
+	_ensure_save_dir()
+	migrate_legacy_save()
+
+
+func _ensure_started() -> void:
+	if _started:
+		return
+	_startup()
+
+
+func _ensure_save_dir() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(save_root))
+
+
+func _is_valid_slot(slot: int) -> bool:
+	return slot >= AUTOSAVE_SLOT and slot <= SLOT_COUNT
+
+
+func _accrue_playtime() -> void:
+	var now := Time.get_ticks_msec()
+	if _last_tick_msec > 0 and now >= _last_tick_msec:
+		playtime_seconds += float(now - _last_tick_msec) / 1000.0
+	_last_tick_msec = now
+
+
+func _write_slot(slot: int, data: Dictionary) -> bool:
+	_ensure_save_dir()
+	var path := get_slot_path(slot)
+	var temp := path + ".tmp"
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null:
+		push_error("[Save] Could not open %s (error %s)" % [temp, FileAccess.get_open_error()])
+		return false
+	file.store_string(JSON.stringify(data, "\t"))
+	file.flush()
+	file.close()
+
+	var verified := _read_json_file(temp)
+	if verified.is_empty() or int(verified.get("version", 0)) != SAVE_VERSION:
+		push_error("[Save] Temp file failed validation: %s" % temp)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(temp))
+		return false
+
+	var backup := get_backup_path(slot)
+	if FileAccess.file_exists(path):
+		if FileAccess.file_exists(backup):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(backup))
+		# DirAccess.copy() resolves relative paths against the project, not the
+		# opened directory, so use absolute paths here.
+		var copy_error := DirAccess.copy_absolute(
+			ProjectSettings.globalize_path(path),
+			ProjectSettings.globalize_path(backup)
+		)
+		if copy_error != OK:
+			push_error("[Save] Could not back up slot %d (error %d)" % [slot, copy_error])
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(temp))
+			return false
+
+	if interrupt_before_replace:
+		# Leave the fully written temp file behind, as a killed process would.
+		# Consume the hook before returning so one test cannot affect later saves.
+		interrupt_before_replace = false
+		push_warning("[Save] Simulated interruption before replacing slot %d" % slot)
+		return false
+
+	# rename() replaces an existing file atomically on POSIX. If a platform
+	# refuses to replace, remove the old file and retry; .bak still covers it.
+	var rename_error := DirAccess.rename_absolute(
+		ProjectSettings.globalize_path(temp),
+		ProjectSettings.globalize_path(path)
+	)
+	if rename_error != OK:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		rename_error = DirAccess.rename_absolute(
+			ProjectSettings.globalize_path(temp),
+			ProjectSettings.globalize_path(path)
+		)
+	if rename_error != OK:
+		push_error("[Save] Could not finalise slot %d (error %d)" % [slot, rename_error])
+		if FileAccess.file_exists(backup):
+			DirAccess.copy_absolute(
+				ProjectSettings.globalize_path(backup),
+				ProjectSettings.globalize_path(path)
+			)
+		return false
+	return true
+
+
+func _read_slot(slot: int, info: Dictionary = {}) -> Dictionary:
+	var data := _read_json_file(get_slot_path(slot))
+	if not data.is_empty():
+		return _upgrade_save(data, slot)
+	var backup := get_backup_path(slot)
+	data = _read_json_file(backup)
+	if not data.is_empty():
+		push_warning("[Save] Recovered slot %d from backup" % slot)
+		info["recovered"] = true
+		return _upgrade_save(data, slot)
+	return {}
+
+
+func _read_json_file(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		push_warning("[Save] Could not open %s" % path)
+		return {}
+	var text := file.get_as_text()
+	file.close()
+	var json := JSON.new()
+	if json.parse(text) != OK:
+		push_warning("[Save] Ignoring unreadable JSON at %s (line %d)" % [path, json.get_error_line()])
+		return {}
+	var parsed: Variant = json.data
+	if typeof(parsed) != TYPE_DICTIONARY:
+		push_warning("[Save] Ignoring non-object JSON at %s" % path)
+		return {}
+	return parsed as Dictionary
+
+
+func _upgrade_save(data: Dictionary, slot: int) -> Dictionary:
+	var version := int(data.get("version", 0))
+	if version == SAVE_VERSION:
+		return data
+	if version == 0 and data.has("money") and data.has("player"):
+		# Tolerate an unversioned v1 file written by an early build.
+		version = LEGACY_VERSION
+	if version != LEGACY_VERSION:
+		push_warning("[Save] Unsupported save version %d at slot %d" % [version, slot])
+		return {}
+
+	var upgraded := data.duplicate(true)
+	upgraded["version"] = SAVE_VERSION
+	upgraded["slot"] = slot
+	if not upgraded.has("playtime_seconds"):
+		upgraded["playtime_seconds"] = 0.0
+	upgraded["meta"] = _build_meta(upgraded, slot, "")
+	return upgraded
+
+
+func _build_meta(data: Dictionary, slot: int, thumbnail: String) -> Dictionary:
+	var mission_value: Variant = data.get("mission", {})
+	var mission: Dictionary = mission_value as Dictionary if typeof(mission_value) == TYPE_DICTIONARY else {}
+	var mission_id := str(mission.get("mission_id", ""))
+	var title := str(mission.get("mission_title", ""))
+	if title.is_empty():
+		title = mission_id if not mission_id.is_empty() else "Free roam"
+	return {
+		"slot": slot,
+		"saved_at_unix": int(data.get("saved_at_unix", 0)),
+		"playtime_seconds": float(data.get("playtime_seconds", 0.0)),
+		"mission_id": mission_id,
+		"mission_title": title,
+		"mission_state": str(mission.get("state", "")),
+		"money": int(data.get("money", 0)),
+		"thumbnail": thumbnail,
+	}
+
+
+func _slot_files_exist(slot: int) -> bool:
+	return (
+		FileAccess.file_exists(get_slot_path(slot))
+		or FileAccess.file_exists(get_backup_path(slot))
+	)
+
+
+## Rewrites a corrupt primary from its backup after a successful recovery.
+func _repair_slot(slot: int) -> void:
+	var backup := get_backup_path(slot)
+	if not FileAccess.file_exists(backup):
+		return
+	var path := get_slot_path(slot)
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var error := DirAccess.copy_absolute(
+		ProjectSettings.globalize_path(backup),
+		ProjectSettings.globalize_path(path)
+	)
+	if error != OK:
+		push_warning("[Save] Could not repair slot %d from backup (error %d)" % [slot, error])
+	else:
+		print("[Save] Repaired slot %d from backup" % slot)
+
+
+func _capture_thumbnail(slot: int) -> String:
+	var image := _cached_thumbnail
+	if image == null and not get_tree().paused:
+		image = _grab_viewport_image()
+	if image == null:
+		return ""
+	_ensure_save_dir()
+	var path := get_thumbnail_path(slot)
+	if image.save_png(path) != OK:
+		return ""
+	return path
+
+
+func _remove_thumbnail(slot: int) -> void:
+	var path := get_thumbnail_path(slot)
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _grab_viewport_image() -> Image:
+	if DisplayServer.get_name() == "headless":
+		return null
+	var viewport := get_viewport()
+	if viewport == null:
+		return null
+	var texture := viewport.get_texture()
+	if texture == null:
+		return null
+	var image := texture.get_image()
+	if image == null or image.is_empty():
+		return null
+	image.resize(THUMBNAIL_SIZE.x, THUMBNAIL_SIZE.y, Image.INTERPOLATE_BILINEAR)
+	return image

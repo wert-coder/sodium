@@ -41,7 +41,7 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (157 checks: missions, checkpoints, economy, save/load, vehicles, traffic, curbs, audio, settings)
+# Headless integration test (231 checks: missions, checkpoints, save slots, autosave, economy, vehicles, traffic, curbs, audio, settings)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Manual 30-second traffic soak (intersection deadlock check)
@@ -70,7 +70,7 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, and `fai
 | Enter / exit vehicle | `F` |
 | Interact (missions) | `E` |
 | Retry after mission failure | `R` |
-| Save / load | `F5` / `F9` |
+| Save / load | `F5` / `F9` (selected slot; `F9` falls back to autosave) |
 | Pause / release mouse | `Esc` |
 
 ### Screenshots
@@ -85,7 +85,7 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, and `fai
 
 | Pause and audio settings | Mission failure and retry |
 | --- | --- |
-| ![Pause menu with audio and camera settings, save/load, and quit](docs/media/screenshot-pause.png) | ![Mission failed HUD with retry prompt](docs/media/screenshot-failed.png) |
+| ![Pause menu with audio, camera settings, save slots, and quit](docs/media/screenshot-pause.png) | ![Mission failed HUD with retry prompt](docs/media/screenshot-failed.png) |
 
 Captured from the current build with the in-project screenshot harness.
 
@@ -102,14 +102,15 @@ Captured from the current build with the in-project screenshot harness.
 - Ambient traffic that follows the grid, turns at intersections, and hits the player instead of
   braking for them, with headlights and brake lights
 - Walkable raised sidewalks and curbs
-- Pause menu with persistent audio, camera sensitivity/invert/FOV settings, save/load, and quit
+- Pause menu with persistent audio, camera sensitivity/invert/FOV settings, three save slots, and quit
 - Original footsteps, speed-following engine loop, and UI/mission/impact sounds
 - Pedestrians
 - Data-driven mission runner: JSON definitions, schema validation, one marker per step, checkpoints,
   death/timeout/vehicle failure, and `R` retry
 - One complete mission, **First Job** (pickup → delivery → cash reward), plus a second test definition
 - HUD with money, health, objective, prompts, and speed
-- Save/load to `user://savegame.json`
+- Save v2: three manual slots plus autosave, metadata and thumbnails, atomic writes, backup recovery,
+  v1 migration, and autosave on mission transitions and safehouse entry
 
 ### What is intentionally not here yet
 

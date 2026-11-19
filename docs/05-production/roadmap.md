@@ -76,11 +76,11 @@ running out of things to do.
 
 - ✅ Audio buses, persistent volume/mute settings, pause mixer
 - ✅ Footsteps, engine loop, UI sounds (ambience pending)
-- ✅ Pause menu with save/load/quit, audio and camera settings, mouse sensitivity, invert Y, FOV
+- ✅ Pause menu with save slots/load/quit, audio and camera settings, mouse sensitivity, invert Y, FOV
 - ✅ Data-driven mission definitions, schema validation, and objective runner (E2-4)
 - ✅ Mission checkpoints, death/timeout/vehicle failure, and `R` retry (E2-5)
+- ✅ Save v2: three slots, metadata/thumbnails, atomic writes, v1 migration, autosave, safehouse trigger
 - Minimap prototype and map screen
-- Save v2: slots, atomic writes, autosave
 - Traffic lane graph (first pass) and pedestrian sidewalk graph
 
 ### 0.3 — Combat and consequences (2–3 weeks)
@@ -168,6 +168,6 @@ compliance.
 
 **Phase 2 — Core sandbox (0.2).** The vertical slice shipped as `v0.1.0`; post-release polish
 finished physical roads/curbs and landed the first traffic lane graph (issue #11). E2-1 audio,
-E2-2 sounds, E2-3 pause/settings, E2-4 data-driven missions, and E2-5 checkpoints/fail/retry are
-complete; the next planned step is E2-6, save v2 with slots, atomic writes, and autosave. Traffic
+E2-2 sounds, E2-3 pause/settings, E2-4 data-driven missions, E2-5 checkpoints/fail/retry, and E2-6
+save v2 are complete; the next planned step is E2-7, minimap and map screen. Traffic
 lights, debug drawing, and the 10-minute soak remain on #11.

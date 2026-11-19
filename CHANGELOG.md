@@ -40,16 +40,25 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 - Mission checkpoints at mission start and after each objective, with `R` retry. Death, leaving a
   `vehicle_required` step, and `time_limit` expiry fail the run; failure hides markers and shows
   the reason. `checkpoint_run.json` is a third fixture that exercises all three conditions.
-- 157-check headless smoke coverage including audio buses, settings persistence, pause controls,
-  the sound library, walking footsteps, camera look behavior, checkpoints/failure/retry, and two
-  missions run sequentially.
+- Save v2: three manual slots plus a dedicated autosave slot, metadata (mission, state, cash,
+  playtime, timestamp, 320×180 thumbnail), atomic temp-file writes, `.bak` recovery, and a pause
+  menu slot selector with an explicit "Load autosave" action.
+- Autosave on mission start/completion and on entering the cyan safehouse ring near spawn.
+- v1 `user://savegame.json` migration into slot 1, with the legacy file archived as `.migrated`.
+- 231-check headless smoke coverage including audio buses, settings persistence, pause controls,
+  the sound library, walking footsteps, camera look behavior, checkpoints/failure/retry, save v2
+  slots/metadata/backups/interrupted writes/migration, autosave, the safehouse, and three missions
+  run sequentially.
 - A `failed` screenshot scenario documenting the failure and retry HUD.
 
 ### Changed
 
 - Mission content now lives in `game/data/missions/*.json`; `MissionManager` runs definitions
-  instead of hardcoded coordinates. Saves record the definition id, active step, checkpoint,
+  instead of hardcoded coordinates. Saves record the definition id, title, active step, checkpoint,
   timer, and reward flag, while legacy saves without those fields still load.
+- Saves now live in `user://saves/slot_0.json` (autosave) and `slot_1.json`–`slot_3.json` (manual)
+  instead of a single `savegame.json`. `F5`/`F9` use the selected slot; `F9` falls back to the
+  autosave when that manual slot is empty.
 - Player death now fails the active mission before the normal city respawn. Retrying restores the
   checkpoint position, full health, the active step, and a fresh timer, and cannot pay a reward
   twice.
@@ -68,6 +77,8 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   and vehicle wheels.
 - Curbs and sidewalks were visual only; the player and cars now collide with them and the player
   steps onto the slab instead of clipping through it.
+- A save that cannot capture a thumbnail no longer leaves a stale image beside the slot; loading a
+  corrupt slot now repairs it from the backup.
 - Player and drivable-car collision masks now include the traffic layer.
 - Traffic used to stop short of the player; it now makes contact, knocks the player back, and
   applies damage with a short invulnerability window.

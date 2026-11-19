@@ -45,7 +45,7 @@ Run from the editor with F5.
 - [ ] Yellow pickup marker is visible; `E` within 3 m collects it.
 - [ ] Objective and distance update; delivery marker appears.
 - [ ] Delivery adds $500 exactly once; objective becomes complete.
-- [ ] `F5` shows "Game saved"; `F9` restores position, cash, and mission state.
+- [ ] `F5` shows "Game saved to slot N"; `F9` restores position, cash, and mission state from the selected slot.
 - [ ] No crash or script error in the Output panel.
 
 ## L2 — Milestone acceptance tests
@@ -86,13 +86,16 @@ Run from the editor with F5.
 | A9 | Complete the pickup and delivery | Confirmation and cash cues play; no clipping |
 | A10 | Let traffic hit the player | Impact cue plays with knockback; no missing-sound warnings |
 | A11 | Trigger an unavailable action (no car nearby) | Error cue plays and the HUD toast still appears |
-| A12 | Press F5, then F9 | Confirmation cue plays on both; saved and loaded toasts appear |
+| A12 | Press F5, then F9 | Confirmation cue plays on both; saved and loaded toasts name the slot |
 | A13 | Change Sensitivity, then look around | Look speed changes immediately; persists after relaunch |
 | A14 | Enable Invert Y and move the mouse up | Camera pitch reverses immediately; persists after relaunch |
 | A15 | Drag Field of view | Camera FOV changes live; persists after relaunch |
-| A16 | Press Save game, then Load game | Status reports saved/loaded; player, cash, and mission restore |
-| A17 | Delete `savegame.json`, press Load game | "No save loaded" status appears; no crash |
-| A18 | Press Quit to desktop | Game exits cleanly; no implicit save is written |
+| A16 | Select slot 2, press Save slot, then Load slot | Status names slot 2; metadata shows mission, cash, playtime, timestamp, and thumbnail |
+| A17 | Select an empty slot and press Load slot | "No save in slot N" status appears; no crash; other slots stay intact |
+| A18 | Press Quit to desktop | Game exits cleanly; no implicit manual save is written |
+| A19 | Save different mission states in slots 1, 2, and 3, then load each | Each slot restores its own state; slot metadata matches the loaded result |
+| A20 | Enter the cyan safehouse ring near spawn | "Safehouse — game autosaved" toast; Load autosave restores that position |
+| A21 | Start and complete a mission, then Load autosave | Autosave slot holds the completed state and paid reward |
 
 ### Vehicles
 
@@ -133,10 +136,13 @@ Run from the editor with F5.
 | J16 | Save during delivery, reload, die, press `R` | Delivery step and checkpoint restore; cash does not change on retry |
 | J17 | Fail and retry repeatedly | Exactly one marker for the active step; reward pays at most once per completion |
 | J18 | Press `R` after completion | Nothing happens; no extra cash, no marker |
+| J19 | Start and complete a mission, then load the autosave | Autosave captures mission start and completion without overwriting a manual slot |
+| J20 | Fail a mission, quit, relaunch, load the autosave | The last checkpoint and active step resume cleanly |
 
 ### Save/load
 
-See [save-system.md](../03-technical/save-system.md) tests S1–S13. All must pass.
+See [save-system.md](../03-technical/save-system.md) tests S1–S26. All must pass. The v1 migration
+fixture is `game/tests/fixtures/saves/v1_savegame.json`.
 
 ### Performance
 
@@ -158,7 +164,7 @@ Run for 30 minutes while alternating:
 - Drive the full map twice.
 - Enter/exit vehicles 10 times.
 - Complete the mission (if not already done).
-- Save/load 5 times.
+- Save/load 5 times across different slots, and enter the safehouse twice.
 
 Pass criteria: no crash, no script error spam, no stuck state, no progressive frame-time
 degradation, no memory leak.
@@ -191,10 +197,12 @@ regression entry for every bug that reaches `main`.
 
 ## Test data
 
-- Fresh save: delete `user://savegame.json`.
-- Completed save: complete the mission, F5.
-- Mid-mission save: collect the package, F5.
-- Corrupt save: truncate the JSON manually for S6.
+- Fresh save: delete `user://saves/`, `savegame.json`, and `savegame.json.migrated`.
+- Completed save: complete the mission, save a manual slot.
+- Mid-mission save: collect the package, save a manual slot.
+- Migrated save: copy `game/tests/fixtures/saves/v1_savegame.json` to `user://savegame.json`, relaunch.
+- Corrupt save: truncate a slot JSON manually for S6; keep its `.bak` to test recovery.
+- Interrupted write: simulate with the smoke test hook; do not hand-edit a real slot.
 - Low-spec test: cap FPS or use a lower-end machine for P1–P3.
 
 ## Reporting

@@ -11,6 +11,9 @@ var save_manager: Node = null
 
 
 func _ready() -> void:
+	# Redirect persistence before the main scene can autosave. Tests must never
+	# touch a developer's real slots, and autosave stays off until tested.
+	SaveManager.use_test_storage()
 	await _run()
 	if failures == 0:
 		print("[SMOKE] All checks passed.")
@@ -95,8 +98,18 @@ func _run() -> void:
 	_check(GameState.money == 750, "delivery pays exactly $500")
 
 	# Save, mutate, load.
-	save_manager.save_game()
-	_check(FileAccess.file_exists("user://savegame.json"), "save file exists after save")
+	var saved: bool = save_manager.save_game(1)
+	_check(saved, "save writes slot 1")
+	_check(
+		FileAccess.file_exists(save_manager.get_slot_path(1)),
+		"slot 1 file exists after save"
+	)
+	var slot_one := save_manager.get_slot_metadata(1) as Dictionary
+	_check(bool(slot_one.get("exists", false)), "slot 1 reports as existing")
+	_check(int(slot_one.get("money", -1)) == 750, "slot metadata includes cash")
+	_check(str(slot_one.get("mission_title", "")) == "First Job", "slot metadata includes mission title")
+	_check(str(slot_one.get("mission_state", "")) == "done", "slot metadata includes mission state")
+	_check(int(slot_one.get("saved_at_unix", 0)) > 0, "slot metadata includes a timestamp")
 	GameState.set_money(0)
 	mission.load_save_data({"state": "pickup"})
 	player.global_position = Vector3.ZERO
@@ -194,6 +207,12 @@ func _run() -> void:
 	_check(pause_menu != null, "pause menu exists")
 	if pause_menu != null:
 		_check_pause_menu(pause_menu)
+
+	var safehouse := scene.get_node_or_null("Safehouse") as Safehouse
+	_check(safehouse != null, "safehouse exists in the city")
+	if safehouse != null:
+		_check(safehouse.collision_mask == 2, "safehouse detects the player layer")
+	await _check_save_v2(mission, safehouse)
 
 	# Sound prototypes and their integrations.
 	var sfx := get_node_or_null("/root/Sfx")
@@ -428,6 +447,10 @@ func _check_pause_menu(menu: PauseMenu) -> void:
 	_check(menu.fov_slider != null, "pause menu has an FOV slider")
 	_check(menu.save_button != null, "pause menu has a save button")
 	_check(menu.load_button != null, "pause menu has a load button")
+	_check(menu.slot_option != null, "pause menu has a slot selector")
+	_check(menu.slot_meta_label != null, "pause menu has a slot metadata label")
+	_check(menu.slot_thumbnail != null, "pause menu has a thumbnail preview")
+	_check(menu.autosave_load_button != null, "pause menu has a load-autosave button")
 	_check(menu.resume_button != null, "pause menu has a resume button")
 	_check(menu.quit_button != null, "pause menu has a quit button")
 	_check(menu.status_label != null, "pause menu has a status label")
@@ -450,10 +473,27 @@ func _check_pause_menu(menu: PauseMenu) -> void:
 
 	if menu.save_button != null and menu.load_button != null and menu.status_label != null:
 		menu.open()
+		_check(menu.slot_option.item_count == 3, "slot selector lists three manual slots")
 		menu._on_save_pressed()
-		_check(FileAccess.file_exists("user://savegame.json"), "pause save button writes a save")
+		_check(
+			FileAccess.file_exists(save_manager.get_slot_path(save_manager.current_slot)),
+			"pause save button writes the selected slot"
+		)
 		menu._on_load_pressed()
-		_check(menu.status_label.text == "Game loaded", "pause load button reports success")
+		_check(
+			menu.status_label.text == "Loaded slot %d" % save_manager.current_slot,
+			"pause load button reports the slot"
+		)
+		_check(
+			menu.slot_meta_label.text.contains("First Job"),
+			"pause slot metadata shows the mission"
+		)
+		var previous_slot := SaveManager.current_slot
+		menu.slot_option.select(1)
+		menu._on_slot_selected(1)
+		_check(SaveManager.current_slot == 2, "pause slot selector changes the active slot")
+		SaveManager.set_current_slot(previous_slot)
+		menu._sync_slots()
 		menu.close()
 
 	CameraSettings.set_mouse_sensitivity(float(camera_original["mouse_sensitivity"]))
@@ -602,6 +642,197 @@ func _check_mission_failures(target: MissionManager) -> void:
 	_check(GameState.money == money_before + 10, "post-completion retry pays nothing")
 
 
+func _check_save_v2(target: MissionManager, safehouse: Safehouse) -> void:
+	# v1 migration fixture.
+	_clean_save()
+	SaveManager.set_current_slot(1)
+	var fixture_text := FileAccess.get_file_as_string(
+		"res://tests/fixtures/saves/v1_savegame.json"
+	)
+	_check(not fixture_text.is_empty(), "v1 migration fixture exists")
+	var legacy_file := FileAccess.open(SaveManager.get_legacy_path(), FileAccess.WRITE)
+	if legacy_file == null:
+		_check(false, "could not write the v1 migration fixture")
+		return
+	legacy_file.store_string(fixture_text)
+	legacy_file.close()
+	_check(SaveManager.migrate_legacy_save(), "v1 save migrates into slot 1")
+	_check(
+		FileAccess.file_exists(SaveManager.get_slot_path(1)),
+		"migration writes slot 1"
+	)
+	_check(
+		not FileAccess.file_exists(SaveManager.get_legacy_path()),
+		"migration archives the legacy file"
+	)
+	_check(
+		FileAccess.file_exists(SaveManager.get_legacy_path() + ".migrated"),
+		"legacy archive is kept"
+	)
+	var migrated: Dictionary = SaveManager.get_slot_metadata(1)
+	_check(int(migrated.get("money", 0)) == 999, "migrated metadata keeps cash")
+	_check(str(migrated.get("mission_id", "")) == "first_job", "migrated metadata keeps the mission id")
+	_check(str(migrated.get("mission_title", "")) == "first_job", "migrated metadata falls back to the mission id")
+	_check(str(migrated.get("mission_state", "")) == "deliver", "migrated metadata keeps the step")
+	_check(SaveManager.load_game(1), "migrated slot 1 loads")
+	await _wait_frames(2)
+	_check(GameState.money == 999, "migration preserves cash on load")
+	_check(target.state == "deliver", "migration preserves mission state on load")
+	_check(
+		player.global_position.distance_to(Vector3(18.0, 0.2, 16.0)) < 0.5,
+		"migration preserves player position"
+	)
+	_check(is_equal_approx(player.health, 87.0), "migration preserves health")
+
+	var thumb_path := SaveManager.get_thumbnail_path(1)
+	var thumb := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+	thumb.fill(Color("#45E0D0"))
+	_check(thumb.save_png(thumb_path) == OK, "test thumbnail writes")
+	var with_thumb: Dictionary = SaveManager.get_slot_metadata(1)
+	_check(
+		str(with_thumb.get("thumbnail", "")) == thumb_path,
+		"slot metadata includes the thumbnail path"
+	)
+
+	# Manual slots, metadata, backups, and recovery.
+	GameState.set_money(1234)
+	SaveManager.playtime_seconds = 123.5
+	_check(target.start_mission("res://data/missions/first_job.json"), "First Job restarts for slot tests")
+	_check(SaveManager.save_game(2), "save writes slot 2")
+	var slot_two: Dictionary = SaveManager.get_slot_metadata(2)
+	_check(int(slot_two.get("money", 0)) == 1234, "slot 2 metadata matches saved cash")
+	_check(str(slot_two.get("mission_title", "")) == "First Job", "slot 2 metadata has the title")
+	_check(str(slot_two.get("mission_state", "")) == "pickup", "slot 2 metadata has the step")
+	_check(int(slot_two.get("slot", -1)) == 2, "slot metadata reports its slot")
+	_check(
+		float(slot_two.get("playtime_seconds", 0.0)) >= 123.5,
+		"slot metadata includes playtime"
+	)
+	_check(
+		int((SaveManager.get_slot_metadata(1) as Dictionary).get("money", 0)) == 999,
+		"saving slot 2 leaves slot 1 untouched"
+	)
+
+	GameState.set_money(4321)
+	_check(SaveManager.save_game(2), "slot 2 can be overwritten")
+	_check(
+		FileAccess.file_exists(SaveManager.get_backup_path(2)),
+		"overwriting a slot keeps a backup"
+	)
+	var backup_data: Dictionary = SaveManager._read_json_file(SaveManager.get_backup_path(2))
+	_check(int(backup_data.get("money", 0)) == 1234, "backup holds the previous save")
+	var slot_two_new: Dictionary = SaveManager.get_slot_metadata(2)
+	_check(int(slot_two_new.get("money", 0)) == 4321, "slot metadata follows the new save")
+
+	var corrupt := FileAccess.open(SaveManager.get_slot_path(2), FileAccess.WRITE)
+	corrupt.store_string("{ this is not json")
+	corrupt.close()
+	var recovered: Dictionary = SaveManager.get_slot_metadata(2)
+	_check(bool(recovered.get("exists", false)), "corrupt slot recovers from backup")
+	_check(bool(recovered.get("recovered", false)), "metadata reports backup recovery")
+	_check(int(recovered.get("money", 0)) == 1234, "backup restores the previous cash")
+	_check(SaveManager.load_game(2), "loading a corrupt slot falls back to backup")
+	await _wait_frames(2)
+	_check(GameState.money == 1234, "backup recovery restores the game")
+	var repaired: Dictionary = SaveManager._read_json_file(SaveManager.get_slot_path(2))
+	_check(int(repaired.get("money", 0)) == 1234, "loading repairs the corrupt slot")
+
+	# Simulated kill after the temp write, before the slot replace.
+	GameState.set_money(555)
+	_check(SaveManager.save_game(3), "slot 3 saves before the interruption test")
+	GameState.set_money(777)
+	SaveManager.interrupt_before_replace = true
+	_check(not SaveManager.save_game(3, true), "interrupted save reports failure")
+	_check(
+		FileAccess.file_exists(SaveManager.get_slot_path(3) + ".tmp"),
+		"interrupted save leaves a temp file"
+	)
+	var slot_three: Dictionary = SaveManager._read_json_file(SaveManager.get_slot_path(3))
+	_check(int(slot_three.get("money", 0)) == 555, "interrupted save leaves the old slot intact")
+	_check(SaveManager.load_game(3), "the old slot still loads after an interruption")
+	await _wait_frames(2)
+	_check(GameState.money == 555, "interruption preserves the old game state")
+	GameState.set_money(777)
+	_check(SaveManager.save_game(3), "saving again after an interruption succeeds")
+	_check(
+		not FileAccess.file_exists(SaveManager.get_slot_path(3) + ".tmp"),
+		"a completed save removes the temp file"
+	)
+
+	# Metadata must describe the file that will be loaded.
+	var slot_three_data: Dictionary = SaveManager._read_json_file(SaveManager.get_slot_path(3))
+	var slot_three_meta: Dictionary = SaveManager.get_slot_metadata(3)
+	var slot_three_mission: Dictionary = slot_three_data.get("mission", {})
+	_check(int(slot_three_meta.get("money", 0)) == int(slot_three_data.get("money", -1)), "metadata cash matches the file")
+	_check(
+		str(slot_three_meta.get("mission_title", "")) == str(slot_three_mission.get("mission_title", "")),
+		"metadata title matches the file"
+	)
+	var slots := SaveManager.list_slots(true)
+	_check(slots.size() == 4, "slot list includes autosave and three manual slots")
+	var slot_ids: Array[int] = []
+	for item in slots:
+		slot_ids.append(int(item.get("slot", -1)))
+	_check(slot_ids == [0, 1, 2, 3], "slot list is ordered autosave then manual")
+	_check(not bool(slots[0].get("exists", true)), "autosave starts empty")
+	var manual_before: Dictionary = SaveManager._read_json_file(SaveManager.get_slot_path(1))
+
+	# Autosave on mission transitions.
+	SaveManager.autosave_enabled = true
+	var autosaves := SaveManager.autosave_count
+	_check(target.start_mission("res://data/missions/first_job.json"), "mission restarts for autosave tests")
+	_check(SaveManager.autosave_count == autosaves + 1, "mission start autosaves")
+	var auto_meta: Dictionary = SaveManager.get_slot_metadata(0)
+	_check(bool(auto_meta.get("exists", false)), "mission start writes the autosave slot")
+	_check(str(auto_meta.get("mission_id", "")) == "first_job", "autosave stores the mission id")
+	_check(str(auto_meta.get("mission_state", "")) == "pickup", "autosave stores the active step")
+	var money_before_complete := GameState.money
+	target._complete()
+	_check(SaveManager.autosave_count == autosaves + 2, "mission completion autosaves")
+	auto_meta = SaveManager.get_slot_metadata(0)
+	_check(str(auto_meta.get("mission_state", "")) == "done", "completion autosave stores the finished state")
+	GameState.set_money(money_before_complete)
+
+	# Safehouse entry autosaves, and leaving re-arms the trigger.
+	if safehouse == null:
+		_check(false, "safehouse autosave test needs the safehouse node")
+	else:
+		var before_safehouse := SaveManager.autosave_count
+		player.global_position = safehouse.global_position + Vector3(0.0, 0.2, 0.0)
+		await _wait_physics(5)
+		_check(
+			SaveManager.autosave_count == before_safehouse + 1,
+			"entering the safehouse autosaves"
+		)
+		_check(
+			bool((SaveManager.get_slot_metadata(0) as Dictionary).get("exists", false)),
+			"safehouse autosave writes the autosave slot"
+		)
+		player.global_position = PlayerController.SPAWN_POSITION + Vector3(0.0, 0.2, 0.0)
+		await _wait_physics(5)
+		player.global_position = safehouse.global_position + Vector3(0.0, 0.2, 0.0)
+		await _wait_physics(5)
+		_check(
+			SaveManager.autosave_count == before_safehouse + 2,
+			"re-entering the safehouse autosaves again"
+		)
+
+	var manual_after: Dictionary = SaveManager._read_json_file(SaveManager.get_slot_path(1))
+	_check(
+		int(manual_after.get("money", -1)) == int(manual_before.get("money", -2)),
+		"autosave leaves manual slot contents untouched"
+	)
+
+	# Leave the session in a clean, ordinary state for later tests.
+	SaveManager.autosave_enabled = false
+	SaveManager.set_current_slot(1)
+	GameState.set_money(750)
+	player.restore_health()
+	player.global_position = PlayerController.SPAWN_POSITION
+	target.start_mission("res://data/missions/first_job.json")
+	await _wait_frames(2)
+
+
 func _check_checkpoint_save(target: MissionManager) -> void:
 	player.global_position = Vector3(18.0, 0.2, 18.0)
 	await _wait_frames(2)
@@ -620,6 +851,10 @@ func _check_checkpoint_save(target: MissionManager) -> void:
 
 	save_manager.save_game()
 	await _wait_frames(2)
+	_check(
+		not FileAccess.file_exists(save_manager.get_thumbnail_path(1)),
+		"headless save clears a stale thumbnail"
+	)
 	target.start_mission("res://data/missions/first_job.json")
 	_check(target.state == "pickup", "live mission reset before load")
 	save_manager.load_game()
@@ -675,6 +910,23 @@ func _check(condition: bool, label: String) -> void:
 
 
 func _clean_save() -> void:
-	var path := ProjectSettings.globalize_path("user://savegame.json")
-	if FileAccess.file_exists("user://savegame.json"):
-		DirAccess.remove_absolute(path)
+	_remove_tree(ProjectSettings.globalize_path(SaveManager.get_save_dir()))
+	for path in [
+		SaveManager.get_legacy_path(),
+		SaveManager.get_legacy_path() + ".migrated",
+	]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _remove_tree(path: String) -> void:
+	if not DirAccess.dir_exists_absolute(path):
+		return
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	for file in dir.get_files():
+		dir.remove(file)
+	for subdir in dir.get_directories():
+		_remove_tree(path.path_join(subdir))
+	DirAccess.remove_absolute(path)

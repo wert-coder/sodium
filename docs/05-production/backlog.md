@@ -40,8 +40,8 @@ curated view and are filed during milestone grooming.
 
 **In progress:** E2-8 traffic lane graph first pass landed after 0.1 (waypoints, turns,
 reservations, player impacts). Traffic lights, debug drawing, and a 10-minute soak remain on
-issue #11. E2-1 audio, E2-2 sounds, E2-3 pause/settings, E2-4 data-driven missions, and E2-5
-checkpoints/fail/retry are complete; next is E2-6, save v2 with slots, atomic writes, and autosave.
+issue #11. E2-1 audio, E2-2 sounds, E2-3 pause/settings, E2-4 data-driven missions, E2-5
+checkpoints/fail/retry, and E2-6 save v2 are complete; next is E2-7, minimap and map screen.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -50,7 +50,7 @@ checkpoints/fail/retry are complete; next is E2-6, save v2 with slots, atomic wr
 | E2-3 | Pause menu + settings (sensitivity, invert Y, FOV) | P0 | M | 0.2 ✅ |
 | E2-4 | Data-driven mission definitions + runner | P0 | L | 0.2 ✅ |
 | E2-5 | Mission checkpoints and fail/retry | P0 | L | 0.2 ✅ |
-| E2-6 | Save v2: slots, atomic write, autosave | P0 | L | 0.2 |
+| E2-6 | Save v2: slots, atomic write, autosave | P0 | L | 0.2 ✅ |
 | E2-7 | Minimap + map screen | P1 | L | 0.2 |
 | E2-8 | Traffic lane graph, turns, lights | P0 | XL | 0.2 (first pass done) |
 | E2-9 | Sidewalk graph + pedestrian navigation | P1 | L | 0.2 |
