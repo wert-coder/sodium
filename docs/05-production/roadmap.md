@@ -87,6 +87,9 @@ running out of things to do.
   avoidance, and the extended AI debug overlay (E2-9)
 - ✅ Controller parity for movement, camera, driving, interaction, pause, and map, with deadzones,
   Xbox/PlayStation glyphs, and device-following prompts (E2-10)
+- ✅ Streaming prototype: four 128 m static cells with worker-thread planning, 120/160 m
+  load/unload hysteresis, a 4 ms frame budget, and persistent cars, pedestrians, and markers
+  (E2-11)
 
 ### 0.3 — Combat and consequences (2–3 weeks)
 
@@ -173,6 +176,6 @@ compliance.
 
 **Phase 2 — Core sandbox (0.2).** The vertical slice shipped as `v0.1.0`. E2-1 audio, E2-2 sounds,
 E2-3 pause/settings, E2-4 data-driven missions, E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7
-minimap/map screen, E2-8 lane-graph traffic with signals, E2-9 pedestrian navigation, and E2-10
-controller support and glyphs are complete. The next planned step is the E2-11 streaming
-prototype.
+minimap/map screen, E2-8 lane-graph traffic with signals, E2-9 pedestrian navigation, E2-10
+controller support and glyphs, and E2-11 streaming are complete. The next planned step is the 0.3
+combat and consequences foundation (E3-1 melee).

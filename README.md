@@ -41,8 +41,11 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (334 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, audio, settings, controller input and glyphs)
+# Headless integration test (366 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, streaming, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
+
+# 60-second streaming acceptance sweep across cell boundaries
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/streaming_test.tscn
 
 # Routine 30-second city soak (traffic deadlock, signals, and pedestrian navigation)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/traffic_soak.tscn
@@ -127,6 +130,8 @@ Captured from the current build with the in-project screenshot harness.
 - Full controller parity for movement, camera, sprint, jump, interaction, vehicles, pause, and map,
   with deadzones and glyphs that switch between keyboard, Xbox, and PlayStation labels
 - Procedurally generated 5×5-block city with roads, sidewalks, buildings, neon signs, and lighting
+- Static city content streamed in four 128 m cells with asynchronous planning, hysteresis, and a
+  4 ms frame budget; cars, pedestrians, signals, and mission markers persist across unload/reload
 - Arcade vehicle driving with enter/exit
 - Ambient traffic that follows the grid, turns at intersections, and hits the player instead of
   braking for them, with headlights and brake lights
@@ -149,7 +154,7 @@ Captured from the current build with the in-project screenshot harness.
 
 ### What is intentionally not here yet
 
-Combat, full mission scripting, district streaming, character art, animation,
+Combat, full mission scripting, district-scale streaming, character art, animation,
 radio, police AI, shops, progression, and everything else a full game needs. See
 [`docs/05-production/roadmap.md`](docs/05-production/roadmap.md).
 

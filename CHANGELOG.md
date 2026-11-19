@@ -10,6 +10,11 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- World streaming prototype: the slice's static block content is split into four 128 m cells,
+  planned on worker threads, loaded asynchronously at 120 m, and unloaded at 160 m. Ground, lane
+  paint, traffic signals, traffic, pedestrians, drivable cars, and mission markers stay global,
+  so they survive cell unload/reload. A 60-second boundary sweep and new smoke checks verify
+  visible-cell coverage, the 4 ms streaming budget, bounded memory, and stable entity identity.
 - Deterministic demo capture driver (`--demo`) and the 34-second v0.1.0 demo video, published as
   a release asset.
 - Forward obstacle sensor and brake lights on ambient traffic.
@@ -92,6 +97,11 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Changed
 
+- The procedural city now precomputes immutable block specs and clips them into streamed cells.
+  The generation stream is unchanged, so buildings, traffic, and pedestrian spawns match the
+  pre-streaming build exactly.
+- Headless smoke coverage is now 366 checks, including cell partitioning, hysteresis, entity
+  persistence, and streaming budgets.
 - Mission prompts are authored with `{interact}` / `{retry_mission}` tokens and rendered through
   `InputGlyphs`, so the same data shows keyboard or controller buttons on the active device.
 - Car throttle and brake read dedicated `accelerate`/`brake_reverse` actions, leaving movement

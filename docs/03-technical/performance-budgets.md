@@ -20,7 +20,7 @@
 | Physics | 3.0 ms | Rigid/character bodies, queries |
 | Rendering (CPU) | 3.0 ms | Culling, draw submission |
 | Audio | 0.5 ms | Mixing, streaming |
-| Streaming | 4.0 ms | Post-slice; only on cell boundaries |
+| Streaming | 4.0 ms | One cell attach per frame; planning on workers |
 | **Headroom** | **3.0 ms** | Absorbs spikes |
 
 GPU frame target: **≤ 13 ms** at 1080p on recommended hardware, leaving 20% headroom.
@@ -111,9 +111,16 @@ in a loaded run. Re-measure before raising quality settings.
 Update this table whenever the slice changes significantly. Numbers are evidence; estimates are
 not.
 
+E2-11 streaming measured through `res://tests/streaming_test.tscn` (60 s, 122 m square at 20 m/s):
+cold load of four cells ~3.5 ms, cell build p95/max 1.6 ms, planning max 0.28 ms, main-thread
+streaming max 1.72 ms, zero frames with a visible cell missing, node count 1141 → 1141, and static
+memory 55.8 → 55.9 MB. The ceiling of one cell per frame keeps streaming work bounded; a frame
+that streams a cell still fits the 16.7 ms budget.
+
 ## Future considerations
 
-- **Streaming:** must fit in the 4 ms budget; never block the main thread on file I/O.
+- **Streaming:** baked cell scenes and LOD will add file I/O and GPU upload; keep the 4 ms
+  main-thread ceiling and never block on disk.
 - **Crowds:** use multimesh/instancing for far pedestrians and parked cars.
 - **Lighting:** no real-time GI; baked or probe-based lighting for production.
 - **Shadows:** one cascade for the sun; local lights mostly unshadowed.

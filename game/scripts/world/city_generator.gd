@@ -1,7 +1,14 @@
 class_name CityGenerator
 extends Node3D
 ## Builds the vertical-slice city from primitives with a deterministic seed.
-## Static geometry lives under this node. Gameplay is wired by main.gd.
+##
+## Static block content (sidewalks, buildings, curbs, streetlights, neon) is
+## described once as immutable block data. [CityStreamer] clips that data into
+## 128 m cells and attaches the cells around the player. Ground, lane paint,
+## signals, the sidewalk graph, and gameplay actors are global: they are never
+## unloaded, so traffic and missions survive cell boundaries.
+##
+## Gameplay is wired by main.gd.
 
 const GRID_SIZE := 5
 const BLOCK_SIZE := 40.0
@@ -11,6 +18,10 @@ const SEED := 20261114
 const TRAFFIC_COUNT := 14
 const PEDESTRIAN_COUNT := 14
 
+## Streaming grid. The slice footprint is exactly 2×2 cells.
+const CELL_SIZE := 128.0
+const CITY_EXTENT := 128.0
+
 const CarScene := preload("res://scenes/vehicles/car.tscn")
 const TrafficCarScript := preload("res://scripts/ai/traffic_car.gd")
 const TrafficDirectorScript := preload("res://scripts/ai/traffic_director.gd")
@@ -18,6 +29,7 @@ const TrafficSignalsScript := preload("res://scripts/ai/traffic_signals.gd")
 const TrafficDebugScript := preload("res://scripts/ai/traffic_debug.gd")
 const SidewalkGraphScript := preload("res://scripts/ai/sidewalk_graph.gd")
 const PedestrianScript := preload("res://scripts/ai/pedestrian.gd")
+const CityStreamerScript := preload("res://scripts/world/city_streamer.gd")
 
 const BUILDING_COLORS := [
 	Color(0.34, 0.35, 0.39),
@@ -47,23 +59,32 @@ var rng := RandomNumberGenerator.new()
 var road_centers: Array[float] = []
 var sidewalk_graph: SidewalkGraph = null
 var building_bounds: Array[AABB] = []
+var cells: Node3D = null
+var streamer: CityStreamer = null
 
 var _materials: Dictionary = {}
 var _building_materials: Dictionary = {}
+var _blocks: Array[Dictionary] = []
+var _cell_coords: Array[Vector2i] = []
 var _traffic_director: TrafficDirector = null
 
 
 func generate() -> void:
 	rng.seed = SEED
 	road_centers = _compute_road_centers()
-	building_bounds.clear()
+	_cell_coords = _compute_cell_coords()
+	_create_materials()
+	_build_block_specs()
+
 	sidewalk_graph = SidewalkGraphScript.new()
 	sidewalk_graph.build(road_centers, GRID_SIZE, BLOCK_SIZE, PITCH)
-	_create_materials()
+
 	_create_ground()
-	_create_blocks()
-	_create_curbs()
+	cells = Node3D.new()
+	cells.name = "Cells"
+	add_child(cells)
 	_create_lane_markings()
+
 	_traffic_director = TrafficDirectorScript.new()
 	_traffic_director.name = "TrafficDirector"
 	add_child(_traffic_director)
@@ -81,7 +102,21 @@ func generate() -> void:
 	_spawn_drivable_cars()
 	_spawn_traffic()
 	_spawn_pedestrians()
-	print("[City] Generated %d×%d blocks, %d road lines" % [GRID_SIZE, GRID_SIZE, road_centers.size()])
+	print(
+		"[City] Generated %d×%d blocks across %d cells, %d road lines"
+		% [GRID_SIZE, GRID_SIZE, _cell_coords.size(), road_centers.size()]
+	)
+
+
+## Creates the streamer and cold-loads the cells around the spawn point before
+## the first frame. Boundary crossings after this are asynchronous.
+func start_streaming(player_ref: Node3D) -> CityStreamer:
+	streamer = CityStreamerScript.new()
+	streamer.name = "Streamer"
+	streamer.setup(self, player_ref)
+	add_child(streamer)
+	streamer.load_initial()
+	return streamer
 
 
 func _compute_road_centers() -> Array[float]:
@@ -92,10 +127,99 @@ func _compute_road_centers() -> Array[float]:
 	return centers
 
 
+func _compute_cell_coords() -> Array[Vector2i]:
+	var coords: Array[Vector2i] = []
+	var min_cell := floori(-CITY_EXTENT / CELL_SIZE)
+	var max_cell := ceili(CITY_EXTENT / CELL_SIZE) - 1
+	for x in range(min_cell, max_cell + 1):
+		for z in range(min_cell, max_cell + 1):
+			coords.append(Vector2i(x, z))
+	return coords
+
+
 func _block_center(i: int, j: int) -> Vector3:
 	var offset := (GRID_SIZE - 1) * PITCH * 0.5
 	return Vector3(i * PITCH - offset, 0.0, j * PITCH - offset)
 
+
+## Buildings and ambient spawns share the same deterministic stream as the
+## original slice, so the streaming refactor does not reshuffle traffic. Every
+## random decision happens once here, before any cell can be requested; load
+## order therefore cannot change the city.
+func _build_block_specs() -> void:
+	_blocks.clear()
+	building_bounds.clear()
+	for i in GRID_SIZE:
+		for j in GRID_SIZE:
+			var center := _block_center(i, j)
+			var buildings := _plan_buildings(center, i, j)
+			_blocks.append({
+				"center": center,
+				"sidewalk": Rect2(
+					center.x - BLOCK_SIZE * 0.5,
+					center.z - BLOCK_SIZE * 0.5,
+					BLOCK_SIZE,
+					BLOCK_SIZE
+				),
+				"curbs": _block_curbs(center),
+				"buildings": buildings,
+				"streetlight": center + Vector3(-18.5, 0.0, 18.5),
+				"neon": _plan_neon(buildings),
+			})
+
+
+func _plan_buildings(center: Vector3, i: int, j: int) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var offsets := [Vector2(-8, -8), Vector2(8, -8), Vector2(-8, 8), Vector2(8, 8)]
+	var chosen: Array[int] = []
+
+	for quadrant in 4:
+		if rng.randf() < 0.82:
+			chosen.append(quadrant)
+	if chosen.is_empty():
+		chosen.append(rng.randi_range(0, 3))
+
+	for quadrant in chosen:
+		var foot: Vector2 = Vector2(center.x, center.z) + offsets[quadrant]
+		var width := rng.randf_range(12.0, 15.0)
+		var depth := rng.randf_range(12.0, 15.0)
+		var height := rng.randf_range(8.0, 34.0)
+
+		# One deliberate landmark for orientation.
+		if i == 2 and j == 2 and quadrant == 1:
+			width = 15.0
+			depth = 15.0
+			height = 52.0
+
+		var color: Color = BUILDING_COLORS[rng.randi_range(0, BUILDING_COLORS.size() - 1)]
+		var size := Vector3(width, height, depth)
+		var base_center := Vector3(foot.x, 0.12, foot.y)
+		result.append({"center": base_center, "size": size, "color": color})
+		building_bounds.append(AABB(
+			base_center - Vector3(width * 0.5, 0.0, depth * 0.5),
+			Vector3(width, height, depth)
+		))
+
+	return result
+
+
+func _plan_neon(buildings: Array[Dictionary]) -> Dictionary:
+	if buildings.is_empty() or rng.randf() >= 0.35:
+		return {}
+
+	var tallest: Dictionary = buildings[0]
+	for building in buildings:
+		if (building["size"] as Vector3).y > (tallest["size"] as Vector3).y:
+			tallest = building
+
+	var building_size: Vector3 = tallest["size"]
+	var center: Vector3 = tallest["center"]
+	var color: Color = NEON_COLORS[rng.randi_range(0, NEON_COLORS.size() - 1)]
+	return {
+		"center": center + Vector3(0, building_size.y * 0.72, 0),
+		"size": Vector3(building_size.x + 0.25, 0.35, building_size.z + 0.25),
+		"color": color,
+	}
 
 ## Materials
 
@@ -106,6 +230,17 @@ func _create_materials() -> void:
 	_materials["lane"] = _make_material(Color("#DCD8CB"), 0.75, 0.0)
 	_materials["centerline"] = _make_material(Color("#D8A63A"), 0.75, 0.0)
 	_materials["metal"] = _make_material(Color("#43505A"), 0.4, 0.7)
+	# Pre-create every building colour so cells only ever share materials.
+	for color in BUILDING_COLORS:
+		_building_material(color)
+
+
+func get_materials() -> Dictionary:
+	return _materials
+
+
+func get_building_materials() -> Dictionary:
+	return _building_materials
 
 
 func _make_material(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:
@@ -116,15 +251,6 @@ func _make_material(color: Color, roughness: float, metallic: float) -> Standard
 	return material
 
 
-func _emissive_material(color: Color, energy := 3.0) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.emission_enabled = true
-	material.emission = color
-	material.emission_energy_multiplier = energy
-	return material
-
-
 func _building_material(color: Color) -> StandardMaterial3D:
 	var key := color.to_html()
 	if _building_materials.has(key):
@@ -132,6 +258,96 @@ func _building_material(color: Color) -> StandardMaterial3D:
 	var material := _make_material(color, 0.85, 0.0)
 	_building_materials[key] = material
 	return material
+
+
+## Block data
+
+func _block_curbs(center: Vector3) -> Array[Rect2]:
+	var thickness := 0.3
+	var half := BLOCK_SIZE * 0.5
+	var edge := half - thickness * 0.5
+	var rects: Array[Rect2] = []
+	rects.append(Rect2(center.x - half, center.z - edge - thickness * 0.5, BLOCK_SIZE, thickness))
+	rects.append(Rect2(center.x - half, center.z + edge - thickness * 0.5, BLOCK_SIZE, thickness))
+	rects.append(Rect2(center.x - edge - thickness * 0.5, center.z - half, thickness, BLOCK_SIZE))
+	rects.append(Rect2(center.x + edge - thickness * 0.5, center.z - half, thickness, BLOCK_SIZE))
+	return rects
+
+
+## Cell planning
+
+func cell_rect(coord: Vector2i) -> Rect2:
+	return Rect2(
+		Vector2(coord.x * CELL_SIZE, coord.y * CELL_SIZE),
+		Vector2(CELL_SIZE, CELL_SIZE)
+	)
+
+
+func cell_coord_at(position: Vector3) -> Vector2i:
+	return Vector2i(
+		floori(position.x / CELL_SIZE),
+		floori(position.z / CELL_SIZE)
+	)
+
+
+## Distance from a world XZ point to a cell's axis-aligned bounds. Zero when
+## the point is inside the cell.
+func cell_distance(coord: Vector2i, point: Vector2) -> float:
+	var rect := cell_rect(coord)
+	var closest := Vector2(
+		clampf(point.x, rect.position.x, rect.end.x),
+		clampf(point.y, rect.position.y, rect.end.y)
+	)
+	return point.distance_to(closest)
+
+
+func city_cell_coords() -> Array[Vector2i]:
+	return _cell_coords
+
+
+## Pure, thread-safe clip of the immutable block data to one cell. Called on
+## worker threads by [CityStreamer]; creates no nodes or resources.
+func plan_cell(coord: Vector2i) -> CityCellPlan:
+	var plan := CityCellPlan.new()
+	plan.coord = coord
+	plan.rect = cell_rect(coord)
+
+	for block in _blocks:
+		var sidewalk: Rect2 = block["sidewalk"]
+		var slab := sidewalk.intersection(plan.rect)
+		if slab.has_area():
+			plan.slabs.append(slab)
+
+		var curbs: Array = block["curbs"]
+		for curb in curbs:
+			var curb_rect: Rect2 = curb
+			var clipped := curb_rect.intersection(plan.rect)
+			if clipped.has_area():
+				plan.curbs.append(_curb_transform(clipped))
+
+		var buildings: Array = block["buildings"]
+		for building in buildings:
+			var base: Vector3 = building["center"]
+			if plan.rect.has_point(Vector2(base.x, base.z)):
+				plan.buildings.append(building)
+
+		var streetlight: Vector3 = block["streetlight"]
+		if plan.rect.has_point(Vector2(streetlight.x, streetlight.z)):
+			plan.streetlights.append(streetlight)
+
+		var neon: Dictionary = block["neon"]
+		if not neon.is_empty():
+			var neon_center: Vector3 = neon["center"]
+			if plan.rect.has_point(Vector2(neon_center.x, neon_center.z)):
+				plan.neon.append(neon)
+
+	return plan
+
+
+func _curb_transform(rect: Rect2) -> Transform3D:
+	var size := Vector3(rect.size.x, 0.16, rect.size.y)
+	var center := Vector3(rect.get_center().x, 0.08, rect.get_center().y)
+	return Transform3D(Basis.IDENTITY.scaled(size), center)
 
 
 ## Static world
@@ -161,167 +377,6 @@ func _create_ground() -> void:
 
 	add_child(body)
 	body.add_to_group("world")
-
-
-func _create_blocks() -> void:
-	for i in GRID_SIZE:
-		for j in GRID_SIZE:
-			var center := _block_center(i, j)
-			_create_sidewalk(center)
-			var buildings := _create_buildings(center, i, j)
-			_create_streetlight(center)
-			if not buildings.is_empty() and rng.randf() < 0.35:
-				_add_neon_band(buildings)
-
-
-func _create_sidewalk(center: Vector3) -> void:
-	var body := StaticBody3D.new()
-	body.position = center + Vector3(0, 0.06, 0)
-	body.collision_layer = 1
-	body.collision_mask = 0
-
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(BLOCK_SIZE, 0.12, BLOCK_SIZE)
-	mesh.mesh = box
-	mesh.material_override = _materials["sidewalk"]
-	body.add_child(mesh)
-
-	# The sidewalk is a real 12 cm step, not paint. Without this, the player and
-	# cars sink through the curb and slab.
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(BLOCK_SIZE, 0.12, BLOCK_SIZE)
-	collision.shape = shape
-	body.add_child(collision)
-
-	add_child(body)
-	body.add_to_group("sidewalks")
-
-
-func _create_buildings(center: Vector3, i: int, j: int) -> Array:
-	var result: Array = []
-	var offsets := [Vector2(-8, -8), Vector2(8, -8), Vector2(-8, 8), Vector2(8, 8)]
-	var chosen: Array[int] = []
-
-	for quadrant in 4:
-		if rng.randf() < 0.82:
-			chosen.append(quadrant)
-	if chosen.is_empty():
-		chosen.append(rng.randi_range(0, 3))
-
-	for quadrant in chosen:
-		var foot: Vector2 = Vector2(center.x, center.z) + offsets[quadrant]
-		var width := rng.randf_range(12.0, 15.0)
-		var depth := rng.randf_range(12.0, 15.0)
-		var height := rng.randf_range(8.0, 34.0)
-
-		# One deliberate landmark for orientation.
-		if i == 2 and j == 2 and quadrant == 1:
-			width = 15.0
-			depth = 15.0
-			height = 52.0
-
-		var color: Color = BUILDING_COLORS[rng.randi_range(0, BUILDING_COLORS.size() - 1)]
-		var size := Vector3(width, height, depth)
-		var base_center := Vector3(foot.x, 0.12, foot.y)
-		_create_building(base_center, size, color)
-		building_bounds.append(AABB(
-			base_center - Vector3(width * 0.5, 0.0, depth * 0.5),
-			Vector3(width, height, depth)
-		))
-		result.append({"center": base_center, "size": size})
-
-	return result
-
-
-func _create_building(base_center: Vector3, size: Vector3, color: Color) -> void:
-	var body := StaticBody3D.new()
-	body.position = base_center + Vector3(0, size.y * 0.5, 0)
-	body.collision_layer = 1
-	body.collision_mask = 0
-
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	mesh.material_override = _building_material(color)
-	body.add_child(mesh)
-
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	collision.shape = shape
-	body.add_child(collision)
-
-	add_child(body)
-
-
-func _add_neon_band(buildings: Array) -> void:
-	var tallest: Dictionary = buildings[0]
-	for building in buildings:
-		if building["size"].y > tallest["size"].y:
-			tallest = building
-
-	var size: Vector3 = tallest["size"]
-	var center: Vector3 = tallest["center"]
-	var color: Color = NEON_COLORS[rng.randi_range(0, NEON_COLORS.size() - 1)]
-
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(size.x + 0.25, 0.35, size.z + 0.25)
-	mesh.mesh = box
-	mesh.material_override = _emissive_material(color, 3.5)
-	mesh.position = center + Vector3(0, size.y * 0.72, 0)
-	add_child(mesh)
-
-
-func _create_streetlight(center: Vector3) -> void:
-	var pole := MeshInstance3D.new()
-	var cylinder := CylinderMesh.new()
-	cylinder.top_radius = 0.07
-	cylinder.bottom_radius = 0.09
-	cylinder.height = 5.5
-	cylinder.radial_segments = 8
-	pole.mesh = cylinder
-	pole.material_override = _materials["metal"]
-	pole.position = center + Vector3(-18.5, 2.75, 18.5)
-	add_child(pole)
-
-	var lamp := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.2
-	sphere.height = 0.4
-	sphere.radial_segments = 8
-	sphere.rings = 4
-	lamp.mesh = sphere
-	lamp.material_override = _emissive_material(Color("#FFB25E"), 4.0)
-	lamp.position = center + Vector3(-18.5, 5.55, 18.5)
-	add_child(lamp)
-
-	var light := OmniLight3D.new()
-	light.position = center + Vector3(-18.5, 5.3, 18.5)
-	light.light_color = Color("#FFB25E")
-	light.light_energy = 2.8
-	light.omni_range = 17.0
-	light.shadow_enabled = false
-	add_child(light)
-
-
-func _create_curbs() -> void:
-	var transforms: Array[Transform3D] = []
-	var thickness := 0.3
-	var height := 0.16
-	var y := height * 0.5
-	var edge := BLOCK_SIZE * 0.5 - thickness * 0.5
-	for i in GRID_SIZE:
-		for j in GRID_SIZE:
-			var center := _block_center(i, j)
-			transforms.append(_box_transform(center + Vector3(0, y, -edge), Vector3(BLOCK_SIZE, height, thickness)))
-			transforms.append(_box_transform(center + Vector3(0, y, edge), Vector3(BLOCK_SIZE, height, thickness)))
-			transforms.append(_box_transform(center + Vector3(-edge, y, 0), Vector3(thickness, height, BLOCK_SIZE)))
-			transforms.append(_box_transform(center + Vector3(edge, y, 0), Vector3(thickness, height, BLOCK_SIZE)))
-	_add_multimesh("Curbs", BoxMesh.new(), transforms, _materials["curb"])
 
 
 func _create_lane_markings() -> void:
@@ -370,11 +425,11 @@ func _create_edge_lines() -> void:
 func _lane_segments() -> Array[Vector2]:
 	var centers := road_centers.duplicate()
 	centers.sort()
-	var edges: Array[float] = [-128.0]
+	var edges: Array[float] = [-CITY_EXTENT]
 	for center in centers:
 		edges.append(center - 9.3)
 		edges.append(center + 9.3)
-	edges.append(128.0)
+	edges.append(CITY_EXTENT)
 
 	var segments: Array[Vector2] = []
 	for index in range(0, edges.size() - 1, 2):
@@ -447,14 +502,15 @@ func _spawn_traffic() -> void:
 		var road: float = road_centers[rng.randi_range(0, road_centers.size() - 1)]
 		var direction: Vector3
 		var start: Vector3
+		var edge := CITY_EXTENT + 2.0
 
 		if horizontal:
 			var lane_z := road + 3.0 * direction_sign
-			start = Vector3(rng.randf_range(-130.0, 130.0), 0.05, lane_z)
+			start = Vector3(rng.randf_range(-edge, edge), 0.05, lane_z)
 			direction = Vector3(direction_sign, 0, 0)
 		else:
 			var lane_x := road - 3.0 * direction_sign
-			start = Vector3(lane_x, 0.05, rng.randf_range(-130.0, 130.0))
+			start = Vector3(lane_x, 0.05, rng.randf_range(-edge, edge))
 			direction = Vector3(0, 0, direction_sign)
 
 		var color: Color = TRAFFIC_COLORS[rng.randi_range(0, TRAFFIC_COLORS.size() - 1)]

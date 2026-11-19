@@ -34,6 +34,9 @@ flowchart LR
 
     subgraph World
         CITY[city_generator.gd]
+        STREAMER[city_streamer.gd]
+        CELL[city_cell.gd]
+        PLAN[city_cell_plan.gd]
         TRAFFIC[traffic_car.gd]
         DIRECTOR[traffic_director.gd]
         SIGNALS[traffic_signals.gd]
@@ -91,6 +94,10 @@ flowchart LR
     SM --> GS
     SAFE --> SM
     CITY --> TRAFFIC
+    CITY --> STREAMER
+    STREAMER --> CELL
+    STREAMER --> PLAN
+    STREAMER -.-> CITY
     CITY --> DIRECTOR
     CITY --> SIGNALS
     CITY --> TDEBUG
@@ -118,7 +125,10 @@ from the gameplay dependency map above.
 | `player.gd` | Movement, camera input, vehicle transition | Know about missions or money |
 | `camera_rig.gd` | Yaw/pitch, spring arm behaviour | Move the player |
 | `car.gd` | Driving physics and driver flag | Spawn itself; manage traffic |
-| `city_generator.gd` | Static world, ambient spawns | Hold gameplay state |
+| `city_generator.gd` | Immutable block specs, global ground/paint, ambient spawns, cell planning API | Hold gameplay state or build cells directly |
+| `city_cell_plan.gd` | Pure per-cell data (slabs, buildings, curbs, lights, neon) | Create nodes or resources |
+| `city_cell.gd` | One cell's static geometry and collision | Own gameplay actors or global systems |
+| `city_streamer.gd` | Load/unload policy, worker planning, frame budget, streaming stats | Modify cells, actors, or mission state |
 | `safehouse.gd` | Entry trigger and autosave request | Own save data or write files |
 | `traffic_car.gd` | Lane-graph driving, turns, signal braking, and impact response | Use player input |
 | `traffic_director.gd` | First-come-first-served reservations and fixed-time signal phases | Move cars |
@@ -199,6 +209,9 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
 - Cars are owned by the city generator. The player only holds a reference while driving.
 - Mission markers are owned by `MissionManager`, one per step, and freed when a mission restarts.
   Markers hide while a mission is failed or complete.
+- `CityStreamer` owns static cells. Cells contain sidewalks, buildings, curbs, streetlights, and
+  neon only; cars, traffic, pedestrians, signals, and markers are global and survive cell
+  unload/reload.
 - HUD is a `CanvasLayer` owned by `main` and persists for the session; the minimap is its child.
 - `MapScreen` is a separate `CanvasLayer` (layer 15) owned by `main`, below the pause menu
   (layer 20). It pauses the tree while open and refuses to open over the pause menu; the pause
@@ -206,7 +219,8 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
 - Ambient traffic is not shown on either map; only drivable cars in group `cars` are icons.
 - Signal masts, pedestrians, and the debug overlay are owned by `CityGenerator` or its children.
   Masts are decorative and have no collision; the overlay is hidden and does no work until `F3`
-  enables it. Pedestrians are created after the sidewalk graph finishes building.
+  enables it. Pedestrians are created after the sidewalk graph finishes building. None of these
+  are cell-owned.
 
 ## Data and save boundaries
 

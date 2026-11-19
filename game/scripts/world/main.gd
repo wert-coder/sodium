@@ -27,6 +27,10 @@ func _ready() -> void:
 	# Look east down the street so the first frame shows the city, not a wall.
 	player.camera_rig.rotation.y = -PI * 0.5
 
+	# Static block content is streamed per 128 m cell; the initial resident set
+	# loads synchronously so the first frame is never empty.
+	city.start_streaming(player)
+
 	var safehouse: Safehouse = SafehouseScript.new()
 	safehouse.name = "Safehouse"
 	add_child(safehouse)

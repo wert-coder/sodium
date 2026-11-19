@@ -141,8 +141,18 @@ Run from the editor with F5.
 | PD4 | Park a car across the crosswalk ahead of a walker | The walker cannot pass through it; it stops or steps around |
 | PD5 | Watch several walkers for 30 s | Some pause at corners and destinations; idle walkers face slightly different directions |
 | PD6 | Walk into a building, then check a nearby pedestrian's route | No pedestrian enters a building footprint; routes stay on sidewalks and crossings |
-| PD7 | Run the smoke test | 334 checks pass, including 100 nodes, 164 edges, 64 crossings, graph determinism, building clearance, park-car collision, idle, and controller input |
+| PD7 | Run the smoke test | 366 checks pass, including 100 nodes, 164 edges, 64 crossings, graph determinism, building clearance, park-car collision, idle, controller input, and streaming |
 | PD8 | Launch `--screenshot=pedestrians` | Five walkers appear on a zebra crossing with the sidewalk graph and cyan routes visible |
+
+### Streaming
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| ST1 | Drive across every cell boundary at speed | No visible hole or late building pop; the 96 m visibility ring is always covered |
+| ST2 | Drive to the south-west corner `(-120, 120)`, then back to spawn | The far south-east cell unloads (three resident) and reloads on return; no hitch attributable to streaming |
+| ST3 | Leave a mission marker and a drivable car inside a cell that unloads, then return | Both survive with the same identity; objective state is unchanged |
+| ST4 | Run `streaming_test.tscn` | 60 s sweep passes: 0 visible misses, ≤4 resident cells, build p95 under 150 ms, streaming work under 4 ms, bounded nodes/memory, cars and markers intact |
+| ST5 | Run `traffic_soak.tscn -- --soak-seconds=600` after a long drive | 0 stalled windows; traffic and pedestrians are unaffected by cell churn |
 
 ### Controller
 
@@ -159,7 +169,7 @@ Run from the editor with F5.
 | CT9 | While a mission prompt is visible, press a key, then a controller button | The prompt and hint swap between `E` and `X` (or Square) immediately without restarting |
 | CT10 | Test on both an Xbox pad and a DualSense | Xbox shows A/X/Y/B letters; DualSense shows Cross/Square/Triangle/Circle |
 | CT11 | Launch `--screenshot=gamepad` | Pickup prompt shows the controller face button and the footer shows stick/trigger/d-pad glyphs |
-| CT12 | Run the smoke test | 334 checks pass, including bindings, deadzones, glyph switching, stick look, and a simulated gamepad-only First Job |
+| CT12 | Run the smoke test | 366 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, and streaming |
 
 ### Vehicles
 

@@ -87,6 +87,7 @@ func _run() -> void:
 	if hud != null:
 		await _check_map(hud, mission, scene)
 		await _check_input(hud, scene)
+	await _check_streaming(scene)
 
 	# Mission: pick up.
 	player.global_position = mission.current_target_position() + Vector3(0, 0.2, 0)
@@ -592,6 +593,136 @@ func _check_pedestrians(scene_ref: Node) -> void:
 			== Vector3.ZERO,
 		"pedestrians ignore distant obstacles"
 	)
+
+
+## Cell format, async load/unload, hysteresis, and entity survival.
+func _check_streaming(scene_ref: Node) -> void:
+	var city := scene_ref.get_node_or_null("City") as CityGenerator
+	_check(city != null, "city exists for streaming")
+	if city == null:
+		return
+	var streamer := city.streamer
+	_check(streamer != null, "city owns a streamer")
+	if streamer == null:
+		return
+
+	_check(CityStreamer.CELL_SIZE == 128.0, "streaming cells are 128 m")
+	_check(city.city_cell_coords().size() == 4, "the slice footprint is four cells")
+	_check(streamer.loaded.size() == 4, "spawn cold-loads four resident cells")
+	_check(
+		streamer.is_loaded(city.cell_coord_at(player.global_position)),
+		"the player's cell is resident"
+	)
+
+	# Plans partition the block data: every building and every slab is in
+	# exactly one cell.
+	var planned_buildings := 0
+	var planned_area := 0.0
+	for coord in city.city_cell_coords():
+		var plan := city.plan_cell(coord)
+		planned_buildings += plan.buildings.size()
+		for slab in plan.slabs:
+			planned_area += slab.get_area()
+	_check(planned_buildings == city.building_bounds.size(), "cells partition every building")
+	var expected_area := CityGenerator.GRID_SIZE * CityGenerator.GRID_SIZE \
+		* CityGenerator.BLOCK_SIZE * CityGenerator.BLOCK_SIZE
+	_check(
+		is_equal_approx(planned_area, expected_area),
+		"cells partition every sidewalk slab exactly once"
+	)
+
+	var cell_nodes := get_tree().get_nodes_in_group("city_cells")
+	_check(cell_nodes.size() == 4, "four cell nodes are in the tree")
+	var shaped := true
+	for node in cell_nodes:
+		var cell := node as CityCell
+		if cell == null or cell.rect.size != Vector2(128, 128) or cell.get_child_count() == 0:
+			shaped = false
+	_check(shaped, "each cell covers 128 m and has static geometry")
+
+	# Record entities that must survive streaming.
+	var cars := get_tree().get_nodes_in_group("cars")
+	var car_ids: Array[int] = []
+	for node in cars:
+		car_ids.append(node.get_instance_id())
+	var marker: Node3D = mission.markers[0] if not mission.markers.is_empty() else null
+	var marker_id := marker.get_instance_id() if marker != null else 0
+	var traffic_count := get_tree().get_nodes_in_group("traffic").size()
+	var pedestrian_count := get_tree().get_nodes_in_group("pedestrians").size()
+	var baseline_nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+
+	# South-east corner: evicts the south-east cell, which holds a drivable car.
+	player.teleport_to(Vector3(-120.0, 0.2, 120.0))
+	streamer.refresh_now()
+	await streamer.wait_until_idle()
+	await _wait_frames(3)
+	var south_east := Vector2i(0, -1)
+	_check(not streamer.is_loaded(south_east), "a distant cell unloads")
+	_check(streamer.loaded.size() == 3, "three cells stay resident at the corner")
+	_check(get_tree().get_nodes_in_group("city_cells").size() == 3, "the evicted cell leaves the tree")
+	var car_in_cell := false
+	for node in get_tree().get_nodes_in_group("cars"):
+		if city.cell_coord_at((node as Node3D).global_position) == south_east:
+			car_in_cell = true
+	_check(car_in_cell, "the evicted cell contains a drivable car")
+	_check(cars.size() == car_ids.size(), "drivable cars survive a cell unload")
+	var cars_same := true
+	for index in cars.size():
+		if cars[index].get_instance_id() != car_ids[index]:
+			cars_same = false
+	_check(cars_same, "car identity is stable across a cell unload")
+	_check(marker != null and is_instance_valid(marker), "mission markers survive a cell unload")
+	_check(
+		get_tree().get_nodes_in_group("traffic").size() == traffic_count,
+		"traffic survives a cell unload"
+	)
+	_check(
+		get_tree().get_nodes_in_group("pedestrians").size() == pedestrian_count,
+		"pedestrians survive a cell unload"
+	)
+	var corner_nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	_check(corner_nodes < baseline_nodes, "unloading frees nodes")
+
+	# South-west corner: evicts the north-east cell, which holds the pickup
+	# marker. The south-east cell reloads on the way.
+	player.teleport_to(Vector3(-120.0, 0.2, -120.0))
+	streamer.refresh_now()
+	await streamer.wait_until_idle()
+	await _wait_frames(3)
+	var north_east := Vector2i(0, 0)
+	_check(streamer.is_loaded(south_east), "a cell reloads when the player approaches")
+	_check(not streamer.is_loaded(north_east), "the opposite cell unloads")
+	_check(
+		marker != null and is_instance_valid(marker) and marker.get_instance_id() == marker_id,
+		"a marker inside an evicted cell keeps its identity"
+	)
+
+	# Return to spawn: both evicted cells are resident again.
+	player.teleport_to(PlayerController.SPAWN_POSITION)
+	streamer.refresh_now()
+	await streamer.wait_until_idle()
+	await _wait_frames(3)
+	_check(streamer.is_loaded(north_east), "the evicted cell reloads after the round trip")
+	_check(streamer.loaded.size() == 4, "the round trip restores the resident set")
+	cars = get_tree().get_nodes_in_group("cars")
+	var cars_restored := cars.size() == car_ids.size()
+	if cars_restored:
+		for index in cars.size():
+			if cars[index].get_instance_id() != car_ids[index]:
+				cars_restored = false
+	_check(cars_restored, "cars are unchanged after a reload")
+	_check(
+		marker != null and is_instance_valid(marker) and marker.get_instance_id() == marker_id,
+		"mission marker identity survives unload and reload"
+	)
+	var final_nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	_check(final_nodes <= baseline_nodes + 2, "node count returns to baseline after reload")
+
+	var stats := streamer.get_stats()
+	_check(int(stats["loads"]) >= 6, "streamer records cold loads and reloads")
+	_check(int(stats["unloads"]) >= 2, "streamer records unloads")
+	_check(float(stats["max_load_ms"]) < 150.0, "cell build time stays under 150 ms")
+	_check(float(stats["max_frame_ms"]) < CityStreamer.FRAME_BUDGET_MS, "streaming stays inside its frame budget")
 
 
 func _check_curb_step() -> void:

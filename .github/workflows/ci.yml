@@ -39,6 +39,10 @@ jobs:
         run: |
           ./godot --headless --path game res://tests/smoke_test.tscn
 
+      - name: Run streaming acceptance sweep
+        run: |
+          ./godot --headless --path game res://tests/streaming_test.tscn
+
       - name: Check required files
         run: |
           test -f game/project.godot

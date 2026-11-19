@@ -83,7 +83,10 @@ game/
 │   ├── vehicles/car.gd        # Arcade driving
 │   ├── world/
 │   │   ├── main.gd            # Composition root
-│   │   ├── city_generator.gd  # Procedural blocks, roads, props, spawns
+│   │   ├── city_generator.gd  # Block specs, global roads/props, ambient spawns
+│   │   ├── city_cell_plan.gd  # Pure, thread-safe cell data
+│   │   ├── city_cell.gd       # Builds one cell's static geometry
+│   │   ├── city_streamer.gd   # Async planning, hysteresis, load/unload
 │   │   └── safehouse.gd       # Entry trigger and autosave request
 │   ├── ai/
 │   │   ├── traffic_car.gd     # Ambient lane-graph traffic
@@ -100,7 +103,8 @@ game/
 │       └── pause_menu.gd      # Pause, settings, save slots, quit
 ├── tests/
 │   ├── smoke_test.gd          # Headless integration checks
-│   └── smoke_test.tscn        # Test entry scene
+│   ├── streaming_test.gd      # 60 s cell-boundary acceptance sweep
+│   └── traffic_soak.gd        # Traffic and pedestrian soak
 ├── tools/screenshot_tool.gd   # Dev-only PNG capture autoload
 ├── tools/demo_tool.gd         # Dev-only scripted demo capture autoload
 ├── tools/perf_probe.gd        # Dev-only frame-time probe autoload
@@ -119,7 +123,9 @@ flowchart TD
 
     Mission --> Definition[MissionDefinition JSON]
 
-    City --> Buildings[Static buildings + roads]
+    City --> Buildings[Ground + lane paint + global actors]
+    City --> Streamer[CityStreamer]
+    Streamer --> Cells[CityCell × 4 static cells]
     City --> Cars[Drivable cars]
     City --> Traffic[Traffic cars]
     City --> Peds[Pedestrians]
@@ -142,11 +148,12 @@ flowchart TD
 `main.gd` is the only place that knows about every system. It:
 
 1. Builds the environment (sky, fog, sun).
-2. Instantiates `CityGenerator`, which creates the static world and ambient actors.
+2. Instantiates `CityGenerator`, which precomputes the static world and ambient actors.
 3. Instantiates the player at a fixed spawn.
-4. Instantiates the HUD.
-5. Instantiates `MissionManager` and calls `setup(player, hud)`.
-6. Connects global signals.
+4. Starts cell streaming around the player; the initial four cells load synchronously.
+5. Instantiates the HUD.
+6. Instantiates `MissionManager` and calls `setup(player, hud)`.
+7. Connects global signals.
 
 No other script may reach across the tree to find a sibling. Dependencies are passed explicitly
 or discovered through groups at well-defined points.
@@ -245,18 +252,31 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
 
 ### 8.4 City generation
 
-- Deterministic `RandomNumberGenerator` seeded with `20261114`.
-- 5×5 blocks, 40 m plot, 14 m roads, 54 m pitch.
+- Deterministic `RandomNumberGenerator` seeded with `20261114`. All random decisions (buildings,
+  neon, ambient spawns) happen once during `generate()`, before any cell can be requested, so load
+  order cannot change the city.
+- 5×5 blocks, 40 m plot, 14 m roads, 54 m pitch, within a 256 m × 256 m footprint.
+- Static block content is split into four 128 m × 128 m cells around x = 0 / z = 0.
+  `CityGenerator` stores immutable block specs; `plan_cell()` clips sidewalks and curbs with
+  `Rect2.intersection` and assigns buildings, streetlights, and neon by centre position. Planning
+  is pure and runs on `WorkerThreadPool` threads.
+- `CityStreamer` loads a cell when its AABB is within 120 m of the player and unloads it beyond
+  160 m, giving 40 m of hysteresis. The 96 m visibility threshold is covered by the 24 m load
+  lead. At most one cell is attached per frame, and only while the 4 ms streaming budget has room.
+  A cell is fully built while detached, then added, so partial cells are never visible.
+- The initial resident set (four cells at spawn) loads synchronously before the first frame.
 - One ground body (700 × 700 m) whose visual top matches its collision surface at y = 0.
 - One sidewalk slab per block (40 × 40 m, 0.12 m above the road) with matching static collision
-  and a raised curb ring.
+  and a raised curb ring. Slabs and curbs that cross a cell boundary are clipped to each cell.
 - 1–4 building boxes per block, 8–40 m tall, with matching static collision.
 - Neon facade strips on ~35% of blocks (emissive material).
 - Double-yellow centre lines, white edge lines, and zebra crosswalks as MultiMesh paint.
-  Centre and edge paint stops at every intersection; crosswalks occupy the gap.
-- Streetlights as lightweight MeshInstance3D nodes plus a small OmniLight3D.
+  Centre and edge paint stops at every intersection; crosswalks occupy the gap. Lane paint is
+  global and never streamed.
+- Streetlights as lightweight MeshInstance3D nodes plus a small OmniLight3D, owned by their cell.
 - Spawns three drivable cars, fourteen traffic cars, and fourteen pedestrians on sidewalk-graph
-  corner nodes. The graph is built before any agent spawns.
+  corner nodes. Cars, traffic, pedestrians, signals, the sidewalk graph, mission markers, and the
+  ground stay outside cells and therefore survive unload/reload.
 
 Buildings, ground, and sidewalks share collision layer 1. All generated meshes use shared materials
 to keep material count low.
@@ -428,13 +448,15 @@ pedestrians, so walkers never block a vehicle or the player.
 
 Targets and measurement method are in [performance-budgets.md](performance-budgets.md). Slice
 expectations: < 250 draw calls, < 300k triangles, 14 traffic cars + 14 pedestrians, one shadowed
-directional light, no real-time GI.
+directional light, no real-time GI. Streaming is limited to one cell per frame and 4 ms of main
+thread work; planning runs on workers.
 
 ## 12. Testing and CI
 
 - Local smoke test: [test plan](../07-qa-release/test-plan.md).
 - CI: download Godot 4.7.2 headless, import with `--editor --quit`, then run
-  `res://tests/smoke_test.tscn`; any failed check exits non-zero.
+  `res://tests/smoke_test.tscn` and the 60-second `res://tests/streaming_test.tscn` sweep; any
+  failed check exits non-zero.
 - The smoke test covers mission flow, cash, save v2 slots (metadata, backup recovery, interrupted
   writes, migration), autosave, the safehouse, vehicle enter/exit, traffic collision, the lane
   graph, intersection reservation grants and releases, signal phases and offsets, the red/yellow
@@ -445,8 +467,9 @@ directional light, no real-time GI.
   buses/settings, the pause menu, camera settings and look behavior, map
   projection/icons/open-close/zoom/pan, pause/map input precedence, controller bindings and
   deadzones, glyph switching and token formatting, right-stick look, controller map navigation,
-  and three data-driven mission fixtures, plus a simulated gamepad-only First Job run
-  (334 checks).
+  world streaming (cell partition, cold load, hysteresis, unload/reload, entity identity,
+  node/memory bounds), and three data-driven mission fixtures, plus a simulated gamepad-only
+  First Job run (366 checks).
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.
@@ -457,7 +480,8 @@ directional light, no real-time GI.
   state, zoom limits, pan clamping, and both directions of pause/map exclusion.
 - Manual save/load test is mandatory for any persistence change.
 - New gameplay systems should extend `game/tests/smoke_test.gd` where they can be exercised
-  headlessly.
+  headlessly. World streaming also has a dedicated acceptance probe:
+  `res://tests/streaming_test.tscn` (60 s sweep, configurable with `--duration=`).
 
 ## 13. Build and export
 
@@ -484,7 +508,9 @@ Releases. See [release checklist](../07-qa-release/release-checklist.md).
 
 ## 15. Future architecture
 
-1. **World streaming:** chunked scenes, LOD, collision activation.
+1. **World streaming:** cell prototypes are implemented for the slice; next are baked cell scenes,
+   LOD/impostors, per-cell navmesh, and persistent cell state. See
+   [world-streaming.md](world-streaming.md).
 2. **Data-driven missions:** resource-based mission definitions and a runner.
 3. **AI:** lane graph, NavigationAgent3D, traffic lights, crowd simulation.
 4. **Combat:** weapon resources, hit reactions, cover queries, damage events.
