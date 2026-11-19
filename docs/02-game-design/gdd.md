@@ -146,8 +146,9 @@ speed. A sedan is not a sports car; a sports car is not a tank. Surface and weat
 ### 7.2 Traffic
 
 - Lane-based, right-hand traffic, intersections with right-of-way.
-- Slice: straight-line loops that wrap at the city edge.
-- Full game: lane graph, turn decisions, traffic lights, jams, police response.
+- Slice: lane graph with random turns, fixed-time signals, visible masts, and cars that stop at
+  red and clear on green. Traffic wraps at the city edge.
+- Full game: demand-actuated lights, jams, pedestrians crossing on signals, police response.
 
 See [AI and traffic](../03-technical/ai-traffic.md).
 
@@ -293,3 +294,4 @@ See [controls.md](controls.md).
 | --- | --- | --- |
 | 0.1 | 2026-11-14 | Initial GDD created from the vertical-slice plan. |
 | 0.2 | 2026-11-18 | Automatic mission checkpoints, failure, and retry; slice health reflects traffic damage. |
+| 0.2 | 2026-11-19 | Lane-graph traffic with turns, fixed-time signals, signal masts, and an F3 lane/light overlay. |

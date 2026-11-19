@@ -116,6 +116,20 @@ Run from the editor with F5.
 | MP11 | Open pause, then press `M`; then open the map and try to open pause | The second screen never opens; `Esc` only affects the top screen |
 | MP12 | Open the map at 1080p and pan/zoom | Holds 60 FPS (≤16.6 ms) with no hitch when panning |
 
+### Traffic and signals
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| TS1 | Approach an intersection showing red | Traffic stops 1–2 m before the stop line; no car enters the box |
+| TS2 | Watch a queued car through the red | It holds, releases the intersection reservation, and does not creep through |
+| TS3 | Watch when the light turns green | Queued cars accelerate; the top lamp matches their axis |
+| TS4 | Watch a car reach yellow close to the line | It clears; a car with room stops instead of entering |
+| TS5 | Watch two perpendicular approaches over a full cycle | One axis moves at a time; an all-red gap separates them |
+| TS6 | Stand in a moving lane | Traffic still hits the player instead of pre-braking (0.1 acceptance) |
+| TS7 | Press `F3`, then `F3` again | Lane lines, car paths, and light markers appear with a legend, then disappear |
+| TS8 | Run `traffic_soak.tscn -- --soak-seconds=600` | 10 minutes simulated; 0 stalled windows; turns and signal stops recorded; no car outside ±140 m |
+| TS9 | Run `--perf` and `--perf-map` at 1080p uncapped | Average frame time stays within the 16.6 ms budget on a quiet machine |
+
 ### Vehicles
 
 | ID | Steps | Expected |

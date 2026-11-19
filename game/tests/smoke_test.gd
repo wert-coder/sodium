@@ -169,7 +169,9 @@ func _run() -> void:
 		_check(not ambient.road_centers.is_empty(), "traffic knows the road graph")
 		_check(ambient.director != null, "traffic has an intersection director")
 		_check_director()
+		_check_signal_visuals(scene)
 		await _check_traffic_braking()
+		await _check_signal_stop()
 		await _check_player_impact()
 
 		# With mutual collision, cross traffic must still make progress.
@@ -280,9 +282,110 @@ func _check_director() -> void:
 	_check(director.request(key, second), "intersection releases for the next car")
 	director.release(key, second)
 	_check(director.reserved_count() == 0, "released reservations are cleared")
+
+	var signal_key := Vector2i.ZERO
+	_check(
+		director.light_state_at(signal_key, Vector3.FORWARD, 0.0) == TrafficDirector.LIGHT_GREEN,
+		"north-south starts green"
+	)
+	_check(
+		director.light_state_at(signal_key, Vector3.RIGHT, 0.0) == TrafficDirector.LIGHT_RED,
+		"east-west starts red"
+	)
+	_check(
+		director.light_state_at(signal_key, Vector3.FORWARD, 9.5) == TrafficDirector.LIGHT_YELLOW,
+		"north-south turns yellow"
+	)
+	_check(
+		director.light_state_at(signal_key, Vector3.FORWARD, 11.5) == TrafficDirector.LIGHT_RED,
+		"north-south holds through the all-red"
+	)
+	_check(
+		director.light_state_at(signal_key, Vector3.RIGHT, 12.5) == TrafficDirector.LIGHT_GREEN,
+		"east-west gets its green"
+	)
+	_check(
+		director.light_state_at(signal_key, Vector3.RIGHT, 21.5) == TrafficDirector.LIGHT_YELLOW,
+		"east-west turns yellow"
+	)
+	_check(
+		director.light_state_at(signal_key, Vector3.FORWARD, 24.5) == TrafficDirector.LIGHT_GREEN,
+		"the signal cycle repeats"
+	)
+	_check(
+		director.light_state_at(Vector2i(1, 2), Vector3.RIGHT, 0.0)
+			!= director.light_state_at(signal_key, Vector3.RIGHT, 0.0),
+		"intersections are phase-offset"
+	)
+
+	var probe := TrafficCar.new()
+	_check(
+		probe._must_stop_for_signal(20.0, TrafficDirector.LIGHT_RED),
+		"traffic stops well before a red light"
+	)
+	_check(
+		not probe._must_stop_for_signal(6.0, TrafficDirector.LIGHT_RED),
+		"traffic clears a red once inside the box"
+	)
+	_check(
+		probe._must_stop_for_signal(16.0, TrafficDirector.LIGHT_YELLOW),
+		"traffic stops for yellow when it has room"
+	)
+	_check(
+		not probe._must_stop_for_signal(11.0, TrafficDirector.LIGHT_YELLOW),
+		"traffic commits to yellow at the line"
+	)
+	probe.free()
+
 	director.queue_free()
 	first.queue_free()
 	second.queue_free()
+
+
+func _check_signal_visuals(scene_ref: Node) -> void:
+	var signals := scene_ref.get_node_or_null("City/TrafficSignals") as TrafficSignals
+	_check(signals != null, "intersections have signal masts")
+	if signals != null:
+		_check(signals.get_child_count() >= 2, "signal masts exist at more than one corner")
+	var traffic_debug := scene_ref.get_node_or_null("City/TrafficDebug") as TrafficDebug
+	_check(traffic_debug != null, "traffic debug overlay exists")
+	if traffic_debug != null:
+		traffic_debug.set_enabled(true)
+		_check(traffic_debug.is_enabled(), "the traffic debug overlay turns on")
+		traffic_debug.set_enabled(false)
+		_check(not traffic_debug.is_enabled(), "the traffic debug overlay turns off")
+
+
+func _check_signal_stop() -> void:
+	var director := TrafficDirector.new()
+	add_child(director)
+	director.elapsed = 12.0  # east-west green, north-south red
+
+	# A fake road at x = 138 keeps the probe outside city geometry and away
+	# from ambient traffic while still inside the 140 m wrap bounds.
+	var probe := TrafficCar.new()
+	probe.director = director
+	probe.road_centers = [138.0]
+	probe.setup(Vector3.BACK, Vector3(135, 0.05, 100), 10.0, Color.WHITE)
+	add_child(probe)
+
+	await _wait_physics(300)
+	_check(probe.signal_stops >= 1, "traffic records a signal stop")
+	_check(probe._current_speed < 0.5, "traffic waits at a red light")
+	_check(probe.global_position.z < 127.5, "traffic stops before the stop line")
+	_check(
+		probe.current_signal_state == TrafficDirector.LIGHT_RED,
+		"traffic sees the red phase"
+	)
+
+	director.elapsed = 0.0
+	await _wait_physics(90)
+	_check(probe.global_position.z > 130.0, "traffic proceeds on green")
+	_check(probe.signal_stops == 1, "a green does not count as a new stop")
+
+	probe.queue_free()
+	director.queue_free()
+	await _wait_physics(2)
 
 
 func _check_player_impact() -> void:

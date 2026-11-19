@@ -8,6 +8,9 @@ extends Node
 ##
 ##   Godot --path game --disable-vsync --resolution 1920x1080 -- --perf
 ##   Godot --path game --disable-vsync --resolution 1920x1080 -- --perf-map
+##
+## The result is also written to `user://nightfall_perf.txt`, so a background
+## launch (`open -g`) can be read without capturing stdout.
 
 const WARMUP_FRAMES := 180
 const SAMPLE_FRAMES := 600
@@ -56,8 +59,22 @@ func _process(_delta: float) -> void:
 	var average := total / count
 	var p95 := _samples[int((count - 1) * 0.95)]
 	var worst := _samples[count - 1]
-	print(
-		"[PERF] frames=%d avg=%.2fms p95=%.2fms max=%.2fms fps=%.1f"
-		% [count, average, p95, worst, 1000.0 / maxf(average, 0.001)]
+	var line := (
+		"[PERF] mode=%s frames=%d avg=%.2fms p95=%.2fms max=%.2fms fps=%.1f"
+		% [
+			"map" if _open_map else "gameplay",
+			count,
+			average,
+			p95,
+			worst,
+			1000.0 / maxf(average, 0.001),
+		]
 	)
+	print(line)
+	var file := FileAccess.open(
+		OS.get_user_data_dir().path_join("nightfall_perf.txt"),
+		FileAccess.WRITE
+	)
+	if file != null:
+		file.store_line(line)
 	get_tree().quit()

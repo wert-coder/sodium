@@ -1,7 +1,7 @@
 # AI and Traffic
 
 **Status:** Active for the slice; target design is proposed
-**Last updated:** 2026-11-15
+**Last updated:** 2026-11-19
 
 ## Current implementation (0.1 + post-release polish)
 
@@ -15,6 +15,19 @@
 - `TrafficDirector` owns first-come-first-served reservations for every intersection. A car
   requests one 20 m out and releases it after clearing the exit. A denied car creeps to the stop
   line and waits, so two perpendicular turns can never deadlock the box.
+- Signals use a fixed 24-second cycle per intersection: 9 s north-south green, 2 s yellow, 1 s
+  all-red, 9 s east-west green, 2 s yellow, 1 s all-red. A deterministic per-intersection offset
+  keeps the whole city from changing phase in unison.
+- Cars stop 1.6 m short of the stop line on red and release any intersection reservation while
+  they wait, so the cross street can use the box. Yellow is a commit decision: a car within 13 m
+  of the centre continues, anything farther stops. Once inside the 10 m box a car always clears
+  rather than stopping across traffic.
+- Two emissive masts per intersection show the state: top lamp north-south, bottom lamp
+  east-west, updated at 10 Hz. Pole and head meshes are batched with `MultiMesh`; lamps are
+  unshadowed. Masts are decorative and have no collision.
+- `F3` (or `--traffic-debug`) toggles a developer overlay: lane centre lines, each car's remaining
+  path (green moving, yellow braking, red waiting), and a colour-coded marker per intersection.
+  It builds nothing while hidden.
 - Moves with `move_and_slide()` on collision layer 8, masking world, player, drivable cars, and
   other traffic.
 - Wraps to the opposite edge at ±140 m, then plans its next leg from there.
@@ -34,17 +47,28 @@ instead of sliding on rails, intersections resolve without gridlock, and a car t
 real event rather than a polite stop.
 
 **Validation:** the smoke test asserts the sensor ignores the player layer, the director
-grants/denies/releases reservations correctly, and a traffic car actually hits an idle player.
-The 30-second soak passes only if at least three cars move in every half-second window, at least
-three turns happen, and no car escapes the bounds.
+grants/denies/releases reservations correctly, every signal phase (green, yellow, all-red,
+repeat, per-intersection offset), the red/yellow stop rule, and a probe car that stops at a red
+and proceeds on green. It also checks that masts and the debug overlay exist and toggle.
+
+The soak passes only if at least three cars move in every half-second window, at least three
+turns happen, and no car escapes the bounds. Runs of a minute or longer must also record signal
+stops. The 30-second gate is the routine check; the 10-minute unattended acceptance run uses:
+
+```bash
+Godot --headless --fixed-fps 60 --path game res://tests/traffic_soak.tscn -- --soak-seconds=600
+```
+
+`--fixed-fps 60` simulates the same physics ticks without waiting in real time. The current run
+passes with 0 stalled windows, 458 turns, and 889 signal stops.
 
 **Known limitations:**
 
 - Fixed 3 m lane offset, no lane changes, and no overtaking; a stopped car blocks its lane.
-- No traffic lights or stop signs yet; reservations do that job.
+- Signals are fixed-time, not demand-actuated, and there are no pedestrian signals.
 - Turns are random per leg, not destination-driven.
 - No horns, skid marks, or vehicle damage.
-- Pedestrians do not react to traffic.
+- Pedestrians do not react to traffic or signals.
 
 ### Pedestrians
 

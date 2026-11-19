@@ -1,8 +1,8 @@
 class_name TrafficCar
 extends CharacterBody3D
 ## Ambient traffic: follows lane waypoints through a small road graph, turns at
-## intersections, reserves intersections to avoid gridlock, and wraps at the
-## city edge.
+## intersections, stops at signals, reserves intersections to avoid gridlock,
+## and wraps at the city edge.
 ##
 ## Traffic brakes for the world, drivable cars, and other traffic, but never for
 ## the player on foot. A car that touches the player hits them and knocks them
@@ -20,6 +20,8 @@ const APPROACH_DISTANCE := 10.0
 const EXIT_DISTANCE := 10.0
 const RESERVE_DISTANCE := 20.0
 const TURN_SPEED_DISTANCE := 17.0
+const STOP_DISTANCE := APPROACH_DISTANCE
+const SIGNAL_COMMIT_DISTANCE := 13.0
 
 var direction := Vector3.RIGHT
 var body_color := Color(0.55, 0.55, 0.58)
@@ -27,6 +29,8 @@ var cruise_speed := 10.0
 var road_centers: Array[float] = []
 var director: TrafficDirector = null
 var turns_taken := 0
+var signal_stops := 0
+var current_signal_state := TrafficDirector.LIGHT_GREEN
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 
 var _current_speed := 0.0
@@ -41,6 +45,7 @@ var _intersection_center := Vector3.ZERO
 var _intersection_key := Vector2i(-1, -1)
 var _has_reservation := false
 var _waiting := false
+var _was_signal_stopped := false
 
 
 func setup(move_direction: Vector3, start_position: Vector3, move_speed: float, color: Color) -> void:
@@ -172,7 +177,10 @@ func _physics_process(delta: float) -> void:
 	if _path.is_empty():
 		return
 
-	_update_reservation()
+	var along := (_intersection_center - global_position).dot(direction)
+	current_signal_state = _signal_state_for_approach()
+	var hold_for_light := _must_stop_for_signal(along, current_signal_state)
+	_update_reservation(along, hold_for_light)
 
 	var target_speed := cruise_speed
 	if _waiting:
@@ -217,8 +225,9 @@ func _physics_process(delta: float) -> void:
 
 func _plan_next_leg() -> void:
 	_path.clear()
-	_has_reservation = false
+	_release_reservation()
 	_waiting = false
+	_was_signal_stopped = false
 	_intersection_key = Vector2i(-1, -1)
 
 	if road_centers.is_empty():
@@ -329,16 +338,74 @@ func _index_of(value: float) -> int:
 	return 0
 
 
-func _update_reservation() -> void:
-	if _has_reservation or director == null:
+func _update_reservation(along: float, hold_for_light: bool) -> void:
+	if _has_reservation:
+		if hold_for_light:
+			# Do not sit on the reservation while stopped at a red light: the
+			# cross street needs it during its green.
+			_release_reservation()
+			_waiting = true
+		else:
+			_waiting = false
+		_update_signal_stop(hold_for_light)
 		return
-	var along := (_intersection_center - global_position).dot(direction)
+	if hold_for_light:
+		_waiting = true
+		_update_signal_stop(true)
+		return
+	_update_signal_stop(false)
+	if director == null:
+		_waiting = false
+		return
 	if along > 0.0 and along < RESERVE_DISTANCE:
 		if director.request(_intersection_key, self):
 			_has_reservation = true
 			_waiting = false
 		else:
 			_waiting = true
+	else:
+		_waiting = false
+
+
+func _signal_state_for_approach() -> int:
+	if director == null or _intersection_key.x < 0:
+		return TrafficDirector.LIGHT_GREEN
+	return director.light_state(_intersection_key, direction)
+
+
+## Cars stop before the stop line on red, and on yellow unless they are close
+## enough to clear the intersection safely.
+func _must_stop_for_signal(along: float, state: int) -> bool:
+	if along <= STOP_DISTANCE:
+		return false
+	if state == TrafficDirector.LIGHT_GREEN:
+		return false
+	if state == TrafficDirector.LIGHT_YELLOW:
+		return along > SIGNAL_COMMIT_DISTANCE
+	return true
+
+
+func _update_signal_stop(active: bool) -> void:
+	if active and not _was_signal_stopped:
+		signal_stops += 1
+	_was_signal_stopped = active
+
+
+func _release_reservation() -> void:
+	if _has_reservation and director != null:
+		director.release(_intersection_key, self)
+	_has_reservation = false
+
+
+## Debug-facing snapshot of the leg in progress. The overlay reads this at
+## 10 Hz while enabled; normal play never calls it.
+func debug_leg() -> Dictionary:
+	return {
+		"path": _path.duplicate(),
+		"waiting": _waiting,
+		"braking": _braking,
+		"signal": current_signal_state,
+	}
 
 
 func _inside_reserved_turn() -> bool:
@@ -350,17 +417,14 @@ func _is_turning() -> bool:
 
 
 func _complete_leg() -> void:
-	if _has_reservation and director != null:
-		director.release(_intersection_key, self)
-	_has_reservation = false
+	_release_reservation()
 	_waiting = false
 	direction = _next_direction
 	_plan_next_leg()
 
 
 func _exit_tree() -> void:
-	if _has_reservation and director != null:
-		director.release(_intersection_key, self)
+	_release_reservation()
 
 
 ###### Impacts and bounds ######

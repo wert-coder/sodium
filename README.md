@@ -41,11 +41,14 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (256 checks: missions, checkpoints, save slots, autosave, minimap/map, economy, vehicles, traffic, curbs, audio, settings)
+# Headless integration test (279 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, curbs, audio, settings)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# Manual 30-second traffic soak (intersection deadlock check)
+# Routine 30-second traffic soak (intersection deadlock and signal check)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/traffic_soak.tscn
+
+# 10-minute unattended acceptance soak (same physics ticks, no real-time wait)
+/Applications/Godot.app/Contents/MacOS/Godot --headless --fixed-fps 60 --path game res://tests/traffic_soak.tscn -- --soak-seconds=600
 
 # Frame-time probe at 1080p (prints avg/p95/max, then quits)
 /Applications/Godot.app/Contents/MacOS/Godot --path game --disable-vsync --resolution 1920x1080 -- --perf
@@ -54,14 +57,19 @@ The first launch imports assets and may take a few seconds.
 # Capture a deterministic view for visual review
 /Applications/Godot.app/Contents/MacOS/Godot --path game -- --screenshot=pickup
 
+# macOS: keep a windowed run out of the foreground
+./tools/run_background.sh --path "$PWD/game" --resolution 1280x720 -- --screenshot=pickup
+
 # Record the scripted demo through Movie Maker (AVI; encode to MP4 separately)
 /Applications/Godot.app/Contents/MacOS/Godot --path game --resolution 1280x720 \
   --write-movie demo.avi --fixed-fps 30 -- --demo
 ```
 
-Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, and `map`. Images are written to
-`~/Library/Application Support/Godot/app_userdata/Nightfall City/` on macOS
-(`user://nightfall_screenshot_<scenario>.png` in Godot paths).
+Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`, and
+`traffic`. Images are written to `~/Library/Application Support/Godot/app_userdata/Nightfall City/`
+on macOS (`user://nightfall_screenshot_<scenario>.png` in Godot paths). On macOS,
+`tools/run_background.sh` launches windowed runs with `open -g`, so they do not take focus from
+the current app.
 
 ### Controls
 
@@ -75,6 +83,7 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`
 | Interact (missions) | `E` |
 | Retry after mission failure | `R` |
 | Map | `M` (drag to pan, scroll to zoom, `M`/`Esc` to close) |
+| Traffic debug overlay | `F3` |
 | Save / load | `F5` / `F9` (selected slot; `F9` falls back to autosave) |
 | Pause / release mouse | `Esc` |
 
@@ -92,9 +101,9 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`
 | --- | --- |
 | ![Pause menu with audio, camera settings, save slots, and quit](docs/media/screenshot-pause.png) | ![Mission failed HUD with retry prompt](docs/media/screenshot-failed.png) |
 
-| Full city map |
-| --- |
-| ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
+| Traffic lights and the F3 debug overlay | Full city map |
+| --- | --- |
+| ![Signal masts at an intersection with the lane and light debug overlay](docs/media/screenshot-traffic.png) | ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
 
 Captured from the current build with the in-project screenshot harness.
 
@@ -110,6 +119,8 @@ Captured from the current build with the in-project screenshot harness.
 - Arcade vehicle driving with enter/exit
 - Ambient traffic that follows the grid, turns at intersections, and hits the player instead of
   braking for them, with headlights and brake lights
+- Fixed-time traffic signals with visible masts: cars stop on red, commit through yellow, and
+  proceed on green; a 10-minute soak verifies no gridlock or missed signals
 - Walkable raised sidewalks and curbs
 - Pause menu with persistent audio, camera sensitivity/invert/FOV settings, three save slots, and quit
 - Original footsteps, speed-following engine loop, and UI/mission/impact sounds

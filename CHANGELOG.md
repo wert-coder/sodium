@@ -22,8 +22,15 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 - A small lane graph for ambient traffic: waypoints between intersections, 55/25/20
   straight/right/left turns, and quadratic Bezier corner paths.
 - `TrafficDirector` first-come-first-served intersection reservations.
+- Fixed-time traffic signals: a 24-second north-south/east-west cycle with a deterministic
+  per-intersection offset. Cars stop at red, commit through yellow within 13 m, and release the
+  intersection while waiting. Visible two-lamp masts at every intersection, batched through
+  `MultiMesh` and updated at 10 Hz.
+- A dormant `F3` traffic overlay (`--traffic-debug` at launch) that draws lane centre lines, each
+  car's remaining path, and colour-coded signal markers. It does no work while hidden.
 - Player traffic-impact response: knockback, hit damage, and respawn at zero health.
-- A 30-second traffic soak test that checks movement, turns, and city bounds.
+- A 30-second traffic soak test that checks movement, turns, signal stops, and city bounds, plus
+  a `--soak-seconds=600` 10-minute unattended acceptance run.
 - Six-bus audio layout (Master, Music, SFX, Dialogue, Radio, Ambience), persistent volume and mute
   settings in `user://settings.json`, and a pause menu with live Master/Music/SFX sliders.
 - Original synthesized sound prototypes with a reproducible generator: three footsteps, a seamless
@@ -51,11 +58,16 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   pause/map input coordination.
 - Shared `CityMap` projection and icon renderer, plus `MissionManager.get_active_marker()` for both
   maps.
-- 256-check headless smoke coverage including audio buses, settings persistence, pause controls,
+- 279-check headless smoke coverage including audio buses, settings persistence, pause controls,
   the sound library, walking footsteps, camera look behavior, checkpoints/failure/retry, save v2
   slots/metadata/backups/interrupted writes/migration, autosave, the safehouse, minimap/full-map
-  projection and open-close behavior, and three missions run sequentially.
+  projection and open-close behavior, signal phases/stop rules/masts, and three missions run
+  sequentially.
 - A `map` screenshot scenario and the `map` capture in `docs/media/`.
+- A `traffic` screenshot scenario showing signal masts and the F3 overlay, plus the capture in
+  `docs/media/screenshot-traffic.png`.
+- `tools/run_background.sh` for macOS: launches windowed runs with `open -g` so tests do not take
+  focus from the current app. The perf probe also writes `user://nightfall_perf.txt`.
 - A `failed` screenshot scenario documenting the failure and retry HUD.
 - A dormant `--perf` / `--perf-map` frame-time probe for 1080p measurements.
 
@@ -64,8 +76,10 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 - The HUD controls hint now includes `M` for the map.
 - The pause menu and map screen are mutually exclusive; the open screen owns `Esc`.
 - Render settings are tuned for the 16.6 ms budget at 1080p: 3D MSAA off, FXAA on, debanding on, a
-  2048 px directional shadow map, and a 120 m shadow distance. The development M1 measures about
-  14 ms average at spawn and with the map open (71–73 FPS and 67–70 FPS respectively).
+  2048 px directional shadow map, and a 120 m shadow distance. The development M1 measures
+  15.3–15.9 ms at spawn (63–66 FPS) and 16.2–16.7 ms with the map open (60–62 FPS) across three
+  background runs after the signal masts landed; debug-build p95 spikes above the average under
+  background CPU load.
 
 
 - Mission content now lives in `game/data/missions/*.json`; `MissionManager` runs definitions

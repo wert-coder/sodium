@@ -1,0 +1,194 @@
+class_name TrafficDebug
+extends Node3D
+## Developer overlay for the traffic lane graph and light state.
+##
+## F3 toggles it. While visible it rebuilds an ImmediateMesh at 10 Hz with the
+## lane centre lines, each car's remaining path, and a colour-coded marker per
+## intersection. Green paths are moving, yellow braking, red waiting. Nothing is
+## built while the overlay is hidden, so it costs nothing in a normal session.
+
+const REFRESH_INTERVAL := 0.1
+const LANE_WIDTH := 0.16
+const PATH_WIDTH := 0.24
+const MARKER_LENGTH := 7.0
+const MARKER_WIDTH := 0.5
+const MARKER_HEIGHT := 0.32
+const LANE_COLOR := Color(0.35, 0.85, 1.0, 0.30)
+const PATH_MOVING := Color(0.30, 1.0, 0.55, 0.85)
+const PATH_BRAKING := Color(1.0, 0.82, 0.20, 0.95)
+const PATH_WAITING := Color(1.0, 0.24, 0.20, 0.95)
+const SIGNAL_RED := Color(1.0, 0.20, 0.16, 0.95)
+const SIGNAL_YELLOW := Color(1.0, 0.82, 0.12, 0.95)
+const SIGNAL_GREEN := Color(0.20, 1.0, 0.38, 0.95)
+
+var director: TrafficDirector = null
+var road_centers: Array[float] = []
+
+var _enabled := false
+var _refresh := 0.0
+var _mesh := ImmediateMesh.new()
+var _instance := MeshInstance3D.new()
+var _legend: Label = null
+
+
+func _ready() -> void:
+	add_to_group("traffic_debug")
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.vertex_color_use_as_albedo = true
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.render_priority = 2
+
+	_instance.name = "DebugMesh"
+	_instance.mesh = _mesh
+	_instance.material_override = material
+	_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_instance.visible = false
+	add_child(_instance)
+
+	var layer := CanvasLayer.new()
+	# Below the HUD, map, and pause layers: debug text never covers a menu.
+	layer.layer = 5
+	add_child(layer)
+	_legend = Label.new()
+	_legend.text = "TRAFFIC DEBUG  (F3)\npaths: green moving · yellow braking · red waiting\nlights: left marker north-south · right marker east-west"
+	_legend.position = Vector2(24, 88)
+	_legend.add_theme_font_size_override("font_size", 13)
+	_legend.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0, 0.9))
+	_legend.add_theme_color_override("font_outline_color", Color(0.01, 0.02, 0.04, 0.9))
+	_legend.add_theme_constant_override("outline_size", 4)
+	_legend.visible = false
+	layer.add_child(_legend)
+
+	for argument in OS.get_cmdline_user_args():
+		if argument == "--traffic-debug":
+			set_enabled(true)
+
+
+func setup(director_ref: TrafficDirector, centers: Array[float]) -> void:
+	director = director_ref
+	road_centers = centers
+	if _enabled:
+		_rebuild()
+
+
+func set_enabled(value: bool) -> void:
+	_enabled = value
+	_instance.visible = value
+	_legend.visible = value
+	if value:
+		_rebuild()
+
+
+func is_enabled() -> bool:
+	return _enabled
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("toggle_traffic_debug"):
+		set_enabled(not _enabled)
+		get_viewport().set_input_as_handled()
+
+
+func _process(delta: float) -> void:
+	if not _enabled:
+		return
+	_refresh -= delta
+	if _refresh > 0.0:
+		return
+	_refresh = REFRESH_INTERVAL
+	_rebuild()
+
+
+func _rebuild() -> void:
+	_mesh.clear_surfaces()
+	if director == null or road_centers.is_empty():
+		return
+
+	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half := (CityGenerator.GRID_SIZE - 1) * CityGenerator.PITCH * 0.5 \
+		+ CityGenerator.BLOCK_SIZE * 0.5
+	var y := 0.18
+
+	for road in road_centers:
+		for lane in [-TrafficCar.LANE_OFFSET, TrafficCar.LANE_OFFSET]:
+			_quad(
+				Vector3(-half, y, road + lane),
+				Vector3(half, y, road + lane),
+				LANE_WIDTH,
+				LANE_COLOR
+			)
+			_quad(
+				Vector3(road + lane, y, -half),
+				Vector3(road + lane, y, half),
+				LANE_WIDTH,
+				LANE_COLOR
+			)
+
+	for x in road_centers.size():
+		for z in road_centers.size():
+			var key := Vector2i(x, z)
+			var center := Vector3(road_centers[x], MARKER_HEIGHT, road_centers[z])
+			_quad(
+				center + Vector3(-2.4, 0, 0),
+				center + Vector3(-2.4, 0, MARKER_LENGTH),
+				MARKER_WIDTH,
+				_signal_color(director.light_state(key, Vector3.FORWARD))
+			)
+			_quad(
+				center + Vector3(2.4, 0, -MARKER_LENGTH * 0.5),
+				center + Vector3(2.4, 0, MARKER_LENGTH * 0.5),
+				MARKER_WIDTH,
+				_signal_color(director.light_state(key, Vector3.RIGHT))
+			)
+
+	for node in get_tree().get_nodes_in_group("traffic"):
+		var car := node as TrafficCar
+		if car == null:
+			continue
+		var leg := car.debug_leg()
+		var color := PATH_MOVING
+		if leg["waiting"]:
+			color = PATH_WAITING
+		elif leg["braking"]:
+			color = PATH_BRAKING
+		var from := car.global_position + Vector3.UP * 0.2
+		for point in leg["path"]:
+			_quad(from, point + Vector3.UP * 0.2, PATH_WIDTH, color)
+			from = point + Vector3.UP * 0.2
+	_mesh.surface_end()
+
+
+func _signal_color(state: int) -> Color:
+	match state:
+		TrafficDirector.LIGHT_GREEN:
+			return SIGNAL_GREEN
+		TrafficDirector.LIGHT_YELLOW:
+			return SIGNAL_YELLOW
+		_:
+			return SIGNAL_RED
+
+
+## Adds a flat, camera-independent strip between two points as two triangles.
+func _quad(from: Vector3, to: Vector3, width: float, color: Color) -> void:
+	var span := to - from
+	span.y = 0.0
+	if span.length_squared() < 0.0001:
+		return
+	var side := Vector3(-span.z, 0.0, span.x).normalized() * width * 0.5
+	var a := from - side
+	var b := from + side
+	var c := to + side
+	var d := to - side
+
+	_mesh.surface_set_color(color)
+	_mesh.surface_add_vertex(a)
+	_mesh.surface_add_vertex(b)
+	_mesh.surface_add_vertex(c)
+	_mesh.surface_set_color(color)
+	_mesh.surface_add_vertex(a)
+	_mesh.surface_add_vertex(c)
+	_mesh.surface_add_vertex(d)

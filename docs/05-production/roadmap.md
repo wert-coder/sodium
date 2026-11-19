@@ -81,7 +81,9 @@ running out of things to do.
 - ✅ Mission checkpoints, death/timeout/vehicle failure, and `R` retry (E2-5)
 - ✅ Save v2: three slots, metadata/thumbnails, atomic writes, v1 migration, autosave, safehouse trigger
 - ✅ North-up minimap and full map screen with pan, zoom, and one shared icon set (E2-7)
-- Traffic lane graph (first pass) and pedestrian sidewalk graph
+- ✅ Traffic lane graph with turns, intersection reservations, fixed-time signals, debug drawing,
+  and a 10-minute unattended soak (E2-8)
+- Pedestrian sidewalk graph and navigation (E2-9)
 
 ### 0.3 — Combat and consequences (2–3 weeks)
 
@@ -167,7 +169,7 @@ compliance.
 ## Current focus
 
 **Phase 2 — Core sandbox (0.2).** The vertical slice shipped as `v0.1.0`. E2-1 audio, E2-2 sounds,
-E2-3 pause/settings, E2-4 data-driven missions, E2-5 checkpoints/fail/retry, E2-6 save v2, and
-E2-7 minimap/map screen are complete. The next planned step is E2-8: traffic lights, debug drawing,
-and the 10-minute soak remain on issue #11. The lane graph, turns, reservations, and player impacts
-already landed.
+E2-3 pause/settings, E2-4 data-driven missions, E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7
+minimap/map screen, and E2-8 lane-graph traffic with signals are complete. The next planned step
+is E2-9: the pedestrian sidewalk graph and navigation, followed by controller support and the
+streaming prototype.

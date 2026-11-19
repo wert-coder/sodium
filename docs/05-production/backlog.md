@@ -38,11 +38,9 @@ curated view and are filed during milestone grooming.
 
 ## Epic E2 — Core sandbox foundations (0.2)
 
-**In progress:** E2-8 traffic lane graph first pass landed after 0.1 (waypoints, turns,
-reservations, player impacts). Traffic lights, debug drawing, and a 10-minute soak remain on
-issue #11. E2-1 audio, E2-2 sounds, E2-3 pause/settings, E2-4 data-driven missions, E2-5
-checkpoints/fail/retry, E2-6 save v2, and E2-7 minimap/map screen are complete; next is finishing
-E2-8.
+**In progress:** E2-9 sidewalk graph and pedestrian navigation. E2-1 audio, E2-2 sounds, E2-3
+pause/settings, E2-4 data-driven missions, E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7
+minimap/map screen, and E2-8 lane-graph traffic with fixed-time signals are complete.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -53,7 +51,7 @@ E2-8.
 | E2-5 | Mission checkpoints and fail/retry | P0 | L | 0.2 ✅ |
 | E2-6 | Save v2: slots, atomic write, autosave | P0 | L | 0.2 ✅ |
 | E2-7 | Minimap + map screen | P1 | L | 0.2 ✅ |
-| E2-8 | Traffic lane graph, turns, lights | P0 | XL | 0.2 (first pass done) |
+| E2-8 | Traffic lane graph, turns, lights | P0 | XL | 0.2 ✅ |
 | E2-9 | Sidewalk graph + pedestrian navigation | P1 | L | 0.2 |
 | E2-10 | Controller support and glyphs | P1 | M | 0.2 |
 | E2-11 | Streaming prototype: one 128 m cell | P1 | XL | 0.2 |

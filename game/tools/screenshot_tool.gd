@@ -12,6 +12,7 @@ extends Node
 ##   Godot --path game -- --screenshot=sidewalk
 ##   Godot --path game -- --screenshot=pause
 ##   Godot --path game -- --screenshot=failed
+##   Godot --path game -- --screenshot=traffic
 ##
 ## Output: user://nightfall_screenshot_<scenario>.png
 
@@ -107,6 +108,17 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				mission.fail_mission("You were knocked out")
 			else:
 				push_warning("[Screenshot] MissionManager not found")
+		"traffic":
+			# Stand on the north-east sidewalk looking at the nearby intersection
+			# with the lane/light debug overlay enabled.
+			player.global_position = Vector3(36.0, 0.2, 44.0)
+			if camera_rig:
+				camera_rig.rotation.y = 0.5
+			var debug := get_tree().get_first_node_in_group("traffic_debug") as TrafficDebug
+			if debug != null:
+				debug.set_enabled(true)
+			else:
+				push_warning("[Screenshot] TrafficDebug not found")
 		"car":
 			var cars := get_tree().get_nodes_in_group("cars")
 			if cars.is_empty():

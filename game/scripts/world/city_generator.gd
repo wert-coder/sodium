@@ -14,6 +14,8 @@ const PEDESTRIAN_COUNT := 14
 const CarScene := preload("res://scenes/vehicles/car.tscn")
 const TrafficCarScript := preload("res://scripts/ai/traffic_car.gd")
 const TrafficDirectorScript := preload("res://scripts/ai/traffic_director.gd")
+const TrafficSignalsScript := preload("res://scripts/ai/traffic_signals.gd")
+const TrafficDebugScript := preload("res://scripts/ai/traffic_debug.gd")
 const PedestrianScript := preload("res://scripts/ai/pedestrian.gd")
 
 const BUILDING_COLORS := [
@@ -59,6 +61,17 @@ func generate() -> void:
 	_traffic_director = TrafficDirectorScript.new()
 	_traffic_director.name = "TrafficDirector"
 	add_child(_traffic_director)
+
+	var signals: TrafficSignals = TrafficSignalsScript.new()
+	signals.name = "TrafficSignals"
+	add_child(signals)
+	signals.setup(_traffic_director, road_centers)
+
+	var traffic_debug: TrafficDebug = TrafficDebugScript.new()
+	traffic_debug.name = "TrafficDebug"
+	add_child(traffic_debug)
+	traffic_debug.setup(_traffic_director, road_centers)
+
 	_spawn_drivable_cars()
 	_spawn_traffic()
 	_spawn_pedestrians()

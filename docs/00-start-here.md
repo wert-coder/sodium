@@ -46,6 +46,7 @@ node runs code. The `Main` scene builds the city, spawns the player, and starts 
 | `E` | Interact with the mission marker |
 | `R` | Retry from the checkpoint after a mission failure |
 | `M` | Open the city map; drag to pan, scroll to zoom, `M`/`Esc` to close |
+| `F3` | Show or hide the developer traffic overlay (lanes, paths, signal state) |
 | `F5` / `F9` | Save / load the slot selected in the pause menu |
 | `Esc` | Open the pause menu and release the mouse |
 
@@ -53,6 +54,10 @@ Follow the yellow marker. Pick up the package with `E`, then follow the green ma
 it with `E`. You earn $500. If traffic knocks you out, the mission fails; press `R` to retry from
 the last checkpoint. Step into the cyan ring on the sidewalk near spawn to autosave; the pause
 menu shows three manual slots with their mission, cash, playtime, timestamp, and thumbnail.
+
+Traffic obeys fixed-time lights at every intersection. On each mast the top lamp is the
+north-south state and the bottom lamp is the east-west state; cars stop at red and go on green.
+Press `F3` to see the lane lines, each car's path, and the light state drawn on the road.
 
 ## The words in this repository
 

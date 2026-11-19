@@ -1,7 +1,7 @@
 # Architecture
 
 **Status:** Active
-**Last updated:** 2026-11-18
+**Last updated:** 2026-11-19
 
 This is the map of the codebase: what exists, who owns what, and which direction dependencies may
 flow. Keep it current when modules move.
@@ -34,6 +34,9 @@ flowchart LR
     subgraph World
         CITY[city_generator.gd]
         TRAFFIC[traffic_car.gd]
+        DIRECTOR[traffic_director.gd]
+        SIGNALS[traffic_signals.gd]
+        TDEBUG[traffic_debug.gd]
         PED[pedestrian.gd]
         SAFE[safehouse.gd]
     end
@@ -83,6 +86,13 @@ flowchart LR
     SM --> GS
     SAFE --> SM
     CITY --> TRAFFIC
+    CITY --> DIRECTOR
+    CITY --> SIGNALS
+    CITY --> TDEBUG
+    TRAFFIC --> DIRECTOR
+    SIGNALS --> DIRECTOR
+    TDEBUG --> DIRECTOR
+    TDEBUG --> TRAFFIC
     CITY --> PED
     CITY --> CAR
 ```
@@ -102,8 +112,10 @@ from the gameplay dependency map above.
 | `car.gd` | Driving physics and driver flag | Spawn itself; manage traffic |
 | `city_generator.gd` | Static world, ambient spawns | Hold gameplay state |
 | `safehouse.gd` | Entry trigger and autosave request | Own save data or write files |
-| `traffic_car.gd` | Lane-graph driving, turns, and impact response | Use player input |
-| `traffic_director.gd` | First-come-first-served intersection reservations | Move cars |
+| `traffic_car.gd` | Lane-graph driving, turns, signal braking, and impact response | Use player input |
+| `traffic_director.gd` | First-come-first-served reservations and fixed-time signal phases | Move cars |
+| `traffic_signals.gd` | Emissive signal masts and 10 Hz lamp colours | Change signal timing |
+| `traffic_debug.gd` | Dormant F3 lane/path/light overlay | Cost anything while hidden |
 | `pedestrian.gd` | Sidewalk loop | Collide with the player |
 | `mission_manager.gd` | Active definition, checkpoints, failure/retry, markers, rewards, autosave requests | Hardcode mission content |
 | `mission_definition.gd` | JSON parsing and schema validation | Run missions or touch the HUD |
@@ -140,6 +152,9 @@ from the gameplay dependency map above.
 | `safehouse` | Safehouse area | Autosave trigger, map safehouse icon |
 | `minimap` | Minimap | HUD-local lookups and tests |
 | `map_screen` | MapScreen | Pause/map input coordination |
+| `traffic` | TrafficCar | Soak counters, debug paths |
+| `traffic_director` | TrafficDirector | Signal/debug lookup |
+| `traffic_debug` | TrafficDebug | Screenshot and manual debugging |
 | `world` | Ground and buildings | Future queries |
 
 ## Signals
@@ -178,6 +193,8 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
   (layer 20). It pauses the tree while open and refuses to open over the pause menu; the pause
   menu refuses to open over it.
 - Ambient traffic is not shown on either map; only drivable cars in group `cars` are icons.
+- Signal masts and the debug overlay are owned by `CityGenerator`. Masts are decorative and have
+  no collision; the overlay is hidden and does no work until `F3` enables it.
 
 ## Data and save boundaries
 

@@ -263,14 +263,24 @@ to keep material count low.
   turns on the asphalt.
 - `TrafficDirector` grants first-come-first-served intersection reservations. A car requests one
   20 m out, holds it until it clears the exit, and creeps to the stop line while denied.
+- Signals run a fixed 24 s cycle per intersection (9 s green, 2 s yellow, 1 s all-red per axis)
+  with a deterministic phase offset per intersection. Cars stop 1.6 m before the stop line on
+  red, release their reservation while waiting, and commit through yellow within 13 m.
+- `TrafficSignals` reads the director at 10 Hz and colours two emissive lamps per mast (top
+  north-south, bottom east-west). Poles and heads use `MultiMesh`; masts have no collision.
+- `TrafficDebug` is a dormant overlay toggled by `F3` or `--traffic-debug`. It draws lane centre
+  lines, remaining car paths, and per-intersection light markers, and builds nothing while off.
 - Each traffic car has a 9 m forward `RayCast3D`; it coasts to a stop for the world, drivable
   cars, and other traffic and emits brighter brake lights while slowing. The sensor masks out the
   player layer so cars do not pre-brake for someone on foot.
 - Traffic bodies collide with the player. `hit_by_vehicle()` applies knockback, 0.55 s of damage
   invulnerability, and an impulse-scaled hit; at zero health the player respawns at the south
   street spawn.
-- A 30-second soak test (`res://tests/traffic_soak.tscn`) fails if fewer than three cars move in
-  any half-second window, if fewer than three turns happen, or if a car escapes the bounds.
+- A soak test (`res://tests/traffic_soak.tscn`) fails if fewer than three cars move in any
+  half-second window, fewer than three turns happen, no car stops for a signal on runs of a
+  minute or longer, or a car escapes the bounds. The default gate is 30 s; pass
+  `-- --soak-seconds=600` for the 10-minute unattended acceptance run. `--fixed-fps 60` makes the
+  same physics ticks run without real-time waiting.
 - Pedestrians: `Node3D` walkers looping a 19 m square around a block. No collision.
 - Traffic already uses the lane graph; pedestrians still use the cheap loop. See
   [ai-traffic.md](ai-traffic.md).
@@ -397,10 +407,12 @@ directional light, no real-time GI.
   `res://tests/smoke_test.tscn`; any failed check exits non-zero.
 - The smoke test covers mission flow, cash, save v2 slots (metadata, backup recovery, interrupted
   writes, migration), autosave, the safehouse, vehicle enter/exit, traffic collision, the lane
-  graph, intersection reservation grants and releases, traffic impacts on the player, physical
-  sidewalks, curb step-up, audio buses/settings, the pause menu, camera settings and look
-  behavior, map projection/icons/open-close/zoom/pan, pause/map input precedence, and three
-  data-driven mission fixtures (256 checks).
+  graph, intersection reservation grants and releases, signal phases and offsets, the red/yellow
+  stop rule, a probe car stopping on red and proceeding on green, signal masts and the debug
+  overlay, traffic impacts on the player, physical sidewalks, curb step-up, audio
+  buses/settings, the pause menu, camera settings and look behavior, map
+  projection/icons/open-close/zoom/pan, pause/map input precedence, and three data-driven mission
+  fixtures (279 checks).
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.

@@ -1,7 +1,7 @@
 # Controls
 
 **Status:** Active
-**Last updated:** 2026-11-18
+**Last updated:** 2026-11-19
 
 ## Principles
 
@@ -22,6 +22,7 @@
 | Interact | `E` | X / Square | Mission markers |
 | Retry after mission failure | `R` | — | Checkpoint retry; only active while failed |
 | Map | `M` | — | Opens the full city map; `M` or `Esc` closes |
+| Traffic debug | `F3` | — | Developer overlay: lane lines, car paths, signal state |
 | Save | `F5` | — | Quick save to the selected slot (1–3) |
 | Load | `F9` | — | Quick load; falls back to autosave if the selected slot is empty |
 | Pause / release mouse | `Esc` | Start | Opens the pause menu; `Esc` again resumes. While the map is open, `Esc` closes the map instead |
@@ -57,6 +58,13 @@ time: whichever is open keeps `Esc`, and the other refuses to open.
 The minimap above the health bar is always visible during play. It redraws 10 times per second,
 centres on the player, and shows the objective, drivable cars, the safehouse, and a rotating
 player arrow with `N` at the top. Ambient traffic is deliberately not shown.
+
+## Developer tools
+
+`F3` toggles the traffic overlay. It draws the lane centre lines, each car's remaining path
+(green moving, yellow braking, red waiting), and a colour-coded marker at every intersection:
+the left marker is the north-south state, the right marker the east-west state. The overlay is
+off by default and does no work while hidden. `--traffic-debug` enables it at launch for captures.
 
 ## Mission retry
 
