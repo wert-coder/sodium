@@ -16,6 +16,7 @@ const TrafficCarScript := preload("res://scripts/ai/traffic_car.gd")
 const TrafficDirectorScript := preload("res://scripts/ai/traffic_director.gd")
 const TrafficSignalsScript := preload("res://scripts/ai/traffic_signals.gd")
 const TrafficDebugScript := preload("res://scripts/ai/traffic_debug.gd")
+const SidewalkGraphScript := preload("res://scripts/ai/sidewalk_graph.gd")
 const PedestrianScript := preload("res://scripts/ai/pedestrian.gd")
 
 const BUILDING_COLORS := [
@@ -44,6 +45,8 @@ const JACKET_COLORS := [
 
 var rng := RandomNumberGenerator.new()
 var road_centers: Array[float] = []
+var sidewalk_graph: SidewalkGraph = null
+var building_bounds: Array[AABB] = []
 
 var _materials: Dictionary = {}
 var _building_materials: Dictionary = {}
@@ -53,6 +56,9 @@ var _traffic_director: TrafficDirector = null
 func generate() -> void:
 	rng.seed = SEED
 	road_centers = _compute_road_centers()
+	building_bounds.clear()
+	sidewalk_graph = SidewalkGraphScript.new()
+	sidewalk_graph.build(road_centers, GRID_SIZE, BLOCK_SIZE, PITCH)
 	_create_materials()
 	_create_ground()
 	_create_blocks()
@@ -70,7 +76,7 @@ func generate() -> void:
 	var traffic_debug: TrafficDebug = TrafficDebugScript.new()
 	traffic_debug.name = "TrafficDebug"
 	add_child(traffic_debug)
-	traffic_debug.setup(_traffic_director, road_centers)
+	traffic_debug.setup(_traffic_director, road_centers, sidewalk_graph)
 
 	_spawn_drivable_cars()
 	_spawn_traffic()
@@ -220,6 +226,10 @@ func _create_buildings(center: Vector3, i: int, j: int) -> Array:
 		var size := Vector3(width, height, depth)
 		var base_center := Vector3(foot.x, 0.12, foot.y)
 		_create_building(base_center, size, color)
+		building_bounds.append(AABB(
+			base_center - Vector3(width * 0.5, 0.0, depth * 0.5),
+			Vector3(width, height, depth)
+		))
 		result.append({"center": base_center, "size": size})
 
 	return result
@@ -466,8 +476,15 @@ func _spawn_pedestrians() -> void:
 		var pick := rng.randi_range(0, blocks.size() - 1)
 		var cell: Vector2i = blocks[pick]
 		blocks.remove_at(pick)
-		var center := _block_center(cell.x, cell.y)
+		var corner := rng.randi_range(0, 3)
+		var start_node := sidewalk_graph.block_node(cell.x, cell.y, corner)
 		var color: Color = JACKET_COLORS[rng.randi_range(0, JACKET_COLORS.size() - 1)]
 		var pedestrian: Pedestrian = PedestrianScript.new()
-		pedestrian.setup(center, rng.randf_range(1.2, 1.8), color)
+		pedestrian.setup(
+			sidewalk_graph,
+			start_node,
+			rng.randf_range(1.2, 1.8),
+			color,
+			SEED + index * 7919 + start_node * 131
+		)
 		add_child(pedestrian)

@@ -51,16 +51,18 @@ grants/denies/releases reservations correctly, every signal phase (green, yellow
 repeat, per-intersection offset), the red/yellow stop rule, and a probe car that stops at a red
 and proceeds on green. It also checks that masts and the debug overlay exist and toggle.
 
-The soak passes only if at least three cars move in every half-second window, at least three
-turns happen, and no car escapes the bounds. Runs of a minute or longer must also record signal
-stops. The 30-second gate is the routine check; the 10-minute unattended acceptance run uses:
+The soak passes only if at least three cars and six pedestrians move in every half-second
+window, traffic takes at least three turns, and neither cars nor pedestrians escape the bounds
+or enter a building footprint. Runs of a minute or longer must also record a signal stop and a
+pedestrian crossing. The 30-second gate is the routine check; the 10-minute unattended
+acceptance run uses:
 
 ```bash
 Godot --headless --fixed-fps 60 --path game res://tests/traffic_soak.tscn -- --soak-seconds=600
 ```
 
 `--fixed-fps 60` simulates the same physics ticks without waiting in real time. The current run
-passes with 0 stalled windows, 458 turns, and 889 signal stops.
+passes with 0 stalled windows, 458 turns, 889 signal stops, and 230 pedestrian crossings.
 
 **Known limitations:**
 
@@ -68,16 +70,59 @@ passes with 0 stalled windows, 458 turns, and 889 signal stops.
 - Signals are fixed-time, not demand-actuated, and there are no pedestrian signals.
 - Turns are random per leg, not destination-driven.
 - No horns, skid marks, or vehicle damage.
-- Pedestrians do not react to traffic or signals.
+- Traffic bodies collide but do not transfer momentum: two cars meet as a hard, non-damaging
+  stop. Crash impulses, spin-outs, damage, and sparks are scheduled as E4-9.
 
 ### Pedestrians
 
-- `Node3D` walkers on a 19 m square loop around a block.
-- Speed 1.2–1.8 m/s, face their movement direction.
-- No collision, animation, or reactions.
-- Fourteen instances across the slice.
+- Fourteen `CharacterBody3D` walkers share one `SidewalkGraph` built by `CityGenerator`
+  before any agent spawns.
+- The graph has four corner nodes per block (100 total), 1.5 m inside each 40 m slab. Ring
+  edges connect the corners around a block; crossing edges connect neighbouring blocks only
+  at painted crosswalks. That yields 100 ring edges plus 64 crossings, 164 in total.
+- A* pathfinding over node IDs (`find_path`), so a route between blocks always uses a
+  crosswalk instead of jaywalking. The graph contains no randomness: the same block layout
+  always produces the same nodes, edges, and paths.
+- Each pedestrian owns a seeded `RandomNumberGenerator` for destination choice and idle
+  duration. A fixed city seed therefore produces the same route and pause sequence on every
+  run; the seed mixes the city seed, the spawn index, and the start node.
+- Speed 1.2–1.8 m/s; the walker turns smoothly toward its movement direction and follows the
+  slab height (0.12 m on sidewalks, 0.0 m on the road) at 1.2 m/s of vertical smoothing.
+- Collision layer 16, masking the drivable and traffic layers (`4 | 8`). Cars are solid, so a
+  pedestrian cannot phase through a parked or moving car. The mask excludes the player and the
+  traffic/player masks exclude pedestrians, so walkers never block a car or the player.
+- Local avoidance steers around the player and cars within 2.2 m and 3.0 m respectively: a
+  lateral push away from the obstacle plus a small radial shove, capped at 0.8 m, with an 85%
+  speed reduction while avoiding. Nearby cars refresh at roughly 4 Hz; the refresh phase is
+  seeded per pedestrian so the checks stay deterministic.
+- Idle variation: a 16% chance to pause 1.0–3.2 s at an intermediate node, always a 0.6–2.2 s
+  pause at the destination, and a small random yaw offset so idle walkers do not face in unison.
+- `F3` adds the sidewalk graph to the overlay: blue ring edges, violet crossings, and cyan
+  remaining pedestrian routes. Nothing is built while the overlay is hidden.
+- `Pedestrian.debug_place()` puts an agent on a known edge for screenshots and tests;
+  `crossings_made` counts completed crossing edges for the soak metrics.
 
-**Purpose:** establish scale and population; provide silhouette variety on sidewalks.
+**Purpose:** make sidewalks read as a network rather than four looping decorations. Walkers
+keep to the slabs, cross where the city paints stripes, and stay out of buildings and cars.
+
+**Validation:** the smoke suite checks the 100 nodes, 164 edges, 64 crossings, whole-graph
+connectivity, building clearance, deterministic graph and pathfinding, crosswalk use between
+distant blocks, 14 active agents, movement over four seconds, bounds, a pedestrian blocked by
+a parked car, the idle transition, and the avoidance helper. The soak adds pedestrian movement
+windows, crossings, bounds, and a building-penetration check. The 600-second run passes with
+230 crossings and zero stalled windows.
+
+**Known limitations:**
+
+- Fixed 3 m lane offset, no lane changes, and no overtaking; a stopped car blocks its lane.
+- Signals are fixed-time, not demand-actuated, and there are no pedestrian signals.
+- Turns are random per leg, not destination-driven.
+- No horns, skid marks, or vehicle damage.
+- Traffic bodies collide but do not transfer momentum: two cars meet as a hard, non-damaging
+  stop. Crash impulses, spin-outs, damage, and sparks are scheduled as E4-9.
+- Pedestrians cross regardless of the light state and do not yet queue at corners.
+- Avoidance is a local steering nudge, not a full crowd simulation; a blocked walker can be
+  pushed onto the road edge.
 
 ## Target design (core sandbox)
 
@@ -178,7 +223,7 @@ Agents beyond 150 m cost < 0.05 ms each via statistical simulation.
 3. Replace the per-car random turn roll with destination-driven routing.
 4. Add traffic lights on intersection nodes and let reservations honor them.
 5. Add same-lane following, overtaking, and merge behavior.
-6. Replace pedestrian loops with sidewalk graph navigation.
+6. Promote the block-corner sidewalk graph into an authored nav mesh with schedules and signals.
 7. Profile, then raise agent counts.
 
 Each step ships behind a `traffic_mode` feature flag so the slice remains playable.

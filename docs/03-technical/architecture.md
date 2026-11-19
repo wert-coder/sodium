@@ -37,6 +37,7 @@ flowchart LR
         DIRECTOR[traffic_director.gd]
         SIGNALS[traffic_signals.gd]
         TDEBUG[traffic_debug.gd]
+        GRAPH[sidewalk_graph.gd]
         PED[pedestrian.gd]
         SAFE[safehouse.gd]
     end
@@ -93,7 +94,10 @@ flowchart LR
     SIGNALS --> DIRECTOR
     TDEBUG --> DIRECTOR
     TDEBUG --> TRAFFIC
+    TDEBUG --> GRAPH
+    CITY --> GRAPH
     CITY --> PED
+    PED --> GRAPH
     CITY --> CAR
 ```
 
@@ -115,8 +119,9 @@ from the gameplay dependency map above.
 | `traffic_car.gd` | Lane-graph driving, turns, signal braking, and impact response | Use player input |
 | `traffic_director.gd` | First-come-first-served reservations and fixed-time signal phases | Move cars |
 | `traffic_signals.gd` | Emissive signal masts and 10 Hz lamp colours | Change signal timing |
-| `traffic_debug.gd` | Dormant F3 lane/path/light overlay | Cost anything while hidden |
-| `pedestrian.gd` | Sidewalk loop | Collide with the player |
+| `traffic_debug.gd` | Dormant F3 lane/light/sidewalk/pedestrian overlay | Cost anything while hidden |
+| `sidewalk_graph.gd` | Deterministic 100-node sidewalk and crossing graph, A* paths, slab heights | Own agents or move anything |
+| `pedestrian.gd` | Graph routing, seeded destinations/idle, local avoidance, car collision | Leave the sidewalk graph or block cars/player |
 | `mission_manager.gd` | Active definition, checkpoints, failure/retry, markers, rewards, autosave requests | Hardcode mission content |
 | `mission_definition.gd` | JSON parsing and schema validation | Run missions or touch the HUD |
 | `hud.gd` | Presentation of state | Own game state |
@@ -153,6 +158,7 @@ from the gameplay dependency map above.
 | `minimap` | Minimap | HUD-local lookups and tests |
 | `map_screen` | MapScreen | Pause/map input coordination |
 | `traffic` | TrafficCar | Soak counters, debug paths |
+| `pedestrians` | Pedestrian | Soak counters, debug paths |
 | `traffic_director` | TrafficDirector | Signal/debug lookup |
 | `traffic_debug` | TrafficDebug | Screenshot and manual debugging |
 | `world` | Ground and buildings | Future queries |
@@ -176,7 +182,7 @@ connect the same signal twice; guard with `is_connected` if a system re-initiali
 | Player | 2 | Player | World, drivable cars, traffic |
 | Vehicles | 4 | Drivable cars | World, player, drivable cars, traffic |
 | Traffic | 8 | Ambient traffic | World, player, drivable cars, traffic |
-| Props | 16 | Reserved | — |
+| Pedestrians | 16 | Pedestrian | Drivable cars, traffic |
 
 Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4, layer 5 = value
 16. Set both `collision_layer` and `collision_mask` explicitly on every physics body.
@@ -193,8 +199,9 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
   (layer 20). It pauses the tree while open and refuses to open over the pause menu; the pause
   menu refuses to open over it.
 - Ambient traffic is not shown on either map; only drivable cars in group `cars` are icons.
-- Signal masts and the debug overlay are owned by `CityGenerator`. Masts are decorative and have
-  no collision; the overlay is hidden and does no work until `F3` enables it.
+- Signal masts, pedestrians, and the debug overlay are owned by `CityGenerator` or its children.
+  Masts are decorative and have no collision; the overlay is hidden and does no work until `F3`
+  enables it. Pedestrians are created after the sidewalk graph finishes building.
 
 ## Data and save boundaries
 

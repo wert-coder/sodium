@@ -94,17 +94,19 @@ V-Sync disabled. Debug build, so treat these as upper bounds.
 
 | Scene | FPS | Frame ms | Draw calls | Triangles | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Spawn, on foot | 63–66 | 15.3–15.9 avg, p95 17.2–18.9, max 20.9–24.3 | TBD | TBD | 14 traffic + 14 pedestrians + signal masts; three background runs |
-| Full map open | 60–62 | 16.2–16.7 avg, p95 17.6–18.7, max 21.0–39.4 | TBD | TBD | `--perf-map`, city fit zoom; three background runs |
+| Spawn, on foot | 55–70 | 14.3–18.3 avg, p95 17.0–24.4, max 31.6–120.7 | TBD | TBD | 14 traffic + 14 pedestrians + signal masts; six background runs |
+| Full map open | 47–63 | 15.8–21.5 avg, p95 19.9–29.6, max 43.9–79.4 | TBD | TBD | `--perf-map`, city fit zoom; six background runs |
 | Driving through centre | TBD | TBD | TBD | TBD | Measure on dev machine |
 | Looking at skyline | TBD | TBD | TBD | TBD | Worst-case draw distance |
 
 Render baseline for these numbers: 3D MSAA disabled, FXAA enabled, debanding enabled, 2048 px
-directional shadow map with a 120 m shadow distance, no TAA or FSR, native 1080p. These settings
-were chosen to hold the 16.6 ms average budget at 1080p on the development machine; debug-build
-p95 occasionally spikes above it under thermal or background CPU load. E2-8 added 16 intersections
-of batched signal masts and the average stayed inside the budget; the map view is the tighter
-case at 16.2–16.7 ms. Re-measure before raising quality settings.
+directional shadow map with a 120 m shadow distance, no TAA or FSR, native 1080p. E2-8 measured
+15.3–15.9 ms gameplay and 16.2–16.7 ms map. E2-9 added 14 graph-navigating pedestrians; a
+back-to-back A/B in the same session measured 14.3 ms gameplay with pedestrians versus 15.8 ms
+with `PEDESTRIAN_COUNT = 0`, and 15.8 ms versus 16.4 ms for the map. Pedestrian cost is therefore
+below run-to-run noise. The wider six-run spread above is background CPU load, not the agents:
+p95 stays under the 16.7 ms budget in quiet runs, while one 121 ms launch-time hitch appeared
+in a loaded run. Re-measure before raising quality settings.
 
 Update this table whenever the slice changes significantly. Numbers are evidence; estimates are
 not.

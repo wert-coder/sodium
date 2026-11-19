@@ -1,19 +1,24 @@
 class_name TrafficDebug
 extends Node3D
-## Developer overlay for the traffic lane graph and light state.
+## Developer overlay for the AI lane graph, sidewalk graph, and light state.
 ##
 ## F3 toggles it. While visible it rebuilds an ImmediateMesh at 10 Hz with the
-## lane centre lines, each car's remaining path, and a colour-coded marker per
-## intersection. Green paths are moving, yellow braking, red waiting. Nothing is
-## built while the overlay is hidden, so it costs nothing in a normal session.
+## lane centre lines, sidewalk graph, each car's and pedestrian's remaining
+## path, and a colour-coded marker per intersection. Green paths are moving,
+## yellow braking, red waiting, cyan pedestrians. Nothing is built while the
+## overlay is hidden, so it costs nothing in a normal session.
 
 const REFRESH_INTERVAL := 0.1
 const LANE_WIDTH := 0.16
 const PATH_WIDTH := 0.24
+const GRAPH_WIDTH := 0.10
 const MARKER_LENGTH := 7.0
 const MARKER_WIDTH := 0.5
 const MARKER_HEIGHT := 0.32
 const LANE_COLOR := Color(0.35, 0.85, 1.0, 0.30)
+const SIDEWALK_COLOR := Color(0.38, 0.62, 1.0, 0.55)
+const CROSSING_COLOR := Color(0.78, 0.55, 1.0, 0.85)
+const PEDESTRIAN_COLOR := Color(0.20, 1.0, 0.95, 0.90)
 const PATH_MOVING := Color(0.30, 1.0, 0.55, 0.85)
 const PATH_BRAKING := Color(1.0, 0.82, 0.20, 0.95)
 const PATH_WAITING := Color(1.0, 0.24, 0.20, 0.95)
@@ -23,6 +28,7 @@ const SIGNAL_GREEN := Color(0.20, 1.0, 0.38, 0.95)
 
 var director: TrafficDirector = null
 var road_centers: Array[float] = []
+var sidewalk_graph: SidewalkGraph = null
 
 var _enabled := false
 var _refresh := 0.0
@@ -54,7 +60,7 @@ func _ready() -> void:
 	layer.layer = 5
 	add_child(layer)
 	_legend = Label.new()
-	_legend.text = "TRAFFIC DEBUG  (F3)\npaths: green moving · yellow braking · red waiting\nlights: left marker north-south · right marker east-west"
+	_legend.text = "AI DEBUG  (F3)\npaths: green moving · yellow braking · red waiting · cyan pedestrians\nsidewalks: blue · crossings: violet\nlights: left marker north-south · right marker east-west"
 	_legend.position = Vector2(24, 88)
 	_legend.add_theme_font_size_override("font_size", 13)
 	_legend.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0, 0.9))
@@ -68,9 +74,14 @@ func _ready() -> void:
 			set_enabled(true)
 
 
-func setup(director_ref: TrafficDirector, centers: Array[float]) -> void:
+func setup(
+	director_ref: TrafficDirector,
+	centers: Array[float],
+	graph_ref: SidewalkGraph = null
+) -> void:
 	director = director_ref
 	road_centers = centers
+	sidewalk_graph = graph_ref
 	if _enabled:
 		_rebuild()
 
@@ -128,6 +139,23 @@ func _rebuild() -> void:
 				LANE_COLOR
 			)
 
+	if sidewalk_graph != null:
+		var graph_y := 0.17
+		for id in sidewalk_graph.node_count():
+			var from := sidewalk_graph.point(id)
+			from.y = graph_y
+			for neighbor in sidewalk_graph.astar.get_point_connections(id):
+				if int(neighbor) <= id:
+					continue
+				var to := sidewalk_graph.point(int(neighbor))
+				to.y = graph_y
+				var color := (
+					CROSSING_COLOR
+					if sidewalk_graph.is_crossing(id, int(neighbor))
+					else SIDEWALK_COLOR
+				)
+				_quad(from, to, GRAPH_WIDTH, color)
+
 	for x in road_centers.size():
 		for z in road_centers.size():
 			var key := Vector2i(x, z)
@@ -159,6 +187,16 @@ func _rebuild() -> void:
 		for point in leg["path"]:
 			_quad(from, point + Vector3.UP * 0.2, PATH_WIDTH, color)
 			from = point + Vector3.UP * 0.2
+
+	for node in get_tree().get_nodes_in_group("pedestrians"):
+		var pedestrian := node as Pedestrian
+		if pedestrian == null:
+			continue
+		var from := pedestrian.global_position + Vector3.UP * 0.22
+		for point in pedestrian.debug_path():
+			var next := point + Vector3.UP * 0.22
+			_quad(from, next, PATH_WIDTH, PEDESTRIAN_COLOR)
+			from = next
 	_mesh.surface_end()
 
 

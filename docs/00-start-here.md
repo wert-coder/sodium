@@ -46,7 +46,7 @@ node runs code. The `Main` scene builds the city, spawns the player, and starts 
 | `E` | Interact with the mission marker |
 | `R` | Retry from the checkpoint after a mission failure |
 | `M` | Open the city map; drag to pan, scroll to zoom, `M`/`Esc` to close |
-| `F3` | Show or hide the developer traffic overlay (lanes, paths, signal state) |
+| `F3` | Show or hide the developer AI overlay (lanes, paths, signals, sidewalks, pedestrians) |
 | `F5` / `F9` | Save / load the slot selected in the pause menu |
 | `Esc` | Open the pause menu and release the mouse |
 
@@ -57,7 +57,9 @@ menu shows three manual slots with their mission, cash, playtime, timestamp, and
 
 Traffic obeys fixed-time lights at every intersection. On each mast the top lamp is the
 north-south state and the bottom lamp is the east-west state; cars stop at red and go on green.
-Press `F3` to see the lane lines, each car's path, and the light state drawn on the road.
+Pedestrians walk the sidewalks and cross only at zebra crossings; they route around the player
+and nearby cars. Press `F3` to see the lane lines, each car's path, the light state, the sidewalk
+graph, and pedestrian routes drawn on the road.
 
 ## The words in this repository
 

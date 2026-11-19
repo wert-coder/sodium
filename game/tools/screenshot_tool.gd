@@ -13,10 +13,11 @@ extends Node
 ##   Godot --path game -- --screenshot=pause
 ##   Godot --path game -- --screenshot=failed
 ##   Godot --path game -- --screenshot=traffic
+##   Godot --path game -- --screenshot=pedestrians
 ##
 ## Output: user://nightfall_screenshot_<scenario>.png
 
-const WARMUP_FRAMES := 90
+const WARMUP_FRAMES := 150
 
 var _scenario := ""
 var _active := false
@@ -114,6 +115,41 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.global_position = Vector3(36.0, 0.2, 44.0)
 			if camera_rig:
 				camera_rig.rotation.y = 0.5
+			var debug := get_tree().get_first_node_in_group("traffic_debug") as TrafficDebug
+			if debug != null:
+				debug.set_enabled(true)
+			else:
+				push_warning("[Screenshot] TrafficDebug not found")
+		"pedestrians":
+			# Same viewpoint as the traffic capture, but with five walkers
+			# spread along the foreground crosswalk and the AI overlay showing
+			# the sidewalk graph and their routes.
+			player.global_position = Vector3(31.5, 0.2, 40.0)
+			if camera_rig:
+				camera_rig.rotation.y = -0.30
+			var city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var walkers := get_tree().get_nodes_in_group("pedestrians")
+			if city != null and city.sidewalk_graph != null and walkers.size() >= 5:
+				var graph := city.sidewalk_graph
+				var north := graph.block_node(3, 2, 3)
+				var south := graph.block_node(3, 3, 0)
+				var start := graph.point(north)
+				var finish := graph.point(south)
+				var spread := [0.15, 0.32, 0.5, 0.68, 0.85]
+				var weave := [-0.35, 0.35, -0.35, 0.35, 0.0]
+				for index in spread.size():
+					var walker := walkers[index] as Pedestrian
+					if index % 2 == 0:
+						walker.debug_place(north, south)
+					else:
+						walker.debug_place(south, north)
+					walker.global_position = Vector3(
+						start.x + weave[index],
+						SidewalkGraph.ROAD_Y,
+						lerpf(start.z, finish.z, spread[index])
+					)
+			else:
+				push_warning("[Screenshot] Sidewalk graph or pedestrians not found")
 			var debug := get_tree().get_first_node_in_group("traffic_debug") as TrafficDebug
 			if debug != null:
 				debug.set_enabled(true)

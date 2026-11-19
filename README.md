@@ -41,10 +41,10 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (279 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, curbs, audio, settings)
+# Headless integration test (304 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, audio, settings)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# Routine 30-second traffic soak (intersection deadlock and signal check)
+# Routine 30-second city soak (traffic deadlock, signals, and pedestrian navigation)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/traffic_soak.tscn
 
 # 10-minute unattended acceptance soak (same physics ticks, no real-time wait)
@@ -65,8 +65,9 @@ The first launch imports assets and may take a few seconds.
   --write-movie demo.avi --fixed-fps 30 -- --demo
 ```
 
-Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`, and
-`traffic`. Images are written to `~/Library/Application Support/Godot/app_userdata/Nightfall City/`
+Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
+`traffic`, and `pedestrians`. Images are written to
+`~/Library/Application Support/Godot/app_userdata/Nightfall City/`
 on macOS (`user://nightfall_screenshot_<scenario>.png` in Godot paths). On macOS,
 `tools/run_background.sh` launches windowed runs with `open -g`, so they do not take focus from
 the current app.
@@ -101,9 +102,13 @@ the current app.
 | --- | --- |
 | ![Pause menu with audio, camera settings, save slots, and quit](docs/media/screenshot-pause.png) | ![Mission failed HUD with retry prompt](docs/media/screenshot-failed.png) |
 
-| Traffic lights and the F3 debug overlay | Full city map |
+| Traffic lights and the F3 debug overlay | Pedestrians on the sidewalk graph |
 | --- | --- |
-| ![Signal masts at an intersection with the lane and light debug overlay](docs/media/screenshot-traffic.png) | ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
+| ![Signal masts at an intersection with the lane and light debug overlay](docs/media/screenshot-traffic.png) | ![Pedestrians crossing at a zebra crossing with the sidewalk graph and route overlay](docs/media/screenshot-pedestrians.png) |
+
+| Full city map |
+| --- |
+| ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
 
 Captured from the current build with the in-project screenshot harness.
 
@@ -122,9 +127,12 @@ Captured from the current build with the in-project screenshot harness.
 - Fixed-time traffic signals with visible masts: cars stop on red, commit through yellow, and
   proceed on green; a 10-minute soak verifies no gridlock or missed signals
 - Walkable raised sidewalks and curbs
+- Fourteen pedestrians that navigate a 100-node sidewalk graph, cross only at painted
+  crosswalks, avoid the player and cars, wait briefly at destinations, and cannot walk through
+  buildings or parked cars
 - Pause menu with persistent audio, camera sensitivity/invert/FOV settings, three save slots, and quit
 - Original footsteps, speed-following engine loop, and UI/mission/impact sounds
-- Pedestrians
+- Pedestrians with graph navigation and crosswalk routing
 - Data-driven mission runner: JSON definitions, schema validation, one marker per step, checkpoints,
   death/timeout/vehicle failure, and `R` retry
 - One complete mission, **First Job** (pickup → delivery → cash reward), plus a second test definition

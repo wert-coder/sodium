@@ -38,9 +38,10 @@ curated view and are filed during milestone grooming.
 
 ## Epic E2 — Core sandbox foundations (0.2)
 
-**In progress:** E2-9 sidewalk graph and pedestrian navigation. E2-1 audio, E2-2 sounds, E2-3
-pause/settings, E2-4 data-driven missions, E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7
-minimap/map screen, and E2-8 lane-graph traffic with fixed-time signals are complete.
+**In progress:** none. E2-1 audio, E2-2 sounds, E2-3 pause/settings, E2-4 data-driven missions,
+E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7 minimap/map screen, E2-8 lane-graph traffic with
+fixed-time signals, and E2-9 pedestrian navigation are complete. The next planned step is E2-10
+controller support and glyphs.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -52,7 +53,7 @@ minimap/map screen, and E2-8 lane-graph traffic with fixed-time signals are comp
 | E2-6 | Save v2: slots, atomic write, autosave | P0 | L | 0.2 ✅ |
 | E2-7 | Minimap + map screen | P1 | L | 0.2 ✅ |
 | E2-8 | Traffic lane graph, turns, lights | P0 | XL | 0.2 ✅ |
-| E2-9 | Sidewalk graph + pedestrian navigation | P1 | L | 0.2 |
+| E2-9 | Sidewalk graph + pedestrian navigation | P1 | L | 0.2 ✅ |
 | E2-10 | Controller support and glyphs | P1 | M | 0.2 |
 | E2-11 | Streaming prototype: one 128 m cell | P1 | XL | 0.2 |
 
@@ -80,6 +81,7 @@ minimap/map screen, and E2-8 lane-graph traffic with fixed-time signals are comp
 | E4-6 | Ambient events (race, mugging, breakdown) | P1 | L | 0.4 |
 | E4-7 | Radio framework + one station | P1 | L | 0.4 |
 | E4-8 | Vehicle damage and repair | P1 | L | 0.4 |
+| E4-9 | Traffic crash reactions: car-to-car impulse, spin-out, damage, sparks | P1 | M | 0.4 |
 
 ## Epic E5 — Production district (0.5)
 

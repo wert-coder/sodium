@@ -22,7 +22,7 @@
 | Interact | `E` | X / Square | Mission markers |
 | Retry after mission failure | `R` | — | Checkpoint retry; only active while failed |
 | Map | `M` | — | Opens the full city map; `M` or `Esc` closes |
-| Traffic debug | `F3` | — | Developer overlay: lane lines, car paths, signal state |
+| AI debug | `F3` | — | Developer overlay: lane lines, car paths, signal state, sidewalk graph, pedestrian routes |
 | Save | `F5` | — | Quick save to the selected slot (1–3) |
 | Load | `F9` | — | Quick load; falls back to autosave if the selected slot is empty |
 | Pause / release mouse | `Esc` | Start | Opens the pause menu; `Esc` again resumes. While the map is open, `Esc` closes the map instead |
@@ -61,10 +61,12 @@ player arrow with `N` at the top. Ambient traffic is deliberately not shown.
 
 ## Developer tools
 
-`F3` toggles the traffic overlay. It draws the lane centre lines, each car's remaining path
+`F3` toggles the AI overlay. It draws the lane centre lines, each car's remaining path
 (green moving, yellow braking, red waiting), and a colour-coded marker at every intersection:
-the left marker is the north-south state, the right marker the east-west state. The overlay is
-off by default and does no work while hidden. `--traffic-debug` enables it at launch for captures.
+the left marker is the north-south state, the right marker the east-west state. It also draws
+the sidewalk graph (blue ring edges, violet crossings) and each pedestrian's remaining route in
+cyan. The overlay is off by default and does no work while hidden. `--traffic-debug` enables it
+at launch for captures.
 
 ## Mission retry
 

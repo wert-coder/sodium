@@ -28,9 +28,20 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   `MultiMesh` and updated at 10 Hz.
 - A dormant `F3` traffic overlay (`--traffic-debug` at launch) that draws lane centre lines, each
   car's remaining path, and colour-coded signal markers. It does no work while hidden.
+- A shared `SidewalkGraph`: 100 corner nodes (four per block), 100 ring edges, and 64 crossing
+  edges that exist only at painted crosswalks, for 164 edges in total. The graph is
+  deterministic and fully connected.
+- Pedestrians rebuilt as `CharacterBody3D` agents that A* route over the sidewalk graph, cross
+  only at crosswalks, pick seeded destinations and idle pauses, steer around the player and
+  cars, follow the sidewalk/road height, and collide with parked and moving cars.
+- The `F3` overlay now also draws blue sidewalk edges, violet crossings, and cyan pedestrian
+  routes; the on-screen title is `AI DEBUG`.
+- A `pedestrians` screenshot scenario with walkers staged across a zebra crossing and the AI
+  overlay enabled.
 - Player traffic-impact response: knockback, hit damage, and respawn at zero health.
-- A 30-second traffic soak test that checks movement, turns, signal stops, and city bounds, plus
-  a `--soak-seconds=600` 10-minute unattended acceptance run.
+- A 30-second city soak test that checks traffic movement, turns, signal stops, and bounds, plus
+  pedestrian movement, crossings, bounds, and building penetration, and a
+  `--soak-seconds=600` 10-minute unattended acceptance run.
 - Six-bus audio layout (Master, Music, SFX, Dialogue, Radio, Ambience), persistent volume and mute
   settings in `user://settings.json`, and a pause menu with live Master/Music/SFX sliders.
 - Original synthesized sound prototypes with a reproducible generator: three footsteps, a seamless
@@ -76,10 +87,11 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 - The HUD controls hint now includes `M` for the map.
 - The pause menu and map screen are mutually exclusive; the open screen owns `Esc`.
 - Render settings are tuned for the 16.6 ms budget at 1080p: 3D MSAA off, FXAA on, debanding on, a
-  2048 px directional shadow map, and a 120 m shadow distance. The development M1 measures
-  15.3–15.9 ms at spawn (63–66 FPS) and 16.2–16.7 ms with the map open (60–62 FPS) across three
-  background runs after the signal masts landed; debug-build p95 spikes above the average under
-  background CPU load.
+  2048 px directional shadow map, and a 120 m shadow distance. After the signal masts landed the
+  development M1 measured 15.3–15.9 ms at spawn and 16.2–16.7 ms with the map open. E2-9 added 14
+  graph-navigating pedestrians; a back-to-back A/B measured them below noise (14.3 ms with versus
+  15.8 ms without at spawn). Debug-build p95 spikes above the average under background CPU load;
+  see `docs/03-technical/performance-budgets.md`.
 
 
 - Mission content now lives in `game/data/missions/*.json`; `MissionManager` runs definitions
@@ -96,6 +108,10 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   cross-traffic yield, so turning traffic cannot gridlock.
 - Ambient traffic no longer pre-brakes for the on-foot player. It hits and knocks them back
   instead, while still braking for the world, drivable cars, and other traffic.
+- Pedestrians now walk the shared sidewalk graph instead of fixed square loops: they pick seeded
+  destinations, pause at corners and destinations, cross only at zebra crossings, steer around
+  the player and cars, and collide with cars. The `F3` overlay is now `AI DEBUG` and includes the
+  sidewalk graph and pedestrian routes.
 - `Esc` now opens the pause menu instead of only releasing the mouse; resuming recaptures it.
   The menu now also holds camera settings, save/load, reset, and quit.
 - Brighter asphalt, sidewalk, curb, and lane-paint materials for dusk readability.

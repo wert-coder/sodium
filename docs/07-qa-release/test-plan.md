@@ -42,7 +42,8 @@ Run from the editor with F5.
 - [ ] Camera does not clip through buildings when backed into a wall.
 - [ ] A car can be entered with `F` and exited with `F`; no duplicate player or stuck state.
 - [ ] Driving accelerates, brakes, reverses, and steers; car does not fall through ground.
-- [ ] Traffic and pedestrians are visible and moving; cars turn at intersections.
+- [ ] Traffic and pedestrians are visible and moving; cars turn at intersections; walkers stay on
+      sidewalks and cross at zebra crossings.
 - [ ] Standing in a traffic lane gets the player hit and knocked back, not pre-braked for.
 - [ ] Yellow pickup marker is visible; `E` within 3 m collects it.
 - [ ] Objective and distance update; delivery marker appears.
@@ -126,9 +127,22 @@ Run from the editor with F5.
 | TS4 | Watch a car reach yellow close to the line | It clears; a car with room stops instead of entering |
 | TS5 | Watch two perpendicular approaches over a full cycle | One axis moves at a time; an all-red gap separates them |
 | TS6 | Stand in a moving lane | Traffic still hits the player instead of pre-braking (0.1 acceptance) |
-| TS7 | Press `F3`, then `F3` again | Lane lines, car paths, and light markers appear with a legend, then disappear |
-| TS8 | Run `traffic_soak.tscn -- --soak-seconds=600` | 10 minutes simulated; 0 stalled windows; turns and signal stops recorded; no car outside ±140 m |
-| TS9 | Run `--perf` and `--perf-map` at 1080p uncapped | Average frame time stays within the 16.6 ms budget on a quiet machine |
+| TS7 | Press `F3`, then `F3` again | Lane lines, car paths, light markers, blue sidewalk edges, violet crossings, and cyan pedestrian routes appear with a legend, then disappear |
+| TS8 | Run `traffic_soak.tscn -- --soak-seconds=600` | 10 minutes simulated; 0 stalled windows; turns, signal stops, 6+ moving pedestrians per window, and crossings recorded; no car or pedestrian outside ±140 m; no pedestrian inside a building |
+| TS9 | Run `--perf` and `--perf-map` at 1080p uncapped | Average frame time stays within the 16.6 ms budget on a quiet machine; a pedestrian A/B stays within noise |
+
+### Pedestrians
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| PD1 | Watch a pedestrian walk a full block | It follows the slab, turns at the four corners, and faces its direction of travel |
+| PD2 | Follow one across a road, with `F3` on | It uses a violet crossing edge at a painted zebra; it never cuts diagonally across the road |
+| PD3 | Stand in a walker's path | It steers around the player instead of overlapping or stopping forever |
+| PD4 | Park a car across the crosswalk ahead of a walker | The walker cannot pass through it; it stops or steps around |
+| PD5 | Watch several walkers for 30 s | Some pause at corners and destinations; idle walkers face slightly different directions |
+| PD6 | Walk into a building, then check a nearby pedestrian's route | No pedestrian enters a building footprint; routes stay on sidewalks and crossings |
+| PD7 | Run the smoke test | 304 checks pass, including 100 nodes, 164 edges, 64 crossings, graph determinism, building clearance, park-car collision, and idle |
+| PD8 | Launch `--screenshot=pedestrians` | Five walkers appear on a zebra crossing with the sidewalk graph and cyan routes visible |
 
 ### Vehicles
 

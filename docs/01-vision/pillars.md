@@ -17,7 +17,7 @@ to stand still for two minutes and see the city continue.
 
 **Design implications**
 
-- Simulate cheaply and consistently: lane-based traffic, sidewalk loops, schedule-driven props.
+- Simulate cheaply and consistently: lane-based traffic, sidewalk graphs, schedule-driven props.
 - Prioritise **readability** over fidelity: silhouettes, lighting, signage, sound.
 - Every district gets one landmark visible from most of the map.
 - No empty filler blocks. If a block exists, it has a purpose (shops, homes, industry, park,

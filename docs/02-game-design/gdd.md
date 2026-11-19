@@ -139,16 +139,21 @@ speed. A sedan is not a sports car; a sports car is not a tank. Surface and weat
 
 ### 7.1 Pedestrians
 
-- Walk sidewalk loops, wait at crossings, react to danger and horns.
-- Slice: loop walkers with no collision; enough to read as population.
-- Full game: schedule-based destinations, small group conversations, phone use, umbrellas in rain.
+- Walk a sidewalk graph, wait at crossings, react to danger and horns.
+- Slice: fourteen agents on a 100-node sidewalk graph with 64 painted crossings, seeded
+  destinations and idle pauses, local avoidance around the player and cars, and solid
+  collision against cars.
+- Full game: schedule-based destinations, small group conversations, phone use, umbrellas in rain,
+  and signal-aware crossing queues.
 
 ### 7.2 Traffic
 
 - Lane-based, right-hand traffic, intersections with right-of-way.
 - Slice: lane graph with random turns, fixed-time signals, visible masts, and cars that stop at
-  red and clear on green. Traffic wraps at the city edge.
-- Full game: demand-actuated lights, jams, pedestrians crossing on signals, police response.
+  red and clear on green. Traffic wraps at the city edge. Cars collide but do not yet exchange
+  crash impulses or damage.
+- Full game: demand-actuated lights, jams, pedestrians crossing on signals, police response, and
+  car-to-car crash reactions.
 
 See [AI and traffic](../03-technical/ai-traffic.md).
 
@@ -295,3 +300,4 @@ See [controls.md](controls.md).
 | 0.1 | 2026-11-14 | Initial GDD created from the vertical-slice plan. |
 | 0.2 | 2026-11-18 | Automatic mission checkpoints, failure, and retry; slice health reflects traffic damage. |
 | 0.2 | 2026-11-19 | Lane-graph traffic with turns, fixed-time signals, signal masts, and an F3 lane/light overlay. |
+| 0.2 | 2026-11-19 | Sidewalk graph and graph-navigating pedestrians; F3 overlay extended to sidewalks and pedestrian routes. |

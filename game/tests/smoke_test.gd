@@ -185,6 +185,9 @@ func _run() -> void:
 				moving += 1
 		_check(moving >= 3, "traffic keeps moving with mutual collision")
 
+	_check_sidewalk_graph(scene)
+	await _check_pedestrians(scene)
+
 	# Curbs and sidewalks must be physical, with a step the player can climb.
 	var sidewalks := get_tree().get_nodes_in_group("sidewalks")
 	_check(not sidewalks.is_empty(), "sidewalks are physics bodies")
@@ -408,6 +411,180 @@ func _check_player_impact() -> void:
 	probe.queue_free()
 	victim.queue_free()
 	await _wait_physics(2)
+
+
+func _check_sidewalk_graph(scene_ref: Node) -> void:
+	var city := scene_ref.get_node_or_null("City") as CityGenerator
+	_check(city != null and city.sidewalk_graph != null, "city builds a sidewalk graph")
+	if city == null or city.sidewalk_graph == null:
+		return
+	var graph := city.sidewalk_graph
+	_check(graph.node_count() == 100, "the sidewalk graph has four corners per block")
+	_check(graph.edge_count == 164, "sidewalk rings and crosswalks are connected")
+	_check(graph.crossing_edges.size() == 64, "crossings exist only at painted crosswalks")
+	_check(graph.is_connected_graph(), "every sidewalk node is reachable")
+	_check(not city.building_bounds.is_empty(), "city records building footprints")
+
+	var on_sidewalk := true
+	var clear_of_buildings := true
+	for node in graph.points:
+		if not is_equal_approx(graph.sidewalk_height(node), SidewalkGraph.SIDEWALK_Y):
+			on_sidewalk = false
+		for bounds in city.building_bounds:
+			if (node.x >= bounds.position.x - 0.3
+				and node.x <= bounds.position.x + bounds.size.x + 0.3
+				and node.z >= bounds.position.z - 0.3
+				and node.z <= bounds.position.z + bounds.size.z + 0.3):
+				clear_of_buildings = false
+	_check(on_sidewalk, "sidewalk nodes sit on the raised slabs")
+	_check(clear_of_buildings, "sidewalk nodes stay clear of buildings")
+
+	var from := graph.block_node(0, 0, 0)
+	var to := graph.block_node(4, 4, 2)
+	var route := graph.find_path(from, to)
+	_check(
+		route.size() >= 2 and route[0] == from and route.back() == to,
+		"pedestrian paths connect distant blocks"
+	)
+	var linked := true
+	var uses_crossing := false
+	for index in range(1, route.size()):
+		if not graph.astar.are_points_connected(route[index - 1], route[index]):
+			linked = false
+		if graph.is_crossing(route[index - 1], route[index]):
+			uses_crossing = true
+	_check(linked, "every step in a pedestrian path is a graph edge")
+	_check(uses_crossing, "routes between blocks use crosswalks")
+
+	var crossings := graph.crossing_edges.keys()
+	if crossings.is_empty():
+		_check(false, "crossing edges are directly walkable")
+	else:
+		var pair: Vector2i = crossings[0]
+		var direct := graph.find_path(pair.x, pair.y)
+		_check(
+			direct.size() == 2 and direct[0] == pair.x and direct[1] == pair.y,
+			"crossing edges are directly walkable"
+		)
+
+	var second := SidewalkGraph.new()
+	second.build(
+		city.road_centers,
+		CityGenerator.GRID_SIZE,
+		CityGenerator.BLOCK_SIZE,
+		CityGenerator.PITCH
+	)
+	var same_points := second.node_count() == graph.node_count()
+	if same_points:
+		for id in graph.node_count():
+			if graph.points[id] != second.points[id]:
+				same_points = false
+				break
+	_check(same_points, "the sidewalk graph is deterministic")
+	_check(second.find_path(from, to) == route, "sidewalk pathfinding is deterministic")
+
+
+func _check_pedestrians(scene_ref: Node) -> void:
+	var city := scene_ref.get_node_or_null("City") as CityGenerator
+	var pedestrians := get_tree().get_nodes_in_group("pedestrians")
+	_check(pedestrians.size() >= 14, "fourteen pedestrians are active")
+	if city == null or city.sidewalk_graph == null or pedestrians.is_empty():
+		return
+
+	var first := pedestrians[0] as Pedestrian
+	_check(first != null and first.graph == city.sidewalk_graph, "pedestrians share the sidewalk graph")
+	if first != null:
+		_check(
+			(first.collision_mask & 4) != 0 and (first.collision_mask & 8) != 0,
+			"parked and moving cars are solid to pedestrians"
+		)
+
+	var routed := true
+	for node in pedestrians:
+		var pedestrian := node as Pedestrian
+		if pedestrian == null or pedestrian.graph == null or pedestrian.path.size() < 2:
+			routed = false
+			break
+	_check(routed, "every pedestrian starts with a graph route")
+
+	var starts: Array[Vector3] = []
+	for node in pedestrians:
+		starts.append((node as Node3D).global_position)
+
+	await _wait_physics(240)
+
+	var moved := 0
+	var outside := false
+	var inside := false
+	for index in pedestrians.size():
+		var pedestrian := pedestrians[index] as Pedestrian
+		var position := pedestrian.global_position
+		if absf(position.x) > 140.0 or absf(position.z) > 140.0:
+			outside = true
+		for bounds in city.building_bounds:
+			if (position.x >= bounds.position.x - 0.2
+				and position.x <= bounds.position.x + bounds.size.x + 0.2
+				and position.z >= bounds.position.z - 0.2
+				and position.z <= bounds.position.z + bounds.size.z + 0.2):
+				inside = true
+		if position.distance_to(starts[index]) > 0.5:
+			moved += 1
+	_check(moved >= 8, "pedestrians walk between nodes")
+	_check(not outside, "pedestrians stay inside the city")
+	_check(not inside, "pedestrians never enter a building")
+
+	# Idle variation: force a short route and a guaranteed pause at its end.
+	var idle_ped := pedestrians[0] as Pedestrian
+	var old_chance := idle_ped.idle_chance
+	var old_speed := idle_ped.walk_speed
+	idle_ped.idle_chance = 1.0
+	idle_ped.walk_speed = 20.0
+	idle_ped.debug_place(
+		city.sidewalk_graph.block_node(2, 2, 0),
+		city.sidewalk_graph.block_node(2, 2, 1)
+	)
+	await _wait_physics(130)
+	_check(idle_ped.is_idle(), "pedestrians idle at graph nodes")
+	idle_ped.idle_chance = old_chance
+
+	# A car parked across the sidewalk must be solid, not decorative.
+	var start_node := city.sidewalk_graph.block_node(1, 1, 0)
+	idle_ped.debug_place(start_node, city.sidewalk_graph.block_node(1, 1, 1))
+	await _wait_physics(10)
+	var blocker := preload("res://scenes/vehicles/car.tscn").instantiate() as Car
+	add_child(blocker)
+	blocker.global_position = city.sidewalk_graph.point(start_node) + Vector3(10.0, 0.2, 0.0)
+	blocker.rotation.y = 0.0
+	await _wait_physics(2)
+
+	var penetrated := false
+	for frame in 150:
+		await get_tree().physics_frame
+		if not is_instance_valid(blocker) or not is_instance_valid(idle_ped):
+			break
+		var local := blocker.to_local(idle_ped.global_position)
+		if absf(local.x) < 1.15 and absf(local.z) < 2.35:
+			penetrated = true
+			break
+	_check(not penetrated, "pedestrians do not walk through a parked car")
+	idle_ped.walk_speed = old_speed
+	if is_instance_valid(blocker):
+		blocker.queue_free()
+	await _wait_physics(2)
+
+	var push := Pedestrian.obstacle_push(
+		Vector3.ZERO,
+		Vector3.RIGHT,
+		Vector3(1, 0, 0),
+		2.2,
+		1.6
+	)
+	_check(push.length() > 0.1 and absf(push.z) > 0.1, "pedestrians steer around an obstacle ahead")
+	_check(
+		Pedestrian.obstacle_push(Vector3.ZERO, Vector3.RIGHT, Vector3(20, 0, 0), 2.2, 1.6)
+			== Vector3.ZERO,
+		"pedestrians ignore distant obstacles"
+	)
 
 
 func _check_curb_step() -> void:

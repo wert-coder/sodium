@@ -38,7 +38,7 @@ until proven otherwise — fix it in the same change.
 - [tdd.md](03-technical/tdd.md) — engine, runtime architecture, systems, budgets
 - [architecture.md](03-technical/architecture.md) — module map, scenes, signals, collision layers
 - [world-streaming.md](03-technical/world-streaming.md) — current single scene and the streaming plan
-- [ai-traffic.md](03-technical/ai-traffic.md) — ambient traffic/pedestrian design and evolution
+- [ai-traffic.md](03-technical/ai-traffic.md) — ambient traffic and graph-navigating pedestrians
 - [audio.md](03-technical/audio.md) — buses, volume settings, pause mixer, and the sound library
 - [settings.md](03-technical/settings.md) — audio/camera preference files, pause actions, persistence
 - [save-system.md](03-technical/save-system.md) — save schema, versioning, migration

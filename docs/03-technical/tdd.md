@@ -3,7 +3,7 @@
 **Status:** Active
 **Version:** 0.1
 **Engine:** Godot 4.7.2 (standard, GDScript)
-**Last updated:** 2026-11-18
+**Last updated:** 2026-11-19
 
 This document describes how the game is built. Gameplay intent lives in the
 [GDD](../02-game-design/gdd.md). Decisions with long-term consequences are recorded as
@@ -85,8 +85,9 @@ game/
 │   │   ├── city_generator.gd  # Procedural blocks, roads, props, spawns
 │   │   └── safehouse.gd       # Entry trigger and autosave request
 │   ├── ai/
-│   │   ├── traffic_car.gd     # Ambient loop traffic
-│   │   └── pedestrian.gd      # Sidewalk loop walkers
+│   │   ├── traffic_car.gd     # Ambient lane-graph traffic
+│   │   ├── sidewalk_graph.gd  # Deterministic sidewalk and crossing graph
+│   │   └── pedestrian.gd      # Graph-navigating sidewalk walkers
 │   ├── missions/
 │   │   ├── mission_definition.gd # JSON schema and validation
 │   │   └── mission_manager.gd    # Data-driven objective runner
@@ -240,7 +241,8 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
 - Double-yellow centre lines, white edge lines, and zebra crosswalks as MultiMesh paint.
   Centre and edge paint stops at every intersection; crosswalks occupy the gap.
 - Streetlights as lightweight MeshInstance3D nodes plus a small OmniLight3D.
-- Spawns three drivable cars, fourteen traffic cars, fourteen pedestrians.
+- Spawns three drivable cars, fourteen traffic cars, and fourteen pedestrians on sidewalk-graph
+  corner nodes. The graph is built before any agent spawns.
 
 Buildings, ground, and sidewalks share collision layer 1. All generated meshes use shared materials
 to keep material count low.
@@ -269,21 +271,26 @@ to keep material count low.
 - `TrafficSignals` reads the director at 10 Hz and colours two emissive lamps per mast (top
   north-south, bottom east-west). Poles and heads use `MultiMesh`; masts have no collision.
 - `TrafficDebug` is a dormant overlay toggled by `F3` or `--traffic-debug`. It draws lane centre
-  lines, remaining car paths, and per-intersection light markers, and builds nothing while off.
+  lines, remaining car paths, per-intersection light markers, blue sidewalk edges, violet
+  crossings, and cyan pedestrian routes, and builds nothing while off.
 - Each traffic car has a 9 m forward `RayCast3D`; it coasts to a stop for the world, drivable
   cars, and other traffic and emits brighter brake lights while slowing. The sensor masks out the
   player layer so cars do not pre-brake for someone on foot.
 - Traffic bodies collide with the player. `hit_by_vehicle()` applies knockback, 0.55 s of damage
   invulnerability, and an impulse-scaled hit; at zero health the player respawns at the south
   street spawn.
-- A soak test (`res://tests/traffic_soak.tscn`) fails if fewer than three cars move in any
-  half-second window, fewer than three turns happen, no car stops for a signal on runs of a
-  minute or longer, or a car escapes the bounds. The default gate is 30 s; pass
+- A city soak test (`res://tests/traffic_soak.tscn`) fails if fewer than three cars or six
+  pedestrians move in any half-second window, fewer than three turns happen, no car stops for a
+  signal or no pedestrian crosses on runs of a minute or longer, a car or pedestrian escapes the
+  bounds, or a pedestrian enters a building footprint. The default gate is 30 s; pass
   `-- --soak-seconds=600` for the 10-minute unattended acceptance run. `--fixed-fps 60` makes the
   same physics ticks run without real-time waiting.
-- Pedestrians: `Node3D` walkers looping a 19 m square around a block. No collision.
-- Traffic already uses the lane graph; pedestrians still use the cheap loop. See
-  [ai-traffic.md](ai-traffic.md).
+- Pedestrians are `CharacterBody3D` agents on a shared `SidewalkGraph`: four corner nodes per
+  block (100 total), ring edges, and crossing edges only at painted crosswalks (164 edges, 64
+  crossings). Paths come from `AStar3D`; destinations and idle pauses come from a per-agent
+  seeded RNG. Layer 16, mask 4 + 8, so cars are solid but walkers never block the player or a
+  car. Local steering avoids the player (2.2 m) and cars (3.0 m), and the feet follow sidewalk
+  height 0.12 m versus road height 0.0 m. See [ai-traffic.md](ai-traffic.md).
 
 ### 8.7 Mission system
 
@@ -376,10 +383,12 @@ empty dictionary when no step is active. Both maps render from that single API.
 | 2 (2) | Player | Player body | world, drivable cars, traffic |
 | 3 (4) | Drivable cars | `car.tscn` | world, player, drivable cars, traffic |
 | 4 (8) | Traffic | `traffic_car.gd` | world, player, drivable cars, traffic |
-| 5 (16) | Reserved | Pedestrians, props | — |
+| 5 (16) | Pedestrians | `pedestrian.gd` | drivable cars, traffic |
 
 Camera mask: world only (1). Traffic bodies collide with each other, and `TrafficDirector`
-reserves each intersection for one car at a time so turns cannot deadlock.
+reserves each intersection for one car at a time so turns cannot deadlock. Pedestrians are solid
+to cars in one direction only: the walker masks cars, while cars and the player do not mask
+pedestrians, so walkers never block a vehicle or the player.
 
 ## 10. Data flow
 
@@ -409,10 +418,12 @@ directional light, no real-time GI.
   writes, migration), autosave, the safehouse, vehicle enter/exit, traffic collision, the lane
   graph, intersection reservation grants and releases, signal phases and offsets, the red/yellow
   stop rule, a probe car stopping on red and proceeding on green, signal masts and the debug
-  overlay, traffic impacts on the player, physical sidewalks, curb step-up, audio
+  overlay, traffic impacts on the player, the sidewalk graph (node/edge/crossing counts,
+  connectivity, clearance, determinism), pedestrian routing and movement, park-car collision,
+  idle transitions, avoidance, physical sidewalks, curb step-up, audio
   buses/settings, the pause menu, camera settings and look behavior, map
   projection/icons/open-close/zoom/pan, pause/map input precedence, and three data-driven mission
-  fixtures (279 checks).
+  fixtures (304 checks).
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.
