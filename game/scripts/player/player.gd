@@ -216,6 +216,16 @@ func exit_vehicle() -> void:
 		hud.set_speed(0.0)
 
 
+## Facing used by the minimap and full map. While driving this is the car's
+## heading; on foot it is the movement direction, or the camera when idle.
+func get_facing_yaw() -> float:
+	if in_vehicle and is_instance_valid(current_car):
+		return current_car.rotation.y
+	if Vector2(velocity.x, velocity.z).length_squared() > 0.25:
+		return visual.rotation.y
+	return camera_rig.rotation.y
+
+
 ## Called by ambient traffic on body contact. Applies knockback and damage; the
 ## short cooldown prevents one bumper from draining health across many frames.
 func hit_by_vehicle(impulse: Vector3, damage: float) -> void:

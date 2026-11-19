@@ -1,7 +1,7 @@
 # Backlog
 
 **Status:** Active
-**Last updated:** 2026-11-18
+**Last updated:** 2026-11-19
 
 The backlog is ordered by value, not by ease. Priority: **P0** blocks the current milestone,
 **P1** required for the next milestone, **P2** valuable but deferrable, **P3** idea parking lot.
@@ -41,7 +41,8 @@ curated view and are filed during milestone grooming.
 **In progress:** E2-8 traffic lane graph first pass landed after 0.1 (waypoints, turns,
 reservations, player impacts). Traffic lights, debug drawing, and a 10-minute soak remain on
 issue #11. E2-1 audio, E2-2 sounds, E2-3 pause/settings, E2-4 data-driven missions, E2-5
-checkpoints/fail/retry, and E2-6 save v2 are complete; next is E2-7, minimap and map screen.
+checkpoints/fail/retry, E2-6 save v2, and E2-7 minimap/map screen are complete; next is finishing
+E2-8.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -51,7 +52,7 @@ checkpoints/fail/retry, and E2-6 save v2 are complete; next is E2-7, minimap and
 | E2-4 | Data-driven mission definitions + runner | P0 | L | 0.2 ✅ |
 | E2-5 | Mission checkpoints and fail/retry | P0 | L | 0.2 ✅ |
 | E2-6 | Save v2: slots, atomic write, autosave | P0 | L | 0.2 ✅ |
-| E2-7 | Minimap + map screen | P1 | L | 0.2 |
+| E2-7 | Minimap + map screen | P1 | L | 0.2 ✅ |
 | E2-8 | Traffic lane graph, turns, lights | P0 | XL | 0.2 (first pass done) |
 | E2-9 | Sidewalk graph + pedestrian navigation | P1 | L | 0.2 |
 | E2-10 | Controller support and glyphs | P1 | M | 0.2 |

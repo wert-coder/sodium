@@ -113,7 +113,7 @@ func _build_ui() -> void:
 	root.add_child(prompt_label)
 
 	var hint := Label.new()
-	hint.text = "WASD move · Shift sprint · Space jump · F vehicle · E interact · R retry · F5/F9 save/load"
+	hint.text = "WASD move · Shift sprint · Space jump · F vehicle · E interact · R retry · M map · F5/F9 save/load"
 	hint.anchor_left = 0.5
 	hint.anchor_right = 0.5
 	hint.anchor_top = 1.0

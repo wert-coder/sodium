@@ -2,7 +2,7 @@
 
 **Status:** Active
 **Version:** 0.2-dev
-**Last updated:** 2026-11-18
+**Last updated:** 2026-11-19
 
 ## Test levels
 
@@ -37,6 +37,8 @@ Run from the editor with F5.
 - [ ] WASD moves camera-relative; sprint and jump work.
 - [ ] Mouse look works; `Esc` opens the pause menu and releases the mouse.
 - [ ] Pause menu sliders change volume live; mute silences the game; `Esc` resumes.
+- [ ] Minimap shows roads, the yellow objective, drivable cars, the safehouse, and a rotating player arrow.
+- [ ] `M` opens the full map and pauses; drag pans, wheel zooms, `M`/`Esc` close and resume.
 - [ ] Camera does not clip through buildings when backed into a wall.
 - [ ] A car can be entered with `F` and exited with `F`; no duplicate player or stuck state.
 - [ ] Driving accelerates, brakes, reverses, and steers; car does not fall through ground.
@@ -97,6 +99,23 @@ Run from the editor with F5.
 | A20 | Enter the cyan safehouse ring near spawn | "Safehouse — game autosaved" toast; Load autosave restores that position |
 | A21 | Start and complete a mission, then Load autosave | Autosave slot holds the completed state and paid reward |
 
+### Map and minimap
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| MP1 | Spawn and look at the bottom-left HUD | 200 × 200 north-up minimap above the health bar, centred on the player |
+| MP2 | Walk, then drive, changing heading | Player triangle rotates to the facing direction; the map stays north-up |
+| MP3 | Follow the objective until it is off-screen | Diamond tracks the mission step; when off-screen it clamps to the map edge |
+| MP4 | Compare map squares with nearby parked cars | One square per drivable car; ambient traffic is not shown |
+| MP5 | Approach the safehouse | Ring icon sits on the cyan safehouse ring |
+| MP6 | Press `M` | Full map opens, world pauses, mouse is visible, city fits the panel |
+| MP7 | Drag with the left mouse button | Map pans; it stops at the city edge |
+| MP8 | Scroll up/down over the map | Zoom changes around the cursor and clamps at the minimum and maximum |
+| MP9 | Press `M` while the map is open | Map closes; world resumes; mouse is captured |
+| MP10 | Press `Esc` while the map is open | Map closes; pause menu does not open; world resumes |
+| MP11 | Open pause, then press `M`; then open the map and try to open pause | The second screen never opens; `Esc` only affects the top screen |
+| MP12 | Open the map at 1080p and pan/zoom | Holds 60 FPS (≤16.6 ms) with no hitch when panning |
+
 ### Vehicles
 
 | ID | Steps | Expected |
@@ -152,6 +171,7 @@ fixture is `game/tests/fixtures/saves/v1_savegame.json`.
 | P2 | Drive through centre | 60 FPS, no hitch > 33 ms |
 | P3 | Look at skyline | 60 FPS |
 | P4 | 30-minute session | No memory growth beyond 10% |
+| P5 | Full map open, pan and zoom at 1080p | 60 FPS; no hitch when redrawing |
 
 Record actual numbers in
 [performance-budgets.md](../03-technical/performance-budgets.md).
@@ -165,6 +185,7 @@ Run for 30 minutes while alternating:
 - Enter/exit vehicles 10 times.
 - Complete the mission (if not already done).
 - Save/load 5 times across different slots, and enter the safehouse twice.
+- Open/close the map 10 times and pan/zoom each time.
 
 Pass criteria: no crash, no script error spam, no stuck state, no progressive frame-time
 degradation, no memory leak.

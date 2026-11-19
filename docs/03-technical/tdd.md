@@ -92,12 +92,16 @@ game/
 │   │   └── mission_manager.gd    # Data-driven objective runner
 │   └── ui/
 │       ├── hud.gd             # HUD constructed in code
+│       ├── city_map.gd        # Shared map geometry and icon drawing
+│       ├── minimap.gd         # 10 Hz north-up minimap
+│       ├── map_screen.gd      # Full map with pan/zoom
 │       └── pause_menu.gd      # Pause, settings, save slots, quit
 ├── tests/
 │   ├── smoke_test.gd          # Headless integration checks
 │   └── smoke_test.tscn        # Test entry scene
 ├── tools/screenshot_tool.gd   # Dev-only PNG capture autoload
 ├── tools/demo_tool.gd         # Dev-only scripted demo capture autoload
+├── tools/perf_probe.gd        # Dev-only frame-time probe autoload
 └── assets/audio/              # Original generated WAV prototypes
 ```
 
@@ -299,7 +303,7 @@ definition → step 0 → step 1 → … → done
 `test_run.json` proves a second one-step mission runs through the same code. `checkpoint_run.json`
 adds a vehicle-required step and a timed step for failure/retry coverage.
 
-### 8.8 HUD
+### 8.8 HUD and maps
 
 Built in code as a `CanvasLayer` with a full-rect `Control`:
 
@@ -307,6 +311,22 @@ Built in code as a `CanvasLayer` with a full-rect `Control`:
   interaction prompt (bottom-centre), speed (bottom-right), toast (top-centre), controls hint.
 - Connects to `GameState.money_changed` and `GameState.toast`.
 - All text uses theme overrides; no external font in the slice.
+
+The minimap is a 200 × 200 `Control` child of the HUD, anchored 24 px from the left and above the
+health bar. `CityMap` owns the projection (`Vector2(x, z)` metres to pixels), the block grid, and
+the icon silhouettes so the minimap and full map cannot drift apart. The minimap is north-up and
+player-centred; the player triangle rotates with `PlayerController.get_facing_yaw()`. It redraws at
+10 Hz (`REFRESH_INTERVAL = 0.1`), so the per-frame path is one float comparison and no node
+lookups; objective and safehouse icons clamp to the map edge when off-screen.
+
+`MapScreen` is a separate `CanvasLayer` at layer 15. `M` opens it, pauses the tree, releases the
+mouse, and fits the city to the canvas; drag pans, wheel zooms around the cursor, and `M`/`Esc`
+closes and resumes. Zoom is clamped to 1–12 px/m and the centre to ±`CityMap.EXTENT`. The map and
+pause menu are mutually exclusive: each checks the other's group before opening, and the map
+consumes `Esc` before the pause menu sees it.
+
+`get_active_marker()` on `MissionManager` returns the step id, world position, and colour, or an
+empty dictionary when no step is active. Both maps render from that single API.
 
 ### 8.9 Save system
 
@@ -379,13 +399,16 @@ directional light, no real-time GI.
   writes, migration), autosave, the safehouse, vehicle enter/exit, traffic collision, the lane
   graph, intersection reservation grants and releases, traffic impacts on the player, physical
   sidewalks, curb step-up, audio buses/settings, the pause menu, camera settings and look
-  behavior, and three data-driven mission fixtures (231 checks).
+  behavior, map projection/icons/open-close/zoom/pan, pause/map input precedence, and three
+  data-driven mission fixtures (256 checks).
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.
 - Save checks include a v1 fixture migration, independent slots, metadata matching the file,
   overwrite backups, corrupt-primary recovery and repair, a simulated pre-replace kill, autosave
   on mission start/completion, safehouse entry/re-entry, and manual slots staying untouched.
+- Map checks include player-centred projection, objective projection and colour, open/close pause
+  state, zoom limits, pan clamping, and both directions of pause/map exclusion.
 - Manual save/load test is mandatory for any persistence change.
 - New gameplay systems should extend `game/tests/smoke_test.gd` where they can be exercised
   headlessly.

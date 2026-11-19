@@ -219,8 +219,9 @@ testing feedback and save persistence. See [economy.md](economy.md).
 ## 10. UI and UX
 
 - Minimal, diegetic where possible, readable at 1080p and on a TV.
-- HUD: money, health, objective, interaction prompt, vehicle speed.
-- No minimap in the slice; a rotating minimap is planned for the sandbox phase.
+- HUD: money, health, objective, interaction prompt, vehicle speed, north-up minimap.
+- Full map (`M`) with pan, zoom, mission objective, drivable cars, and safehouse; the map pauses
+  the world and never stacks with the pause menu.
 - Full rules in [ui-ux.md](ui-ux.md).
 
 ## 11. Audio

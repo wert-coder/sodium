@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.1 — Vertical Slice (playable greybox)
+**Status:** Milestone 0.2 — Core sandbox (in progress); vertical slice 0.1 playable
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
 **Genre:** Third-person open-world action / crime sandbox
@@ -41,11 +41,15 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (231 checks: missions, checkpoints, save slots, autosave, economy, vehicles, traffic, curbs, audio, settings)
+# Headless integration test (256 checks: missions, checkpoints, save slots, autosave, minimap/map, economy, vehicles, traffic, curbs, audio, settings)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Manual 30-second traffic soak (intersection deadlock check)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/traffic_soak.tscn
+
+# Frame-time probe at 1080p (prints avg/p95/max, then quits)
+/Applications/Godot.app/Contents/MacOS/Godot --path game --disable-vsync --resolution 1920x1080 -- --perf
+/Applications/Godot.app/Contents/MacOS/Godot --path game --disable-vsync --resolution 1920x1080 -- --perf-map
 
 # Capture a deterministic view for visual review
 /Applications/Godot.app/Contents/MacOS/Godot --path game -- --screenshot=pickup
@@ -55,7 +59,7 @@ The first launch imports assets and may take a few seconds.
   --write-movie demo.avi --fixed-fps 30 -- --demo
 ```
 
-Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, and `failed`. Images are written to
+Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, and `map`. Images are written to
 `~/Library/Application Support/Godot/app_userdata/Nightfall City/` on macOS
 (`user://nightfall_screenshot_<scenario>.png` in Godot paths).
 
@@ -70,6 +74,7 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, and `fai
 | Enter / exit vehicle | `F` |
 | Interact (missions) | `E` |
 | Retry after mission failure | `R` |
+| Map | `M` (drag to pan, scroll to zoom, `M`/`Esc` to close) |
 | Save / load | `F5` / `F9` (selected slot; `F9` falls back to autosave) |
 | Pause / release mouse | `Esc` |
 
@@ -86,6 +91,10 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, and `fai
 | Pause and audio settings | Mission failure and retry |
 | --- | --- |
 | ![Pause menu with audio, camera settings, save slots, and quit](docs/media/screenshot-pause.png) | ![Mission failed HUD with retry prompt](docs/media/screenshot-failed.png) |
+
+| Full city map |
+| --- |
+| ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
 
 Captured from the current build with the in-project screenshot harness.
 
@@ -109,12 +118,14 @@ Captured from the current build with the in-project screenshot harness.
   death/timeout/vehicle failure, and `R` retry
 - One complete mission, **First Job** (pickup → delivery → cash reward), plus a second test definition
 - HUD with money, health, objective, prompts, and speed
+- North-up minimap with objective, drivable cars, safehouse, and a rotating player arrow
+- Full-screen map with drag-pan, wheel-zoom, shared icons, and pause coordination (`M`)
 - Save v2: three manual slots plus autosave, metadata and thumbnails, atomic writes, backup recovery,
   v1 migration, and autosave on mission transitions and safehouse entry
 
 ### What is intentionally not here yet
 
-Combat, full mission scripting, district streaming, character art, audio, animation, minimap,
+Combat, full mission scripting, district streaming, character art, animation,
 radio, police AI, shops, progression, and everything else a full game needs. See
 [`docs/05-production/roadmap.md`](docs/05-production/roadmap.md).
 

@@ -21,9 +21,10 @@
 | Enter / exit vehicle | `F` | Y / Triangle | Within 4.5 m of a car |
 | Interact | `E` | X / Square | Mission markers |
 | Retry after mission failure | `R` | — | Checkpoint retry; only active while failed |
+| Map | `M` | — | Opens the full city map; `M` or `Esc` closes |
 | Save | `F5` | — | Quick save to the selected slot (1–3) |
 | Load | `F9` | — | Quick load; falls back to autosave if the selected slot is empty |
-| Pause / release mouse | `Esc` | Start | Opens the pause menu; `Esc` again resumes |
+| Pause / release mouse | `Esc` | Start | Opens the pause menu; `Esc` again resumes. While the map is open, `Esc` closes the map instead |
 
 ## Driving bindings
 
@@ -45,6 +46,17 @@ sensitivity, invert Y, and FOV, save or load the game, reset settings, or quit t
 Audio settings are stored in `user://settings.json`; camera settings are stored in
 `user://camera_settings.json`. Both are separate from the save game. See
 [settings.md](../03-technical/settings.md) and [audio.md](../03-technical/audio.md).
+
+## Map
+
+`M` opens a full-screen, north-up city map and pauses the simulation. Drag with the left mouse
+button to pan; scroll to zoom around the cursor. `M` or `Esc` closes the map and resumes. Zoom and
+pan are clamped to the city footprint. The pause menu and map screen cannot be open at the same
+time: whichever is open keeps `Esc`, and the other refuses to open.
+
+The minimap above the health bar is always visible during play. It redraws 10 times per second,
+centres on the player, and shows the objective, drivable cars, the safehouse, and a rotating
+player arrow with `N` at the top. Ambient traffic is deliberately not shown.
 
 ## Mission retry
 
@@ -88,7 +100,8 @@ recovers with a short delay.
 
 ### Slice
 
-- `Esc` opens pause and releases the mouse.
+- `Esc` opens pause and releases the mouse; while the map is open, `Esc` closes the map.
+- `M` opens the map from gameplay; the close hint is always visible on the map.
 - Objective uses text + shape, not colour alone.
 - HUD text is high-contrast and scalable in code.
 - Master, Music, and SFX volumes plus a master mute are available at any time.

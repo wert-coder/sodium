@@ -7,6 +7,8 @@ const SafehouseScript := preload("res://scripts/world/safehouse.gd")
 const MissionManagerScript := preload("res://scripts/missions/mission_manager.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
 const PauseMenuScript := preload("res://scripts/ui/pause_menu.gd")
+const MinimapScript := preload("res://scripts/ui/minimap.gd")
+const MapScreenScript := preload("res://scripts/ui/map_screen.gd")
 
 const SAFEHOUSE_POSITION := Vector3(0.0, 0.13, 36.0)
 
@@ -36,9 +38,19 @@ func _ready() -> void:
 	player.hud = hud
 	hud.set_health(player.health)
 
+	var minimap: Minimap = MinimapScript.new()
+	minimap.name = "Minimap"
+	hud.add_child(minimap)
+	minimap.setup(player)
+
 	var pause_menu: PauseMenu = PauseMenuScript.new()
 	pause_menu.name = "PauseMenu"
 	add_child(pause_menu)
+
+	var map_screen: MapScreen = MapScreenScript.new()
+	map_screen.name = "MapScreen"
+	add_child(map_screen)
+	map_screen.setup(player)
 
 	GameState.reset()
 
@@ -92,7 +104,7 @@ func _setup_environment() -> void:
 	sun.light_color = Color("#FFB27A")
 	sun.light_energy = 1.35
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 180.0
+	sun.directional_shadow_max_distance = 120.0
 	add_child(sun)
 
 	# A cool, shadowless fill lifts the sides of buildings that face away from the sun.

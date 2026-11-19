@@ -40,6 +40,9 @@ flowchart LR
 
     subgraph Presentation
         HUD[hud.gd]
+        MINIMAP[minimap.gd]
+        MAP[map_screen.gd]
+        CITYMAP[city_map.gd]
         PAUSE[pause_menu.gd]
     end
 
@@ -48,8 +51,18 @@ flowchart LR
     MAIN --> MISSION
     MAIN --> HUD
     MAIN --> PAUSE
+    MAIN --> MINIMAP
+    MAIN --> MAP
     MAIN --> SAFE
     MAIN --> GS
+
+    HUD --> MINIMAP
+    MINIMAP --> CITYMAP
+    MAP --> CITYMAP
+    MINIMAP --> PLAYER
+    MINIMAP --> MISSION
+    MAP --> PLAYER
+    MAP --> MISSION
 
     PLAYER --> CAM
     PLAYER --> CAR
@@ -95,6 +108,9 @@ from the gameplay dependency map above.
 | `mission_manager.gd` | Active definition, checkpoints, failure/retry, markers, rewards, autosave requests | Hardcode mission content |
 | `mission_definition.gd` | JSON parsing and schema validation | Run missions or touch the HUD |
 | `hud.gd` | Presentation of state | Own game state |
+| `city_map.gd` | Shared map projection, city grid, and icon drawing | Read game state or handle input |
+| `minimap.gd` | 10 Hz north-up minimap above the health bar | Pause the tree or own mission state |
+| `map_screen.gd` | Full-map pause overlay, pan/zoom, legend | Write save data or own mission state |
 | `pause_menu.gd` | Pause overlay, slot selection, audio controls | Own audio state or write save files |
 | `audio_manager.gd` | Bus volumes, mute, settings persistence | Play sounds or know scenes |
 | `camera_settings.gd` | Look sensitivity, invert Y, FOV, settings persistence | Move the camera or know scenes |
@@ -119,9 +135,11 @@ from the gameplay dependency map above.
 | Group | Members | Used for |
 | --- | --- | --- |
 | `player` | Player body | Save/load, mission distance |
-| `cars` | Drivable cars | Nearest-car lookup on `F` |
-| `mission` | MissionManager | Save/load |
-| `safehouse` | Safehouse area | Autosave trigger lookup |
+| `cars` | Drivable cars | Nearest-car lookup on `F`, map vehicle icons |
+| `mission` | MissionManager | Save/load, minimap and map objective |
+| `safehouse` | Safehouse area | Autosave trigger, map safehouse icon |
+| `minimap` | Minimap | HUD-local lookups and tests |
+| `map_screen` | MapScreen | Pause/map input coordination |
 | `world` | Ground and buildings | Future queries |
 
 ## Signals
@@ -155,7 +173,11 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
 - Cars are owned by the city generator. The player only holds a reference while driving.
 - Mission markers are owned by `MissionManager`, one per step, and freed when a mission restarts.
   Markers hide while a mission is failed or complete.
-- HUD is a `CanvasLayer` owned by `main` and persists for the session.
+- HUD is a `CanvasLayer` owned by `main` and persists for the session; the minimap is its child.
+- `MapScreen` is a separate `CanvasLayer` (layer 15) owned by `main`, below the pause menu
+  (layer 20). It pauses the tree while open and refuses to open over the pause menu; the pause
+  menu refuses to open over it.
+- Ambient traffic is not shown on either map; only drivable cars in group `cars` are icons.
 
 ## Data and save boundaries
 

@@ -45,6 +45,7 @@ node runs code. The `Main` scene builds the city, spawns the player, and starts 
 | `F` | Get in / out of a car |
 | `E` | Interact with the mission marker |
 | `R` | Retry from the checkpoint after a mission failure |
+| `M` | Open the city map; drag to pan, scroll to zoom, `M`/`Esc` to close |
 | `F5` / `F9` | Save / load the slot selected in the pause menu |
 | `Esc` | Open the pause menu and release the mouse |
 

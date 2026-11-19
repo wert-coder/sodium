@@ -110,6 +110,19 @@ func current_target_position() -> Vector3:
 	return step["position"]
 
 
+## Map-facing view of the active objective. Empty when the mission is complete
+## or failed, so HUD maps and the minimap agree on when a marker exists.
+func get_active_marker() -> Dictionary:
+	var step := current_step()
+	if step.is_empty():
+		return {}
+	return {
+		"id": step.get("id", ""),
+		"position": step["position"] as Vector3,
+		"color": step.get("marker_color", Color("#6FE3C1")) as Color,
+	}
+
+
 func get_step_position(step_id_value: String) -> Vector3:
 	if definition == null:
 		return Vector3.ZERO

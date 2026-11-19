@@ -92,6 +92,12 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				menu.open()
 			else:
 				push_warning("[Screenshot] PauseMenu not found")
+		"map":
+			var map := player.get_parent().get_node_or_null("MapScreen") as MapScreen
+			if map != null:
+				map.open()
+			else:
+				push_warning("[Screenshot] MapScreen not found")
 		"failed":
 			player.global_position = Vector3(18.0, 0.2, 20.5)
 			if camera_rig:

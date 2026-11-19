@@ -39,6 +39,14 @@ func _ready() -> void:
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("release_mouse"):
+		# The map owns Esc while it is open; it must close the map, not open
+		# the pause menu underneath it. Also ignore the event if another UI
+		# handler (the map) already consumed it this frame.
+		if get_viewport().is_input_handled():
+			return
+		var map_screen := get_tree().get_first_node_in_group("map_screen") as MapScreen
+		if map_screen != null and map_screen.is_open():
+			return
 		toggle()
 		get_viewport().set_input_as_handled()
 
@@ -52,6 +60,11 @@ func toggle() -> void:
 
 func open() -> void:
 	if visible:
+		return
+	# The map screen owns the paused UI while it is open; opening the pause
+	# menu underneath it would stack two full-screen layers.
+	var map_screen := get_tree().get_first_node_in_group("map_screen") as MapScreen
+	if map_screen != null and map_screen.is_open():
 		return
 	SaveManager.cache_thumbnail()
 	visible = true

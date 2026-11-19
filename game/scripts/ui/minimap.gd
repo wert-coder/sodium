@@ -1,0 +1,112 @@
+class_name Minimap
+extends Control
+## North-up minimap anchored above the health bar.
+##
+## Redraws at 10 Hz, not every frame: the per-frame path is one float
+## comparison. The 10 Hz draw does the node lookups and drawing. Shows the
+## road grid, the active mission marker, drivable cars, the safehouse, and the
+## player arrow.
+
+const MAP_SIZE := 200.0
+const RANGE_METERS := 130.0
+const REFRESH_INTERVAL := 0.1
+const EDGE_MARGIN := 10.0
+const BOTTOM_OFFSET := 86.0
+
+var player: PlayerController = null
+
+var _refresh := 0.0
+
+
+func _ready() -> void:
+	add_to_group("minimap")
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clip_contents = true
+	anchor_left = 0.0
+	anchor_top = 1.0
+	anchor_right = 0.0
+	anchor_bottom = 1.0
+	offset_left = 24.0
+	offset_top = -MAP_SIZE - BOTTOM_OFFSET
+	offset_right = 24.0 + MAP_SIZE
+	offset_bottom = -BOTTOM_OFFSET
+
+
+func setup(player_ref: PlayerController) -> void:
+	player = player_ref
+
+
+func pixels_per_meter() -> float:
+	return MAP_SIZE / RANGE_METERS
+
+
+## Maps a world position to minimap-local pixels. North is up; the player is at
+## the centre. Public so tests and future UI can verify marker placement.
+func world_to_local(world: Vector3) -> Vector2:
+	var center := _player_world()
+	return Vector2(MAP_SIZE, MAP_SIZE) * 0.5 + (Vector2(world.x, world.z) - center) * pixels_per_meter()
+
+
+func _process(delta: float) -> void:
+	_refresh += delta
+	if _refresh < REFRESH_INTERVAL:
+		return
+	_refresh = 0.0
+	queue_redraw()
+
+
+func _draw() -> void:
+	var map_size := Vector2(MAP_SIZE, MAP_SIZE)
+	var center := _player_world()
+	var origin := map_size * 0.5
+	var inner := Rect2(
+		Vector2(EDGE_MARGIN, EDGE_MARGIN),
+		map_size - Vector2(EDGE_MARGIN, EDGE_MARGIN) * 2.0
+	)
+
+	draw_rect(Rect2(Vector2.ZERO, map_size), CityMap.BACKGROUND)
+	CityMap.draw_city(self, center, origin, pixels_per_meter())
+
+	var safehouse := get_tree().get_first_node_in_group("safehouse") as Node3D
+	if safehouse != null:
+		var point := CityMap.clamp_to_rect(world_to_local(safehouse.global_position), inner)
+		CityMap.draw_safehouse(self, point)
+
+	var marker := _active_marker()
+	if not marker.is_empty():
+		var world: Vector3 = marker["position"]
+		var point := world_to_local(world)
+		var clamped := CityMap.clamp_to_rect(point, inner)
+		var color: Color = marker.get("color", CityMap.OBJECTIVE)
+		if clamped != point:
+			color.a = 0.68
+		CityMap.draw_objective(self, clamped, color)
+
+	for node in get_tree().get_nodes_in_group("cars"):
+		var car := node as Node3D
+		if car == null or not is_instance_valid(car):
+			continue
+		if player != null and is_instance_valid(player) and player.in_vehicle and player.current_car == car:
+			continue
+		var point := world_to_local(car.global_position)
+		if inner.has_point(point):
+			CityMap.draw_vehicle(self, point)
+
+	if player != null and is_instance_valid(player):
+		CityMap.draw_player(self, origin, player.get_facing_yaw())
+
+	CityMap.draw_north(self, Vector2(map_size.x * 0.5, 14.0))
+	draw_rect(Rect2(Vector2.ZERO, map_size), Color(0.27, 0.85, 0.75, 0.55), false, 1.0)
+
+
+func _player_world() -> Vector2:
+	if player == null or not is_instance_valid(player):
+		return Vector2.ZERO
+	return Vector2(player.global_position.x, player.global_position.z)
+
+
+func _active_marker() -> Dictionary:
+	var mission := get_tree().get_first_node_in_group("mission")
+	if mission == null or not mission.has_method("get_active_marker"):
+		return {}
+	return mission.get_active_marker()

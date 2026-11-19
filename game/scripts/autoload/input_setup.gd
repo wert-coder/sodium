@@ -14,6 +14,7 @@ const ACTION_KEYS := {
 	"enter_vehicle": [KEY_F],
 	"save_game": [KEY_F5],
 	"load_game": [KEY_F9],
+	"toggle_map": [KEY_M],
 	"release_mouse": [KEY_ESCAPE],
 }
 

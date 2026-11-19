@@ -45,13 +45,28 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   menu slot selector with an explicit "Load autosave" action.
 - Autosave on mission start/completion and on entering the cyan safehouse ring near spawn.
 - v1 `user://savegame.json` migration into slot 1, with the legacy file archived as `.migrated`.
-- 231-check headless smoke coverage including audio buses, settings persistence, pause controls,
+- North-up minimap above the health bar with the city grid, active objective, drivable cars,
+  safehouse, rotating player arrow, and `N` indicator. Redraws at 10 Hz.
+- Full-screen city map (`M`) with drag-pan, wheel-zoom, edge clamping, a shared icon legend, and
+  pause/map input coordination.
+- Shared `CityMap` projection and icon renderer, plus `MissionManager.get_active_marker()` for both
+  maps.
+- 256-check headless smoke coverage including audio buses, settings persistence, pause controls,
   the sound library, walking footsteps, camera look behavior, checkpoints/failure/retry, save v2
-  slots/metadata/backups/interrupted writes/migration, autosave, the safehouse, and three missions
-  run sequentially.
+  slots/metadata/backups/interrupted writes/migration, autosave, the safehouse, minimap/full-map
+  projection and open-close behavior, and three missions run sequentially.
+- A `map` screenshot scenario and the `map` capture in `docs/media/`.
 - A `failed` screenshot scenario documenting the failure and retry HUD.
+- A dormant `--perf` / `--perf-map` frame-time probe for 1080p measurements.
 
 ### Changed
+
+- The HUD controls hint now includes `M` for the map.
+- The pause menu and map screen are mutually exclusive; the open screen owns `Esc`.
+- Render settings are tuned for the 16.6 ms budget at 1080p: 3D MSAA off, FXAA on, debanding on, a
+  2048 px directional shadow map, and a 120 m shadow distance. The development M1 measures about
+  14 ms average at spawn and with the map open (71–73 FPS and 67–70 FPS respectively).
+
 
 - Mission content now lives in `game/data/missions/*.json`; `MissionManager` runs definitions
   instead of hardcoded coordinates. Saves record the definition id, title, active step, checkpoint,

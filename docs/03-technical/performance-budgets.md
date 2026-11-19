@@ -1,7 +1,7 @@
 # Performance Budgets
 
 **Status:** Active
-**Last updated:** 2026-11-14
+**Last updated:** 2026-11-19
 
 ## Target hardware
 
@@ -69,6 +69,14 @@ The slice is intentionally far below budget. Do not use the headroom to add unme
    entering/exiting a car.
 5. Record p50, p95, and max frame time. Averages hide hitches.
 6. Never profile in a debug build for release decisions; use an exported build.
+7. The development probe runs 180 warmup frames, then 600 samples, uncapped at 1080p:
+
+   ```bash
+   Godot --path game --disable-vsync --resolution 1920x1080 -- --perf
+   Godot --path game --disable-vsync --resolution 1920x1080 -- --perf-map
+   ```
+
+   `--perf` measures gameplay at spawn; `--perf-map` opens the full map after warmup.
 
 ## Regression policy
 
@@ -77,13 +85,22 @@ The slice is intentionally far below budget. Do not use the headroom to add unme
 - Performance work is scheduled every milestone, not deferred to the end.
 - The release candidate must hold 60 FPS for 30 minutes in the densest district.
 
-## Slice baseline (to be filled after profiling)
+## Slice baseline
+
+Measured on the development machine (Apple M1, 8 GB, macOS), Godot 4.7.2, 1080p windowed with
+V-Sync disabled. Debug build, so treat these as upper bounds.
 
 | Scene | FPS | Frame ms | Draw calls | Triangles | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Spawn, on foot | TBD | TBD | TBD | TBD | Measure on dev machine |
-| Driving through centre | TBD | TBD | TBD | TBD | 14 traffic + 14 peds |
+| Spawn, on foot | 71–73 | 13.8–14.1 avg, p95 15.3–16.5, max 23.2 | TBD | TBD | 14 traffic + 14 pedestrians; two runs |
+| Full map open | 67–70 | 14.3–14.8 avg, p95 15.3–17.5, max 25.5 | TBD | TBD | `--perf-map`, city fit zoom; three runs |
+| Driving through centre | TBD | TBD | TBD | TBD | Measure on dev machine |
 | Looking at skyline | TBD | TBD | TBD | TBD | Worst-case draw distance |
+
+Render baseline for these numbers: 3D MSAA disabled, FXAA enabled, debanding enabled, 2048 px
+directional shadow map with a 120 m shadow distance, no TAA or FSR, native 1080p. These settings
+were chosen to hold the 16.6 ms average budget at 1080p on the development machine; debug-build
+p95 occasionally spikes above it under thermal load. Re-measure before raising quality settings.
 
 Update this table whenever the slice changes significantly. Numbers are evidence; estimates are
 not.

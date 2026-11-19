@@ -1,7 +1,7 @@
 # UI / UX
 
 **Status:** Active (slice rules implemented)
-**Last updated:** 2026-11-18
+**Last updated:** 2026-11-19
 
 ## UX principles
 
@@ -22,11 +22,10 @@
 │                                                              │
 │                                                              │
 │                                                              │
-│                                                              │
-│ HEALTH ██████████                       [ E ] Pick up package│
-│                                                              │
-│               W A S D move · Shift sprint · F vehicle · R retry│
-│                                     72 km/h                  │
+│  ┌──────────┐                 [ E ] Pick up package          │
+│  │ MINIMAP  │                                72 km/h         │
+│  └──────────┘                                                │
+│ HEALTH ██████████   W A S D move · Shift sprint · M map      │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -37,6 +36,7 @@
 | Top-left | Title (small), cash (large, gold) | Top-left |
 | Top-right | Objective panel with title, instruction, distance | Top-right |
 | Bottom-left | Health bar with label | Bottom-left |
+| Bottom-left, above health | Minimap, 200 × 200 px | Bottom-left, 24 px inset |
 | Bottom-centre | Interaction prompt | Centre-bottom |
 | Bottom-right | Vehicle speed (visible only while driving) | Bottom-right |
 | Top-centre | Toast notifications (fade in/out) | Top-centre |
@@ -67,20 +67,42 @@ a shared theme resource.
 | Danger | `#E5484D` | Damage, failure |
 | Objective | `#6FE3C1` | Mission highlight |
 | Vehicle | `#7CC7FF` | Speed, vehicle state |
+| Safehouse | `#45E0D0` | Safehouse ring and map icon |
 
 - Font: Godot's default sans in the slice. Production: a licensed grotesk with tabular numbers.
 - Minimum body size: 16 px at 1080p; objective 20 px; cash 28 px.
 - Contrast target: WCAG AA (4.5:1) for text on panels.
 
-## Menus (planned)
+## Menus
 
 | Screen | Contents | Status |
 | --- | --- | --- |
 | Pause | Resume, three save slots with metadata, load autosave, settings, quit | Built (0.2) |
 | Settings | Audio, video, controls, accessibility | Partial: audio and camera (0.2) |
-| Map | Districts, POIs, player, mission markers | Not built |
+| Map | City grid, player, objective, drivable cars, safehouse, pan/zoom | Built (0.2, E2-7) |
 | Phone | Contacts, jobs, messages | Not built |
 | Garage | Vehicle list, repair, customise | Not built |
+
+## Map and minimap (E2-7)
+
+**Minimap.** A 200 × 200 north-up map sits above the health bar. It is centred on the player and
+redraws at 10 Hz, not every frame. The player is a light triangle that rotates to the current
+heading (car heading while driving); `N` marks the top edge. Roads are dark blocks on asphalt, and
+off-screen objectives are clamped to the map edge so the direction stays readable.
+
+**Full map.** `M` opens a full-screen city map, pauses the world, and releases the mouse. Drag to
+pan, scroll to zoom around the cursor, and press `M` or `Esc` to close. Zoom is clamped to the city
+footprint and the view cannot pan past its edge. The pause menu and map screen are mutually
+exclusive: opening one while the other is open does nothing.
+
+**Icon key.** One silhouette per entity type, reused by both maps:
+
+| Icon | Meaning | Colour |
+| --- | --- | --- |
+| Triangle | Player, pointing along the facing direction | Paper `#F2F0EA` |
+| Diamond | Active mission objective | Step marker colour (default objective `#6FE3C1`) |
+| Square | Drivable car (parked or owned; traffic is not shown) | Vehicle `#7CC7FF` |
+| Ring + dot | Safehouse | Safehouse `#45E0D0` |
 
 ## Interaction flow (slice)
 
@@ -103,14 +125,16 @@ See [controls.md](controls.md) for the full list. UI-specific commitments:
 - Text scale option (100/125/150%).
 - Background opacity option for subtitles and prompts.
 - No essential information conveyed by colour alone.
-- Icons have distinct silhouettes (diamond, circle, square).
+- Icons have distinct silhouettes: triangle (player), diamond (objective), square (car), circle
+  (safehouse).
 - UI safe-area padding for TVs and ultrawide.
-- Pause always available.
+- Pause always available; the map has an explicit close hint and never traps input.
 
 ## Open questions
 
 1. Should the slice show a permanent controls hint, or hide it after first input? **Lean:** hide
    after 20 seconds or first mission pickup.
-2. Is a minimap necessary in the sandbox phase? **Lean:** yes, rotating, with a north indicator.
+2. ~~Is a minimap necessary in the sandbox phase?~~ **Resolved (E2-7):** yes, a north-up minimap
+   with a rotating player arrow and an `N` indicator.
 3. How much diegetic UI (phone, in-world markers) vs screen UI? **Lean:** phone for jobs and map;
    screen HUD for immediate state only.

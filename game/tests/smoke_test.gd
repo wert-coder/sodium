@@ -84,11 +84,20 @@ func _run() -> void:
 		"invalid failure fields are rejected"
 	)
 
+	if hud != null:
+		await _check_map(hud, mission, scene)
+
 	# Mission: pick up.
 	player.global_position = mission.current_target_position() + Vector3(0, 0.2, 0)
 	await _wait_frames(2)
 	_interact(mission)
 	_check(mission.state == "deliver", "pickup advances mission to deliver")
+	var active_marker := mission.get_active_marker()
+	_check(
+		not active_marker.is_empty()
+		and (active_marker["position"] as Vector3).distance_to(mission.current_target_position()) < 0.01,
+		"map markers follow the mission state"
+	)
 
 	# Mission: deliver.
 	player.global_position = mission.current_target_position() + Vector3(0, 0.2, 0)
@@ -558,6 +567,105 @@ func _check_second_mission(target: MissionManager) -> void:
 	_interact(target)
 	_check(target.state == "done", "second mission completes through the same runner")
 	_check(GameState.money == money_before + 25, "second mission pays its own reward")
+
+
+func _check_map(hud: HUD, mission_ref: MissionManager, scene_ref: Node) -> void:
+	var minimap := hud.get_node_or_null("Minimap") as Minimap
+	_check(minimap != null, "minimap exists")
+	var map_screen := scene_ref.get_node_or_null("MapScreen") as MapScreen
+	_check(map_screen != null, "map screen exists")
+	if minimap == null or map_screen == null:
+		return
+
+	var center := minimap.world_to_local(player.global_position)
+	var expected_center := Vector2(Minimap.MAP_SIZE, Minimap.MAP_SIZE) * 0.5
+	_check(center.distance_to(expected_center) < 0.01, "minimap centres on the player")
+
+	var target := mission_ref.current_target_position()
+	var projected := minimap.world_to_local(target)
+	var offset := Vector2(target.x, target.z) - Vector2(player.global_position.x, player.global_position.z)
+	var expected := center + offset * minimap.pixels_per_meter()
+	_check(projected.distance_to(expected) < 0.01, "minimap projects mission markers")
+
+	var marker := mission_ref.get_active_marker()
+	_check(not marker.is_empty(), "mission exposes an active map marker")
+	if not marker.is_empty():
+		_check(
+			(marker["position"] as Vector3).distance_to(target) < 0.01,
+			"active map marker matches the target"
+		)
+		_check(
+			(marker["color"] as Color).is_equal_approx(Color("#FFC857")),
+			"active map marker keeps its step colour"
+		)
+
+	_check(not map_screen.is_open(), "map starts closed")
+	map_screen.open()
+	await _wait_frames(2)
+	_check(map_screen.is_open(), "map opens")
+	_check(get_tree().paused, "map pauses the world")
+	_check(
+		map_screen.center_world.distance_to(
+			Vector2(player.global_position.x, player.global_position.z)
+		) < 0.01,
+		"map centres on the player"
+	)
+
+	var player_screen := map_screen.world_to_screen(player.global_position)
+	_check(
+		player_screen.distance_to(map_screen.view_size() * 0.5) < 0.01,
+		"full map puts the player at the centre"
+	)
+	var target_screen := map_screen.world_to_screen(target)
+	var target_expected := player_screen + offset * map_screen.pixels_per_meter
+	_check(target_screen.distance_to(target_expected) < 0.01, "full map projects mission markers")
+
+	var before_zoom := map_screen.pixels_per_meter
+	map_screen.zoom_in()
+	_check(map_screen.pixels_per_meter > before_zoom, "map zooms in")
+	for index in 30:
+		map_screen.zoom_out()
+	_check(map_screen.pixels_per_meter >= MapScreen.MIN_ZOOM - 0.001, "map zoom clamps")
+	for index in 40:
+		map_screen.zoom_in()
+	_check(map_screen.pixels_per_meter <= MapScreen.MAX_ZOOM + 0.001, "map zoom clamps at maximum")
+	map_screen.center_world = Vector2(9999.0, -9999.0)
+	map_screen._clamp_center()
+	_check(
+		absf(map_screen.center_world.x) <= CityMap.EXTENT + 0.001
+		and absf(map_screen.center_world.y) <= CityMap.EXTENT + 0.001,
+		"map pan clamps to the city"
+	)
+	map_screen.close()
+	await _wait_frames(1)
+	_check(not map_screen.is_open() and not get_tree().paused, "map closes and resumes")
+
+	var pause := scene_ref.get_node_or_null("PauseMenu") as PauseMenu
+	if pause != null:
+		# The two paused screens must not stack, in either order.
+		pause.open()
+		_check(pause.visible, "pause menu opens")
+		var toggle := InputEventAction.new()
+		toggle.action = "toggle_map"
+		toggle.pressed = true
+		map_screen._input(toggle)
+		_check(not map_screen.is_open(), "M does not open the map over the pause menu")
+		pause.close()
+
+		map_screen.open()
+		await _wait_frames(1)
+		pause.open()
+		_check(not pause.visible, "pause menu stays closed over the map")
+
+		var escape := InputEventAction.new()
+		escape.action = "release_mouse"
+		escape.pressed = true
+		map_screen._input(escape)
+		pause._input(escape)
+		await _wait_frames(1)
+		_check(not map_screen.is_open(), "Esc closes the map")
+		_check(not pause.visible, "Esc does not open the pause menu under the map")
+		_check(not get_tree().paused, "closing the map resumes the world")
 
 
 func _interact(target: MissionManager) -> void:
