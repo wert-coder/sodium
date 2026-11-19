@@ -9,7 +9,7 @@ the mix or camera.
 | File | Owner | Contents |
 | --- | --- | --- |
 | `user://settings.json` | `AudioManager` | Six bus volumes and master mute |
-| `user://camera_settings.json` | `CameraSettings` | Mouse sensitivity, invert Y, FOV |
+| `user://camera_settings.json` | `CameraSettings` | Look sensitivity, invert Y, FOV |
 
 Both files use `version` plus a named section, so future settings can be added without touching
 gameplay code. Writes are debounced by 0.4 s and flushed on exit. Missing files, unknown keys, and
@@ -22,9 +22,12 @@ reads it and listens for `changed(key, value)`, so edits apply while the pause m
 
 | Setting | Range | Default | Effect |
 | --- | --- | --- | --- |
-| `mouse_sensitivity` | 0.1–3.0 | 1.0 | Multiplies the base 0.0025 rad/pixel look speed |
-| `invert_y` | on/off | off | Reverses vertical mouse look |
+| `mouse_sensitivity` | 0.1–3.0 | 1.0 | Multiplies the base 0.0025 rad/pixel mouse look and the 2.8/2.0 rad/s stick look |
+| `invert_y` | on/off | off | Reverses vertical mouse and right-stick look |
 | `fov` | 50–100° | 70° | Camera field of view, applied immediately |
+
+The JSON key keeps its original `mouse_sensitivity` name for save compatibility, but the value
+now scales both mouse and gamepad look. A connected controller does not need a second setting.
 
 Persistence format:
 

@@ -36,19 +36,22 @@ node runs code. The `Main` scene builds the city, spawns the player, and starts 
 3. Press **F5**.
 4. Click the game window if the mouse is not captured.
 
-| Key | What it does |
+| Key / control | What it does |
 | --- | --- |
-| `W A S D` | Walk |
-| Mouse | Look around |
-| `Shift` | Sprint |
-| `Space` | Jump |
-| `F` | Get in / out of a car |
-| `E` | Interact with the mission marker |
-| `R` | Retry from the checkpoint after a mission failure |
-| `M` | Open the city map; drag to pan, scroll to zoom, `M`/`Esc` to close |
+| `W A S D` / left stick | Walk |
+| Mouse / right stick | Look around |
+| `Shift` / `RT` | Sprint |
+| `Space` / `A` | Jump |
+| `F` / `Y` | Get in / out of a car |
+| `E` / `X` | Interact with the mission marker |
+| `R` / D-pad Up | Retry from the checkpoint after a mission failure |
+| `M` / View | Open the city map; drag to pan, scroll to zoom, `M`/`Esc`/`B` to close |
 | `F3` | Show or hide the developer AI overlay (lanes, paths, signals, sidewalks, pedestrians) |
 | `F5` / `F9` | Save / load the slot selected in the pause menu |
-| `Esc` | Open the pause menu and release the mouse |
+| `Esc` / Menu | Open the pause menu and release the mouse |
+
+The HUD, mission prompts, pause menu, and map footer swap between keyboard and controller
+glyphs as soon as you press a key or move a stick.
 
 Follow the yellow marker. Pick up the package with `E`, then follow the green marker and deliver
 it with `E`. You earn $500. If traffic knocks you out, the mission fails; press `R` to retry from

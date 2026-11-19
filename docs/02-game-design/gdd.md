@@ -234,7 +234,9 @@ testing feedback and save persistence. See [economy.md](economy.md).
 
 - Diegetic-first: city hum, distant sirens, rain, radio, engine.
 - Music is sparse and reactive; silence is a tool.
-- Slice has no audio assets. Direction in [audio-direction.md](../04-art-audio/audio-direction.md).
+- The slice uses original synthesized footsteps, engine, UI, mission, and impact sounds; ambience
+  and music remain future work. Direction in
+  [audio-direction.md](../04-art-audio/audio-direction.md).
 
 ## 12. Accessibility
 
@@ -248,8 +250,9 @@ Target baseline from day one:
 - Pause always available in single-player.
 - Motion blur and camera shake toggles.
 
-Slice: mouse sensitivity and invert Y are planned; subtitles and remapping are not yet present.
-See [controls.md](controls.md).
+Slice: keyboard and controller parity for every core verb, device-following glyphs, adjustable
+look sensitivity (mouse and stick), invert Y, FOV, shape+text markers, and pause. Remapping,
+subtitles, and motion toggles are not yet present. See [controls.md](controls.md).
 
 ## 13. Technical constraints that shape design
 

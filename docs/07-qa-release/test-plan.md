@@ -141,8 +141,25 @@ Run from the editor with F5.
 | PD4 | Park a car across the crosswalk ahead of a walker | The walker cannot pass through it; it stops or steps around |
 | PD5 | Watch several walkers for 30 s | Some pause at corners and destinations; idle walkers face slightly different directions |
 | PD6 | Walk into a building, then check a nearby pedestrian's route | No pedestrian enters a building footprint; routes stay on sidewalks and crossings |
-| PD7 | Run the smoke test | 304 checks pass, including 100 nodes, 164 edges, 64 crossings, graph determinism, building clearance, park-car collision, and idle |
+| PD7 | Run the smoke test | 334 checks pass, including 100 nodes, 164 edges, 64 crossings, graph determinism, building clearance, park-car collision, idle, and controller input |
 | PD8 | Launch `--screenshot=pedestrians` | Five walkers appear on a zebra crossing with the sidewalk graph and cyan routes visible |
+
+### Controller
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| CT1 | Connect an Xbox or DualSense controller and move the left stick | The player moves camera-relative and the HUD hint switches to controller glyphs |
+| CT2 | Move the right stick; change Sensitivity and Invert Y in pause | Camera yaw/pitch respond at 2.8/2.0 rad/s at 100%; both settings apply to the stick; slight drift below 25% does nothing |
+| CT3 | Hold `RT` while moving; press `A` | Player sprints at 10 m/s; jump launches at 5 m/s |
+| CT4 | Press `Y` near a car; hold `RT`; steer with the left stick; press `LT` | Player enters/exits; car accelerates to ~79 km/h and brakes/reverses; steering is analogue and speed-sensitive |
+| CT5 | Complete First Job using only the controller: stick to walk, `X` at each marker | Both steps advance, the reward is paid, and no keyboard or mouse input is needed |
+| CT6 | Fail a mission, then press D-pad Up | Mission retries from the checkpoint with full health |
+| CT7 | Press Menu/Options; navigate with d-pad or left stick; press `A`; reopen and press `B`/Circle | Pause opens with Resume focused; `A` activates the focused control; `B` closes and resumes |
+| CT8 | Press View/Create; pan with the left stick; zoom with `RT`/`LT`; close with `B` | Map opens, pans/zooms around the centre, and closes; world resumes |
+| CT9 | While a mission prompt is visible, press a key, then a controller button | The prompt and hint swap between `E` and `X` (or Square) immediately without restarting |
+| CT10 | Test on both an Xbox pad and a DualSense | Xbox shows A/X/Y/B letters; DualSense shows Cross/Square/Triangle/Circle |
+| CT11 | Launch `--screenshot=gamepad` | Pickup prompt shows the controller face button and the footer shows stick/trigger/d-pad glyphs |
+| CT12 | Run the smoke test | 334 checks pass, including bindings, deadzones, glyph switching, stick look, and a simulated gamepad-only First Job |
 
 ### Vehicles
 
@@ -166,10 +183,10 @@ Run from the editor with F5.
 | ID | Steps | Expected |
 | --- | --- | --- |
 | J1 | Spawn, read HUD | Objective "First Job", distance visible |
-| J2 | Walk within 3 m of pickup | Prompt "E — Pick up package" |
-| J3 | Press E | Marker disappears, toast, objective updates |
+| J2 | Walk within 3 m of pickup | Prompt "E — Pick up package" on keyboard, "X — Pick up package" on controller |
+| J3 | Press E (or X/Square) | Marker disappears, toast, objective updates |
 | J4 | Press E again | No duplicate collection, no error |
-| J5 | Go to delivery, press E | +$500, objective complete |
+| J5 | Go to delivery, press E (or X/Square) | +$500, objective complete |
 | J6 | Check cash | Started $250, now $750 |
 | J7 | Press E after completion | Nothing happens |
 | J8 | Reload from a save made at pickup | Pickup marker present, cash correct |
@@ -178,7 +195,7 @@ Run from the editor with F5.
 | J11 | Edit a mission JSON title or prompt, relaunch | HUD reflects the change with no code edits |
 | J12 | Break a definition (remove `steps`), relaunch | Console lists the validation errors; HUD shows failure text; no crash |
 | J13 | Enter a vehicle on a `vehicle_required` step, then exit | Mission fails; reason names the vehicle; markers hide |
-| J14 | Press `R` after J13 | Player returns to the checkpoint with full health; the same step resumes |
+| J14 | Press `R` or D-pad Up after J13 | Player returns to the checkpoint with full health; the same step resumes |
 | J15 | Wait for a `time_limit` step to expire, then press `R` | Failure appears; retry resets the timer at the checkpoint |
 | J16 | Save during delivery, reload, die, press `R` | Delivery step and checkpoint restore; cash does not change on retry |
 | J17 | Fail and retry repeatedly | Exactly one marker for the active step; reward pays at most once per completion |

@@ -38,6 +38,14 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   routes; the on-screen title is `AI DEBUG`.
 - A `pedestrians` screenshot scenario with walkers staged across a zebra crossing and the AI
   overlay enabled.
+- Full controller parity: movement and steering on the left stick, camera on the right stick,
+  analogue triggers for sprint/accelerate/brake, face buttons and d-pad for jump, interact,
+  vehicle, retry, map, pause, and cancel, with per-action deadzones.
+- An `InputGlyphs` autoload that tracks the last device and renders keyboard, Xbox, or PlayStation
+  glyphs in the HUD hint, mission prompts, pause menu, and map footer; a `gamepad` screenshot
+  scenario captures the controller set.
+- A simulated-controller smoke pass that walks with the left stick and completes First Job using
+  only gamepad events.
 - Player traffic-impact response: knockback, hit damage, and respawn at zero health.
 - A 30-second city soak test that checks traffic movement, turns, signal stops, and bounds, plus
   pedestrian movement, crossings, bounds, and building penetration, and a
@@ -84,6 +92,13 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Changed
 
+- Mission prompts are authored with `{interact}` / `{retry_mission}` tokens and rendered through
+  `InputGlyphs`, so the same data shows keyboard or controller buttons on the active device.
+- Car throttle and brake read dedicated `accelerate`/`brake_reverse` actions, leaving movement
+  actions for the player; the shared sensitivity setting now scales right-stick look as well as
+  mouse look.
+- The HUD hint, pause footer, and map footer refresh when the active device changes; the map can
+  be panned with the left stick/d-pad and zoomed with the triggers.
 - The HUD controls hint now includes `M` for the map.
 - The pause menu and map screen are mutually exclusive; the open screen owns `Esc`.
 - Render settings are tuned for the 16.6 ms budget at 1080p: 3D MSAA off, FXAA on, debanding on, a

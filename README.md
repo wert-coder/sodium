@@ -41,7 +41,7 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (304 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, audio, settings)
+# Headless integration test (334 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Routine 30-second city soak (traffic deadlock, signals, and pedestrian navigation)
@@ -66,7 +66,7 @@ The first launch imports assets and may take a few seconds.
 ```
 
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
-`traffic`, and `pedestrians`. Images are written to
+`traffic`, `pedestrians`, and `gamepad`. Images are written to
 `~/Library/Application Support/Godot/app_userdata/Nightfall City/`
 on macOS (`user://nightfall_screenshot_<scenario>.png` in Godot paths). On macOS,
 `tools/run_background.sh` launches windowed runs with `open -g`, so they do not take focus from
@@ -74,19 +74,23 @@ the current app.
 
 ### Controls
 
-| Action | Key |
-| --- | --- |
-| Move | `W` `A` `S` `D` |
-| Look | Mouse |
-| Sprint | `Shift` |
-| Jump | `Space` |
-| Enter / exit vehicle | `F` |
-| Interact (missions) | `E` |
-| Retry after mission failure | `R` |
-| Map | `M` (drag to pan, scroll to zoom, `M`/`Esc` to close) |
-| Traffic debug overlay | `F3` |
-| Save / load | `F5` / `F9` (selected slot; `F9` falls back to autosave) |
-| Pause / release mouse | `Esc` |
+| Action | Keyboard / mouse | Gamepad |
+| --- | --- | --- |
+| Move | `W` `A` `S` `D` | Left stick |
+| Look | Mouse | Right stick |
+| Sprint | `Shift` | `RT` / `R2` |
+| Jump | `Space` | `A` / Cross |
+| Enter / exit vehicle | `F` | `Y` / Triangle |
+| Interact (missions) | `E` | `X` / Square |
+| Retry after mission failure | `R` | D-pad Up |
+| Map | `M` (drag to pan, scroll or `+`/`-` to zoom, `M`/`Esc` to close) | View / Create (stick pans, triggers zoom, `B` closes) |
+| Traffic debug overlay | `F3` | — |
+| Save / load | `F5` / `F9` (selected slot; `F9` falls back to autosave) | — |
+| Pause / release mouse | `Esc` | Menu / Options (`B` closes) |
+
+HUD hints, mission prompts, the pause menu, and the map footer switch glyphs as soon as the
+active device changes. See [`docs/02-game-design/controls.md`](docs/02-game-design/controls.md)
+for deadzones, sensitivity, and the full binding table.
 
 ### Screenshots
 
@@ -106,9 +110,9 @@ the current app.
 | --- | --- |
 | ![Signal masts at an intersection with the lane and light debug overlay](docs/media/screenshot-traffic.png) | ![Pedestrians crossing at a zebra crossing with the sidewalk graph and route overlay](docs/media/screenshot-pedestrians.png) |
 
-| Full city map |
-| --- |
-| ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
+| Controller glyphs | Full city map |
+| --- | --- |
+| ![Gamepad HUD showing stick, trigger, and face-button prompts](docs/media/screenshot-gamepad.png) | ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
 
 Captured from the current build with the in-project screenshot harness.
 
@@ -119,7 +123,9 @@ Captured from the current build with the in-project screenshot harness.
 
 ### What works today
 
-- Third-person character controller with mouse-look camera
+- Third-person character controller with mouse-look and right-stick camera
+- Full controller parity for movement, camera, sprint, jump, interaction, vehicles, pause, and map,
+  with deadzones and glyphs that switch between keyboard, Xbox, and PlayStation labels
 - Procedurally generated 5×5-block city with roads, sidewalks, buildings, neon signs, and lighting
 - Arcade vehicle driving with enter/exit
 - Ambient traffic that follows the grid, turns at intersections, and hits the player instead of
@@ -132,7 +138,6 @@ Captured from the current build with the in-project screenshot harness.
   buildings or parked cars
 - Pause menu with persistent audio, camera sensitivity/invert/FOV settings, three save slots, and quit
 - Original footsteps, speed-following engine loop, and UI/mission/impact sounds
-- Pedestrians with graph navigation and crosswalk routing
 - Data-driven mission runner: JSON definitions, schema validation, one marker per step, checkpoints,
   death/timeout/vehicle failure, and `R` retry
 - One complete mission, **First Job** (pickup → delivery → cash reward), plus a second test definition

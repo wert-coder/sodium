@@ -12,6 +12,7 @@ flow. Keep it current when modules move.
 flowchart LR
     subgraph Autoloads
         IS[InputSetup]
+        IG[InputGlyphs]
         GS[GameState]
         SM[SaveManager]
         AM[AudioManager]
@@ -67,6 +68,9 @@ flowchart LR
     MINIMAP --> MISSION
     MAP --> PLAYER
     MAP --> MISSION
+    HUD --> IG
+    MAP --> IG
+    PAUSE --> IG
 
     PLAYER --> CAM
     PLAYER --> CAR
@@ -135,6 +139,7 @@ from the gameplay dependency map above.
 | `game_state.gd` | Money, global signals | Reference scene nodes |
 | `save_manager.gd` | Slot files, atomic writes, migration, metadata, autosave | Contain gameplay logic |
 | `input_setup.gd` | Action registration | Handle gameplay input |
+| `input_glyphs.gd` | Active-device tracking, glyph strings, prompt token formatting | Handle gameplay input or scene state |
 
 ## Dependency rules
 

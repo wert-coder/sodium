@@ -21,6 +21,7 @@ var autosave_load_button: Button
 var resume_button: Button
 var quit_button: Button
 var status_label: Label
+var hint_label: Label
 var _value_labels: Dictionary = {}
 var _syncing := false
 
@@ -34,6 +35,7 @@ func _ready() -> void:
 	AudioManager.volumes_changed.connect(_sync_from_settings)
 	AudioManager.mute_changed.connect(_on_mute_changed)
 	CameraSettings.changed.connect(_on_camera_setting_changed)
+	InputGlyphs.device_changed.connect(_on_device_changed)
 	visible = false
 
 
@@ -48,6 +50,11 @@ func _input(event: InputEvent) -> void:
 		if map_screen != null and map_screen.is_open():
 			return
 		toggle()
+		get_viewport().set_input_as_handled()
+		return
+	if visible and event.is_action_pressed("cancel"):
+		# Circle/B closes the menu without moving focus off the current button.
+		close()
 		get_viewport().set_input_as_handled()
 
 
@@ -290,12 +297,13 @@ func _build_ui() -> void:
 	status_label.add_theme_color_override("font_color", Color("#45E0D0"))
 	box.add_child(status_label)
 
-	var hint := Label.new()
-	hint.text = "Esc to resume. Settings save automatically."
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 11)
-	hint.add_theme_color_override("font_color", Color("#7C8494"))
-	box.add_child(hint)
+	hint_label = Label.new()
+	hint_label.text = "Esc to resume. Settings save automatically."
+	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_label.add_theme_font_size_override("font_size", 11)
+	hint_label.add_theme_color_override("font_color", Color("#7C8494"))
+	box.add_child(hint_label)
+	_refresh_hint()
 
 
 func _add_slider_row(box: VBoxContainer, label_text: String, bus_name: String) -> void:
@@ -400,6 +408,22 @@ func _on_fov_changed(value: float) -> void:
 
 func _on_camera_setting_changed(_key: String, _value: Variant) -> void:
 	_sync_camera()
+
+
+func _on_device_changed(_device: String) -> void:
+	_refresh_hint()
+
+
+func _refresh_hint() -> void:
+	if hint_label == null:
+		return
+	if InputGlyphs.is_gamepad():
+		hint_label.text = "%s or %s to resume. Settings save automatically." % [
+			InputGlyphs.glyph("release_mouse"),
+			InputGlyphs.glyph("cancel"),
+		]
+	else:
+		hint_label.text = "Esc to resume. Settings save automatically."
 
 
 func _on_save_pressed() -> void:

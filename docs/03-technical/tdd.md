@@ -70,7 +70,8 @@ game/
 ├── data/missions/            # JSON mission definitions (first_job, test_run)
 ├── scripts/
 │   ├── autoload/
-│   │   ├── input_setup.gd     # Registers input actions at runtime
+│   │   ├── input_setup.gd     # Keyboard + gamepad action registration
+│   │   ├── input_glyphs.gd    # Active-device tracking and prompt glyphs
 │   │   ├── game_state.gd      # Money, signals, session state
 │   │   ├── save_manager.gd    # Slots, atomic writes, migration, autosave
 │   │   ├── audio_manager.gd   # Buses, mute, audio settings
@@ -200,11 +201,21 @@ Car (CharacterBody3D, car.gd)
 
 ### 8.1 Input
 
-`InputSetup` registers actions at startup with physical keycodes:
+`InputSetup` registers actions at startup with physical keycodes plus gamepad buttons and axes:
 
-- `move_forward`, `move_back`, `move_left`, `move_right`
-- `sprint`, `jump`, `interact`, `enter_vehicle`
-- `save_game`, `load_game`
+- `move_forward`, `move_back`, `move_left`, `move_right` — `WASD`/arrows + left stick
+- `look_left`, `look_right`, `look_up`, `look_down` — right stick only (mouse look is event-driven)
+- `sprint`, `jump`, `interact`, `enter_vehicle`, `retry_mission`, `cancel`
+- `accelerate`, `brake_reverse` — driving only, `W`/`S` + analogue triggers
+- `toggle_map`, `release_mouse`, `cancel`
+- `map_zoom_in`, `map_zoom_out` — map only, `+`/`-` + triggers
+- `save_game`, `load_game`, `toggle_traffic_debug` — keyboard only
+
+Deadzones are registered per action: 0.20 for movement, 0.25 for the camera stick, and 0.15 for
+triggers. `InputGlyphs` tracks the last device used (any key/mouse press versus any gamepad button
+or stick deflection) and owns the keyboard/Xbox/PlayStation strings. UI and mission text call
+`InputGlyphs.format()`, which resolves tokens such as `{interact}`; the HUD keeps the raw text so a
+device change re-renders the visible objective and prompt.
 
 Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
 
@@ -225,9 +236,12 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
 ### 8.3 Camera
 
 - `CameraRig` yaw from mouse X, pitch from mouse Y, clamped to [−1.2, 0.4] rad.
+- Right-stick look applies 2.8 rad/s yaw and 2.0 rad/s pitch at 100% sensitivity; the pause
+  slider scales both stick and mouse look, and invert Y applies to both.
 - `SpringArm3D` length 5 m on foot, 7 m driving; sphere shape radius 0.25 m.
 - Collision mask 1 (world only), margin 0.2 m, so buildings pull the camera in.
-- Mouse capture is enabled on start; `Esc` releases; clicking recaptures.
+- Mouse capture is enabled on start; `Esc` releases; clicking recaptures. Gamepad look works with
+  the cursor released, so the camera never depends on mouse state.
 
 ### 8.4 City generation
 
@@ -250,6 +264,8 @@ to keep material count low.
 ### 8.5 Vehicles
 
 - Arcade model: scalar `speed`, acceleration, braking, speed-sensitive steering.
+- Throttle/brake read `accelerate`/`brake_reverse` (`W`/`S` or right/left trigger); steering
+  reads `move_left`/`move_right` (`A`/`D` or left-stick X), so triggers stay analogue.
 - Forward is `-global_transform.basis.z`; steering rotates the body around Y.
 - `move_and_slide()` with gravity applied for ground contact.
 - Driver flag gates input; ambient traffic uses its own script, not `car.gd`.
@@ -309,8 +325,9 @@ definition → step 0 → step 1 → … → done
   also records the player's position.
 - Death (`PlayerController.died`), leaving a `vehicle_required` step after entering a vehicle, or a
   `time_limit` step reaching zero fails the run.
-- Failure hides markers and shows the reason with `R — Retry mission`.
-- `R` restores the checkpoint position, full health, the active step, and a fresh step timer.
+- Failure hides markers and shows the reason with `{retry_mission} — Retry mission`.
+- `R` or D-pad Up restores the checkpoint position, full health, the active step, and a fresh
+  step timer.
 - A `reward_paid` flag prevents retries or reloads from paying the completion reward twice.
 - Save state is `mission_id`, title, active step id, checkpoint, timer, failure state, and reward
   flag. Legacy saves without `mission_id` load normally.
@@ -327,6 +344,8 @@ Built in code as a `CanvasLayer` with a full-rect `Control`:
 - Cash label (top-left), objective panel (top-right), health bar (bottom-left),
   interaction prompt (bottom-centre), speed (bottom-right), toast (top-centre), controls hint.
 - Connects to `GameState.money_changed` and `GameState.toast`.
+- Objective, prompt, and hint text pass through `InputGlyphs`, so `{interact}` tokens and the
+  hint line follow the active keyboard or controller; raw strings are retained for live swaps.
 - All text uses theme overrides; no external font in the slice.
 
 The minimap is a 200 × 200 `Control` child of the HUD, anchored 24 px from the left and above the
@@ -336,11 +355,11 @@ player-centred; the player triangle rotates with `PlayerController.get_facing_ya
 10 Hz (`REFRESH_INTERVAL = 0.1`), so the per-frame path is one float comparison and no node
 lookups; objective and safehouse icons clamp to the map edge when off-screen.
 
-`MapScreen` is a separate `CanvasLayer` at layer 15. `M` opens it, pauses the tree, releases the
-mouse, and fits the city to the canvas; drag pans, wheel zooms around the cursor, and `M`/`Esc`
-closes and resumes. Zoom is clamped to 1–12 px/m and the centre to ±`CityMap.EXTENT`. The map and
-pause menu are mutually exclusive: each checks the other's group before opening, and the map
-consumes `Esc` before the pause menu sees it.
+`MapScreen` is a separate `CanvasLayer` at layer 15. `M` or View/Create opens it, pauses the tree,
+releases the mouse, and fits the city to the canvas; drag or the left stick/d-pad pan, the wheel
+or `+`/`-`/triggers zoom, and `M`/`Esc`/`B` closes and resumes. Zoom is clamped to 1–12 px/m and
+the centre to ±`CityMap.EXTENT`. The map and pause menu are mutually exclusive: each checks the
+other's group before opening, and the map consumes `Esc` before the pause menu sees it.
 
 `get_active_marker()` on `MissionManager` returns the step id, world position, and colour, or an
 empty dictionary when no step is active. Both maps render from that single API.
@@ -392,8 +411,10 @@ pedestrians, so walkers never block a vehicle or the player.
 
 ## 10. Data flow
 
-- **Input → player/car:** actions are polled in `_physics_process` for movement; discrete actions
-  use `_unhandled_input`.
+- **Input → player/car:** actions are polled in `_physics_process` for movement, camera stick, and
+  driving; discrete actions use `_unhandled_input`.
+- **InputGlyphs → UI:** the autoload listens to raw events, emits `device_changed`, and UI pulls
+  glyph strings for hints and prompts.
 - **Player ↔ car:** direct calls (`car.set_driver(true)`) plus player state flags.
 - **Mission → HUD:** direct method calls (`hud.set_objective`), because the mission owns the HUD
   reference.
@@ -422,8 +443,10 @@ directional light, no real-time GI.
   connectivity, clearance, determinism), pedestrian routing and movement, park-car collision,
   idle transitions, avoidance, physical sidewalks, curb step-up, audio
   buses/settings, the pause menu, camera settings and look behavior, map
-  projection/icons/open-close/zoom/pan, pause/map input precedence, and three data-driven mission
-  fixtures (304 checks).
+  projection/icons/open-close/zoom/pan, pause/map input precedence, controller bindings and
+  deadzones, glyph switching and token formatting, right-stick look, controller map navigation,
+  and three data-driven mission fixtures, plus a simulated gamepad-only First Job run
+  (334 checks).
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.

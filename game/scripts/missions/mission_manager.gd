@@ -146,7 +146,7 @@ func fail_mission(reason: String) -> void:
 	_refresh_markers()
 	if hud:
 		hud.set_objective(_failure_text())
-		hud.set_prompt("R — Retry mission")
+		hud.set_prompt("{retry_mission} — Retry mission")
 	Sfx.play("error", -5.0)
 	GameState.show_toast("Mission failed — %s" % reason)
 
@@ -256,7 +256,7 @@ func _refresh_objective() -> void:
 
 	if failed:
 		hud.set_objective(_failure_text())
-		hud.set_prompt("R — Retry mission")
+		hud.set_prompt("{retry_mission} — Retry mission")
 		return
 
 	if state == "done":
@@ -277,7 +277,7 @@ func _refresh_objective() -> void:
 
 
 func _failure_text() -> String:
-	return "%s\nMission failed — %s\nPress R to retry" % [definition.title, failure_reason]
+	return "%s\nMission failed — %s\nPress {retry_mission} to retry" % [definition.title, failure_reason]
 
 
 func _current_step_limit() -> float:

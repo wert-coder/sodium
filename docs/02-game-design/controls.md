@@ -5,44 +5,65 @@
 
 ## Principles
 
-- One action, one key. No hidden modifier combos for core verbs.
+- One action, one control. No hidden modifier combos for core verbs.
 - Context is shown, not guessed: prompts appear when an action is available.
-- Keyboard/mouse and controller are peers. The slice is keyboard/mouse only.
+- Keyboard/mouse and controller are peers. Every gameplay verb has both bindings.
+- Glyphs follow the device that was used last; prompts never show the wrong button.
 - Bindings are remappable in production; the slice uses fixed bindings registered at runtime.
 
 ## Slice bindings (implemented)
 
-| Action | Keyboard / mouse | Gamepad (planned) | Notes |
+| Action | Keyboard / mouse | Gamepad | Notes |
 | --- | --- | --- | --- |
 | Move | `W` `A` `S` `D` | Left stick | Camera-relative |
 | Look | Mouse | Right stick | Captured cursor |
-| Sprint | `Shift` | Left stick click / B | 10 m/s vs 6 m/s |
-| Jump | `Space` | A / Cross | 5 m/s launch |
-| Enter / exit vehicle | `F` | Y / Triangle | Within 4.5 m of a car |
-| Interact | `E` | X / Square | Mission markers |
-| Retry after mission failure | `R` | — | Checkpoint retry; only active while failed |
-| Map | `M` | — | Opens the full city map; `M` or `Esc` closes |
+| Sprint | `Shift` | `RT` / `R2` | 10 m/s vs 6 m/s |
+| Jump | `Space` | `A` / Cross | 5 m/s launch |
+| Enter / exit vehicle | `F` | `Y` / Triangle | Within 4.5 m of a car |
+| Interact | `E` | `X` / Square | Mission markers |
+| Retry after mission failure | `R` | D-pad Up | Checkpoint retry; only active while failed |
+| Map | `M` | View / Create | Opens the full city map |
 | AI debug | `F3` | — | Developer overlay: lane lines, car paths, signal state, sidewalk graph, pedestrian routes |
 | Save | `F5` | — | Quick save to the selected slot (1–3) |
 | Load | `F9` | — | Quick load; falls back to autosave if the selected slot is empty |
-| Pause / release mouse | `Esc` | Start | Opens the pause menu; `Esc` again resumes. While the map is open, `Esc` closes the map instead |
+| Pause | `Esc` | Menu / Options | Opens the pause menu |
+| Close menu / map | `Esc` | `B` / Circle | Resume gameplay; `Esc` closes the map instead of opening pause |
+
+The HUD hint, mission prompts, pause menu, and map footer all switch between keyboard and
+controller text on the next input. Prompts are authored with tokens such as
+`{interact} — Pick up package`; the HUD resolves them through `InputGlyphs`, so the same data
+renders `E — Pick up package` or `X — Pick up package` without a scene change.
 
 ## Driving bindings
 
-| Action | Key | Notes |
-| --- | --- | --- |
-| Accelerate | `W` | 22 m/s top speed (≈79 km/h) |
-| Brake / reverse | `S` | Brake first, then reverse |
-| Steer | `A` `D` | Speed-sensitive |
-| Exit vehicle | `F` | Places player on the left side |
+| Action | Keyboard | Gamepad | Notes |
+| --- | --- | --- | --- |
+| Accelerate | `W` | `RT` / `R2` | 22 m/s top speed (≈79 km/h), analogue trigger |
+| Brake / reverse | `S` | `LT` / `L2` | Brake first, then reverse |
+| Steer | `A` `D` | Left stick X | Speed-sensitive and analogue |
+| Exit vehicle | `F` | `Y` / Triangle | Places player on the left side |
 
 A handbrake is planned for the core sandbox phase (`Space` while driving).
 
+## Deadzones and sensitivity
+
+- Movement stick: 0.20 deadzone.
+- Camera stick: 0.25 deadzone (drift below a quarter deflection is ignored).
+- Triggers: 0.15 deadzone.
+- The pause menu's **Sensitivity** slider scales mouse look (rad/px) and right-stick look
+  (rad/s). At 100%, the stick turns at 2.8 rad/s and pitches at 2.0 rad/s.
+- **Invert Y** applies to both the mouse and the right stick.
+- Aiming is not implemented yet; the camera deadzone will be revisited when firearms land.
+
 ## Pause and settings
 
-`Esc` opens a pause overlay, pauses the simulation, and releases the mouse. From there the player
-can resume, change Master/Music/SFX volume with live feedback, mute everything, adjust mouse
-sensitivity, invert Y, and FOV, save or load the game, reset settings, or quit to desktop.
+`Esc` or Menu/Options opens a pause overlay, pauses the simulation, and releases the mouse. From
+there the player can resume, change Master/Music/SFX volume with live feedback, mute everything,
+adjust look sensitivity, invert Y, and FOV, save or load the game, reset settings, or quit to
+desktop. `Esc`, Menu/Options, or `B`/Circle resumes.
+
+Controller users navigate the pause menu with the d-pad or left stick and activate controls with
+`A`/Cross. Focus starts on **Resume** each time the menu opens.
 
 Audio settings are stored in `user://settings.json`; camera settings are stored in
 `user://camera_settings.json`. Both are separate from the save game. See
@@ -50,10 +71,12 @@ Audio settings are stored in `user://settings.json`; camera settings are stored 
 
 ## Map
 
-`M` opens a full-screen, north-up city map and pauses the simulation. Drag with the left mouse
-button to pan; scroll to zoom around the cursor. `M` or `Esc` closes the map and resumes. Zoom and
-pan are clamped to the city footprint. The pause menu and map screen cannot be open at the same
-time: whichever is open keeps `Esc`, and the other refuses to open.
+`M` or View/Create opens a full-screen, north-up city map and pauses the simulation.
+Keyboard/mouse: drag with the left mouse button to pan, scroll to zoom around the cursor, or use
+`+`/`-` to zoom around the centre. Gamepad: left stick or d-pad pans, `RT`/`R2` zooms in, and
+`LT`/`L2` zooms out around the view centre. `M`, `Esc`, View/Create, or `B`/Circle closes the map
+and resumes. Zoom and pan are clamped to the city footprint. The pause menu and map screen cannot
+be open at the same time: whichever is open keeps the close input, and the other refuses to open.
 
 The minimap above the health bar is always visible during play. It redraws 10 times per second,
 centres on the player, and shows the objective, drivable cars, the safehouse, and a rotating
@@ -71,37 +94,47 @@ at launch for captures.
 ## Mission retry
 
 When the active mission fails (death, leaving a vehicle-required step, or a timeout), the HUD shows
-the reason and markers hide. `R` retries from the last checkpoint with full health and the same
-step; it does nothing when no mission is failed. The key is ignored after completion.
+the reason and markers hide. `R` or D-pad Up retries from the last checkpoint with full health and
+the same step; it does nothing when no mission is failed. The input is ignored after completion.
 
 ## Saving
 
 `F5` writes the slot selected in the pause menu. `F9` loads that slot, or the autosave if the slot
-is empty. The pause menu lists slots 1–3 with mission, cash, playtime, timestamp, and a thumbnail,
-and offers an explicit "Load autosave" action. Autosave runs when a mission starts or completes
-and when the player enters the cyan safehouse ring near spawn. Audio and camera settings use
-separate files; see [settings.md](../03-technical/settings.md).
+is empty. Saving and loading stay keyboard-only in the slice; the pause menu exposes both actions
+to controller users as focusable buttons. The pause menu lists slots 1–3 with mission, cash,
+playtime, timestamp, and a thumbnail, and offers an explicit "Load autosave" action. Autosave runs
+when a mission starts or completes and when the player enters the cyan safehouse ring near spawn.
+Audio and camera settings use separate files; see [settings.md](../03-technical/settings.md).
 
 ## Input implementation
 
-Actions are registered in `game/scripts/autoload/input_setup.gd` using physical keycodes, so they
-work on AZERTY and other layouts. Gameplay code never reads raw keys; it reads actions.
+Actions are registered in `game/scripts/autoload/input_setup.gd` using physical keycodes and
+gamepad events, so they work on AZERTY and other layouts. Gameplay code never reads raw keys; it
+reads actions.
 
 ```gdscript
 Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+Input.get_vector("look_left", "look_right", "look_up", "look_down")
+Input.get_action_strength("accelerate")
 ```
 
-This makes remapping and controller support a data change, not a code change.
+`input_glyphs.gd` tracks the last device and owns the keyboard/Xbox/PlayStation strings. Any key or
+mouse press switches to keyboard; any gamepad button or stick deflection above 0.5 switches to
+gamepad. A connected DualSense/DualShock controller selects PlayStation shapes; otherwise Xbox
+letters are used. UI reads `InputGlyphs.glyph(action)` or formats token text with
+`InputGlyphs.format(text)`.
+
+This makes remapping and additional controller families a data change, not a gameplay change.
 
 ## Camera
 
-| Setting | Default | Range (planned) |
+| Setting | Default | Range |
 | --- | --- | --- |
-| Mouse sensitivity | 0.0025 rad/px | 0.0005–0.006 |
+| Look sensitivity | 100% | 10–300% |
 | Invert Y | Off | On/Off |
-| Field of view | 70° | 60–90° |
-| Third-person distance | 5.0 m | 3.5–7.0 m |
-| Driving distance | 7.0 m | 5.5–9.0 m |
+| Field of view | 70° | 50–100° |
+| Third-person distance | 5.5 m | fixed in the slice |
+| Driving distance | 7.5 m | fixed in the slice |
 
 Camera collision is enabled against world geometry only. The spring arm pulls in smoothly and
 recovers with a short delay.
@@ -110,12 +143,13 @@ recovers with a short delay.
 
 ### Slice
 
-- `Esc` opens pause and releases the mouse; while the map is open, `Esc` closes the map.
-- `M` opens the map from gameplay; the close hint is always visible on the map.
+- `Esc` or Menu/Options opens pause and releases the mouse; `Esc` or `B`/Circle closes the map.
+- `M` or View/Create opens the map from gameplay; the close hint is always visible on the map.
+- Every core verb has a controller binding; glyphs always match the active device.
 - Objective uses text + shape, not colour alone.
 - HUD text is high-contrast and scalable in code.
 - Master, Music, and SFX volumes plus a master mute are available at any time.
-- Mouse sensitivity, invert Y, and FOV are adjustable from pause and persist.
+- Look sensitivity, invert Y, and FOV are adjustable from pause and persist.
 
 ### Core sandbox
 
@@ -135,10 +169,16 @@ recovers with a short delay.
 
 ## Testing checklist
 
-- [ ] Every action can be triggered without touching a debug key.
-- [ ] Prompt text matches the actual key.
+- [x] Every core action has a keyboard and a gamepad binding (smoke test).
+- [x] Stick and trigger deadzones are registered (smoke test).
+- [x] Glyphs switch on a key press and on a gamepad press (smoke test).
+- [x] Mission prompt tokens re-render when the device changes (smoke test).
+- [x] Right-stick look uses the shared sensitivity and invert setting (smoke test).
+- [x] `B`/Circle closes the pause menu and the map (smoke test).
+- [ ] Complete First Job with only an Xbox or DualSense controller (manual, pending hardware pass).
+- [ ] Drive with triggers and stick at the same pace as keyboard, with no steering dead zone surprises.
+- [ ] Prompt text matches the actual control on both device families.
 - [ ] No action fires twice on one press.
-- [ ] `Esc` always opens pause and returns the mouse, even during driving.
 - [ ] Input works after load.
 - [ ] Keyboard layout independence verified on AZERTY (physical keycodes).
 - [ ] Alt-tab releases the mouse (Godot default) and refocus recaptures on click.

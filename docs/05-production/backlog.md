@@ -40,8 +40,8 @@ curated view and are filed during milestone grooming.
 
 **In progress:** none. E2-1 audio, E2-2 sounds, E2-3 pause/settings, E2-4 data-driven missions,
 E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7 minimap/map screen, E2-8 lane-graph traffic with
-fixed-time signals, and E2-9 pedestrian navigation are complete. The next planned step is E2-10
-controller support and glyphs.
+fixed-time signals, E2-9 pedestrian navigation, and E2-10 controller support and glyphs are
+complete. The next planned step is E2-11 streaming.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -54,8 +54,12 @@ controller support and glyphs.
 | E2-7 | Minimap + map screen | P1 | L | 0.2 ✅ |
 | E2-8 | Traffic lane graph, turns, lights | P0 | XL | 0.2 ✅ |
 | E2-9 | Sidewalk graph + pedestrian navigation | P1 | L | 0.2 ✅ |
-| E2-10 | Controller support and glyphs | P1 | M | 0.2 |
+| E2-10 | Controller support and glyphs | P1 | M | 0.2 ✅ |
 | E2-11 | Streaming prototype: one 128 m cell | P1 | XL | 0.2 |
+
+**E2-10 QA follow-up:** the gameplay path is covered by simulated joypad events in the smoke suite;
+a physical Xbox/DualSense pass (glyph family, trigger feel, focus order) remains as CT1–CT12 in
+[the test plan](../07-qa-release/test-plan.md).
 
 ## Epic E3 — Combat and consequences (0.3)
 

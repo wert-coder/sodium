@@ -10,6 +10,8 @@ extends CanvasLayer
 const MIN_ZOOM := 1.0
 const MAX_ZOOM := 12.0
 const CITY_PADDING := 34.0
+const PAD_PAN_SPEED := 420.0
+const PAD_ZOOM_SPEED := 1.6
 
 var player: PlayerController = null
 var center_world := Vector2.ZERO
@@ -17,6 +19,7 @@ var pixels_per_meter := 2.0
 
 var _canvas: MapCanvas = null
 var _zoom_label: Label = null
+var hint_label: Label = null
 var _fit_ppm := 0.0
 var _dragging := false
 
@@ -34,11 +37,31 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group("map_screen")
 	_build_ui()
+	InputGlyphs.device_changed.connect(_on_device_changed)
 	visible = false
 
 
 func setup(player_ref: PlayerController) -> void:
 	player = player_ref
+
+
+## Controller navigation while the map is paused: left stick/d-pad pans and the
+## triggers zoom around the view centre. Mouse drag and wheel keep working.
+func _process(delta: float) -> void:
+	if not visible or _canvas == null:
+		return
+	var pan := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	if pan.length_squared() > 0.0:
+		center_world += pan * PAD_PAN_SPEED / pixels_per_meter * delta
+		_clamp_center()
+		_canvas.queue_redraw()
+
+	var zoom := (
+		Input.get_action_strength("map_zoom_in")
+		- Input.get_action_strength("map_zoom_out")
+	)
+	if absf(zoom) > 0.05:
+		_zoom_at(exp(zoom * PAD_ZOOM_SPEED * delta), _canvas.size * 0.5)
 
 
 func _input(event: InputEvent) -> void:
@@ -51,6 +74,10 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if visible and event.is_action_pressed("release_mouse"):
+		close()
+		get_viewport().set_input_as_handled()
+		return
+	if visible and event.is_action_pressed("cancel"):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -212,6 +239,25 @@ func _update_zoom_label() -> void:
 	_zoom_label.text = "Zoom %.1f×" % (pixels_per_meter / _fit_ppm)
 
 
+func _on_device_changed(_device: String) -> void:
+	_refresh_hint()
+
+
+func _refresh_hint() -> void:
+	if hint_label == null:
+		return
+	if InputGlyphs.is_gamepad():
+		hint_label.text = "%s or %s pan · %s zoom · %s or %s to close" % [
+			InputGlyphs.glyph("move"),
+			"d-pad",
+			InputGlyphs.glyph("accelerate"),
+			InputGlyphs.glyph("toggle_map"),
+			InputGlyphs.glyph("cancel"),
+		]
+	else:
+		hint_label.text = "Drag to pan · Scroll or +/- to zoom · M or Esc to close"
+
+
 func _pause_menu_open() -> bool:
 	var menu := get_tree().get_first_node_in_group("pause_menu") as CanvasLayer
 	return menu != null and menu.visible
@@ -302,12 +348,13 @@ func _build_ui() -> void:
 	_add_legend(legend, "■  Car", CityMap.VEHICLE)
 	_add_legend(legend, "●  Safehouse", CityMap.SAFEHOUSE)
 
-	var hint := Label.new()
-	hint.text = "Drag to pan · Scroll to zoom · M or Esc to close"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 12)
-	hint.add_theme_color_override("font_color", Color("#7C8494"))
-	box.add_child(hint)
+	hint_label = Label.new()
+	hint_label.text = "Drag to pan · Scroll or +/- to zoom · M or Esc to close"
+	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_label.add_theme_font_size_override("font_size", 12)
+	hint_label.add_theme_color_override("font_color", Color("#7C8494"))
+	box.add_child(hint_label)
+	_refresh_hint()
 
 
 func _add_legend(parent: HBoxContainer, text: String, color: Color) -> void:

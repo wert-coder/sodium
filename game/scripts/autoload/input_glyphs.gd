@@ -1,0 +1,159 @@
+extends Node
+## Tracks which input device the player used last and exposes matching glyphs.
+##
+## UI never hardcodes "E" or "A": it calls `glyph()`/`format()` so prompts switch
+## the moment a key, mouse button, gamepad button, or stick is used. Face
+## buttons follow the connected controller family (Xbox letters or PlayStation
+## shapes); without a recognised pad the Xbox set is used.
+
+signal device_changed(device: String)
+
+const KEYBOARD := "keyboard"
+const GAMEPAD := "gamepad"
+
+const FAMILY_XBOX := "xbox"
+const FAMILY_PLAYSTATION := "playstation"
+
+const STICK_THRESHOLD := 0.5
+const MOUSE_MOTION_THRESHOLD := 2.0
+
+## Keyboard text, Xbox text, PlayStation text. Actions without a PlayStation
+## variant reuse the Xbox string.
+const GLYPHS := {
+	"move_forward": ["W", "LS", "LS"],
+	"move_back": ["S", "LS", "LS"],
+	"move_left": ["A", "LS", "LS"],
+	"move_right": ["D", "LS", "LS"],
+	"move": ["WASD", "Left stick", "Left stick"],
+	"look": ["Mouse", "Right stick", "Right stick"],
+	"sprint": ["Shift", "RT", "R2"],
+	"jump": ["Space", "A", "Cross"],
+	"interact": ["E", "X", "Square"],
+	"enter_vehicle": ["F", "Y", "Triangle"],
+	"retry_mission": ["R", "D-pad Up", "D-pad Up"],
+	"toggle_map": ["M", "View", "Create"],
+	"release_mouse": ["Esc", "Menu", "Options"],
+	"cancel": ["Esc", "B", "Circle"],
+	"accelerate": ["W", "RT", "R2"],
+	"brake_reverse": ["S", "LT", "L2"],
+	"map_zoom_in": ["+", "RT", "R2"],
+	"map_zoom_out": ["-", "LT", "L2"],
+	"save_game": ["F5", "F5", "F5"],
+	"load_game": ["F9", "F9", "F9"],
+	"toggle_traffic_debug": ["F3", "F3", "F3"],
+}
+
+var active_device := KEYBOARD
+var _pad_family := FAMILY_XBOX
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	Input.joy_connection_changed.connect(_on_joy_connection_changed)
+	_refresh_pad_family()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton:
+		if (event as InputEventJoypadButton).pressed:
+			set_device(GAMEPAD)
+	elif event is InputEventJoypadMotion:
+		if absf((event as InputEventJoypadMotion).axis_value) >= STICK_THRESHOLD:
+			set_device(GAMEPAD)
+	elif event is InputEventKey:
+		var key := event as InputEventKey
+		if key.pressed and not key.echo:
+			set_device(KEYBOARD)
+	elif event is InputEventMouseButton:
+		if (event as InputEventMouseButton).pressed:
+			set_device(KEYBOARD)
+	elif event is InputEventMouseMotion:
+		if (event as InputEventMouseMotion).relative.length() >= MOUSE_MOTION_THRESHOLD:
+			set_device(KEYBOARD)
+
+
+func set_device(device: String) -> void:
+	if device != KEYBOARD and device != GAMEPAD:
+		return
+	if active_device == device:
+		return
+	active_device = device
+	if device == GAMEPAD:
+		_refresh_pad_family()
+	device_changed.emit(active_device)
+
+
+func is_gamepad() -> bool:
+	return active_device == GAMEPAD
+
+
+func controller_family() -> String:
+	return _pad_family
+
+
+## Glyph text for an action on the active device. Unknown actions return the
+## action name so a missing entry is visible rather than silently blank.
+func glyph(action: String) -> String:
+	var entry: Array = GLYPHS.get(action, [])
+	if entry.is_empty():
+		return action
+	if active_device == KEYBOARD:
+		return str(entry[0])
+	var index := 1
+	if _pad_family == FAMILY_PLAYSTATION and entry.size() > 2:
+		index = 2
+	return str(entry[index])
+
+
+## Replaces `{action}` tokens in mission and UI text with the active glyph.
+func format(text: String) -> String:
+	if text.is_empty():
+		return text
+	var result := text
+	for action in GLYPHS:
+		var token := "{%s}" % action
+		if result.contains(token):
+			result = result.replace(token, glyph(action))
+	return result
+
+
+## One-line control hint under the HUD.
+func hud_hint() -> String:
+	if is_gamepad():
+		return "%s move · %s sprint · %s jump · %s vehicle · %s interact · %s retry · %s map" % [
+			glyph("move"),
+			glyph("sprint"),
+			glyph("jump"),
+			glyph("enter_vehicle"),
+			glyph("interact"),
+			glyph("retry_mission"),
+			glyph("toggle_map"),
+		]
+	return (
+		"WASD move · Shift sprint · Space jump · F vehicle · E interact · R retry · "
+		+ "M map · F5/F9 save/load"
+	)
+
+
+func _refresh_pad_family() -> void:
+	_pad_family = FAMILY_XBOX
+	for id in Input.get_connected_joypads():
+		var pad_name := Input.get_joy_name(id).to_lower()
+		var guid := Input.get_joy_guid(id).to_lower()
+		if (
+			pad_name.contains("dualsense")
+			or pad_name.contains("dualshock")
+			or pad_name.contains("playstation")
+			or pad_name.contains("sony")
+			or pad_name.contains("ps4")
+			or pad_name.contains("ps5")
+			# Sony's USB vendor id (054c) appears byte-swapped in SDL GUIDs.
+			or guid.contains("4c05")
+			or guid.contains("054c")
+		):
+			_pad_family = FAMILY_PLAYSTATION
+			return
+
+
+func _on_joy_connection_changed(_device: int, _connected: bool) -> void:
+	_refresh_pad_family()

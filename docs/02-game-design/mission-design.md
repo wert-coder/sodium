@@ -124,7 +124,7 @@ Missions are plain JSON so content can be edited without touching GDScript:
     {
       "id": "pickup",
       "objective": "Pick up the package",
-      "prompt": "E — Pick up package",
+      "prompt": "{interact} — Pick up package",
       "toast": "Package secured",
       "sound": "ui_confirm",
       "position": [18.0, 0.13, 18.0],
@@ -145,7 +145,7 @@ Missions are plain JSON so content can be edited without touching GDScript:
 | `steps` | yes | Non-empty array of step objects |
 | `steps[].id` | yes | Unique within the mission; saved as the state |
 | `steps[].objective` | yes | HUD objective after the title |
-| `steps[].prompt` | yes | Interaction prompt shown inside the radius |
+| `steps[].prompt` | yes | Interaction prompt shown inside the radius; `{interact}` / `{retry_mission}` tokens resolve to the active device glyph |
 | `steps[].toast` | no | Toast shown when the step completes |
 | `steps[].sound` | no | Name from the `Sfx` library |
 | `steps[].position` | yes | `[x, y, z]` world position |

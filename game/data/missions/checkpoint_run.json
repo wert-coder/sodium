@@ -8,7 +8,7 @@
     {
       "id": "drive",
       "objective": "Confirm the car",
-      "prompt": "E — Confirm the car",
+      "prompt": "{interact} — Confirm the car",
       "toast": "Car secured",
       "sound": "ui_confirm",
       "position": [18.0, 0.13, 18.0],
@@ -19,7 +19,7 @@
     {
       "id": "timed",
       "objective": "Reach the timed marker",
-      "prompt": "E — Finish on time",
+      "prompt": "{interact} — Finish on time",
       "toast": "+$10 — checkpoint run complete",
       "sound": "cash",
       "position": [72.0, 0.13, 72.0],

@@ -86,6 +86,7 @@ func _run() -> void:
 
 	if hud != null:
 		await _check_map(hud, mission, scene)
+		await _check_input(hud, scene)
 
 	# Mission: pick up.
 	player.global_position = mission.current_target_position() + Vector3(0, 0.2, 0)
@@ -138,6 +139,11 @@ func _run() -> void:
 		_check(player.in_vehicle, "player enters a vehicle")
 		_check(car.driver, "vehicle receives the driver")
 		_check(not player.get_node("Visual").visible, "player visual hides while driving")
+		var speed_before := car.speed
+		Input.action_press("accelerate", 1.0)
+		await _wait_physics(20)
+		Input.action_release("accelerate")
+		_check(car.speed > speed_before + 1.0, "accelerate action drives the car")
 		player.exit_vehicle()
 		await _wait_frames(2)
 		_check(not player.in_vehicle, "player exits the vehicle")
@@ -238,6 +244,7 @@ func _run() -> void:
 	await _check_mission_failures(mission)
 	await _check_checkpoint_save(mission)
 	await _check_mission_death(mission)
+	await _check_gamepad_mission()
 
 	# Cleanup so the test does not leave progress behind.
 	_clean_save()
@@ -916,9 +923,36 @@ func _check_map(hud: HUD, mission_ref: MissionManager, scene_ref: Node) -> void:
 		and absf(map_screen.center_world.y) <= CityMap.EXTENT + 0.001,
 		"map pan clamps to the city"
 	)
+
+	# Controller map navigation: left stick pans, triggers zoom.
+	map_screen.center_world = Vector2.ZERO
+	map_screen.pixels_per_meter = 2.0
+	var pad_center := map_screen.center_world
+	Input.action_press("ui_left", 1.0)
+	map_screen._process(0.5)
+	Input.action_release("ui_left")
+	_check(
+		map_screen.center_world.distance_to(pad_center) > 1.0,
+		"left stick pans the map"
+	)
+	var pad_zoom := map_screen.pixels_per_meter
+	Input.action_press("map_zoom_in", 1.0)
+	map_screen._process(0.5)
+	Input.action_release("map_zoom_in")
+	_check(map_screen.pixels_per_meter > pad_zoom, "right trigger zooms the map")
+
 	map_screen.close()
 	await _wait_frames(1)
 	_check(not map_screen.is_open() and not get_tree().paused, "map closes and resumes")
+
+	map_screen.open()
+	await _wait_frames(1)
+	var cancel := InputEventAction.new()
+	cancel.action = "cancel"
+	cancel.pressed = true
+	_send_input(cancel)
+	_check(not map_screen.is_open(), "cancel action closes the map")
+	await _wait_frames(1)
 
 	var pause := scene_ref.get_node_or_null("PauseMenu") as PauseMenu
 	if pause != null:
@@ -928,7 +962,7 @@ func _check_map(hud: HUD, mission_ref: MissionManager, scene_ref: Node) -> void:
 		var toggle := InputEventAction.new()
 		toggle.action = "toggle_map"
 		toggle.pressed = true
-		map_screen._input(toggle)
+		_send_input(toggle)
 		_check(not map_screen.is_open(), "M does not open the map over the pause menu")
 		pause.close()
 
@@ -940,12 +974,147 @@ func _check_map(hud: HUD, mission_ref: MissionManager, scene_ref: Node) -> void:
 		var escape := InputEventAction.new()
 		escape.action = "release_mouse"
 		escape.pressed = true
-		map_screen._input(escape)
-		pause._input(escape)
+		_send_input(escape)
 		await _wait_frames(1)
 		_check(not map_screen.is_open(), "Esc closes the map")
 		_check(not pause.visible, "Esc does not open the pause menu under the map")
 		_check(not get_tree().paused, "closing the map resumes the world")
+
+
+func _check_input(hud: HUD, scene_ref: Node) -> void:
+	var actions := [
+		"move_forward", "move_back", "move_left", "move_right",
+		"look_left", "look_right", "look_up", "look_down",
+		"sprint", "jump", "interact", "enter_vehicle", "retry_mission",
+		"toggle_map", "cancel", "release_mouse", "accelerate", "brake_reverse",
+		"map_zoom_in", "map_zoom_out",
+	]
+	# The camera stick is the only core input with no keyboard twin; the mouse
+	# is the keyboard/mouse look device.
+	var gamepad_only := ["look_left", "look_right", "look_up", "look_down"]
+	var missing_keyboard: Array[String] = []
+	var missing_gamepad: Array[String] = []
+	for action in actions:
+		if not InputMap.has_action(action):
+			missing_keyboard.append(action)
+			missing_gamepad.append(action)
+			continue
+		if not gamepad_only.has(action) and not InputSetup.has_keyboard_binding(action):
+			missing_keyboard.append(action)
+		if not InputSetup.has_gamepad_binding(action):
+			missing_gamepad.append(action)
+	_check(
+		missing_keyboard.is_empty(),
+		"every core action has a keyboard binding (missing: %s)" % str(missing_keyboard)
+	)
+	_check(
+		missing_gamepad.is_empty(),
+		"every core action has a gamepad binding (missing: %s)" % str(missing_gamepad)
+	)
+	_check(
+		InputSetup.has_axis_binding("move_left", JOY_AXIS_LEFT_X, -1.0),
+		"left stick drives movement"
+	)
+	_check(
+		InputSetup.has_axis_binding("look_right", JOY_AXIS_RIGHT_X, 1.0),
+		"right stick drives the camera"
+	)
+	_check(
+		InputSetup.has_axis_binding("accelerate", JOY_AXIS_TRIGGER_RIGHT, 1.0),
+		"right trigger accelerates"
+	)
+	_check(
+		InputSetup.has_axis_binding("brake_reverse", JOY_AXIS_TRIGGER_LEFT, 1.0),
+		"left trigger brakes and reverses"
+	)
+	_check(InputMap.action_get_deadzone("move_left") >= 0.19, "stick movement has a deadzone")
+	_check(InputMap.action_get_deadzone("look_left") >= 0.24, "camera stick has a deadzone")
+
+	# Glyphs follow the last device used, including live HUD text.
+	InputGlyphs.set_device(InputGlyphs.KEYBOARD)
+	_check(InputGlyphs.glyph("interact") == "E", "keyboard glyphs name the action key")
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_A
+	pad.pressed = true
+	InputGlyphs._input(pad)
+	_check(InputGlyphs.is_gamepad(), "a gamepad press switches the active device")
+	_check(
+		InputGlyphs.glyph("interact") in ["X", "Square"],
+		"gamepad glyphs use the controller face button"
+	)
+	_check(
+		hud.hint_label.text.contains(InputGlyphs.glyph("sprint")),
+		"the HUD hint follows the active device"
+	)
+	hud.set_prompt("{interact} — Test prompt")
+	_check(
+		hud.prompt_label.text.ends_with("— Test prompt")
+		and not hud.prompt_label.text.contains("{"),
+		"mission prompt tokens resolve to the active glyph"
+	)
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_W
+	key.pressed = true
+	InputGlyphs._input(key)
+	_check(not InputGlyphs.is_gamepad(), "a key press switches glyphs back to keyboard")
+	_check(
+		hud.prompt_label.text.begins_with("E —"),
+		"visible prompts re-render when the device changes"
+	)
+	hud.set_prompt("")
+
+	# Right-stick look uses the same sensitivity setting as the mouse.
+	var rig := player.camera_rig
+	var original_sensitivity := CameraSettings.get_mouse_sensitivity()
+	var original_invert := CameraSettings.is_inverted_y()
+	CameraSettings.set_mouse_sensitivity(1.0)
+	CameraSettings.set_invert_y(false)
+	rig.rotation.y = 0.0
+	rig.apply_stick_look(Vector2(1.0, 0.0), 0.5)
+	_check(
+		absf(rig.rotation.y + CameraRig.STICK_YAW_SPEED * 0.5) < 0.001,
+		"right stick yaw uses stick speed and delta"
+	)
+	rig.pitch = -0.4
+	rig.apply_stick_look(Vector2(0.0, 1.0), 0.1)
+	_check(
+		absf(rig.pitch - (-0.4 - CameraRig.STICK_PITCH_SPEED * 0.1)) < 0.001,
+		"right stick pitches down"
+	)
+	CameraSettings.set_invert_y(true)
+	rig.pitch = -0.4
+	rig.apply_stick_look(Vector2(0.0, 1.0), 0.1)
+	_check(rig.pitch > -0.4, "invert Y reverses stick pitch")
+	rig.pitch = -0.22
+	rig.rotation.y = 0.0
+	rig.spring_arm.rotation.x = rig.pitch
+	CameraSettings.set_mouse_sensitivity(original_sensitivity)
+	CameraSettings.set_invert_y(original_invert)
+
+	# An action-only movement path stands in for the gamepad stick.
+	var before := player.global_position
+	Input.action_press("move_forward", 1.0)
+	await _wait_physics(12)
+	Input.action_release("move_forward")
+	_check(
+		player.global_position.distance_to(before) > 0.2,
+		"movement actions drive the player without a mouse"
+	)
+	player.global_position = before
+
+	# B/Circle closes the pause menu as well as Start/Menu opening it.
+	var menu := scene_ref.get_node_or_null("PauseMenu") as PauseMenu
+	if menu != null:
+		menu.open()
+		var cancel := InputEventAction.new()
+		cancel.action = "cancel"
+		cancel.pressed = true
+		_send_input(cancel)
+		_check(not menu.visible and not get_tree().paused, "cancel action closes the pause menu")
+
+
+func _send_input(event: InputEvent) -> void:
+	get_viewport().push_input(event)
 
 
 func _interact(target: MissionManager) -> void:
@@ -1277,6 +1446,57 @@ func _check_mission_death(target: MissionManager) -> void:
 		player.global_position.distance_to(checkpoint) < 0.3,
 		"death retry restores the checkpoint"
 	)
+
+
+## Simulated-controller acceptance pass: left-stick movement, gamepad-only
+## interaction, and First Job completion with no keyboard or action shortcut.
+func _check_gamepad_mission() -> void:
+	GameState.set_money(GameState.STARTING_MONEY)
+	player.teleport_to(PlayerController.SPAWN_POSITION)
+	await _wait_physics(3)
+	_check(mission.start_mission("res://data/missions/first_job.json"), "First Job starts for the gamepad pass")
+
+	var start := player.global_position
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_Y
+	stick.axis_value = -1.0
+	Input.parse_input_event(stick)
+	await _wait_physics(20)
+	var release := InputEventJoypadMotion.new()
+	release.axis = JOY_AXIS_LEFT_Y
+	release.axis_value = 0.0
+	Input.parse_input_event(release)
+	await _wait_physics(2)
+	_check(player.global_position.distance_to(start) > 0.5, "left stick walks the player")
+	_check(InputGlyphs.is_gamepad(), "gamepad motion switches glyphs to controller")
+
+	player.teleport_to(mission.current_target_position() + Vector3(0, 0.2, 0))
+	await _wait_frames(3)
+	await _pad_press(JOY_BUTTON_X)
+	await _wait_frames(3)
+	_check(mission.state == "deliver", "gamepad X advances the pickup")
+
+	player.teleport_to(mission.current_target_position() + Vector3(0, 0.2, 0))
+	await _wait_frames(3)
+	await _pad_press(JOY_BUTTON_X)
+	await _wait_frames(3)
+	_check(mission.state == "done", "gamepad X completes First Job")
+	_check(GameState.money == 750, "gamepad completion pays the reward")
+
+
+## Sends a real joypad button press/release through the input pipeline so the
+## action map, glyph tracker, and unhandled-input handlers all see it.
+func _pad_press(button: int) -> void:
+	var down := InputEventJoypadButton.new()
+	down.button_index = button
+	down.pressed = true
+	Input.parse_input_event(down)
+	await get_tree().process_frame
+	var up := InputEventJoypadButton.new()
+	up.button_index = button
+	up.pressed = false
+	Input.parse_input_event(up)
+	await get_tree().process_frame
 
 
 func _wait_frames(count: int) -> void:

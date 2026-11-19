@@ -8,7 +8,7 @@
     {
       "id": "finish",
       "objective": "Reach the test marker",
-      "prompt": "E — Finish test run",
+      "prompt": "{interact} — Finish test run",
       "toast": "+$25 — test run complete",
       "sound": "cash",
       "position": [18.0, 0.13, 72.0],

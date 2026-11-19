@@ -8,7 +8,7 @@
     {
       "id": "pickup",
       "objective": "Pick up the package",
-      "prompt": "E — Pick up package",
+      "prompt": "{interact} — Pick up package",
       "toast": "Package secured",
       "sound": "ui_confirm",
       "position": [18.0, 0.13, 18.0],
@@ -18,7 +18,7 @@
     {
       "id": "deliver",
       "objective": "Deliver the package",
-      "prompt": "E — Deliver package",
+      "prompt": "{interact} — Deliver package",
       "toast": "+$500 — job complete",
       "sound": "cash",
       "position": [72.0, 0.13, 18.0],

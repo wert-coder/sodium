@@ -108,12 +108,12 @@ exclusive: opening one while the other is open does nothing.
 
 1. Launch → city fades in → HUD objective appears.
 2. Player walks or drives to the yellow marker.
-3. Within 3 m: prompt "`E` Pick up package".
-4. Press `E` → marker disappears, toast "Package secured", objective changes.
-5. Travel to green marker → prompt "`E` Deliver package".
-6. Press `E` → toast "+$500", objective becomes "Mission complete — explore the city."
+3. Within 3 m: prompt "`E` / `X` Pick up package".
+4. Press `E` or `X` → marker disappears, toast "Package secured", objective changes.
+5. Travel to green marker → prompt "`E` / `X` Deliver package".
+6. Press `E` or `X` → toast "+$500", objective becomes "Mission complete — explore the city."
 7. Death, timeout, or leaving a required vehicle → objective panel shows the failure and
-   "Press R to retry"; `R` returns to the checkpoint.
+   "Press `R` / D-pad Up to retry"; that input returns to the checkpoint.
 8. Step into the cyan safehouse ring near spawn → "Safehouse — game autosaved".<br>
    The pause menu shows three manual slots with title, state, cash, playtime, timestamp, and a
    thumbnail; `F5`/`F9` use the selected slot.

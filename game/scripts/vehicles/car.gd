@@ -47,7 +47,7 @@ func _physics_process(delta: float) -> void:
 	if not driver:
 		return
 
-	var throttle := Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
+	var throttle := Input.get_action_strength("accelerate") - Input.get_action_strength("brake_reverse")
 	var steer := Input.get_action_strength("move_left") - Input.get_action_strength("move_right")
 
 	var target_speed := throttle * TOP_SPEED

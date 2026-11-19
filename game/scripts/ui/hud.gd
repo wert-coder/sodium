@@ -9,18 +9,24 @@ var prompt_label: Label
 var speed_label: Label
 var health_bar: ProgressBar
 var toast_label: Label
+var hint_label: Label
 var toast_tween: Tween
+var _objective_raw := ""
+var _prompt_raw := ""
 
 
 func _ready() -> void:
 	layer = 10
 	add_to_group("hud")
 	_build_ui()
+	InputGlyphs.device_changed.connect(_on_device_changed)
 	GameState.money_changed.connect(_on_money_changed)
 	GameState.toast.connect(toast)
 	_on_money_changed(GameState.money)
 	set_health(100.0)
 	set_speed(0.0)
+	_apply_text()
+	_refresh_hint()
 
 
 func _build_ui() -> void:
@@ -61,6 +67,7 @@ func _build_ui() -> void:
 
 	objective_label = Label.new()
 	objective_label.text = "First Job"
+	_objective_raw = "First Job"
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	objective_label.add_theme_font_size_override("font_size", 18)
 	objective_label.add_theme_color_override("font_color", Color("#F2F0EA"))
@@ -112,20 +119,23 @@ func _build_ui() -> void:
 	prompt_label.add_theme_color_override("font_color", Color("#6FE3C1"))
 	root.add_child(prompt_label)
 
-	var hint := Label.new()
-	hint.text = "WASD move · Shift sprint · Space jump · F vehicle · E interact · R retry · M map · F5/F9 save/load"
-	hint.anchor_left = 0.5
-	hint.anchor_right = 0.5
-	hint.anchor_top = 1.0
-	hint.anchor_bottom = 1.0
-	hint.offset_left = -380.0
-	hint.offset_right = 380.0
-	hint.offset_top = -52.0
-	hint.offset_bottom = -24.0
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size", 12)
-	hint.add_theme_color_override("font_color", Color(0.6, 0.64, 0.70, 0.75))
-	root.add_child(hint)
+	hint_label = Label.new()
+	hint_label.text = (
+		"WASD move · Shift sprint · Space jump · F vehicle · E interact · R retry · "
+		+ "M map · F5/F9 save/load"
+	)
+	hint_label.anchor_left = 0.5
+	hint_label.anchor_right = 0.5
+	hint_label.anchor_top = 1.0
+	hint_label.anchor_bottom = 1.0
+	hint_label.offset_left = -420.0
+	hint_label.offset_right = 420.0
+	hint_label.offset_top = -52.0
+	hint_label.offset_bottom = -24.0
+	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_label.add_theme_font_size_override("font_size", 12)
+	hint_label.add_theme_color_override("font_color", Color(0.6, 0.64, 0.70, 0.75))
+	root.add_child(hint_label)
 
 	speed_label = Label.new()
 	speed_label.anchor_left = 1.0
@@ -176,13 +186,36 @@ func _on_money_changed(amount: int) -> void:
 
 
 func set_objective(text: String) -> void:
-	if objective_label:
-		objective_label.text = text
+	if _objective_raw == text and objective_label != null:
+		return
+	_objective_raw = text
+	_apply_text()
 
 
 func set_prompt(text: String) -> void:
-	if prompt_label:
-		prompt_label.text = text
+	if _prompt_raw == text and prompt_label != null:
+		return
+	_prompt_raw = text
+	_apply_text()
+
+
+## Replaces `{action}` tokens with the active device's glyphs. Raw strings are
+## kept so a device change can re-render the same objective and prompt.
+func _apply_text() -> void:
+	if objective_label != null:
+		objective_label.text = InputGlyphs.format(_objective_raw)
+	if prompt_label != null:
+		prompt_label.text = InputGlyphs.format(_prompt_raw)
+
+
+func _refresh_hint() -> void:
+	if hint_label != null:
+		hint_label.text = InputGlyphs.hud_hint()
+
+
+func _on_device_changed(_device: String) -> void:
+	_refresh_hint()
+	_apply_text()
 
 
 func set_speed(kilometers_per_hour: float) -> void:

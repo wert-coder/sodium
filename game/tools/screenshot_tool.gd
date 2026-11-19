@@ -14,6 +14,7 @@ extends Node
 ##   Godot --path game -- --screenshot=failed
 ##   Godot --path game -- --screenshot=traffic
 ##   Godot --path game -- --screenshot=pedestrians
+##   Godot --path game -- --screenshot=gamepad
 ##
 ## Output: user://nightfall_screenshot_<scenario>.png
 
@@ -164,5 +165,12 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.call("enter_vehicle", car)
 			if camera_rig:
 				camera_rig.rotation.y = car.rotation.y
+		"gamepad":
+			# Stand inside the pickup prompt with the gamepad glyph set active,
+			# so the capture shows the controller hint, prompt, and HUD together.
+			player.global_position = Vector3(18.0, 0.2, 20.5)
+			if camera_rig:
+				camera_rig.rotation.y = -0.25
+			InputGlyphs.set_device(InputGlyphs.GAMEPAD)
 		_:
 			push_warning("[Screenshot] Unknown scenario '%s'" % scenario)

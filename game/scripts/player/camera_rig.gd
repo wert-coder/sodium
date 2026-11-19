@@ -8,6 +8,8 @@ const MAX_PITCH := 0.4
 const FOOT_DISTANCE := 5.5
 const DRIVE_DISTANCE := 7.5
 const BASE_SENSITIVITY := 0.0025
+const STICK_YAW_SPEED := 2.8
+const STICK_PITCH_SPEED := 2.0
 
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
@@ -27,6 +29,18 @@ func apply_look(relative: Vector2) -> void:
 	var sensitivity := BASE_SENSITIVITY * CameraSettings.get_mouse_sensitivity()
 	rotate_y(-relative.x * sensitivity)
 	var pitch_delta := relative.y * sensitivity
+	if CameraSettings.is_inverted_y():
+		pitch_delta = -pitch_delta
+	pitch = clampf(pitch - pitch_delta, MIN_PITCH, MAX_PITCH)
+	spring_arm.rotation.x = pitch
+
+
+## Right-stick look. `relative` is the deadzoned stick vector per frame, so the
+## angular speed is scaled by delta and by the shared sensitivity setting.
+func apply_stick_look(relative: Vector2, delta: float) -> void:
+	var sensitivity := CameraSettings.get_mouse_sensitivity()
+	rotate_y(-relative.x * STICK_YAW_SPEED * sensitivity * delta)
+	var pitch_delta := relative.y * STICK_PITCH_SPEED * sensitivity * delta
 	if CameraSettings.is_inverted_y():
 		pitch_delta = -pitch_delta
 	pitch = clampf(pitch - pitch_delta, MIN_PITCH, MAX_PITCH)

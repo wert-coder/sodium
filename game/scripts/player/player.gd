@@ -63,6 +63,8 @@ func _physics_process(delta: float) -> void:
 		_follow_vehicle(delta)
 		return
 
+	_apply_stick_look(delta)
+
 	if _knockback_time > 0.0:
 		# A vehicle hit wins over player input for a moment: keep the launch arc
 		# and bleed horizontal speed so the knockback reads as an impact.
@@ -100,6 +102,14 @@ func _physics_process(delta: float) -> void:
 	_try_step_up(delta)
 	move_and_slide()
 	_update_footsteps(delta)
+
+
+## Applies right-stick camera input. `Input.get_vector` honours the per-action
+## deadzones registered in InputSetup, so drift below 25% is ignored.
+func _apply_stick_look(delta: float) -> void:
+	var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+	if look.length_squared() > 0.0:
+		camera_rig.apply_stick_look(look, delta)
 
 
 ## Plays a deterministic footstep every STEP_DISTANCE metres while grounded.
