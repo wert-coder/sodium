@@ -156,6 +156,62 @@ def _impact() -> list[float]:
     return samples
 
 
+def _melee_swing() -> list[float]:
+    rng = random.Random(211)
+    count = int(SAMPLE_RATE * 0.16)
+    samples: list[float] = []
+    lowpass = 0.0
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        attack = min(1.0, time / 0.012)
+        envelope = attack * math.exp(-time * 19.0)
+        noise = rng.uniform(-1.0, 1.0)
+        lowpass += (noise - lowpass) * 0.12
+        air = noise - lowpass
+        chirp = math.sin(2.0 * math.pi * (180.0 + 720.0 * time) * time)
+        samples.append((air * 0.9 + chirp * 0.25) * envelope)
+    samples.append(0.0)
+    return samples
+
+
+def _melee_hit() -> list[float]:
+    rng = random.Random(307)
+    count = int(SAMPLE_RATE * 0.2)
+    samples: list[float] = []
+    lowpass = 0.0
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        attack = min(1.0, time / 0.003)
+        envelope = attack * math.exp(-time * 24.0)
+        lowpass += (rng.uniform(-1.0, 1.0) - lowpass) * 0.18
+        thump = math.sin(2.0 * math.pi * 64.0 * time) * math.exp(-time * 17.0)
+        samples.append((thump * 1.2 + lowpass * 1.5) * envelope)
+    samples.append(0.0)
+    return samples
+
+
+def _melee_block() -> list[float]:
+    samples: list[float] = []
+    _mix(samples, _tone(520.0, 0.09, 42.0, waveform="triangle"), 0.0, 0.55)
+    _mix(samples, _tone(780.0, 0.06, 55.0, waveform="square"), 0.006, 0.22)
+    _mix(samples, _tone(190.0, 0.1, 28.0), 0.0, 0.5)
+    return samples
+
+
+def _melee_grab() -> list[float]:
+    rng = random.Random(401)
+    count = int(SAMPLE_RATE * 0.11)
+    samples: list[float] = []
+    lowpass = 0.0
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        envelope = min(1.0, time / 0.008) * math.exp(-time * 30.0)
+        lowpass += (rng.uniform(-1.0, 1.0) - lowpass) * 0.09
+        thump = math.sin(2.0 * math.pi * 96.0 * time) * math.exp(-time * 24.0)
+        samples.append((thump * 0.7 + lowpass * 0.8) * envelope)
+    return samples
+
+
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     _write_wav("footstep_1.wav", _footstep(11, 74.0), peak=0.55)
@@ -168,6 +224,10 @@ def main() -> None:
     _write_wav("door.wav", _door(), peak=0.55)
     _write_wav("error.wav", _error(), peak=0.4)
     _write_wav("impact.wav", _impact(), peak=0.7)
+    _write_wav("melee_swing.wav", _melee_swing(), peak=0.5)
+    _write_wav("melee_hit.wav", _melee_hit(), peak=0.72)
+    _write_wav("melee_block.wav", _melee_block(), peak=0.6)
+    _write_wav("melee_grab.wav", _melee_grab(), peak=0.5)
 
 
 if __name__ == "__main__":

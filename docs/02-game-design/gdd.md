@@ -93,7 +93,8 @@ superhero. They get tired, bleed, and can be talked out of a job.
 | Walk / sprint / jump | ✅ | ✅ |
 | Enter / exit vehicle | ✅ | ✅ |
 | Interact (pick up, talk, use) | ✅ basic | Context actions |
-| Melee attack | — | Punch, grab, throw |
+| Melee attack | ✅ punch combo | Punch, grab, throw, counters |
+| Block | ✅ hold | Directional guard, parry |
 | Firearms | — | Aim, cover, reload |
 | Stealth | — | Crouch, takedown, visibility meter |
 | Phone | — | Contacts, jobs, map, camera |
@@ -102,7 +103,12 @@ superhero. They get tired, bleed, and can be talked out of a job.
 ### 5.3 Health and failure
 
 - Health regenerates only outside combat after a delay (full game).
-- Slice: 100 max health; traffic impacts damage and can knock the player out.
+- Slice: 100 max health; traffic impacts damage and can knock the player out. Melee stamina is a
+  separate 100-point pool spent by punches (12/12/18), grabs (14), and throws (10); blocking drains
+  5/s and costs 18 per absorbed hit. At zero stamina a guard breaks and the player staggers for
+  0.6 s.
+- Melee damage is front-loaded through a 2.0 m, 110°-wide arc. A training dummy east of the south
+  road at `(7, 36)` is the first target; it has 60 health and resets after 6 s.
 - Death: the active mission fails; the player respawns on the south street and can retry from the
   last mission checkpoint.
 - Full game: respawn at the nearest safehouse or hospital and lose a percentage of carried cash.

@@ -1,7 +1,7 @@
 # Asset Register
 
 **Status:** Active
-**Last updated:** 2026-11-16
+**Last updated:** 2026-11-20
 
 Every asset added to the project is recorded here. No entry, no merge.
 
@@ -30,6 +30,10 @@ Every asset added to the project is recorded here. No entry, no merge.
 | `door.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Car door thump and click, 0.24 s |
 | `error.wav` | UI | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Low square-wave negative cue, 0.25 s |
 | `impact.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Body impact thump and noise, 0.28 s |
+| `melee_swing.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-20 | Whoosh, pitched per combo hit |
+| `melee_hit.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-20 | Fist impact thump |
+| `melee_block.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-20 | Dull guard impact |
+| `melee_grab.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-20 | Light cloth/scuff grab cue |
 
 ## Approved sources (pre-cleared)
 

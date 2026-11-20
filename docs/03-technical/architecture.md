@@ -1,7 +1,7 @@
 # Architecture
 
 **Status:** Active
-**Last updated:** 2026-11-19
+**Last updated:** 2026-11-20
 
 This is the map of the codebase: what exists, who owns what, and which direction dependencies may
 flow. Keep it current when modules move.
@@ -28,6 +28,8 @@ flowchart LR
         PLAYER[player.gd]
         CAM[camera_rig.gd]
         CAR[car.gd]
+        MELEE[melee_controller.gd]
+        DUMMY[training_dummy.gd]
         MISSION[mission_manager.gd]
         MDEF[mission_definition.gd]
     end
@@ -78,6 +80,9 @@ flowchart LR
     PLAYER --> CAM
     PLAYER --> CAR
     PLAYER --> SX
+    PLAYER --> MELEE
+    MELEE --> SX
+    MAIN --> DUMMY
     CAR --> SX
     CAM --> CS
     MISSION --> HUD
@@ -123,6 +128,8 @@ from the gameplay dependency map above.
 | --- | --- | --- |
 | `main.gd` | Wiring, environment, spawn order | Contain gameplay rules |
 | `player.gd` | Movement, camera input, vehicle transition | Know about missions or money |
+| `melee_controller.gd` | Stamina, combo/block/grab/throw state, hit arc, strike query | Own target health or UI |
+| `training_dummy.gd` | Melee-target health, stagger, grab/throw response, reset | Handle input or global combat rules |
 | `camera_rig.gd` | Yaw/pitch, spring arm behaviour | Move the player |
 | `car.gd` | Driving physics and driver flag | Spawn itself; manage traffic |
 | `city_generator.gd` | Immutable block specs, global ground/paint, ambient spawns, cell planning API | Hold gameplay state or build cells directly |
@@ -176,6 +183,7 @@ from the gameplay dependency map above.
 | `pedestrians` | Pedestrian | Soak counters, debug paths |
 | `traffic_director` | TrafficDirector | Signal/debug lookup |
 | `traffic_debug` | TrafficDebug | Screenshot and manual debugging |
+| `melee_targets` | TrainingDummy (future damageable NPCs) | Melee strike queries and target lookup |
 | `world` | Ground and buildings | Future queries |
 
 ## Signals
@@ -194,10 +202,11 @@ connect the same signal twice; guard with `is_connected` if a system re-initiali
 | Layer name | Bit value | Nodes | Collides with |
 | --- | --- | --- | --- |
 | World | 1 | Ground, buildings | Everything that masks it |
-| Player | 2 | Player | World, drivable cars, traffic |
+| Player | 2 | Player | World, drivable cars, traffic, melee targets |
 | Vehicles | 4 | Drivable cars | World, player, drivable cars, traffic |
 | Traffic | 8 | Ambient traffic | World, player, drivable cars, traffic |
 | Pedestrians | 16 | Pedestrian | Drivable cars, traffic |
+| Melee targets | 32 | Training dummy | World |
 
 Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4, layer 5 = value
 16. Set both `collision_layer` and `collision_mask` explicitly on every physics body.
@@ -253,7 +262,7 @@ the runner and the safehouse never touch the filesystem. See
 | New mission | Add `game/data/missions/<id>.json`; call `start_mission(path)` — no runner edits |
 | New vehicle class | `VehicleSpec` Resource (mass, speed, grip, model) |
 | Streaming | `WorldChunk` scenes + `StreamingManager` in `main` |
-| Combat | `Damageable` component + hitbox/hurtbox layers |
+| Combat | `melee_controller.gd` + duck-typed `melee_targets`; firearms will add weapon resources and hit reactions |
 | Police | `HeatSystem` autoload + `PursuitDirector` |
 | Remapping | Input map persisted in `user://settings.cfg` |
 | Localisation | `TranslationServer` + CSV keys |

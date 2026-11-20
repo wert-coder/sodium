@@ -1,7 +1,7 @@
 # Controls
 
 **Status:** Active
-**Last updated:** 2026-11-19
+**Last updated:** 2026-11-20
 
 ## Principles
 
@@ -21,6 +21,9 @@
 | Jump | `Space` | `A` / Cross | 5 m/s launch |
 | Enter / exit vehicle | `F` | `Y` / Triangle | Within 4.5 m of a car |
 | Interact | `E` | `X` / Square | Mission markers |
+| Punch / throw | `LMB` | `RB` / `R1` | Three-hit combo; throws a held target |
+| Block | `RMB` (hold) | `LB` / `L1` (hold) | Front damage reduced by 85%; drains stamina |
+| Grab / drop | `G` | D-pad Down | Light targets within 2.2 m and in front |
 | Retry after mission failure | `R` | D-pad Up | Checkpoint retry; only active while failed |
 | Map | `M` | View / Create | Opens the full city map |
 | AI debug | `F3` | — | Developer overlay: lane lines, car paths, signal state, sidewalk graph, pedestrian routes |
@@ -44,6 +47,26 @@ renders `E — Pick up package` or `X — Pick up package` without a scene chang
 | Exit vehicle | `F` | `Y` / Triangle | Places player on the left side |
 
 A handbrake is planned for the core sandbox phase (`Space` while driving).
+
+## Melee
+
+Combat is on foot only; attacking while driving is ignored. A training dummy stands on the
+sidewalk east of the south road at `(7, 36)`.
+
+| Action | Keyboard / mouse | Gamepad | Notes |
+| --- | --- | --- | --- |
+| Punch | `LMB` | `RB` / `R1` | Starts a three-hit combo: 12, 12, 18 damage |
+| Block | `RMB` (hold) | `LB` / `L1` (hold) | Absorbs 85% of front damage; drains stamina while held |
+| Grab / drop | `G` | D-pad Down | Grabs a light target within 2.2 m and in front; press again to drop |
+| Throw | `LMB` while holding | `RB` / `R1` while holding | Launches the held target; it deals impact damage when it lands |
+
+- Attacks spend stamina (12/12/18). Stamina regenerates after a short delay.
+- A valid hit registers once per swing and requires the target to be within 2.0 m and inside a
+  facing cone. Whiffs still play the full swing.
+- Guard breaks when stamina reaches zero: the player staggers for 0.6 s and takes the full hit.
+- The HUD shows a stamina bar under the health bar and a target strip after a landed hit.
+- The target contract is a duck-typed `melee_targets` group; pedestrians are ambient and cannot
+  be hit in this step.
 
 ## Deadzones and sensitivity
 
@@ -175,6 +198,13 @@ recovers with a short delay.
 - [x] Mission prompt tokens re-render when the device changes (smoke test).
 - [x] Right-stick look uses the shared sensitivity and invert setting (smoke test).
 - [x] `B`/Circle closes the pause menu and the map (smoke test).
+- [x] Punch, block, grab, throw, combo buffering, and guard break are covered headlessly (`melee_test.tscn`).
+- [x] Melee bindings do not steal interact (`X`) or vehicle (`Y`) (melee test).
+- [ ] Land three punches on the training dummy with mouse and with `RB`/`R1`; damage, sound, and
+      HUD strip match.
+- [ ] Hold block and take a hit from the dummy's direction; chip damage and stamina drain are visible.
+- [ ] Grab the dummy with `G`/D-pad Down, walk, then throw it; it lands and deals impact damage.
+- [ ] Spam attack and block while pausing mid-swing; the player returns to idle with no stuck state.
 - [ ] Complete First Job with only an Xbox or DualSense controller (manual, pending hardware pass).
 - [ ] Drive with triggers and stick at the same pace as keyboard, with no steering dead zone surprises.
 - [ ] Prompt text matches the actual control on both device families.

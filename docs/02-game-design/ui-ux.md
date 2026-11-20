@@ -1,7 +1,7 @@
 # UI / UX
 
 **Status:** Active (slice rules implemented)
-**Last updated:** 2026-11-19
+**Last updated:** 2026-11-20
 
 ## UX principles
 
@@ -26,8 +26,12 @@
 │  │ MINIMAP  │                                72 km/h         │
 │  └──────────┘                                                │
 │ HEALTH ██████████   W A S D move · Shift sprint · M map      │
+│ STAMINA ████████                                             │
 └──────────────────────────────────────────────────────────────┘
 ```
+
+While a melee target is engaged, a named red health strip appears above the controls hint for
+three seconds after each landed hit.
 
 ### Regions
 
@@ -36,8 +40,10 @@
 | Top-left | Title (small), cash (large, gold) | Top-left |
 | Top-right | Objective panel with title, instruction, distance | Top-right |
 | Bottom-left | Health bar with label | Bottom-left |
+| Bottom-left, below health | Stamina bar with label; flashes red when refused or guard-broken | Bottom-left |
 | Bottom-left, above health | Minimap, 200 × 200 px | Bottom-left, 24 px inset |
 | Bottom-centre | Interaction prompt | Centre-bottom |
+| Above the controls hint | Target name and health strip after a melee hit | Centre-bottom |
 | Bottom-right | Vehicle speed (visible only while driving) | Bottom-right |
 | Top-centre | Toast notifications (fade in/out) | Top-centre |
 | Bottom-centre (below) | Controls hint, small and dim | Centre-bottom |
@@ -53,6 +59,9 @@ a shared theme resource.
 - **Save/load:** slot metadata is visible before loading; success names the slot in a toast, and
   a corrupt slot recovers from its backup with an explicit "recovered backup" note.
 - **Vehicle:** speed appears on entry, hides on exit; engine audio carries most feedback.
+- **Melee:** the crosshair flashes gold on a landed hit; the target strip names the target and
+  shows its health for 3 s; a refused action or guard break flashes the stamina bar red and shows
+  a short toast ("Out of stamina", "Guard broken", "Nothing to grab").
 - **Objectives:** distance updates continuously; the marker is visible through geometry in the
   slice (production will use occlusion-aware icons).
 

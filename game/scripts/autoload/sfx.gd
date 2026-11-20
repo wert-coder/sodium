@@ -17,6 +17,10 @@ const SOUND_PATHS := {
 	"door": preload("res://assets/audio/door.wav"),
 	"error": preload("res://assets/audio/error.wav"),
 	"impact": preload("res://assets/audio/impact.wav"),
+	"melee_swing": preload("res://assets/audio/melee_swing.wav"),
+	"melee_hit": preload("res://assets/audio/melee_hit.wav"),
+	"melee_block": preload("res://assets/audio/melee_block.wav"),
+	"melee_grab": preload("res://assets/audio/melee_grab.wav"),
 	"engine": preload("res://assets/audio/engine_loop.wav"),
 }
 

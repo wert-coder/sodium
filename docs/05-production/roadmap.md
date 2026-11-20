@@ -1,7 +1,7 @@
 # Roadmap
 
 **Status:** Active
-**Last updated:** 2026-11-19
+**Last updated:** 2026-11-20
 **Planning assumption:** one developer working 10–15 hours/week with AI assistance. Calendar
 estimates are ranges, not promises. Content scope may shrink; quality gates may not.
 
@@ -93,7 +93,7 @@ running out of things to do.
 
 ### 0.3 — Combat and consequences (2–3 weeks)
 
-- Melee: punch, block, grab, throw; stamina
+- ✅ Melee: punch, block, grab, throw; stamina
 - Firearms: aim, fire, reload, hit reactions, damage model
 - Cover queries and simple cover AI
 - Health, death, respawn, cash penalty
@@ -174,8 +174,8 @@ compliance.
 
 ## Current focus
 
-**Phase 2 — Core sandbox (0.2).** The vertical slice shipped as `v0.1.0`. E2-1 audio, E2-2 sounds,
+**Phase 2 — Core sandbox (0.3).** The vertical slice shipped as `v0.1.0`. E2-1 audio, E2-2 sounds,
 E2-3 pause/settings, E2-4 data-driven missions, E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7
 minimap/map screen, E2-8 lane-graph traffic with signals, E2-9 pedestrian navigation, E2-10
-controller support and glyphs, and E2-11 streaming are complete. The next planned step is the 0.3
-combat and consequences foundation (E3-1 melee).
+controller support and glyphs, E2-11 streaming, and E3-1 melee are complete. The next step is
+E3-2 firearms (aim, fire, reload, hit reactions).

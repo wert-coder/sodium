@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.2 — Core sandbox (in progress); vertical slice 0.1 playable
+**Status:** Milestone 0.3 — Combat and consequences (in progress); melee playable
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
 **Genre:** Third-person open-world action / crime sandbox
@@ -41,8 +41,11 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (366 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, streaming, audio, settings, controller input and glyphs)
+# Headless integration test (379 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, streaming, melee wiring, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
+
+# Melee acceptance (92 checks: combo, block, grab/throw, dummy reset, input spam, pause, driving lockout)
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/melee_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/streaming_test.tscn
@@ -85,6 +88,9 @@ the current app.
 | Jump | `Space` | `A` / Cross |
 | Enter / exit vehicle | `F` | `Y` / Triangle |
 | Interact (missions) | `E` | `X` / Square |
+| Punch / throw | `LMB` | `RB` / `R1` |
+| Block (hold) | `RMB` | `LB` / `L1` |
+| Grab / drop | `G` | D-pad Down |
 | Retry after mission failure | `R` | D-pad Up |
 | Map | `M` (drag to pan, scroll or `+`/`-` to zoom, `M`/`Esc` to close) | View / Create (stick pans, triggers zoom, `B` closes) |
 | Traffic debug overlay | `F3` | — |
@@ -129,6 +135,9 @@ Captured from the current build with the in-project screenshot harness.
 - Third-person character controller with mouse-look and right-stick camera
 - Full controller parity for movement, camera, sprint, jump, interaction, vehicles, pause, and map,
   with deadzones and glyphs that switch between keyboard, Xbox, and PlayStation labels
+- Melee combat: a three-hit punch combo, held block with stamina and guard breaks, grab/drop, and
+  throws; HUD stamina and target-health feedback; a training dummy that resets on the east sidewalk
+  at `(7, 36)`
 - Procedurally generated 5×5-block city with roads, sidewalks, buildings, neon signs, and lighting
 - Static city content streamed in four 128 m cells with asynchronous planning, hysteresis, and a
   4 ms frame budget; cars, pedestrians, signals, and mission markers persist across unload/reload
@@ -146,7 +155,7 @@ Captured from the current build with the in-project screenshot harness.
 - Data-driven mission runner: JSON definitions, schema validation, one marker per step, checkpoints,
   death/timeout/vehicle failure, and `R` retry
 - One complete mission, **First Job** (pickup → delivery → cash reward), plus a second test definition
-- HUD with money, health, objective, prompts, and speed
+- HUD with money, health, stamina, objective, prompts, target health, and speed
 - North-up minimap with objective, drivable cars, safehouse, and a rotating player arrow
 - Full-screen map with drag-pan, wheel-zoom, shared icons, and pause coordination (`M`)
 - Save v2: three manual slots plus autosave, metadata and thumbnails, atomic writes, backup recovery,
@@ -154,7 +163,7 @@ Captured from the current build with the in-project screenshot harness.
 
 ### What is intentionally not here yet
 
-Combat, full mission scripting, district-scale streaming, character art, animation,
+Firearms, full mission scripting, district-scale streaming, character art, animation,
 radio, police AI, shops, progression, and everything else a full game needs. See
 [`docs/05-production/roadmap.md`](docs/05-production/roadmap.md).
 

@@ -4,6 +4,7 @@ extends Node3D
 const PlayerScene := preload("res://scenes/player/player.tscn")
 const CityGeneratorScript := preload("res://scripts/world/city_generator.gd")
 const SafehouseScript := preload("res://scripts/world/safehouse.gd")
+const TrainingDummyScript := preload("res://scripts/combat/training_dummy.gd")
 const MissionManagerScript := preload("res://scripts/missions/mission_manager.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
 const PauseMenuScript := preload("res://scripts/ui/pause_menu.gd")
@@ -11,6 +12,7 @@ const MinimapScript := preload("res://scripts/ui/minimap.gd")
 const MapScreenScript := preload("res://scripts/ui/map_screen.gd")
 
 const SAFEHOUSE_POSITION := Vector3(0.0, 0.13, 36.0)
+const TRAINING_DUMMY_POSITION := Vector3(7.0, 0.13, 36.0)
 
 
 func _ready() -> void:
@@ -36,10 +38,18 @@ func _ready() -> void:
 	add_child(safehouse)
 	safehouse.global_position = SAFEHOUSE_POSITION
 
+	# A light melee target within sight of spawn: punch, block, grab, and throw
+	# can be tried without starting a mission.
+	var dummy: TrainingDummy = TrainingDummyScript.new()
+	dummy.name = "TrainingDummy"
+	dummy.position = TRAINING_DUMMY_POSITION
+	dummy.rotation.y = PI
+	add_child(dummy)
+
 	var hud: HUD = HudScript.new()
 	hud.name = "HUD"
 	add_child(hud)
-	player.hud = hud
+	player.attach_hud(hud)
 	hud.set_health(player.health)
 
 	var minimap: Minimap = MinimapScript.new()

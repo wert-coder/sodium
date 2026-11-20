@@ -20,9 +20,12 @@ const HIT_COOLDOWN := 0.55
 const KNOCKBACK_TIME := 0.5
 const KNOCKBACK_DRAG := 7.0
 const STEP_DISTANCE := 2.2
+## World (1) + drivable cars (4) + traffic (8) + melee targets (32).
+const ON_FOOT_MASK := 45
 
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var visual: Node3D = $Visual
+@onready var melee: MeleeController = $Melee
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var health := MAX_HEALTH
@@ -42,12 +45,62 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
+## Wires the HUD after the composition root has created it. Combat and health
+## feedback stay signal-driven so the melee state machine owns no UI.
+func attach_hud(hud_ref: HUD) -> void:
+	hud = hud_ref
+	if hud == null:
+		return
+	hud.set_health(health)
+	hud.set_stamina(melee.stamina, MeleeController.MAX_STAMINA)
+	if not melee.stamina_changed.is_connected(hud.set_stamina):
+		melee.stamina_changed.connect(hud.set_stamina)
+	if not melee.hit_landed.is_connected(_on_melee_hit_landed):
+		melee.hit_landed.connect(_on_melee_hit_landed)
+	if not melee.target_health_changed.is_connected(hud.show_target):
+		melee.target_health_changed.connect(hud.show_target)
+	if not melee.guard_broken.is_connected(_on_guard_broken):
+		melee.guard_broken.connect(_on_guard_broken)
+	if not melee.attack_refused.is_connected(_on_attack_refused):
+		melee.attack_refused.connect(_on_attack_refused)
+	if not melee.grabbed.is_connected(_on_grabbed):
+		melee.grabbed.connect(_on_grabbed)
+
+
+func _on_melee_hit_landed(_target: Node3D, _damage: float, _hit_point: Vector3) -> void:
+	if hud:
+		hud.flash_hit()
+
+
+func _on_guard_broken() -> void:
+	if hud:
+		hud.flash_stamina()
+	GameState.show_toast("Guard broken")
+
+
+func _on_attack_refused(reason: String) -> void:
+	if reason == "stamina":
+		if hud:
+			hud.flash_stamina()
+		GameState.show_toast("Out of stamina")
+	elif reason == "nothing":
+		GameState.show_toast("Nothing to grab")
+
+
+func _on_grabbed(target: Node3D) -> void:
+	var display_name := "target"
+	if target != null and target.has_method("melee_display_name"):
+		display_name = str(target.call("melee_display_name"))
+	GameState.show_toast("Grabbed %s — attack to throw, grab to drop" % display_name)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not in_vehicle:
 		camera_rig.apply_look(event.relative)
 
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		get_viewport().set_input_as_handled()
 
 	if event.is_action_pressed("enter_vehicle"):
 		if in_vehicle:
@@ -80,7 +133,10 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 
-	if Input.is_action_just_pressed("jump") and is_on_floor():
+	var combat_scale := melee.movement_scale() if melee != null else 1.0
+	var staggered := melee != null and melee.is_staggered()
+	var can_jump := melee == null or not melee.blocks_jump()
+	if Input.is_action_just_pressed("jump") and is_on_floor() and can_jump:
 		velocity.y = JUMP_VELOCITY
 
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -90,12 +146,16 @@ func _physics_process(delta: float) -> void:
 		direction = direction.normalized()
 
 	var target_speed := SPRINT_SPEED if Input.is_action_pressed("sprint") else WALK_SPEED
+	target_speed *= combat_scale
+	if staggered:
+		target_speed = 0.0
 	var target := direction * target_speed
 	var accel := ACCELERATION if is_on_floor() else AIR_ACCELERATION
 	velocity.x = move_toward(velocity.x, target.x, accel * delta)
 	velocity.z = move_toward(velocity.z, target.z, accel * delta)
 
-	if direction.length_squared() > 0.01:
+	var facing_locked := melee != null and melee.locks_facing()
+	if direction.length_squared() > 0.01 and not facing_locked and not staggered:
 		var target_yaw := atan2(-direction.x, -direction.z)
 		visual.rotation.y = lerp_angle(visual.rotation.y, target_yaw, TURN_RATE * delta)
 
@@ -187,6 +247,8 @@ func try_enter_vehicle() -> void:
 func enter_vehicle(car: Car) -> void:
 	if car == null or in_vehicle:
 		return
+	if melee:
+		melee.cancel_action()
 	in_vehicle = true
 	current_car = car
 	visual.visible = false
@@ -209,7 +271,7 @@ func exit_vehicle() -> void:
 	current_car = null
 	visual.visible = true
 	collision_layer = 2
-	collision_mask = 13
+	collision_mask = ON_FOOT_MASK
 	velocity = Vector3.ZERO
 	Sfx.play("door", -8.0, 1.05)
 
@@ -236,6 +298,31 @@ func get_facing_yaw() -> float:
 	return camera_rig.rotation.y
 
 
+## Melee damage entry point. A held block toward the attacker absorbs most of
+## the hit and spends stamina; a depleted guard breaks and staggers the player.
+## Returns the health actually removed so tests can verify the block rule.
+func take_melee_hit(damage: float, source_position: Vector3, impulse := Vector3.ZERO) -> float:
+	if in_vehicle:
+		return 0.0
+	var blocked := melee != null and melee.try_block_hit(source_position)
+	var final_damage := damage
+	if blocked:
+		final_damage = maxf(1.0, damage * MeleeController.BLOCK_DAMAGE_SCALE)
+		Sfx.play("melee_block", -4.0, 1.02)
+	else:
+		_knockback_time = minf(KNOCKBACK_TIME, 0.35)
+		velocity = impulse
+	health = maxf(0.0, health - final_damage)
+	if hud:
+		hud.set_health(health)
+	if not blocked:
+		Sfx.play("melee_hit", -6.0, 0.8)
+	if health <= 0.0:
+		died.emit()
+		respawn()
+	return final_damage
+
+
 ## Called by ambient traffic on body contact. Applies knockback and damage; the
 ## short cooldown prevents one bumper from draining health across many frames.
 func hit_by_vehicle(impulse: Vector3, damage: float) -> void:
@@ -259,6 +346,8 @@ func hit_by_vehicle(impulse: Vector3, damage: float) -> void:
 func teleport_to(target: Vector3) -> void:
 	if in_vehicle:
 		exit_vehicle()
+	if melee:
+		melee.cancel_action()
 	global_position = target
 	velocity = Vector3.ZERO
 	_knockback_time = 0.0
@@ -271,6 +360,8 @@ func teleport_to(target: Vector3) -> void:
 func restore_health() -> void:
 	health = MAX_HEALTH
 	_hit_cooldown = 1.0
+	if melee:
+		melee.reset_state()
 	if hud:
 		hud.set_health(health)
 
@@ -281,6 +372,8 @@ func respawn() -> void:
 	health = MAX_HEALTH
 	_knockback_time = 0.0
 	_hit_cooldown = 1.5
+	if melee:
+		melee.reset_state()
 	Sfx.play("error", -8.0, 0.9)
 	if hud:
 		hud.set_speed(0.0)
@@ -313,6 +406,8 @@ func load_save_data(data: Dictionary) -> void:
 	velocity = Vector3.ZERO
 	_hit_cooldown = 0.0
 	_knockback_time = 0.0
+	if melee:
+		melee.reset_state()
 	camera_rig.rotation.y = rotation.y
 	if hud:
 		hud.set_health(health)

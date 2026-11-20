@@ -15,6 +15,7 @@ const ACTION_KEYS := {
 	"sprint": [KEY_SHIFT],
 	"jump": [KEY_SPACE],
 	"interact": [KEY_E],
+	"grab": [KEY_G],
 	"retry_mission": [KEY_R],
 	"enter_vehicle": [KEY_F],
 	"cancel": [KEY_ESCAPE],
@@ -32,11 +33,21 @@ const ACTION_KEYS := {
 const ACTION_BUTTONS := {
 	"jump": [JOY_BUTTON_A],
 	"interact": [JOY_BUTTON_X],
+	"attack": [JOY_BUTTON_RIGHT_SHOULDER],
+	"block": [JOY_BUTTON_LEFT_SHOULDER],
+	"grab": [JOY_BUTTON_DPAD_DOWN],
 	"enter_vehicle": [JOY_BUTTON_Y],
 	"retry_mission": [JOY_BUTTON_DPAD_UP],
 	"toggle_map": [JOY_BUTTON_BACK],
 	"release_mouse": [JOY_BUTTON_START],
 	"cancel": [JOY_BUTTON_B],
+}
+
+## Mouse bindings are separate from keys so a physical mouse button can map to
+## a gameplay verb without pretending it is a keyboard event.
+const ACTION_MOUSE := {
+	"attack": [MOUSE_BUTTON_LEFT],
+	"block": [MOUSE_BUTTON_RIGHT],
 }
 
 ## Axis bindings are [axis, direction] pairs. Direction is the sign of the
@@ -87,6 +98,11 @@ func _ready() -> void:
 		for button in ACTION_BUTTONS[action]:
 			_add_button(action, button)
 
+	for action in ACTION_MOUSE:
+		_ensure_action(action)
+		for button in ACTION_MOUSE[action]:
+			_add_mouse_button(action, button)
+
 	for action in ACTION_AXES:
 		_ensure_action(action)
 		for binding in ACTION_AXES[action]:
@@ -136,6 +152,14 @@ func has_keyboard_binding(action: String) -> bool:
 	return false
 
 
+## True when the action has at least one mouse button event.
+func has_mouse_binding(action: String) -> bool:
+	for event in InputMap.action_get_events(action):
+		if event is InputEventMouseButton:
+			return true
+	return false
+
+
 ## True when the action has a gamepad axis event whose direction matches.
 func has_axis_binding(action: String, axis: int, direction: float) -> bool:
 	for event in InputMap.action_get_events(action):
@@ -168,6 +192,14 @@ func _add_button(action: String, button: int) -> void:
 	InputMap.action_add_event(action, event)
 
 
+func _add_mouse_button(action: String, button: int) -> void:
+	if _has_mouse_button(action, button):
+		return
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	InputMap.action_add_event(action, event)
+
+
 func _add_axis(action: String, axis: int, direction: float) -> void:
 	if _has_axis(action, axis, direction):
 		return
@@ -187,6 +219,13 @@ func _has_key(action: String, keycode: int) -> bool:
 func _has_button(action: String, button: int) -> bool:
 	for event in InputMap.action_get_events(action):
 		if event is InputEventJoypadButton and event.button_index == button:
+			return true
+	return false
+
+
+func _has_mouse_button(action: String, button: int) -> bool:
+	for event in InputMap.action_get_events(action):
+		if event is InputEventMouseButton and event.button_index == button:
 			return true
 	return false
 

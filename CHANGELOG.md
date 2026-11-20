@@ -10,6 +10,12 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Melee combat (E3-1): a three-hit punch combo (12/12/18 damage), held block with stamina drain
+  and 85% front absorption, guard breaks, grab/drop, and a throw with landing impact damage. The
+  player has 100 stamina, a gold stamina bar, target-name/health feedback, and a training dummy
+  on the east sidewalk at `(7, 36)` that staggers, can be thrown, and resets 6 s after defeat.
+  Four original synthesized melee sounds were added to the audio generator.
+- A 92-check melee acceptance scene (`game/tests/melee_test.tscn`) and 13 new smoke wiring checks.
 - World streaming prototype: the slice's static block content is split into four 128 m cells,
   planned on worker threads, loaded asynchronously at 120 m, and unloaded at 160 m. Ground, lane
   paint, traffic signals, traffic, pedestrians, drivable cars, and mission markers stay global,
@@ -100,8 +106,8 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 - The procedural city now precomputes immutable block specs and clips them into streamed cells.
   The generation stream is unchanged, so buildings, traffic, and pedestrian spawns match the
   pre-streaming build exactly.
-- Headless smoke coverage is now 366 checks, including cell partitioning, hysteresis, entity
-  persistence, and streaming budgets.
+- Headless smoke coverage is now 379 checks, including melee wiring, cell partitioning,
+  hysteresis, entity persistence, and streaming budgets.
 - Mission prompts are authored with `{interact}` / `{retry_mission}` tokens and rendered through
   `InputGlyphs`, so the same data shows keyboard or controller buttons on the active device.
 - Car throttle and brake read dedicated `accelerate`/`brake_reverse` actions, leaving movement

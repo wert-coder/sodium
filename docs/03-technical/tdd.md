@@ -3,7 +3,7 @@
 **Status:** Active
 **Version:** 0.1
 **Engine:** Godot 4.7.2 (standard, GDScript)
-**Last updated:** 2026-11-19
+**Last updated:** 2026-11-20
 
 This document describes how the game is built. Gameplay intent lives in the
 [GDD](../02-game-design/gdd.md). Decisions with long-term consequences are recorded as
@@ -176,6 +176,7 @@ Player (CharacterBody3D, player.gd)
 │   ├── Head (sphere) + Face (small box)
 │   ├── Legs and shoes
 │   └── Arms
+├── Melee (Node, melee_controller.gd)
 └── CameraRig (Node3D, camera_rig.gd)
     └── SpringArm3D
         └── Camera3D (current)
@@ -213,6 +214,8 @@ Car (CharacterBody3D, car.gd)
 - `move_forward`, `move_back`, `move_left`, `move_right` — `WASD`/arrows + left stick
 - `look_left`, `look_right`, `look_up`, `look_down` — right stick only (mouse look is event-driven)
 - `sprint`, `jump`, `interact`, `enter_vehicle`, `retry_mission`, `cancel`
+- `attack`, `block` — left/right mouse buttons + `RB`/`LB` (`R1`/`L1`)
+- `grab` — `G` + D-pad Down
 - `accelerate`, `brake_reverse` — driving only, `W`/`S` + analogue triggers
 - `toggle_map`, `release_mouse`, `cancel`
 - `map_zoom_in`, `map_zoom_out` — map only, `+`/`-` + triggers
@@ -414,6 +417,33 @@ empty dictionary when no step is active. Both maps render from that single API.
 - `PauseMenu` (`Esc`) pauses the tree, releases the mouse, and exposes Master/Music/SFX sliders
   plus a mute toggle. See [audio.md](audio.md).
 
+### 8.11 Melee combat
+
+- `MeleeController` is a child of the player. It owns stamina, the combo window, the
+  wind-up/active/recovery phase machine, grab/held state, and VFX/sound calls. See
+  [melee.md](melee.md).
+- Three-hit combo: 12/12/18 damage and stamina cost, 0.10/0.10/0.16 s wind-up,
+  0.07/0.07/0.10 s active, 0.16/0.16/0.30 s recovery, and a 0.55 s chain window. Pressing attack
+  during recovery buffers the next hit; the third hit is the finisher.
+- A swing strikes at most once per target. Acceptance is a 2.0 m radius, 1.8 m vertical reach, and
+  a 55°-half-angle arc around camera-forward; the hit query runs once at the start of the active
+  window and records the strike microsecond cost.
+- Blocking is a held state: 5 stamina/s drain, 18 stamina per absorbed hit, and 85% damage
+  reduction against attacks inside the front arc. Zero stamina triggers a guard break, a 0.6 s
+  stagger, and full damage.
+- Grab needs a `melee_targets` node within 2.2 m and a 0.62 rad half-angle; it costs 14 stamina and
+  disables the target's collision. Attack while holding throws at 11 m/s plus 3.2 m/s lift for
+  10 stamina; landing applies 8 impact damage. Grab again drops the target.
+- Movement is scaled to 35% while attacking, 42% while blocking, and 55% while holding a target.
+- Targets are duck-typed, not a base class: `take_melee_hit`, `melee_health`,
+  `melee_max_health`, `melee_display_name`, `melee_target_radius`, `is_grabbable`, `begin_grab`,
+  and `release_from_grab`. `TrainingDummy` implements the contract with 60 health, impact
+  stagger, and a 6 s reset.
+- Stamina regenerates at 32/s after 0.9 s without spending. Signals drive the HUD stamina bar,
+  target strip, hit flash, guard-break toast, and refusal feedback.
+- The controller ignores attack input while driving, pauses cleanly with the tree, and returns to
+  `IDLE` after stagger, throw, or a completed combo.
+
 ## 9. Collision layers
 
 | Bit | Layer | Used by | Mask |
@@ -423,11 +453,14 @@ empty dictionary when no step is active. Both maps render from that single API.
 | 3 (4) | Drivable cars | `car.tscn` | world, player, drivable cars, traffic |
 | 4 (8) | Traffic | `traffic_car.gd` | world, player, drivable cars, traffic |
 | 5 (16) | Pedestrians | `pedestrian.gd` | drivable cars, traffic |
+| 6 (32) | Melee targets | `training_dummy.gd` | world |
 
 Camera mask: world only (1). Traffic bodies collide with each other, and `TrafficDirector`
 reserves each intersection for one car at a time so turns cannot deadlock. Pedestrians are solid
 to cars in one direction only: the walker masks cars, while cars and the player do not mask
-pedestrians, so walkers never block a vehicle or the player.
+pedestrians, so walkers never block a vehicle or the player. The player masks 45 (world, drivable
+cars, traffic, melee targets); a grabbed target clears both layer and mask, and a defeated target
+clears them until it resets.
 
 ## 10. Data flow
 
@@ -438,6 +471,12 @@ pedestrians, so walkers never block a vehicle or the player.
 - **Player ↔ car:** direct calls (`car.set_driver(true)`) plus player state flags.
 - **Mission → HUD:** direct method calls (`hud.set_objective`), because the mission owns the HUD
   reference.
+- **Melee → HUD/player:** signals (`stamina_changed`, `hit_landed`, `target_health_changed`,
+  `guard_broken`, `attack_refused`). `player.gd` forwards them to the HUD and toasts; the melee
+  state machine never reads the HUD.
+- **Melee → target:** `MeleeController` finds `melee_targets` once per swing, calls
+  `take_melee_hit`, and emits `hit_landed` / `target_health_changed` for the HUD and audio. The
+  target owns its own health, stagger, reset, and throw landing.
 - **GameState → HUD:** signals (`money_changed`, `toast`) for global events.
 - **SaveManager → systems:** group lookup once per save/load, then public `get_save_data` /
   `load_save_data` methods.
@@ -455,8 +494,8 @@ thread work; planning runs on workers.
 
 - Local smoke test: [test plan](../07-qa-release/test-plan.md).
 - CI: download Godot 4.7.2 headless, import with `--editor --quit`, then run
-  `res://tests/smoke_test.tscn` and the 60-second `res://tests/streaming_test.tscn` sweep; any
-  failed check exits non-zero.
+  `res://tests/smoke_test.tscn`, `res://tests/melee_test.tscn`, and the 60-second
+  `res://tests/streaming_test.tscn` sweep; any failed check exits non-zero.
 - The smoke test covers mission flow, cash, save v2 slots (metadata, backup recovery, interrupted
   writes, migration), autosave, the safehouse, vehicle enter/exit, traffic collision, the lane
   graph, intersection reservation grants and releases, signal phases and offsets, the red/yellow
@@ -468,8 +507,12 @@ thread work; planning runs on workers.
   projection/icons/open-close/zoom/pan, pause/map input precedence, controller bindings and
   deadzones, glyph switching and token formatting, right-stick look, controller map navigation,
   world streaming (cell partition, cold load, hysteresis, unload/reload, entity identity,
-  node/memory bounds), and three data-driven mission fixtures, plus a simulated gamepad-only
-  First Job run (366 checks).
+  node/memory bounds), melee wiring (controller, HUD, input, dummy damage), and three data-driven
+  mission fixtures, plus a simulated gamepad-only First Job run (379 checks).
+- The dedicated melee acceptance scene adds 92 checks: bindings and collision guards, hit arc and
+  facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
+  guard break and stagger recovery, grab/hold/throw/landing damage, dummy defeat and reset, input
+  spam, pause mid-swing, driving lockout, audio registration, and a 2 ms strike-query budget.
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.

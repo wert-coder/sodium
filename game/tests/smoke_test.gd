@@ -88,6 +88,7 @@ func _run() -> void:
 		await _check_map(hud, mission, scene)
 		await _check_input(hud, scene)
 	await _check_streaming(scene)
+	await _check_melee_smoke(scene)
 
 	# Mission: pick up.
 	player.global_position = mission.current_target_position() + Vector3(0, 0.2, 0)
@@ -723,6 +724,46 @@ func _check_streaming(scene_ref: Node) -> void:
 	_check(int(stats["unloads"]) >= 2, "streamer records unloads")
 	_check(float(stats["max_load_ms"]) < 150.0, "cell build time stays under 150 ms")
 	_check(float(stats["max_frame_ms"]) < CityStreamer.FRAME_BUDGET_MS, "streaming stays inside its frame budget")
+
+
+## Smoke-level combat integration. The exhaustive melee rules live in
+## `melee_test.tscn`; this proves the main scene wires the controller, target,
+## HUD, and input actions together.
+func _check_melee_smoke(scene: Node) -> void:
+	var melee := player.melee
+	_check(melee != null, "melee controller is attached to the player")
+	var hud := scene.get_node_or_null("HUD") as HUD
+	_check(hud != null and hud.stamina_bar != null, "HUD has a stamina bar")
+	var setup := get_node_or_null("/root/InputSetup")
+	_check(setup != null, "input setup exposes melee bindings")
+	if setup != null:
+		_check(setup.has_mouse_binding("attack"), "punch is bound to a mouse button")
+		_check(setup.has_gamepad_binding("attack"), "punch has a gamepad binding")
+		_check(setup.has_gamepad_binding("block"), "block has a gamepad binding")
+		_check(setup.has_keyboard_binding("grab"), "grab has a keyboard binding")
+
+	var dummy := get_tree().get_first_node_in_group("melee_targets") as TrainingDummy
+	_check(dummy != null, "training dummy is in the melee target group")
+	if melee == null or dummy == null:
+		return
+
+	dummy.reset_dummy()
+	melee.reset_state()
+	player.teleport_to(dummy.global_position + Vector3(0.0, 0.25, 1.7))
+	player.camera_rig.rotation.y = 0.0
+	player.visual.rotation.y = 0.0
+	await _wait_physics(3)
+	_check(melee.try_attack(), "smoke punch starts")
+	await _wait_physics(26)
+	_check(dummy.health == 48.0, "smoke punch damages the training dummy")
+	_check(dummy.hit_count == 1, "smoke punch registers exactly once")
+	_check(hud != null and hud.target_panel.visible, "smoke punch shows the target strip")
+	_check(hud != null and hud.stamina_bar.value < 100.0, "smoke punch spends stamina")
+
+	dummy.reset_dummy()
+	melee.reset_state()
+	player.teleport_to(PlayerController.SPAWN_POSITION)
+	await _wait_physics(2)
 
 
 func _check_curb_step() -> void:

@@ -2,7 +2,7 @@
 
 **Status:** Active
 **Version:** 0.2-dev
-**Last updated:** 2026-11-19
+**Last updated:** 2026-11-20
 
 ## Test levels
 
@@ -21,8 +21,10 @@ The `Validate Godot project` workflow:
 
 1. Downloads Godot 4.7.2 headless for Linux.
 2. Imports `game/` with `--editor --quit`.
-3. Runs `res://tests/smoke_test.tscn` headlessly; the test quits non-zero on any failed check.
-4. Fails the job if either process exits non-zero.
+3. Runs `res://tests/smoke_test.tscn` headlessly (379 checks); the test quits non-zero on any failed check.
+4. Runs `res://tests/melee_test.tscn` headlessly; 92 acceptance checks cover the full E3-1 contract.
+5. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
+6. Fails the job if any process exits non-zero.
 
 This catches syntax errors, missing resources, broken scene references, import failures, and
 regressions in the mission/economy/save/vehicle spine. It does **not** replace visual and feel
@@ -48,6 +50,11 @@ Run from the editor with F5.
 - [ ] Yellow pickup marker is visible; `E` within 3 m collects it.
 - [ ] Objective and distance update; delivery marker appears.
 - [ ] Delivery adds $500 exactly once; objective becomes complete.
+- [ ] Punch the training dummy east of spawn with `LMB`; the HUD shows its name and health, and a
+      second and third hit in the combo deal visibly more.
+- [ ] Hold block and watch stamina drain; grab with `G`, walk, and throw with `LMB`; the dummy lands
+      and takes impact damage.
+- [ ] Spam attack and block, and pause mid-swing; after resuming the player returns to idle.
 - [ ] `F5` shows "Game saved to slot N"; `F9` restores position, cash, and mission state from the selected slot.
 - [ ] No crash or script error in the Output panel.
 
@@ -141,7 +148,7 @@ Run from the editor with F5.
 | PD4 | Park a car across the crosswalk ahead of a walker | The walker cannot pass through it; it stops or steps around |
 | PD5 | Watch several walkers for 30 s | Some pause at corners and destinations; idle walkers face slightly different directions |
 | PD6 | Walk into a building, then check a nearby pedestrian's route | No pedestrian enters a building footprint; routes stay on sidewalks and crossings |
-| PD7 | Run the smoke test | 366 checks pass, including 100 nodes, 164 edges, 64 crossings, graph determinism, building clearance, park-car collision, idle, controller input, and streaming |
+| PD7 | Run the smoke test | 379 checks pass, including 100 nodes, 164 edges, 64 crossings, graph determinism, building clearance, park-car collision, idle, controller input, melee wiring, and streaming |
 | PD8 | Launch `--screenshot=pedestrians` | Five walkers appear on a zebra crossing with the sidewalk graph and cyan routes visible |
 
 ### Streaming
@@ -169,7 +176,29 @@ Run from the editor with F5.
 | CT9 | While a mission prompt is visible, press a key, then a controller button | The prompt and hint swap between `E` and `X` (or Square) immediately without restarting |
 | CT10 | Test on both an Xbox pad and a DualSense | Xbox shows A/X/Y/B letters; DualSense shows Cross/Square/Triangle/Circle |
 | CT11 | Launch `--screenshot=gamepad` | Pickup prompt shows the controller face button and the footer shows stick/trigger/d-pad glyphs |
-| CT12 | Run the smoke test | 366 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, and streaming |
+| CT12 | Run the smoke test | 379 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee wiring, and streaming |
+
+### Melee (E3-1)
+
+The training dummy stands on the east sidewalk of the south road at `(7, 36)`.
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| ME1 | Walk to the dummy, press `LMB` once | Punch plays, swing sound, dummy flashes and loses one health segment of 60; crosshair flashes |
+| ME2 | Press `LMB` three times at a steady rhythm | 12 + 12 + 18 damage; third hit is visibly heavier |
+| ME3 | Press `LMB` while outside 2 m, then while facing away | Swing plays and sound is heard, but the target takes no damage |
+| ME4 | Spam `LMB` during the swing | Exactly one hit per swing; one buffered click chains the next combo hit; no double hits |
+| ME5 | Hold `RMB` and walk | Guard pose holds, movement slows, stamina drains at 5/s; releasing restores normal movement |
+| ME6 | Block until stamina reaches zero | Guard breaks, stamina bar flashes red, "Guard broken" toast, and the player staggers for 0.6 s |
+| ME7 | Review blocked-hit handling in `melee_test.tscn` | 20 damage becomes 3 (85% absorbed) from the front, full damage from behind; automated until an attacking enemy exists |
+| ME8 | Stand near the dummy and press `G` | Dummy is grabbed at chest height; walking carries it; the grab action again drops it |
+| ME9 | While holding the dummy, press `LMB` | Dummy is thrown forward, lands, takes 8 impact damage, and slides to a stop |
+| ME10 | Punch the dummy until it is defeated | Health reaches zero, collision turns off, it tips over, resets after 6 s at its mark |
+| ME11 | Use a gamepad for ME1–ME10 | `RB`/`R1` punch, `LB`/`L1` block, D-pad Down grab/drop; glyphs match the device |
+| ME12 | Try to attack while driving | No swing; the vehicle controls stay responsive |
+| ME13 | Pause mid-swing, resume, then spam attack | The swing completes or cancels cleanly; the player returns to idle and can act |
+| ME14 | Run `melee_test.tscn` | 92 checks pass; strike query stays under 2 ms |
+| ME15 | Run the smoke test | 379 checks pass, including melee controller/HUD/input wiring |
 
 ### Vehicles
 
@@ -239,6 +268,7 @@ Run for 30 minutes while alternating:
 - Drive the full map twice.
 - Enter/exit vehicles 10 times.
 - Complete the mission (if not already done).
+- Defeat the training dummy with a full combo, throw it once, and block until the guard breaks.
 - Save/load 5 times across different slots, and enter the safehouse twice.
 - Open/close the map 10 times and pan/zoom each time.
 

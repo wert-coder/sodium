@@ -1,7 +1,7 @@
 # Backlog
 
 **Status:** Active
-**Last updated:** 2026-11-19
+**Last updated:** 2026-11-20
 
 The backlog is ordered by value, not by ease. Priority: **P0** blocks the current milestone,
 **P1** required for the next milestone, **P2** valuable but deferrable, **P3** idea parking lot.
@@ -40,8 +40,8 @@ curated view and are filed during milestone grooming.
 
 **In progress:** none. E2-1 audio, E2-2 sounds, E2-3 pause/settings, E2-4 data-driven missions,
 E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7 minimap/map screen, E2-8 lane-graph traffic with
-fixed-time signals, E2-9 pedestrian navigation, E2-10 controller support and glyphs, and E2-11
-streaming are complete. The next planned step is E3-1 melee combat.
+fixed-time signals, E2-9 pedestrian navigation, E2-10 controller support and glyphs, E2-11
+streaming, and E3-1 melee are complete. The next planned step is E3-2 firearms.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -69,13 +69,18 @@ remains for visual pop review on minimum-spec hardware.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
-| E3-1 | Melee: punch, block, grab, throw | P0 | L | 0.3 |
+| E3-1 | Melee: punch, block, grab, throw | P0 | L | 0.3 ✅ |
 | E3-2 | Firearms: aim, fire, reload, hit reactions | P0 | XL | 0.3 |
 | E3-3 | Damage/health/death/respawn + cash penalty | P0 | M | 0.3 |
 | E3-4 | Cover system and cover AI | P1 | L | 0.3 |
 | E3-5 | Police heat model and patrols | P0 | L | 0.3 |
 | E3-6 | Pursuit director (first pass) | P1 | XL | 0.3 |
 | E3-7 | Combat audio and feedback | P1 | M | 0.3 |
+
+**E3-1 QA follow-up:** melee is covered by 92 headless acceptance checks plus 13 smoke wiring
+checks. A physical-controller melee feel pass and a manual visual review of the dummy's impact
+flash, throw arc, and HUD target strip remain (ME1–ME15 in
+[the test plan](../07-qa-release/test-plan.md)).
 
 ## Epic E4 — Economy and city life (0.4)
 

@@ -29,6 +29,9 @@ const GLYPHS := {
 	"sprint": ["Shift", "RT", "R2"],
 	"jump": ["Space", "A", "Cross"],
 	"interact": ["E", "X", "Square"],
+	"attack": ["LMB", "RB", "R1"],
+	"block": ["RMB", "LB", "L1"],
+	"grab": ["G", "D-pad Down", "D-pad Down"],
 	"enter_vehicle": ["F", "Y", "Triangle"],
 	"retry_mission": ["R", "D-pad Up", "D-pad Up"],
 	"toggle_map": ["M", "View", "Create"],
@@ -120,18 +123,22 @@ func format(text: String) -> String:
 ## One-line control hint under the HUD.
 func hud_hint() -> String:
 	if is_gamepad():
-		return "%s move · %s sprint · %s jump · %s vehicle · %s interact · %s retry · %s map" % [
-			glyph("move"),
-			glyph("sprint"),
-			glyph("jump"),
-			glyph("enter_vehicle"),
-			glyph("interact"),
-			glyph("retry_mission"),
-			glyph("toggle_map"),
-		]
+		return (
+			"%s move · %s sprint · %s punch · %s block · %s grab · %s vehicle · %s interact · %s map"
+			% [
+				glyph("move"),
+				glyph("sprint"),
+				glyph("attack"),
+				glyph("block"),
+				glyph("grab"),
+				glyph("enter_vehicle"),
+				glyph("interact"),
+				glyph("toggle_map"),
+			]
+		)
 	return (
-		"WASD move · Shift sprint · Space jump · F vehicle · E interact · R retry · "
-		+ "M map · F5/F9 save/load"
+		"WASD move · Shift sprint · LMB punch · RMB block · G grab · Space jump · "
+		+ "F vehicle · E interact · M map"
 	)
 
 

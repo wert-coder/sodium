@@ -8,11 +8,27 @@ var objective_label: Label
 var prompt_label: Label
 var speed_label: Label
 var health_bar: ProgressBar
+var stamina_bar: ProgressBar
+var target_panel: Control
+var target_name_label: Label
+var target_bar: ProgressBar
+var crosshair: ColorRect
 var toast_label: Label
 var hint_label: Label
 var toast_tween: Tween
 var _objective_raw := ""
 var _prompt_raw := ""
+var _target_timer := 0.0
+var _hit_flash := 0.0
+var _stamina_flash := 0.0
+var _stamina_fill: StyleBoxFlat
+var _crosshair_color := Color(1, 1, 1, 0.55)
+
+const STAMINA_COLOR := Color("#F5C451")
+const DANGER_COLOR := Color("#E5484D")
+const TARGET_HIDE_SECONDS := 3.0
+const HIT_FLASH_SECONDS := 0.12
+const STAMINA_FLASH_SECONDS := 0.35
 
 
 func _ready() -> void:
@@ -24,6 +40,7 @@ func _ready() -> void:
 	GameState.toast.connect(toast)
 	_on_money_changed(GameState.money)
 	set_health(100.0)
+	set_stamina(100.0, 100.0)
 	set_speed(0.0)
 	_apply_text()
 	_refresh_hint()
@@ -105,6 +122,75 @@ func _build_ui() -> void:
 	health_bar.add_theme_stylebox_override("fill", bar_fill)
 	root.add_child(health_bar)
 
+	var stamina_caption := Label.new()
+	stamina_caption.text = "STAMINA"
+	stamina_caption.anchor_top = 1.0
+	stamina_caption.anchor_bottom = 1.0
+	stamina_caption.offset_left = 256.0
+	stamina_caption.offset_top = -74.0
+	stamina_caption.offset_right = 476.0
+	stamina_caption.offset_bottom = -54.0
+	stamina_caption.add_theme_font_size_override("font_size", 12)
+	stamina_caption.add_theme_color_override("font_color", Color("#9AA3B2"))
+	root.add_child(stamina_caption)
+
+	stamina_bar = ProgressBar.new()
+	stamina_bar.anchor_top = 1.0
+	stamina_bar.anchor_bottom = 1.0
+	stamina_bar.offset_left = 256.0
+	stamina_bar.offset_top = -50.0
+	stamina_bar.offset_right = 476.0
+	stamina_bar.offset_bottom = -32.0
+	stamina_bar.show_percentage = false
+	stamina_bar.max_value = 100.0
+	stamina_bar.value = 100.0
+	var stamina_background := StyleBoxFlat.new()
+	stamina_background.bg_color = Color(0.08, 0.09, 0.12, 0.85)
+	stamina_background.set_corner_radius_all(3)
+	stamina_bar.add_theme_stylebox_override("background", stamina_background)
+	_stamina_fill = StyleBoxFlat.new()
+	_stamina_fill.bg_color = STAMINA_COLOR
+	_stamina_fill.set_corner_radius_all(3)
+	stamina_bar.add_theme_stylebox_override("fill", _stamina_fill)
+	root.add_child(stamina_bar)
+
+	target_panel = Control.new()
+	target_panel.anchor_left = 0.5
+	target_panel.anchor_right = 0.5
+	target_panel.anchor_top = 1.0
+	target_panel.anchor_bottom = 1.0
+	target_panel.offset_left = -220.0
+	target_panel.offset_right = 220.0
+	target_panel.offset_top = -198.0
+	target_panel.offset_bottom = -150.0
+	target_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	target_panel.visible = false
+	root.add_child(target_panel)
+
+	target_name_label = Label.new()
+	target_name_label.position = Vector2(0, 0)
+	target_name_label.size = Vector2(440, 24)
+	target_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	target_name_label.add_theme_font_size_override("font_size", 16)
+	target_name_label.add_theme_color_override("font_color", STAMINA_COLOR)
+	target_panel.add_child(target_name_label)
+
+	target_bar = ProgressBar.new()
+	target_bar.position = Vector2(60, 30)
+	target_bar.size = Vector2(320, 10)
+	target_bar.show_percentage = false
+	target_bar.max_value = 100.0
+	target_bar.value = 100.0
+	var target_background := StyleBoxFlat.new()
+	target_background.bg_color = Color(0.08, 0.09, 0.12, 0.9)
+	target_background.set_corner_radius_all(3)
+	target_bar.add_theme_stylebox_override("background", target_background)
+	var target_fill := StyleBoxFlat.new()
+	target_fill.bg_color = DANGER_COLOR
+	target_fill.set_corner_radius_all(3)
+	target_bar.add_theme_stylebox_override("fill", target_fill)
+	target_panel.add_child(target_bar)
+
 	prompt_label = Label.new()
 	prompt_label.anchor_left = 0.5
 	prompt_label.anchor_right = 0.5
@@ -166,7 +252,7 @@ func _build_ui() -> void:
 	toast_label.modulate.a = 0.0
 	root.add_child(toast_label)
 
-	var crosshair := ColorRect.new()
+	crosshair = ColorRect.new()
 	crosshair.anchor_left = 0.5
 	crosshair.anchor_right = 0.5
 	crosshair.anchor_top = 0.5
@@ -175,7 +261,7 @@ func _build_ui() -> void:
 	crosshair.offset_right = 2.0
 	crosshair.offset_top = -2.0
 	crosshair.offset_bottom = 2.0
-	crosshair.color = Color(1, 1, 1, 0.55)
+	crosshair.color = _crosshair_color
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(crosshair)
 
@@ -183,6 +269,52 @@ func _build_ui() -> void:
 func _on_money_changed(amount: int) -> void:
 	if money_label:
 		money_label.text = "$%d" % amount
+
+
+func _process(delta: float) -> void:
+	if _target_timer > 0.0:
+		_target_timer -= delta
+		if _target_timer <= 0.0 and target_panel:
+			target_panel.visible = false
+	if _hit_flash > 0.0:
+		_hit_flash -= delta
+		if _hit_flash <= 0.0 and crosshair:
+			crosshair.color = _crosshair_color
+	if _stamina_flash > 0.0:
+		_stamina_flash -= delta
+		if _stamina_flash <= 0.0 and _stamina_fill:
+			_stamina_fill.bg_color = STAMINA_COLOR
+
+
+func set_stamina(value: float, maximum := 100.0) -> void:
+	if stamina_bar == null:
+		return
+	stamina_bar.max_value = maximum
+	stamina_bar.value = clampf(value, 0.0, maximum)
+
+
+## Briefly turns the stamina bar red when an action is refused or a guard breaks.
+func flash_stamina() -> void:
+	_stamina_flash = STAMINA_FLASH_SECONDS
+	if _stamina_fill:
+		_stamina_fill.bg_color = DANGER_COLOR
+
+
+## Shows a defeated-target health strip for a few seconds after a melee hit.
+func show_target(target_name: String, current: float, maximum: float) -> void:
+	if target_panel == null:
+		return
+	target_panel.visible = true
+	target_name_label.text = target_name
+	target_bar.max_value = maxf(maximum, 1.0)
+	target_bar.value = clampf(current, 0.0, maximum)
+	_target_timer = TARGET_HIDE_SECONDS
+
+
+func flash_hit() -> void:
+	_hit_flash = HIT_FLASH_SECONDS
+	if crosshair:
+		crosshair.color = STAMINA_COLOR
 
 
 func set_objective(text: String) -> void:
