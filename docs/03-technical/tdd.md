@@ -438,7 +438,14 @@ empty dictionary when no step is active. Both maps render from that single API.
 - Targets are duck-typed, not a base class: `take_melee_hit`, `melee_health`,
   `melee_max_health`, `melee_display_name`, `melee_target_radius`, `is_grabbable`, `begin_grab`,
   and `release_from_grab`. `TrainingDummy` implements the contract with 60 health, impact
-  stagger, and a 6 s reset.
+  stagger, and a 6 s reset. Every `Pedestrian` also implements it with 30 health, a 4.5 s flee,
+  grab/throw support, a 12 s knockout recovery, and the same `Civilian` HUD name.
+- `PunchAnimator` poses the two shoulder pivots from `is_attacking()`, `is_blocking()`,
+  `is_holding()`, `is_staggered()`, `combo_index`, and `phase_progress()`. The active arm
+  stretches during the real active window, and combo hits alternate right/left/right.
+- Ambient `TrafficCar` shares the `Vehicle` driving loop with parked `Car`. Entering one releases
+  the AI path and intersection reservation, disables the forward sensor, swaps the body to the
+  drivable layer/group, ejects a fleeing `Pedestrian` driver, and lets the player drive away.
 - Stamina regenerates at 32/s after 0.9 s without spending. Signals drive the HUD stamina bar,
   target strip, hit flash, guard-break toast, and refusal feedback.
 - The controller ignores attack input while driving, pauses cleanly with the tree, and returns to
@@ -449,9 +456,9 @@ empty dictionary when no step is active. Both maps render from that single API.
 | Bit | Layer | Used by | Mask |
 | --- | --- | --- | --- |
 | 1 (1) | World | Ground, buildings | — |
-| 2 (2) | Player | Player body | world, drivable cars, traffic |
-| 3 (4) | Drivable cars | `car.tscn` | world, player, drivable cars, traffic |
-| 4 (8) | Traffic | `traffic_car.gd` | world, player, drivable cars, traffic |
+| 2 (2) | Player | Player body | world, drivable cars, traffic, melee targets |
+| 3 (4) | Drivable cars | `car.tscn`, carjacked `traffic_car.gd` | world, player, drivable cars, traffic |
+| 4 (8) | Traffic | Ambient `traffic_car.gd` | world, player, drivable cars, traffic |
 | 5 (16) | Pedestrians | `pedestrian.gd` | drivable cars, traffic |
 | 6 (32) | Melee targets | `training_dummy.gd` | world |
 
@@ -459,8 +466,10 @@ Camera mask: world only (1). Traffic bodies collide with each other, and `Traffi
 reserves each intersection for one car at a time so turns cannot deadlock. Pedestrians are solid
 to cars in one direction only: the walker masks cars, while cars and the player do not mask
 pedestrians, so walkers never block a vehicle or the player. The player masks 45 (world, drivable
-cars, traffic, melee targets); a grabbed target clears both layer and mask, and a defeated target
-clears them until it resets.
+cars, traffic, melee targets); melee still finds pedestrians through the `melee_targets` group
+and arc query even though they stay on layer 16. A grabbed target clears both layer and mask, and
+a defeated target clears them until it resets. A carjacked traffic car switches from layer 8 to
+layer 4 so the player can enter it again after exiting.
 
 ## 10. Data flow
 
@@ -468,7 +477,9 @@ clears them until it resets.
   driving; discrete actions use `_unhandled_input`.
 - **InputGlyphs → UI:** the autoload listens to raw events, emits `device_changed`, and UI pulls
   glyph strings for hints and prompts.
-- **Player ↔ car:** direct calls (`car.set_driver(true)`) plus player state flags.
+- **Player ↔ car:** direct calls (`car.set_driver(true)`) plus player state flags. Any node in
+  `cars` or `traffic` that extends `Vehicle` is a valid target; a carjacked `TrafficCar` swaps
+  groups and hands control to the shared driving loop.
 - **Mission → HUD:** direct method calls (`hud.set_objective`), because the mission owns the HUD
   reference.
 - **Melee → HUD/player:** signals (`stamina_changed`, `hit_landed`, `target_health_changed`,
@@ -507,12 +518,15 @@ thread work; planning runs on workers.
   projection/icons/open-close/zoom/pan, pause/map input precedence, controller bindings and
   deadzones, glyph switching and token formatting, right-stick look, controller map navigation,
   world streaming (cell partition, cold load, hysteresis, unload/reload, entity identity,
-  node/memory bounds), melee wiring (controller, HUD, input, dummy damage), and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (379 checks).
-- The dedicated melee acceptance scene adds 92 checks: bindings and collision guards, hit arc and
+  node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
+  contracts, traffic carjacking/ejection, and three data-driven
+  mission fixtures, plus a simulated gamepad-only First Job run (387 checks).
+- The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   guard break and stagger recovery, grab/hold/throw/landing damage, dummy defeat and reset, input
-  spam, pause mid-swing, driving lockout, audio registration, and a 2 ms strike-query budget.
+  spam, pause mid-swing, driving lockout, hand-animation pose/extension/alternation, pedestrian
+  punch/grab/knockout/recovery, traffic theft and driver ejection, audio registration, and a 2 ms
+  strike-query budget.
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.

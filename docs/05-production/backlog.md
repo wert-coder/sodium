@@ -70,6 +70,7 @@ remains for visual pop review on minimum-spec hardware.
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
 | E3-1 | Melee: punch, block, grab, throw | P0 | L | 0.3 ✅ |
+| E3-1a | World reactions: hand animation, carjacking, pedestrian targets | P0 | L | 0.3 ✅ |
 | E3-2 | Firearms: aim, fire, reload, hit reactions | P0 | XL | 0.3 |
 | E3-3 | Damage/health/death/respawn + cash penalty | P0 | M | 0.3 |
 | E3-4 | Cover system and cover AI | P1 | L | 0.3 |
@@ -77,10 +78,10 @@ remains for visual pop review on minimum-spec hardware.
 | E3-6 | Pursuit director (first pass) | P1 | XL | 0.3 |
 | E3-7 | Combat audio and feedback | P1 | M | 0.3 |
 
-**E3-1 QA follow-up:** melee is covered by 92 headless acceptance checks plus 13 smoke wiring
-checks. A physical-controller melee feel pass and a manual visual review of the dummy's impact
-flash, throw arc, and HUD target strip remain (ME1–ME15 in
-[the test plan](../07-qa-release/test-plan.md)).
+**E3-1 QA follow-up:** melee and world reactions are covered by 144 headless acceptance checks
+plus smoke wiring checks. A physical-controller melee feel pass and a manual visual review of the
+dummy's impact flash, punch arm extension, throw arc, carjacking, pedestrian reactions, and HUD
+target strip remain (ME1–ME20 in [the test plan](../07-qa-release/test-plan.md)).
 
 ## Epic E4 — Economy and city life (0.4)
 

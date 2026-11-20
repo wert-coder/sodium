@@ -1,12 +1,14 @@
 class_name TrafficCar
-extends CharacterBody3D
-## Ambient traffic: follows lane waypoints through a small road graph, turns at
-## intersections, stops at signals, reserves intersections to avoid gridlock,
-## and wraps at the city edge.
+extends Vehicle
+## Ambient traffic that can also be carjacked.
 ##
-## Traffic brakes for the world, drivable cars, and other traffic, but never for
-## the player on foot. A car that touches the player hits them and knocks them
-## back instead of stopping short.
+## While unoccupied it follows lane waypoints through a small road graph, turns
+## at intersections, stops at signals, reserves intersections to avoid gridlock,
+## and wraps at the city edge. Once the player enters, the AI path and sensor are
+## released, the driver is ejected as a fleeing pedestrian, and the same shared
+## [Vehicle] driving loop used by parked cars takes over.
+
+const PedestrianScript := preload("res://scripts/ai/pedestrian.gd")
 
 const BOUNDS := 140.0
 const LANE_OFFSET := 3.0
@@ -15,7 +17,7 @@ const CRUISE_ACCELERATION := 7.0
 const BRAKE_DECELERATION := 26.0
 const STEER_ACCELERATION := 24.0
 const STEER_RATE := 8.0
-const TURN_SPEED := 6.5
+const TURN_LIMIT := 6.5
 const APPROACH_DISTANCE := 10.0
 const EXIT_DISTANCE := 10.0
 const RESERVE_DISTANCE := 20.0
@@ -25,17 +27,20 @@ const SIGNAL_COMMIT_DISTANCE := 13.0
 
 var direction := Vector3.RIGHT
 var body_color := Color(0.55, 0.55, 0.58)
+var driver_color := Color(0.2, 0.24, 0.32)
 var cruise_speed := 10.0
 var road_centers: Array[float] = []
+var sidewalk_graph: SidewalkGraph = null
 var director: TrafficDirector = null
 var turns_taken := 0
 var signal_stops := 0
 var current_signal_state := TrafficDirector.LIGHT_GREEN
-var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
-
-var _current_speed := 0.0
+var carjacked := false
+var carjack_announced := false
+var _abandoned := false
 var _sensor: RayCast3D
 var _taillight_material: StandardMaterial3D
+var _driver_visual: Node3D = null
 var _braking := false
 var _rng := RandomNumberGenerator.new()
 
@@ -65,7 +70,7 @@ func _ready() -> void:
 	look_at(global_position + direction, Vector3.UP)
 	_build_visual()
 	_build_sensor()
-	_current_speed = cruise_speed
+	speed = cruise_speed
 	_plan_next_leg()
 
 
@@ -90,6 +95,7 @@ func _build_visual() -> void:
 	_add_box("Trunk", Vector3(1.72, 0.1, 1.05), Vector3(0, 0.79, 1.55), paint)
 	_add_box("Cabin", Vector3(1.5, 0.5, 1.8), Vector3(0, 1.02, 0.05), glass)
 	_add_box("Roof", Vector3(1.44, 0.09, 1.52), Vector3(0, 1.3, 0.05), paint)
+	_add_driver_visual()
 	_add_box("BumperFront", Vector3(1.86, 0.22, 0.3), Vector3(0, 0.42, -2.13), trim)
 	_add_box("BumperRear", Vector3(1.86, 0.22, 0.3), Vector3(0, 0.42, 2.13), trim)
 	_add_box("SkirtLeft", Vector3(0.12, 0.16, 2.6), Vector3(-0.9, 0.36, 0), trim)
@@ -158,6 +164,40 @@ func _add_box(node_name: String, size: Vector3, box_position: Vector3, material:
 	return mesh
 
 
+## A small driver silhouette inside the glass so an occupied traffic car reads
+## as occupied. It disappears when the player pulls the driver out.
+func _add_driver_visual() -> void:
+	var coat := StandardMaterial3D.new()
+	coat.albedo_color = driver_color
+	coat.roughness = 0.9
+
+	var skin := StandardMaterial3D.new()
+	skin.albedo_color = Color(0.68, 0.52, 0.42)
+	skin.roughness = 0.8
+
+	_driver_visual = Node3D.new()
+	_driver_visual.name = "DriverVisual"
+	_driver_visual.position = Vector3(-0.34, 1.0, 0.12)
+	add_child(_driver_visual)
+
+	var torso := MeshInstance3D.new()
+	var torso_mesh := CapsuleMesh.new()
+	torso_mesh.radius = 0.17
+	torso_mesh.height = 0.42
+	torso.mesh = torso_mesh
+	torso.material_override = coat
+	_driver_visual.add_child(torso)
+
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.14
+	head_mesh.height = 0.28
+	head.mesh = head_mesh
+	head.material_override = skin
+	head.position.y = 0.31
+	_driver_visual.add_child(head)
+
+
 func _build_sensor() -> void:
 	_sensor = RayCast3D.new()
 	_sensor.name = "ForwardSensor"
@@ -172,6 +212,11 @@ func _build_sensor() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if driver:
+		_drive(delta)
+		return
+	if _abandoned:
+		return
 	if _path.is_empty():
 		_plan_next_leg()
 	if _path.is_empty():
@@ -194,11 +239,11 @@ func _physics_process(delta: float) -> void:
 			var gap := global_position.distance_to(_sensor.get_collision_point())
 			target_speed = 0.0 if gap < 4.5 else cruise_speed * 0.3
 	if _is_turning() and global_position.distance_to(_intersection_center) < TURN_SPEED_DISTANCE:
-		target_speed = minf(target_speed, TURN_SPEED)
+		target_speed = minf(target_speed, TURN_LIMIT)
 
-	_braking = target_speed < _current_speed - 0.1
-	var rate := BRAKE_DECELERATION if target_speed < _current_speed else CRUISE_ACCELERATION
-	_current_speed = move_toward(_current_speed, target_speed, rate * delta)
+	_braking = target_speed < speed - 0.1
+	var rate := BRAKE_DECELERATION if target_speed < speed else CRUISE_ACCELERATION
+	speed = move_toward(speed, target_speed, rate * delta)
 	_set_brake_lights(_braking)
 
 	var to_waypoint := _path[0] - global_position
@@ -208,7 +253,7 @@ func _physics_process(delta: float) -> void:
 		if _path.is_empty():
 			_complete_leg()
 	else:
-		var desired := to_waypoint.normalized() * _current_speed
+		var desired := to_waypoint.normalized() * speed
 		velocity.x = move_toward(velocity.x, desired.x, STEER_ACCELERATION * delta)
 		velocity.z = move_toward(velocity.z, desired.z, STEER_ACCELERATION * delta)
 		if velocity.length_squared() > 0.25:
@@ -219,6 +264,69 @@ func _physics_process(delta: float) -> void:
 	_handle_player_impact()
 	if _wrap_at_bounds():
 		_plan_next_leg()
+
+
+## Hands the car to the player: stop AI, release the intersection, hide the
+## driver, and put a fleeing pedestrian on the pavement. The base class then
+## starts the shared driving loop.
+func set_driver(value: bool) -> void:
+	if value and not driver:
+		_become_player_car()
+	super.set_driver(value)
+
+
+func _become_player_car() -> void:
+	if _abandoned:
+		return
+	_abandoned = true
+	carjacked = true
+	_release_reservation()
+	_path.clear()
+	_waiting = false
+	_has_reservation = false
+	remove_from_group("traffic")
+	add_to_group("cars")
+	collision_layer = 4
+	if _sensor != null:
+		_sensor.enabled = false
+	if _driver_visual != null:
+		_driver_visual.visible = false
+	# Keep a little momentum, but make the first seconds controllable.
+	speed = clampf(speed, 0.0, 6.0)
+	_eject_driver()
+
+
+## True once, on the first entry, so the HUD can announce the carjacking without
+## repeating the toast every time the player re-enters the stolen car.
+func consume_carjack_notice() -> bool:
+	if not carjacked or carjack_announced:
+		return false
+	carjack_announced = true
+	return true
+
+
+func _eject_driver() -> void:
+	if sidewalk_graph == null:
+		return
+	var door := global_position - global_transform.basis.x * 1.25 + Vector3.UP * 0.15
+	var node := sidewalk_graph.nearest_node(door)
+	if node < 0:
+		return
+	var walker := PedestrianScript.new()
+	walker.setup(
+		sidewalk_graph,
+		node,
+		_rng.randf_range(1.3, 1.7),
+		driver_color,
+		hash(Vector2i(int(global_position.x * 10.0), int(global_position.z * 10.0))) ^ 0x5F3759DF
+	)
+	walker.global_position = door
+	walker.panic_from(global_position, 6.0)
+	var host := get_parent()
+	if host == null:
+		host = get_tree().current_scene
+	if host != null:
+		host.add_child(walker)
 
 
 ###### Road graph ######
@@ -425,6 +533,7 @@ func _complete_leg() -> void:
 
 func _exit_tree() -> void:
 	_release_reservation()
+	super._exit_tree()
 
 
 ###### Impacts and bounds ######
@@ -440,9 +549,9 @@ func _handle_player_impact() -> void:
 		if push.length_squared() < 0.01:
 			push = -global_transform.basis.z
 		push = (push.normalized() + global_transform.basis.x * _rng.randf_range(-0.35, 0.35)).normalized()
-		var impact := maxf(_current_speed, 6.0)
+		var impact := maxf(speed, 6.0)
 		player.hit_by_vehicle(push * (5.0 + impact * 0.7) + Vector3.UP * 2.2, 8.0 + impact * 1.1)
-		_current_speed = minf(_current_speed, 3.5)
+		speed = minf(speed, 3.5)
 		break
 
 

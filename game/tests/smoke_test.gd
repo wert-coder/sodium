@@ -135,7 +135,7 @@ func _run() -> void:
 	var cars := get_tree().get_nodes_in_group("cars")
 	_check(not cars.is_empty(), "drivable cars exist")
 	if not cars.is_empty():
-		var car := cars[0] as Car
+		var car := cars[0] as Vehicle
 		player.enter_vehicle(car)
 		await _wait_frames(3)
 		_check(player.in_vehicle, "player enters a vehicle")
@@ -154,7 +154,7 @@ func _run() -> void:
 
 	# Saving while driving should not trap the player on load.
 	if not cars.is_empty():
-		player.enter_vehicle(cars[0] as Car)
+		player.enter_vehicle(cars[0] as Vehicle)
 		await _wait_frames(2)
 		save_manager.save_game()
 		save_manager.load_game()
@@ -195,6 +195,8 @@ func _run() -> void:
 
 	_check_sidewalk_graph(scene)
 	await _check_pedestrians(scene)
+	_check_world_targets()
+	await _check_world_reactions()
 
 	# Curbs and sidewalks must be physical, with a step the player can climb.
 	var sidewalks := get_tree().get_nodes_in_group("sidewalks")
@@ -274,7 +276,7 @@ func _check_traffic_braking() -> void:
 	add_child(wall)
 
 	await _wait_physics(90)
-	_check(probe._current_speed < 2.0, "traffic brakes for an obstacle ahead")
+	_check(probe.speed < 2.0, "traffic brakes for an obstacle ahead")
 	probe.queue_free()
 	wall.queue_free()
 	await _wait_physics(2)
@@ -383,7 +385,7 @@ func _check_signal_stop() -> void:
 
 	await _wait_physics(300)
 	_check(probe.signal_stops >= 1, "traffic records a signal stop")
-	_check(probe._current_speed < 0.5, "traffic waits at a red light")
+	_check(probe.speed < 0.5, "traffic waits at a red light")
 	_check(probe.global_position.z < 127.5, "traffic stops before the stop line")
 	_check(
 		probe.current_signal_state == TrafficDirector.LIGHT_RED,
@@ -596,6 +598,54 @@ func _check_pedestrians(scene_ref: Node) -> void:
 	)
 
 
+## Contract-level smoke check: every walker on the street is a melee target,
+## not just the training dummy.
+func _check_world_targets() -> void:
+	var pedestrians := get_tree().get_nodes_in_group("pedestrians")
+	_check(not pedestrians.is_empty(), "world target check has pedestrians")
+	var all_targets := true
+	var all_contract := true
+	for node in pedestrians:
+		if not node.is_in_group("melee_targets"):
+			all_targets = false
+		for method in [
+			"take_melee_hit", "melee_health", "melee_max_health",
+			"melee_display_name", "melee_target_radius", "is_grabbable",
+			"begin_grab", "release_from_grab",
+		]:
+			if not node.has_method(method):
+				all_contract = false
+	_check(all_targets, "every pedestrian is in the melee target group")
+	_check(all_contract, "every pedestrian implements the melee target contract")
+
+
+## Smoke-level carjacking integration. The exhaustive theft, ejection, and
+## re-entry checks live in `melee_test.tscn`.
+func _check_world_reactions() -> void:
+	var traffic := get_tree().get_nodes_in_group("traffic")
+	_check(not traffic.is_empty(), "world reaction check has ambient traffic")
+	if traffic.is_empty():
+		return
+	var car := traffic[0] as TrafficCar
+	if car == null:
+		_check(false, "ambient traffic is a TrafficCar")
+		return
+	var pedestrians_before := get_tree().get_nodes_in_group("pedestrians").size()
+	player.enter_vehicle(car)
+	await _wait_frames(2)
+	_check(car.driver and car.carjacked, "ambient traffic can be carjacked")
+	_check(car.is_in_group("cars") and not car.is_in_group("traffic"), "carjacked traffic becomes a drivable car")
+	_check(
+		get_tree().get_nodes_in_group("pedestrians").size() == pedestrians_before + 1,
+		"carjacking ejects the driver onto the street"
+	)
+	player.exit_vehicle()
+	await _wait_frames(2)
+	_check(not car.driver and car.is_in_group("cars"), "carjacked car stays parked and enterable")
+	player.teleport_to(PlayerController.SPAWN_POSITION)
+	await _wait_frames(2)
+
+
 ## Cell format, async load/unload, hysteresis, and entity survival.
 func _check_streaming(scene_ref: Node) -> void:
 	var city := scene_ref.get_node_or_null("City") as CityGenerator
@@ -742,7 +792,11 @@ func _check_melee_smoke(scene: Node) -> void:
 		_check(setup.has_gamepad_binding("block"), "block has a gamepad binding")
 		_check(setup.has_keyboard_binding("grab"), "grab has a keyboard binding")
 
-	var dummy := get_tree().get_first_node_in_group("melee_targets") as TrainingDummy
+	var dummy: TrainingDummy = null
+	for node in get_tree().get_nodes_in_group("melee_targets"):
+		if node is TrainingDummy:
+			dummy = node
+			break
 	_check(dummy != null, "training dummy is in the melee target group")
 	if melee == null or dummy == null:
 		return
@@ -1316,7 +1370,7 @@ func _check_mission_failures(target: MissionManager) -> void:
 		_check(false, "vehicle failure test needs a drivable car")
 		return
 	var car_count := cars.size()
-	player.enter_vehicle(cars[0] as Car)
+	player.enter_vehicle(cars[0] as Vehicle)
 	await _wait_frames(2)
 	_check(player.in_vehicle, "vehicle step observes a driver")
 	player.exit_vehicle()

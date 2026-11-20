@@ -91,9 +91,9 @@ superhero. They get tired, bleed, and can be talked out of a job.
 | Verb | Slice | Full game |
 | --- | --- | --- |
 | Walk / sprint / jump | ✅ | ✅ |
-| Enter / exit vehicle | ✅ | ✅ |
+| Enter / exit vehicle | ✅ incl. carjacking | ✅ |
 | Interact (pick up, talk, use) | ✅ basic | Context actions |
-| Melee attack | ✅ punch combo | Punch, grab, throw, counters |
+| Melee attack | ✅ punch combo, animated arms | Punch, grab, throw, counters |
 | Block | ✅ hold | Directional guard, parry |
 | Firearms | — | Aim, cover, reload |
 | Stealth | — | Crouch, takedown, visibility meter |
@@ -108,7 +108,11 @@ superhero. They get tired, bleed, and can be talked out of a job.
   5/s and costs 18 per absorbed hit. At zero stamina a guard breaks and the player staggers for
   0.6 s.
 - Melee damage is front-loaded through a 2.0 m, 110°-wide arc. A training dummy east of the south
-  road at `(7, 36)` is the first target; it has 60 health and resets after 6 s.
+  road at `(7, 36)` has 60 health and resets after 6 s. Every pedestrian is also a target with 30
+  health, flee and grab/throw reactions, knockout, and a 12 s recovery. Punches pose a procedural
+  shoulder/arm rig through wind-up, active, and recovery so the hands visibly strike.
+- Ambient traffic can be carjacked: the driver leaves through the near door as a fleeing
+  pedestrian, and the stolen car stays drivable after the player exits.
 - Death: the active mission fails; the player respawns on the south street and can retry from the
   last mission checkpoint.
 - Full game: respawn at the nearest safehouse or hospital and lose a percentage of carried cash.

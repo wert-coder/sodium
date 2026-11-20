@@ -3,7 +3,7 @@ extends Node
 ##
 ## Exercises punch combo timing, range and facing rules, single-hit
 ## registration, block and guard break, grab and throw, defeat/reset, input
-## spam, pause mid-swing, and the HUD/audio hooks. Run:
+## spam, pause mid-swing, hand animation, civilian targets, and carjacking. Run:
 ##   Godot --headless --path game res://tests/melee_test.tscn
 ## Exits non-zero on failure so CI can gate on it.
 
@@ -15,7 +15,10 @@ var scene: Node = null
 var player: PlayerController = null
 var dummy: TrainingDummy = null
 var hud: HUD = null
+var animator: PunchAnimator = null
 var max_strike_usec := 0
+var _civilian: Pedestrian = null
+var _parked_civilians: Array[Pedestrian] = []
 
 
 func _ready() -> void:
@@ -26,13 +29,22 @@ func _ready() -> void:
 	await _wait_physics(20)
 
 	player = get_tree().get_first_node_in_group("player") as PlayerController
-	dummy = get_tree().get_first_node_in_group("melee_targets") as TrainingDummy
+	for node in get_tree().get_nodes_in_group("melee_targets"):
+		if node is TrainingDummy:
+			dummy = node
+			break
 	hud = scene.get_node_or_null("HUD") as HUD
+	animator = player.get_node_or_null("PunchAnimator") as PunchAnimator
 	if player == null or dummy == null or hud == null or player.melee == null:
 		_fail("main scene did not expose player, melee, dummy, and HUD")
 		_finish()
 		return
+	if animator == null:
+		_fail("player did not expose the punch animator")
+		_finish()
+		return
 
+	_park_civilians()
 	_check_bindings()
 	_check_arc_rule()
 	await _check_punch_and_combo()
@@ -41,6 +53,9 @@ func _ready() -> void:
 	await _check_grab_and_throw()
 	await _check_defeat_and_reset()
 	await _check_spam_and_pause()
+	await _check_punch_animation()
+	await _check_civilian_combat()
+	await _check_carjacking()
 	await _check_vehicle_guard()
 	_check_audio_hooks()
 	await _cleanup()
@@ -267,12 +282,203 @@ func _check_spam_and_pause() -> void:
 	_check(not player.melee.is_staggered(), "pause does not strand the player")
 
 
+## The rig is procedural, so prove the shoulder pivots and arm stretch actually
+## track the melee phases instead of only checking the state machine.
+func _check_punch_animation() -> void:
+	await _reset_duel(100.0)
+	var rest_right := animator.right_rotation()
+	_check(player.melee.try_attack(), "animation punch starts")
+	await _wait_physics(4)
+	_check(
+		animator.right_rotation().x < rest_right.x - 0.2,
+		"wind-up pulls the right fist back"
+	)
+	_check(animator.left_extension() < 1.05, "wind-up leaves the off hand in guard")
+	await _wait_physics(5)
+	_check(animator.right_extension() > 1.25, "active window extends the right arm")
+	_check(animator.right_rotation().x > 0.5, "active window drives the fist forward")
+	await _wait_physics(30)
+	_check(
+		absf(animator.right_extension() - 1.0) < 0.08,
+		"fist returns to rest after the punch"
+	)
+
+	await _reset_duel(100.0)
+	_check(player.melee.try_attack(), "first combo punch starts for alternation")
+	await _wait_physics(SWING_FRAMES)
+	_check(player.melee.try_attack(), "second combo punch starts for alternation")
+	await _wait_physics(8)
+	_check(animator.left_extension() > 1.25, "second combo punch extends the left arm")
+	_check(
+		animator.left_extension() > animator.right_extension() + 0.15,
+		"combo visibly alternates arms"
+	)
+	await _wait_physics(SWING_FRAMES)
+
+	await _reset_duel(100.0)
+	Input.action_press("block")
+	await _wait_physics(10)
+	_check(animator.left_rotation().x > 1.0, "block raises the left fist")
+	_check(animator.right_rotation().x > 1.0, "block raises the right fist")
+	Input.action_release("block")
+	await _wait_physics(20)
+	_check(not player.melee.is_blocking(), "releasing block lowers the guard")
+
+
+## Pedestrians are a melee target contract implementation, not a special case in
+## the controller. Cover the shared contract: every walker, punch, grab, and
+## knockout.
+func _check_civilian_combat() -> void:
+	var pedestrians := get_tree().get_nodes_in_group("pedestrians")
+	_check(pedestrians.size() >= 14, "city populates the road with pedestrians")
+	var all_targets := true
+	var all_contract := true
+	for node in pedestrians:
+		if not node.is_in_group("melee_targets"):
+			all_targets = false
+		for method in [
+			"take_melee_hit", "melee_health", "melee_max_health",
+			"melee_display_name", "melee_target_radius", "is_grabbable",
+			"begin_grab", "release_from_grab",
+		]:
+			if not node.has_method(method):
+				all_contract = false
+	_check(all_targets, "every pedestrian joins the melee target group")
+	_check(all_contract, "every pedestrian implements the melee target contract")
+	if _civilian == null:
+		_fail("no pedestrian was available for combat")
+		return
+
+	var spot := Vector3(18.0, 0.2, 36.0)
+	_civilian.debug_reset_at(spot)
+	_civilian.set_physics_process(false)
+	player.teleport_to(spot + Vector3(0.0, 0.25, 1.7))
+	player.camera_rig.rotation.y = 0.0
+	player.visual.rotation.y = 0.0
+	player.melee.reset_state()
+	await _wait_physics(3)
+
+	var health_before := _civilian.health
+	_check(player.melee.try_attack(), "punch starts against a pedestrian")
+	await _wait_physics(SWING_FRAMES)
+	_track_strike_time()
+	_check(_civilian.health == health_before - 12.0, "pedestrian takes punch damage")
+	_check(_civilian.hit_count == 1, "pedestrian records a single hit")
+	_check(_civilian.state == Pedestrian.State.FLEE, "hit pedestrian reacts and flees")
+	_check(hud.target_name_label.text == "Civilian", "HUD names the pedestrian target")
+
+	_civilian.debug_reset_at(spot)
+	player.melee.reset_state()
+	player.teleport_to(spot + Vector3(0.0, 0.25, 1.7))
+	await _wait_physics(3)
+	_check(player.melee.try_grab(), "pedestrian can be grabbed")
+	_check(_civilian.state == Pedestrian.State.GRABBED, "pedestrian enters the grabbed state")
+	_check(player.melee.try_grab(), "grab again drops the pedestrian")
+	_check(_civilian.state == Pedestrian.State.FLEE, "dropped pedestrian flees")
+	_check(not player.melee.is_holding(), "drop clears the held pedestrian")
+
+	_civilian.debug_reset_at(spot)
+	player.melee.reset_state()
+	player.teleport_to(spot + Vector3(0.0, 0.25, 1.7))
+	await _wait_physics(3)
+	for index in 3:
+		player.melee.try_attack()
+		await _wait_physics(SWING_FRAMES)
+		_track_strike_time()
+	_check(_civilian.state == Pedestrian.State.DEFEATED, "pedestrian can be knocked out")
+	_check(_civilian.health == 0.0, "knocked out pedestrian has zero health")
+	_check(_civilian.collision_layer == 0, "knocked out pedestrian stops blocking")
+	_check(_civilian.defeats == 1, "pedestrian defeat counter increments once")
+	_civilian.set("_respawn_time", 0.05)
+	_civilian.set_physics_process(true)
+	await _wait_physics(12)
+	_check(_civilian.health == Pedestrian.MAX_HEALTH, "pedestrian recovers after going down")
+	_check(_civilian.state != Pedestrian.State.DEFEATED, "pedestrian returns to the street")
+	_civilian.set_physics_process(false)
+
+
+## Any ambient traffic car can be taken. The AI must leave the car, the driver
+## must leave the seat as a hittable pedestrian, and the stolen car must stay
+## drivable after the player exits.
+func _check_carjacking() -> void:
+	var traffic := get_tree().get_nodes_in_group("traffic")
+	_check(not traffic.is_empty(), "ambient traffic is available to steal")
+	if traffic.is_empty():
+		return
+	var car := traffic[0] as TrafficCar
+	if car == null:
+		_fail("ambient traffic is not a TrafficCar")
+		return
+	_check(car.sidewalk_graph != null, "traffic car knows the sidewalk graph")
+
+	var pedestrian_ids: Dictionary = {}
+	for node in get_tree().get_nodes_in_group("pedestrians"):
+		pedestrian_ids[node.get_instance_id()] = true
+
+	player.teleport_to(car.global_position + Vector3(0.0, 0.3, 3.0))
+	await _wait_physics(2)
+	player.enter_vehicle(car)
+	await _wait_physics(2)
+	_check(player.in_vehicle and player.current_car == car, "player enters ambient traffic")
+	_check(car.driver, "stolen traffic car accepts the player")
+	_check(car.carjacked, "traffic car records the carjacking")
+	_check(not car.is_in_group("traffic"), "stolen traffic leaves the AI group")
+	_check(car.is_in_group("cars"), "stolen traffic joins the drivable group")
+	_check(car.collision_layer == 4, "stolen traffic becomes a drivable collision body")
+	var sensor := car.get_node_or_null("ForwardSensor") as RayCast3D
+	_check(sensor != null and not sensor.enabled, "stolen traffic releases its forward sensor")
+	_check(car.speed <= 6.01, "carjacking caps inherited speed for control")
+
+	var ejected: Pedestrian = null
+	for node in get_tree().get_nodes_in_group("pedestrians"):
+		if not pedestrian_ids.has(node.get_instance_id()):
+			ejected = node as Pedestrian
+			break
+	_check(ejected != null, "carjacking ejects the driver as a pedestrian")
+	if ejected != null:
+		_check(ejected.is_in_group("melee_targets"), "ejected driver is a melee target")
+		_check(ejected.state == Pedestrian.State.FLEE, "ejected driver runs from the car")
+
+	Input.action_press("accelerate", 1.0)
+	await _wait_physics(45)
+	Input.action_release("accelerate")
+	_check(car.speed > 2.0, "stolen traffic car accelerates under player input")
+
+	player.exit_vehicle()
+	await _wait_physics(2)
+	_check(not car.driver and not player.in_vehicle, "player leaves the stolen car")
+	_check(car.is_in_group("cars"), "stolen car is still available after exit")
+	player.enter_vehicle(car)
+	await _wait_physics(2)
+	_check(car.driver, "stolen car can be entered again")
+	_check(not car.consume_carjack_notice(), "re-entry does not repeat the carjack notice")
+	player.exit_vehicle()
+	await _wait_physics(2)
+
+	if ejected != null:
+		ejected.debug_reset_at(Vector3(18.0, 0.2, 36.0))
+		ejected.set_physics_process(false)
+		player.teleport_to(Vector3(18.0, 0.25, 37.7))
+		player.camera_rig.rotation.y = 0.0
+		player.visual.rotation.y = 0.0
+		player.melee.reset_state()
+		await _wait_physics(3)
+		var ejected_health := ejected.health
+		_check(player.melee.try_attack(), "punch starts against the ejected driver")
+		await _wait_physics(SWING_FRAMES)
+		_track_strike_time()
+		_check(
+			ejected.health == ejected_health - 12.0,
+			"ejected driver takes punch damage"
+		)
+
+
 func _check_vehicle_guard() -> void:
 	var cars := get_tree().get_nodes_in_group("cars")
 	_check(not cars.is_empty(), "drivable car exists for the vehicle guard")
 	if cars.is_empty():
 		return
-	var car := cars[0] as Car
+	var car := cars[0] as Vehicle
 	player.enter_vehicle(car)
 	await _wait_physics(2)
 	_check(not player.melee.try_attack(), "attack is disabled while driving")
@@ -287,6 +493,23 @@ func _check_audio_hooks() -> void:
 	_check(Sfx.play("melee_hit", -40.0), "melee hit sound is registered")
 	_check(Sfx.play("melee_block", -40.0), "melee block sound is registered")
 	_check(Sfx.play("melee_grab", -40.0), "melee grab sound is registered")
+
+
+## Keep every ambient pedestrian parked and still while the deterministic combat
+## checks run. One civilian is reused for the contract coverage.
+func _park_civilians() -> void:
+	var index := 0
+	for node in get_tree().get_nodes_in_group("pedestrians"):
+		var person := node as Pedestrian
+		if person == null:
+			continue
+		person.debug_reset_at(Vector3(120.0 + index * 1.5, 0.2, 118.0))
+		person.set_physics_process(false)
+		if _civilian == null:
+			_civilian = person
+		else:
+			_parked_civilians.append(person)
+		index += 1
 
 
 func _reset_duel(stamina: float) -> void:
@@ -317,6 +540,12 @@ func _has_joy_button(action: String, button: int) -> bool:
 
 func _cleanup() -> void:
 	Input.action_release("block")
+	Input.action_release("accelerate")
+	for person in _parked_civilians:
+		if is_instance_valid(person):
+			person.set_physics_process(true)
+	if _civilian != null and is_instance_valid(_civilian):
+		_civilian.set_physics_process(true)
 	dummy.reset_dummy()
 	player.restore_health()
 	player.teleport_to(PlayerController.SPAWN_POSITION)

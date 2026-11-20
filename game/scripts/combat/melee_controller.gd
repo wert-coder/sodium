@@ -344,6 +344,21 @@ func is_attacking() -> bool:
 	return phase == Phase.WINDUP or phase == Phase.ACTIVE or phase == Phase.RECOVERY
 
 
+## 0–1 progress through the current wind-up, active, or recovery window.
+## Animation reads this so hands stay in sync with the actual hit timing.
+func phase_progress() -> float:
+	if combo_index < 0 or combo_index >= COMBO_COUNT:
+		return 0.0
+	match phase:
+		Phase.WINDUP:
+			return clampf(1.0 - _phase_time / float(ATTACK_WINDUP[combo_index]), 0.0, 1.0)
+		Phase.ACTIVE:
+			return clampf(1.0 - _phase_time / float(ATTACK_ACTIVE[combo_index]), 0.0, 1.0)
+		Phase.RECOVERY:
+			return clampf(1.0 - _phase_time / float(ATTACK_RECOVERY[combo_index]), 0.0, 1.0)
+	return 0.0
+
+
 func is_blocking() -> bool:
 	return _blocking
 

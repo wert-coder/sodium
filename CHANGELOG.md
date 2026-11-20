@@ -15,7 +15,14 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   player has 100 stamina, a gold stamina bar, target-name/health feedback, and a training dummy
   on the east sidewalk at `(7, 36)` that staggers, can be thrown, and resets 6 s after defeat.
   Four original synthesized melee sounds were added to the audio generator.
-- A 92-check melee acceptance scene (`game/tests/melee_test.tscn`) and 13 new smoke wiring checks.
+- World reactions (E3-1a): every punch now visibly winds up, extends, and alternates arms through
+  a procedural shoulder rig synced to the melee phase machine. Every pedestrian on the street is a
+  melee target with 30 health, flee/grab/throw reactions, knockout, and a 12 s recovery. Any
+  ambient traffic car can be carjacked: the AI releases its path, reservation, and sensor, the
+  driver is ejected as a fleeing pedestrian, and the stolen car joins the drivable `cars` group
+  with the same handling as a parked car.
+- A 144-check melee acceptance scene (`game/tests/melee_test.tscn`) covering the E3-1 and E3-1a
+  contracts, plus new smoke coverage for pedestrian target groups and traffic carjacking.
 - World streaming prototype: the slice's static block content is split into four 128 m cells,
   planned on worker threads, loaded asynchronously at 120 m, and unloaded at 160 m. Ground, lane
   paint, traffic signals, traffic, pedestrians, drivable cars, and mission markers stay global,

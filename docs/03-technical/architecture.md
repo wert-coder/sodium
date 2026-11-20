@@ -128,16 +128,19 @@ from the gameplay dependency map above.
 | --- | --- | --- |
 | `main.gd` | Wiring, environment, spawn order | Contain gameplay rules |
 | `player.gd` | Movement, camera input, vehicle transition | Know about missions or money |
+| `punch_animator.gd` | Procedural shoulder/fist poses driven by melee phases | Own combat state or input |
 | `melee_controller.gd` | Stamina, combo/block/grab/throw state, hit arc, strike query | Own target health or UI |
 | `training_dummy.gd` | Melee-target health, stagger, grab/throw response, reset | Handle input or global combat rules |
+| `pedestrian.gd` | Sidewalk routing, avoidance, melee-target health/reactions | Handle input or global combat rules |
 | `camera_rig.gd` | Yaw/pitch, spring arm behaviour | Move the player |
-| `car.gd` | Driving physics and driver flag | Spawn itself; manage traffic |
+| `vehicle.gd` | Shared player-driven throttle, steering, braking, gravity, engine audio | Spawn itself or run AI |
+| `car.gd` | Parked car paint and `cars` registration | Spawn itself; manage traffic |
 | `city_generator.gd` | Immutable block specs, global ground/paint, ambient spawns, cell planning API | Hold gameplay state or build cells directly |
 | `city_cell_plan.gd` | Pure per-cell data (slabs, buildings, curbs, lights, neon) | Create nodes or resources |
 | `city_cell.gd` | One cell's static geometry and collision | Own gameplay actors or global systems |
 | `city_streamer.gd` | Load/unload policy, worker planning, frame budget, streaming stats | Modify cells, actors, or mission state |
 | `safehouse.gd` | Entry trigger and autosave request | Own save data or write files |
-| `traffic_car.gd` | Lane-graph driving, turns, signal braking, and impact response | Use player input |
+| `traffic_car.gd` | Lane-graph driving, turns, signal braking, carjack transition, impact response | Use player input while unoccupied |
 | `traffic_director.gd` | First-come-first-served reservations and fixed-time signal phases | Move cars |
 | `traffic_signals.gd` | Emissive signal masts and 10 Hz lamp colours | Change signal timing |
 | `traffic_debug.gd` | Dormant F3 lane/light/sidewalk/pedestrian overlay | Cost anything while hidden |
@@ -174,16 +177,16 @@ from the gameplay dependency map above.
 | Group | Members | Used for |
 | --- | --- | --- |
 | `player` | Player body | Save/load, mission distance |
-| `cars` | Drivable cars | Nearest-car lookup on `F`, map vehicle icons |
+| `cars` | Drivable cars (parked and carjacked traffic) | Nearest-car lookup on `F`, map vehicle icons |
 | `mission` | MissionManager | Save/load, minimap and map objective |
 | `safehouse` | Safehouse area | Autosave trigger, map safehouse icon |
 | `minimap` | Minimap | HUD-local lookups and tests |
 | `map_screen` | MapScreen | Pause/map input coordination |
-| `traffic` | TrafficCar | Soak counters, debug paths |
+| `traffic` | Ambient TrafficCar | Soak counters, debug paths |
 | `pedestrians` | Pedestrian | Soak counters, debug paths |
 | `traffic_director` | TrafficDirector | Signal/debug lookup |
 | `traffic_debug` | TrafficDebug | Screenshot and manual debugging |
-| `melee_targets` | TrainingDummy (future damageable NPCs) | Melee strike queries and target lookup |
+| `melee_targets` | TrainingDummy and Pedestrian | Melee strike queries and target lookup |
 | `world` | Ground and buildings | Future queries |
 
 ## Signals
@@ -206,8 +209,7 @@ connect the same signal twice; guard with `is_connected` if a system re-initiali
 | Vehicles | 4 | Drivable cars | World, player, drivable cars, traffic |
 | Traffic | 8 | Ambient traffic | World, player, drivable cars, traffic |
 | Pedestrians | 16 | Pedestrian | Drivable cars, traffic |
-| Melee targets | 32 | Training dummy | World |
-
+| Melee targets | 32 | Training dummy (pedestrians use layer 16) | World |
 Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4, layer 5 = value
 16. Set both `collision_layer` and `collision_mask` explicitly on every physics body.
 

@@ -1,7 +1,7 @@
 # AI and Traffic
 
 **Status:** Active for the slice; target design is proposed
-**Last updated:** 2026-11-19
+**Last updated:** 2026-11-20
 
 ## Current implementation (0.1 + post-release polish)
 
@@ -40,7 +40,24 @@
   bumper cannot drain health across many frames. At zero health the player respawns on the south
   street. The car sheds speed on impact and keeps moving.
 - Visual: layered chassis, hood, trunk, roof, bumpers, skirts, wheels, emissive head and tail
-  lamps, and one unshadowed spot beam per car.
+  lamps, one unshadowed spot beam per car, and a small driver silhouette behind the glass.
+
+### Carjacking
+
+- Ambient traffic and parked cars share the `Vehicle` base. `TrafficCar` adds the lane-following
+  AI; `Car` is the parked player car.
+- `PlayerController.try_enter_vehicle()` scans both `traffic` and `cars`, so every car on the road
+  is a valid `F` target.
+- Entering a `TrafficCar` calls `set_driver(true)`. The AI clears its path, releases its
+  intersection reservation, disables the forward sensor, leaves the `traffic` group, joins
+  `cars`, switches to collision layer 4, hides the driver silhouette, and caps inherited speed at
+  6 m/s so the first seconds are controllable.
+- The driver is spawned at the door as a fleeing `Pedestrian` on the sidewalk graph. It joins
+  `pedestrians` and `melee_targets`, so it can be punched, grabbed, or thrown like any walker.
+- Throttle, steering, braking, gravity, and engine audio then come from the shared `Vehicle`
+  driving loop, so a stolen car handles exactly like a parked one.
+- Exiting sets `driver = false`, stops the engine, zeroes speed, and leaves the car in `cars`; it
+  can be entered again and does not rejoin ambient traffic.
 
 **Purpose:** make the streets read as alive, physical, and navigable: traffic follows the grid
 instead of sliding on rails, intersections resolve without gridlock, and a car that hits you is a
@@ -49,7 +66,9 @@ real event rather than a polite stop.
 **Validation:** the smoke test asserts the sensor ignores the player layer, the director
 grants/denies/releases reservations correctly, every signal phase (green, yellow, all-red,
 repeat, per-intersection offset), the red/yellow stop rule, and a probe car that stops at a red
-and proceeds on green. It also checks that masts and the debug overlay exist and toggle.
+and proceeds on green. It also checks that masts and the debug overlay exist and toggle. The
+carjacking wiring is covered in the smoke suite, and `melee_test.tscn` covers theft, sensor
+release, driver ejection, acceleration, exit/re-entry, and punching the ejected driver.
 
 The soak passes only if at least three cars and six pedestrians move in every half-second
 window, traffic takes at least three turns, and neither cars nor pedestrians escape the bounds
@@ -99,6 +118,10 @@ passes with 0 stalled windows, 458 turns, 889 signal stops, and 230 pedestrian c
   pause at the destination, and a small random yaw offset so idle walkers do not face in unison.
 - `F3` adds the sidewalk graph to the overlay: blue ring edges, violet crossings, and cyan
   remaining pedestrian routes. Nothing is built while the overlay is hidden.
+- Every walker joins `melee_targets` and implements the shared target contract: 30 health, punch
+  and throw damage, grab/drop, a 4.5 s flee reaction, a knocked-out state with collision disabled,
+  and recovery after 12 s. A driver ejected from a carjacked traffic car uses the same class and
+  contract.
 - `Pedestrian.debug_place()` puts an agent on a known edge for screenshots and tests;
   `crossings_made` counts completed crossing edges for the soak metrics.
 

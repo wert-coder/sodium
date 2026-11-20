@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.3 — Combat and consequences (in progress); melee playable
+**Status:** Milestone 0.3 — Combat and consequences (in progress); melee and world reactions playable
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
 **Genre:** Third-person open-world action / crime sandbox
@@ -41,10 +41,10 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (379 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, streaming, melee wiring, audio, settings, controller input and glyphs)
+# Headless integration test (387 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, streaming, melee wiring, carjacking, pedestrian targets, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# Melee acceptance (92 checks: combo, block, grab/throw, dummy reset, input spam, pause, driving lockout)
+# Melee acceptance (144 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking, input spam, pause, driving lockout)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/melee_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries
@@ -72,7 +72,7 @@ The first launch imports assets and may take a few seconds.
 ```
 
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
-`traffic`, `pedestrians`, and `gamepad`. Images are written to
+`traffic`, `pedestrians`, `gamepad`, and `punch`. Images are written to
 `~/Library/Application Support/Godot/app_userdata/Nightfall City/`
 on macOS (`user://nightfall_screenshot_<scenario>.png` in Godot paths). On macOS,
 `tools/run_background.sh` launches windowed runs with `open -g`, so they do not take focus from
@@ -111,6 +111,10 @@ for deadzones, sensitivity, and the full binding table.
 | --- | --- |
 | ![Driving at dusk](docs/media/screenshot-car.png) | ![Player standing on the raised sidewalk](docs/media/screenshot-sidewalk.png) |
 
+| Melee punch animation |
+| --- |
+| ![Player throwing a right straight at the training dummy, with the extended arm, hit flash, and target health strip](docs/media/screenshot-punch.png) |
+
 | Pause and audio settings | Mission failure and retry |
 | --- | --- |
 | ![Pause menu with audio, camera settings, save slots, and quit](docs/media/screenshot-pause.png) | ![Mission failed HUD with retry prompt](docs/media/screenshot-failed.png) |
@@ -135,13 +139,15 @@ Captured from the current build with the in-project screenshot harness.
 - Third-person character controller with mouse-look and right-stick camera
 - Full controller parity for movement, camera, sprint, jump, interaction, vehicles, pause, and map,
   with deadzones and glyphs that switch between keyboard, Xbox, and PlayStation labels
-- Melee combat: a three-hit punch combo, held block with stamina and guard breaks, grab/drop, and
-  throws; HUD stamina and target-health feedback; a training dummy that resets on the east sidewalk
-  at `(7, 36)`
+- Melee combat: a three-hit punch combo with a procedural shoulder/arm rig that visibly winds up,
+  extends, and alternates hands; held block with stamina and guard breaks; grab/drop and throws;
+  HUD stamina and target-health feedback; a training dummy at `(7, 36)` and every pedestrian on
+  the street are valid targets
 - Procedurally generated 5×5-block city with roads, sidewalks, buildings, neon signs, and lighting
 - Static city content streamed in four 128 m cells with asynchronous planning, hysteresis, and a
   4 ms frame budget; cars, pedestrians, signals, and mission markers persist across unload/reload
-- Arcade vehicle driving with enter/exit
+- Arcade vehicle driving with enter/exit, including carjacking any ambient traffic car: the AI
+  driver is pulled out as a fleeing pedestrian and the stolen car stays drivable after exit
 - Ambient traffic that follows the grid, turns at intersections, and hits the player instead of
   braking for them, with headlights and brake lights
 - Fixed-time traffic signals with visible masts: cars stop on red, commit through yellow, and
@@ -149,7 +155,7 @@ Captured from the current build with the in-project screenshot harness.
 - Walkable raised sidewalks and curbs
 - Fourteen pedestrians that navigate a 100-node sidewalk graph, cross only at painted
   crosswalks, avoid the player and cars, wait briefly at destinations, and cannot walk through
-  buildings or parked cars
+  buildings or parked cars; all of them can be punched, grabbed, thrown, and knocked out
 - Pause menu with persistent audio, camera sensitivity/invert/FOV settings, three save slots, and quit
 - Original footsteps, speed-following engine loop, and UI/mission/impact sounds
 - Data-driven mission runner: JSON definitions, schema validation, one marker per step, checkpoints,

@@ -514,9 +514,12 @@ func _spawn_traffic() -> void:
 			direction = Vector3(0, 0, direction_sign)
 
 		var color: Color = TRAFFIC_COLORS[rng.randi_range(0, TRAFFIC_COLORS.size() - 1)]
+		var driver_color: Color = JACKET_COLORS[rng.randi_range(0, JACKET_COLORS.size() - 1)]
 		var car: TrafficCar = TrafficCarScript.new()
 		car.road_centers = road_centers
 		car.director = _traffic_director
+		car.sidewalk_graph = sidewalk_graph
+		car.driver_color = driver_color
 		car.setup(direction, start, rng.randf_range(9.0, 13.0), color)
 		add_child(car)
 

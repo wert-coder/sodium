@@ -94,6 +94,8 @@ running out of things to do.
 ### 0.3 — Combat and consequences (2–3 weeks)
 
 - ✅ Melee: punch, block, grab, throw; stamina
+- ✅ World reactions: visible hand animation, carjackable traffic with an ejected driver, and
+  every pedestrian as a melee target
 - Firearms: aim, fire, reload, hit reactions, damage model
 - Cover queries and simple cover AI
 - Health, death, respawn, cash penalty
@@ -177,5 +179,5 @@ compliance.
 **Phase 2 — Core sandbox (0.3).** The vertical slice shipped as `v0.1.0`. E2-1 audio, E2-2 sounds,
 E2-3 pause/settings, E2-4 data-driven missions, E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7
 minimap/map screen, E2-8 lane-graph traffic with signals, E2-9 pedestrian navigation, E2-10
-controller support and glyphs, E2-11 streaming, and E3-1 melee are complete. The next step is
-E3-2 firearms (aim, fire, reload, hit reactions).
+controller support and glyphs, E2-11 streaming, and E3-1 melee (with E3-1a world reactions) are
+complete. The next step is E3-2 firearms (aim, fire, reload, hit reactions).

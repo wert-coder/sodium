@@ -1,15 +1,19 @@
 # Melee Combat
 
-**Status:** Implemented (E3-1)
+**Status:** Implemented (E3-1 + E3-1a world reactions)
 **Last updated:** 2026-11-20
-**Code:** `game/scripts/combat/melee_controller.gd`, `game/scripts/combat/training_dummy.gd`
-**Acceptance:** `game/tests/melee_test.tscn` (92 checks) and the melee block in `smoke_test.tscn`
+**Code:** `game/scripts/combat/melee_controller.gd`, `game/scripts/player/punch_animator.gd`,
+`game/scripts/combat/training_dummy.gd`, `game/scripts/ai/pedestrian.gd`
+**Acceptance:** `game/tests/melee_test.tscn` (144 checks) and the melee block in
+`smoke_test.tscn`
 
 ## Scope
 
 E3-1 adds the first combat verb on foot: a three-hit punch combo, held block, grab, and throw,
-plus stamina, hit feedback, and one stationary target. Firearms, cover, and NPC combat are later
-steps. Pedestrians remain ambient and are not in the `melee_targets` group.
+plus stamina, hit feedback, and one stationary target. E3-1a extends the same contract to every
+pedestrian, gives every swing a visible procedural arm animation, and lets the player carjack
+ambient traffic so its driver leaves the car as a hittable walker. Firearms, cover, and formal
+enemy AI are later steps.
 
 ## Controls
 
@@ -44,6 +48,24 @@ IDLE ──attack──▶ WINDUP ──▶ ACTIVE ──▶ RECOVERY ──▶ 
   target, staggering, entering a vehicle, or running out of stamina.
 - Attack is refused while driving and while staggered. Entering a vehicle calls `cancel_action()`,
   which drops any held target and clears transient state.
+
+## Hand animation
+
+The greybox player has no skeleton. `PunchAnimator` poses two shoulder pivots directly from the
+melee state machine every rendered frame:
+
+- `Visual/ArmPivotL` and `Visual/ArmPivotR` sit at shoulder height; `ArmL`/`ArmR` and the fist
+  spheres hang from each pivot.
+- Wind-up rotates the attacking shoulder back. The active window drives it forward and stretches
+  the arm capsule from 1.0 to 1.85× while the fist follows the capsule tip. Recovery blends back
+  to guard, and idle adds a small breathing bob.
+- Combo hit 1 leads with the right arm, hit 2 with a left hook, and hit 3 with a heavier right
+  straight. Block raises both fists, grab/hold reaches forward with both hands, and stagger opens
+  the arms.
+- `MeleeController.phase_progress()` exposes 0–1 progress through the real wind-up, active, and
+  recovery windows, so the fist reaches full extension during the same frames that can land a
+  hit. The animation does not run on its own timer.
+- While driving, the rig stays relaxed and the player visual is hidden.
 
 ## Tuning
 
@@ -88,7 +110,7 @@ camera rig (`-camera_rig.global_basis.z`), falling back to `Vector3.FORWARD`. Fo
 6. A successful hit emits `hit_landed`, plays `melee_hit`, spawns a short impact flash, and
    emits `target_health_changed` for the HUD.
 7. `last_strike_usec` records the whole query. The test budget is 2 ms; measured runs are
-   **0.024–0.044 ms** for the query on the development machine.
+   **0.02–0.15 ms** for the query on the development machine.
 
 The arc is camera-relative, not movement-relative. If the player is moving away while looking at
 a target, the punch still faces the camera direction; the visual yaw snaps toward the camera when
@@ -144,6 +166,19 @@ func release_from_grab(velocity: Vector3) -> void
 - Collision layer 32 (melee targets), mask 1 (world). The player masks 45 (world 1 + cars 4 +
   traffic 8 + targets 32).
 
+`Pedestrian` is the second implementation, and every spawned walker joins `melee_targets`:
+
+- 30 health, 0.35 m target radius, `Civilian` display name.
+- Light hits flash and push the walker into a 4.5 s flee; the player can grab, carry, drop, or
+  throw them. Landing after a throw costs 8 health.
+- Zero health knocks the walker down, disables collision, tips the visual over, and respawns at
+  the nearest sidewalk node after 12 s at full health.
+- A driver ejected from a carjacked traffic car is an ordinary `Pedestrian` with the same
+  contract, spawned at the driver door already fleeing.
+
+Pedestrians stay on collision layer 16 so they never block the player or a car. Melee is resolved
+by group membership and distance/arc, not by the player's collision mask.
+
 ## Feedback
 
 | Event | HUD | Audio |
@@ -161,8 +196,8 @@ third-party samples are used. See [audio.md](audio.md).
 
 ## Tests
 
-`game/tests/melee_test.tscn` boots the real main scene, finds the player, dummy, HUD, and input
-autoload, and runs 92 checks:
+`game/tests/melee_test.tscn` boots the real main scene, finds the player, dummy, HUD, animator,
+and input autoload, and runs 144 checks:
 
 - Bindings: mouse, keyboard, and controller; interact/vehicle are not stolen.
 - Arc: ahead/in range accepted; beyond range, behind, and outside the cone rejected.
@@ -173,12 +208,20 @@ autoload, and runs 92 checks:
 - Grab/hold/throw: hold follows the player, lift, throw state, landing damage, drop, second grab.
 - Dummy: defeat, zero health, one defeat count, collision removed, dead target ignores hits, reset
   restores health and position.
+- Animation: wind-up pulls the punching fist back, the active window extends it, recovery returns
+  to rest, the second combo hit leads with the other arm, and block raises both fists.
+- Pedestrians: every walker joins the group and implements the contract; punch damage, HUD name,
+  flee reaction, grab/drop, knockout, and timed recovery are covered.
+- Carjacking: a traffic car enters, ejects a driver, leaves the traffic group, disables its
+  sensor, accelerates under player input, stays drivable after exit, and the ejected driver can
+  be punched.
 - Robustness: attack spam returns to idle, pause mid-swing freezes then completes, driving cannot
   attack, all four sounds register, and the strike query stays under 2 ms.
 
-The smoke suite adds 13 integration checks (controller attached, stamina bar, input actions,
-training dummy in the group, one damaging punch, HUD target strip, stamina spend, clean reset), for
-**379 total smoke checks**.
+The smoke suite adds 21 integration checks (controller attached, stamina bar, input actions,
+training dummy in the group, one damaging punch, HUD target strip, stamina spend, clean reset,
+pedestrian target contract, and a traffic carjack/ejection/re-entry pass), for **387 total smoke
+checks**.
 
 Run:
 
@@ -190,7 +233,7 @@ CI runs the same command after the smoke suite.
 
 ## Known limitations
 
-- One stationary target. Pedestrians are not damageable and no NPC reacts to combat yet.
+- Pedestrians flee and recover but have no attacks, blocking, or group reactions yet.
 - The arc is camera-relative; there is no lock-on or soft targeting.
 - Block is binary and front-facing; there are no perfect parries, directional guards, or stamina
   break windows beyond the guard break.

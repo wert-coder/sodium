@@ -15,10 +15,12 @@ extends Node
 ##   Godot --path game -- --screenshot=traffic
 ##   Godot --path game -- --screenshot=pedestrians
 ##   Godot --path game -- --screenshot=gamepad
+##   Godot --path game -- --screenshot=punch
 ##
 ## Output: user://nightfall_screenshot_<scenario>.png
 
 const WARMUP_FRAMES := 150
+const PUNCH_CAPTURE_FRAMES := 9
 
 var _scenario := ""
 var _active := false
@@ -58,6 +60,16 @@ func _run() -> void:
 
 	for frame in WARMUP_FRAMES:
 		await get_tree().process_frame
+
+	# Combat poses are short, so trigger the punch only a few frames before the
+	# capture instead of letting it finish during warm-up.
+	if _scenario == "punch":
+		var controller := player as PlayerController
+		if controller != null and controller.melee != null:
+			controller.melee.try_attack()
+			for frame in PUNCH_CAPTURE_FRAMES:
+				await get_tree().physics_frame
+			await get_tree().process_frame
 
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
@@ -165,6 +177,15 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.call("enter_vehicle", car)
 			if camera_rig:
 				camera_rig.rotation.y = car.rotation.y
+		"punch":
+			# Stand in front of the training dummy facing -Z, so the extended
+			# fist and the dummy's hit flash are both visible.
+			player.global_position = Vector3(7.0, 0.25, 37.9)
+			if camera_rig:
+				camera_rig.rotation.y = 0.0
+			var visual := player.get_node_or_null("Visual") as Node3D
+			if visual:
+				visual.rotation.y = 0.0
 		"gamepad":
 			# Stand inside the pickup prompt with the gamepad glyph set active,
 			# so the capture shows the controller hint, prompt, and HUD together.

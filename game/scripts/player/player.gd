@@ -30,7 +30,7 @@ const ON_FOOT_MASK := 45
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var health := MAX_HEALTH
 var in_vehicle := false
-var current_car: Car = null
+var current_car: Vehicle = null
 var hud: HUD = null
 var footsteps_played := 0
 var _hit_cooldown := 0.0
@@ -223,18 +223,19 @@ func _follow_vehicle(delta: float) -> void:
 
 
 func try_enter_vehicle() -> void:
-	var nearest: Car = null
+	var nearest: Vehicle = null
 	var best := ENTER_RANGE
-	for node in get_tree().get_nodes_in_group("cars"):
-		if not is_instance_valid(node):
-			continue
-		var car := node as Car
-		if car == null:
-			continue
-		var distance := global_position.distance_to(car.global_position)
-		if distance < best:
-			best = distance
-			nearest = car
+	for group in ["cars", "traffic"]:
+		for node in get_tree().get_nodes_in_group(group):
+			if not is_instance_valid(node):
+				continue
+			var car := node as Vehicle
+			if car == null:
+				continue
+			var distance := global_position.distance_to(car.global_position)
+			if distance < best:
+				best = distance
+				nearest = car
 
 	if nearest == null:
 		Sfx.play("error", -10.0)
@@ -244,7 +245,7 @@ func try_enter_vehicle() -> void:
 	enter_vehicle(nearest)
 
 
-func enter_vehicle(car: Car) -> void:
+func enter_vehicle(car: Vehicle) -> void:
 	if car == null or in_vehicle:
 		return
 	if melee:
@@ -257,6 +258,9 @@ func enter_vehicle(car: Car) -> void:
 	velocity = Vector3.ZERO
 	Sfx.play("door", -8.0, 0.95)
 	car.set_driver(true)
+	if car is TrafficCar and car.consume_carjack_notice():
+		Sfx.play("melee_grab", -5.0, 0.92)
+		GameState.show_toast("Carjacked — driver pulled out")
 	camera_rig.rotation.y = car.rotation.y
 	camera_rig.set_driving(true)
 	global_position = car.global_position + Vector3.UP * 0.9

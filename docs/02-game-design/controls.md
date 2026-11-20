@@ -199,9 +199,14 @@ recovers with a short delay.
 - [x] Right-stick look uses the shared sensitivity and invert setting (smoke test).
 - [x] `B`/Circle closes the pause menu and the map (smoke test).
 - [x] Punch, block, grab, throw, combo buffering, and guard break are covered headlessly (`melee_test.tscn`).
+- [x] Punch arm extension, combo alternation, pedestrian targets, and traffic carjacking are covered
+      headlessly (`melee_test.tscn`).
 - [x] Melee bindings do not steal interact (`X`) or vehicle (`Y`) (melee test).
-- [ ] Land three punches on the training dummy with mouse and with `RB`/`R1`; damage, sound, and
-      HUD strip match.
+- [ ] Land three punches on the training dummy with mouse and with `RB`/`R1`; the attacking arm
+      visibly animates and the HUD strip matches.
+- [ ] Punch a sidewalk pedestrian and an ejected traffic driver; both react, flee, and recover.
+- [ ] Carjack a moving traffic car with `F`/`Y`; the driver leaves and the car handles like a
+      parked car after entry.
 - [ ] Hold block and take a hit from the dummy's direction; chip damage and stamina drain are visible.
 - [ ] Grab the dummy with `G`/D-pad Down, walk, then throw it; it lands and deals impact damage.
 - [ ] Spam attack and block while pausing mid-swing; the player returns to idle with no stuck state.

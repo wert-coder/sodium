@@ -1,8 +1,9 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/player/camera_rig.gd" id="2_camera"]
 [ext_resource type="Script" path="res://scripts/combat/melee_controller.gd" id="3_melee"]
+[ext_resource type="Script" path="res://scripts/player/punch_animator.gd" id="4_punch"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.4
@@ -51,6 +52,11 @@ roughness = 0.8
 material = SubResource("StandardMaterial3D_sleeve")
 radius = 0.075
 height = 0.58
+
+[sub_resource type="SphereMesh" id="SphereMesh_fist"]
+material = SubResource("StandardMaterial3D_skin")
+radius = 0.095
+height = 0.19
 
 [sub_resource type="BoxMesh" id="BoxMesh_shoe"]
 material = SubResource("StandardMaterial3D_dark")
@@ -102,13 +108,30 @@ mesh = SubResource("BoxMesh_shoe")
 position = Vector3(0.14, 0.045, -0.04)
 mesh = SubResource("BoxMesh_shoe")
 
-[node name="ArmL" type="MeshInstance3D" parent="Visual"]
-position = Vector3(-0.43, 1.0, 0)
+[node name="ArmPivotL" type="Node3D" parent="Visual"]
+position = Vector3(-0.36, 1.32, 0)
+
+[node name="ArmL" type="MeshInstance3D" parent="Visual/ArmPivotL"]
+position = Vector3(0, -0.29, 0)
 mesh = SubResource("CapsuleMesh_arm")
 
-[node name="ArmR" type="MeshInstance3D" parent="Visual"]
-position = Vector3(0.43, 1.0, 0)
+[node name="FistL" type="MeshInstance3D" parent="Visual/ArmPivotL"]
+position = Vector3(0, -0.58, 0)
+mesh = SubResource("SphereMesh_fist")
+
+[node name="ArmPivotR" type="Node3D" parent="Visual"]
+position = Vector3(0.36, 1.32, 0)
+
+[node name="ArmR" type="MeshInstance3D" parent="Visual/ArmPivotR"]
+position = Vector3(0, -0.29, 0)
 mesh = SubResource("CapsuleMesh_arm")
+
+[node name="FistR" type="MeshInstance3D" parent="Visual/ArmPivotR"]
+position = Vector3(0, -0.58, 0)
+mesh = SubResource("SphereMesh_fist")
+
+[node name="PunchAnimator" type="Node" parent="."]
+script = ExtResource("4_punch")
 
 [node name="CameraRig" type="Node3D" parent="."]
 position = Vector3(0, 1.95, 0)
