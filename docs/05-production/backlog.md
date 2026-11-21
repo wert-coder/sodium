@@ -7,7 +7,7 @@ The backlog is ordered by value, not by ease. Priority: **P0** blocks the curren
 **P1** required for the next milestone, **P2** valuable but deferrable, **P3** idea parking lot.
 Estimates: S (< 1 day), M (1–3 days), L (1 week), XL (> 1 week).
 
-GitHub issues are the live tracker; this file is the curated view and planning record.
+Bitbucket issues are the live tracker; this file is the curated view and planning record.
 **Tracker state (2026-11-14):** issues are open for milestones 0.1–0.3. Later epics stay in this
 curated view and are filed during milestone grooming.
 
@@ -16,7 +16,7 @@ curated view and are filed during milestone grooming.
 | ID | Story | Priority | Est. | Status |
 | --- | --- | --- | --- | --- |
 | E0-1 | Document vision, pillars, GDD, TDD | P0 | M | ✅ |
-| E0-2 | Set up git, GitHub, licensing, templates | P0 | S | ✅ |
+| E0-2 | Set up git, shared remote, licensing, templates | P0 | S | ✅ |
 | E0-3 | Install Godot and scaffold project | P0 | S | ✅ |
 | E0-4 | CI headless import check | P0 | S | ✅ |
 

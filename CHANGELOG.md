@@ -123,11 +123,15 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Changed
 
+- The shared remote moved to Bitbucket Cloud (`oopencode/nightfall-city`) after the original
+  GitHub account was suspended. GitHub remains configured as an inactive `github` remote. The
+  local bare mirror, bundles, and archived logs continue to provide an independent copy. See
+  `docs/06-adr/0007-bitbucket-remote.md`.
 - The procedural city now precomputes immutable block specs and clips them into streamed cells.
   The generation stream is unchanged, so buildings, traffic, and pedestrian spawns match the
   pre-streaming build exactly.
-- Headless smoke coverage is now 379 checks, including melee wiring, cell partitioning,
-  hysteresis, entity persistence, and streaming budgets.
+- Headless smoke coverage is now 401 checks, including melee and firearm wiring, cell
+  partitioning, hysteresis, entity persistence, and streaming budgets.
 - Mission prompts are authored with `{interact}` / `{retry_mission}` tokens and rendered through
   `InputGlyphs`, so the same data shows keyboard or controller buttons on the active device.
 - Car throttle and brake read dedicated `accelerate`/`brake_reverse` actions, leaving movement

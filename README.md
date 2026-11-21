@@ -84,7 +84,7 @@ the current app.
 
 ### Local backup
 
-GitHub is the shared remote, not the only copy. Every commit is mirrored to
+Bitbucket is the shared remote, not the only copy. Every commit is mirrored to
 `~/Projects/nightfall-city-backups/nightfall-city.git` by the tracked post-commit hook (enable it
 once with `git config core.hooksPath .githooks`). After a finished step, write a full-history
 bundle and archive the test logs:
@@ -152,8 +152,8 @@ Captured from the current build with the in-project screenshot harness.
 
 ### Demo
 
-[Watch the 34-second demo](https://github.com/wert-coder/nightfall-city/releases/download/v0.1.0/nightfall-v0.1.0-demo.mp4)
-— spawn, walking, driving, First Job completion, and save/load, recorded from the build.
+The v0.1.0 capture is kept locally at `dist/nightfall-v0.1.0-demo.mp4`. It is being re-uploaded to
+Bitbucket Downloads; the old GitHub release link is inactive while that account is suspended.
 
 ### What works today
 
@@ -213,7 +213,8 @@ nightfall-city/
 │   ├── tools/          # Dev-only screenshot and demo capture harness
 │   └── assets/         # Original audio; future art. Slice uses engine primitives.
 ├── tools/              # Developer scripts
-├── .github/            # CI, issue/PR templates
+├── .github/            # Legacy GitHub Actions and templates (kept for portability)
+├── bitbucket-pipelines.yml # Primary CI: import, smoke, melee, firearm, streaming
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
 └── LICENSE
@@ -239,7 +240,7 @@ Highlights:
 - `main` is always playable.
 - Every change lands through a small, reviewed commit or PR.
 - A change is done only when it is documented, tested in-editor, and the changelog is updated.
-- Issues are tracked on GitHub with labels and milestones.
+- Issues are tracked on Bitbucket with components and priorities.
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) and
 [`docs/05-production/workflow.md`](docs/05-production/workflow.md).

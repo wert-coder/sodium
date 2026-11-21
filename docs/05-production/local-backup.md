@@ -4,9 +4,9 @@
 **Last updated:** 2026-11-21
 **Code:** `tools/local_backup.sh`, `.githooks/post-commit`
 
-GitHub is the shared remote, but it is not the only copy. Every commit is mirrored to a bare
+Bitbucket is the shared remote, but it is not the only copy. Every commit is mirrored to a bare
 repository on the same machine, and each production step also writes a self-contained bundle and
-archives its test logs. This keeps history recoverable when GitHub is unavailable, an account is
+archives its test logs. This keeps history recoverable when Bitbucket is unavailable, an account is
 suspended, or the working tree is damaged.
 
 ## What is stored
@@ -52,8 +52,8 @@ Verify a bundle with `git bundle verify <file>`. The mirror is a normal Git repo
 
 ## Rules
 
-- The mirror is a safety copy, not a replacement for GitHub. Push to the shared remote when it is
-  available.
+- The mirror is a safety copy, not a replacement for Bitbucket. Push to the shared remote when it
+  is available.
 - Logs must stay outside the repository. Never archive saves, settings, credentials, tokens, or
   personal data.
 - Run the backup after every committed step and before any risky operation.

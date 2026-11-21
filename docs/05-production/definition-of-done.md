@@ -49,7 +49,7 @@ apply, say why in the PR.
 
 - [ ] Version bumped in `project.godot` and changelog.
 - [ ] Release checklist completed.
-- [ ] Tag pushed; GitHub Release created with notes and capture.
+- [ ] Tag pushed; Bitbucket Downloads entry created with notes and capture.
 - [ ] Exported build tested on a clean machine.
 - [ ] Known issues listed.
 

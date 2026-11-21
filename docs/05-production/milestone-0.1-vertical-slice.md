@@ -6,6 +6,9 @@
 **Owner:** Project lead
 **Pillar focus:** A city with a pulse; every trip is a story
 
+> **Repository note (2026-11-21):** this milestone shipped while the project used GitHub. The
+> shared remote is now Bitbucket; GitHub links and release references below are historical.
+
 ## Goal
 
 Prove the core spine end-to-end: **walk → drive → take a job → get paid → save → reload**. The

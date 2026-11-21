@@ -46,7 +46,7 @@ build, changelog, tag, and release notes.
 - [ ] Screenshots/demo capture archived.
 - [ ] Tag created: `git tag -a v0.1.0 -m "v0.1.0 — vertical slice"`.
 - [ ] Tag pushed: `git push origin v0.1.0`.
-- [ ] GitHub Release created with notes, known issues, and artifacts.
+- [ ] Bitbucket Downloads entry created with notes, known issues, and artifacts.
 - [ ] `main` is tagged at the exact release commit.
 
 ## 6. Communication

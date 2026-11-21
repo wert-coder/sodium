@@ -52,8 +52,8 @@ Alternatives and trade-offs: [ADR-0001](../06-adr/0001-use-godot-4.md).
 | Physics | Godot Physics 3D | CharacterBody3D controllers |
 | UI | Godot Control nodes | Built in code for the slice |
 | Persistence | JSON via `FileAccess` | Versioned schema |
-| Version control | Git + GitHub | Trunk-based, CI on every push |
-| CI | GitHub Actions | Headless import/parse validation |
+| Version control | Git + Bitbucket | Trunk-based, CI on every push |
+| CI | Bitbucket Pipelines (GitHub Actions retained) | Headless import/parse validation |
 | Art (future) | Blender → glTF | Source files outside the Godot project |
 | Audio (future) | Ogg Vorbis / WAV | Licensed or original only |
 
@@ -588,8 +588,9 @@ thread work; planning runs on workers.
 | Linux | x86_64 | Planned |
 | Web | Compatibility renderer | Evaluated later |
 
-Exports are not committed. Release builds are produced from tagged commits and attached to GitHub
-Releases. See [release checklist](../07-qa-release/release-checklist.md).
+Exports are not committed. Release builds are produced from tagged commits and attached to
+Bitbucket Downloads (or a future GitHub release if the account is restored). See the
+[release checklist](../07-qa-release/release-checklist.md).
 
 ## 14. Risks
 

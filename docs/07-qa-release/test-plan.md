@@ -350,7 +350,7 @@ regression entry for every bug that reaches `main`.
 
 ## Reporting
 
-- Log bugs as GitHub issues with the bug template.
+- Log bugs as Bitbucket issues with the bug template.
 - Include: build/commit, OS, steps, expected, actual, screenshot/video, console log.
 - Severity and priority per [bug-triage.md](bug-triage.md).
 - Do not log the same bug twice; search first.
