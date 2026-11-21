@@ -40,6 +40,8 @@ apply, say why in the PR.
 - [ ] Commits follow Conventional Commits and are logically grouped.
 - [ ] The PR links the issue and describes what, why, and how it was tested.
 - [ ] CI passes.
+- [ ] The local mirror is current; the step bundle and logs are archived with
+  `tools/local_backup.sh` ([local backup](local-backup.md)).
 - [ ] No secrets, save files, build artifacts, or unregistered assets.
 - [ ] The branch is squash-merged and deleted.
 

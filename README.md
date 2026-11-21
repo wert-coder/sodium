@@ -85,8 +85,9 @@ the current app.
 ### Local backup
 
 GitHub is the shared remote, not the only copy. Every commit is mirrored to
-`~/Projects/nightfall-city-backups/nightfall-city.git` by the tracked post-commit hook. After a
-finished step, write a full-history bundle and archive the test logs:
+`~/Projects/nightfall-city-backups/nightfall-city.git` by the tracked post-commit hook (enable it
+once with `git config core.hooksPath .githooks`). After a finished step, write a full-history
+bundle and archive the test logs:
 
 ```bash
 ./tools/local_backup.sh /path/to/smoke.log /path/to/melee.log /path/to/firearm.log
