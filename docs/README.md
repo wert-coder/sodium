@@ -38,9 +38,9 @@ until proven otherwise — fix it in the same change.
 - [tdd.md](03-technical/tdd.md) — engine, runtime architecture, systems, budgets
 - [architecture.md](03-technical/architecture.md) — module map, scenes, signals, collision layers
 - [melee.md](03-technical/melee.md) — combo/block/grab/throw state machine, target contract, tests
+- [firearms.md](03-technical/firearms.md) — pistol aim/fire/reload, hitscan, headshots, reactions, tests
 - [world-streaming.md](03-technical/world-streaming.md) — current single scene and the streaming plan
 - [ai-traffic.md](03-technical/ai-traffic.md) — ambient traffic and graph-navigating pedestrians
-- [melee.md](03-technical/melee.md) — melee state machine, target contract, tuning, and tests
 - [audio.md](03-technical/audio.md) — buses, volume settings, pause mixer, and the sound library
 - [settings.md](03-technical/settings.md) — audio/camera preference files, pause actions, persistence
 - [save-system.md](03-technical/save-system.md) — save schema, versioning, migration
@@ -59,6 +59,7 @@ until proven otherwise — fix it in the same change.
 - [milestone-0.1-vertical-slice.md](05-production/milestone-0.1-vertical-slice.md) — current scope
 - [backlog.md](05-production/backlog.md) — prioritized epics and stories
 - [risk-register.md](05-production/risk-register.md) — what could go wrong and what we do about it
+- [local-backup.md](05-production/local-backup.md) — local mirror, bundles, and archived test logs
 - [workflow.md](05-production/workflow.md) — GitHub process, commits, reviews, releases
 - [definition-of-done.md](05-production/definition-of-done.md) — the quality gate
 - [retrospective-0.1.md](05-production/retrospective-0.1.md) — what worked and what changes next

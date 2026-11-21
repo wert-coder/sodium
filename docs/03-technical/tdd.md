@@ -177,6 +177,8 @@ Player (CharacterBody3D, player.gd)
 │   ├── Legs and shoes
 │   └── Arms
 ├── Melee (Node, melee_controller.gd)
+├── Firearm (Node, firearm_controller.gd)
+├── PunchAnimator (Node, punch_animator.gd)
 └── CameraRig (Node3D, camera_rig.gd)
     └── SpringArm3D
         └── Camera3D (current)
@@ -451,6 +453,26 @@ empty dictionary when no step is active. Both maps render from that single API.
 - The controller ignores attack input while driving, pauses cleanly with the tree, and returns to
   `IDLE` after stagger, throw, or a completed combo.
 
+### 8.12 Firearms
+
+- `FirearmController` is a sibling of `MeleeController` under the player. It owns weapon selection,
+  the magazine and reserve, the fire interval, the reload timer, the hitscan, the procedural pistol
+  mesh, and tracer/impact feedback. See [firearms.md](firearms.md).
+- One pistol: 12-round magazine, 48 reserve, 0.22 s between shots, 1.35 s reload, 26 body damage,
+  and a 2.0 headshot multiplier. Empty triggers attempt an automatic reload when reserve exists.
+- Aim is contextual on the existing `block` action and only while armed. It tightens spread from
+  0.045 to 0.008 rad, scales movement to 45% (hip-ready is 92%), and locks `Visual` yaw to the
+  camera. Melee attack, grab, and block return `false` while the pistol is armed.
+- A shot casts one `intersect_ray` from the camera centre with a seeded spread offset against
+  mask 61 (world, drivable cars, traffic, pedestrians, melee targets) and excludes the player
+  body. The first collider absorbs the shot; walls block completely.
+- Targets may implement `take_firearm_hit(damage, impulse, hit_point)` and
+  `firearm_head_height()`. Missing methods fall back to `take_melee_hit` and a 1.35 m head
+  threshold, so the melee target contract stays valid on its own.
+- `TrainingDummy` adds a heavy stagger and 1.55 m head height. `Pedestrian` uses 30 health, a
+  0.55 s knockdown before fleeing on a survivable hit, and the normal defeat/recovery path on a
+  lethal one; head height is 1.08 m. Ammo is session-only and is not saved yet.
+
 ## 9. Collision layers
 
 | Bit | Layer | Used by | Mask |
@@ -488,6 +510,9 @@ layer 4 so the player can enter it again after exiting.
 - **Melee → target:** `MeleeController` finds `melee_targets` once per swing, calls
   `take_melee_hit`, and emits `hit_landed` / `target_health_changed` for the HUD and audio. The
   target owns its own health, stagger, reset, and throw landing.
+- **Firearm → HUD/player:** `armed_changed`, `aim_changed`, `ammo_changed`, `reload_state_changed`,
+  and `hit_landed(target, damage, point, headshot)`. `player.gd` forwards the hit to the HUD and
+  flashes gold or red. The controller never reads HUD state.
 - **GameState → HUD:** signals (`money_changed`, `toast`) for global events.
 - **SaveManager → systems:** group lookup once per save/load, then public `get_save_data` /
   `load_save_data` methods.
@@ -503,9 +528,18 @@ thread work; planning runs on workers.
 
 ## 12. Testing and CI
 
+| Suite | Scene | Covers |
+| --- | --- | --- |
+| Smoke | `tests/smoke_test.tscn` | Boot, world, traffic, missions, save, melee wiring, firearm wiring |
+| Melee | `tests/melee_test.tscn` | Combo, block, grab/throw, stamina, target reactions, audio |
+| Firearm | `tests/firearm_test.tscn` | Bindings, equip/aim, fire rate, damage, headshots, reload, reactions, walls, vehicle lockout |
+| Streaming | `tests/streaming_test.tscn` | Cell coverage, budgets, entity persistence |
+| Traffic soak | `tests/traffic_soak.tscn` | Traffic deadlock/stall soak |
+
 - Local smoke test: [test plan](../07-qa-release/test-plan.md).
 - CI: download Godot 4.7.2 headless, import with `--editor --quit`, then run
-  `res://tests/smoke_test.tscn`, `res://tests/melee_test.tscn`, and the 60-second
+  `res://tests/smoke_test.tscn`, `res://tests/melee_test.tscn`,
+  `res://tests/firearm_test.tscn`, and the 60-second
   `res://tests/streaming_test.tscn` sweep; any failed check exits non-zero.
 - The smoke test covers mission flow, cash, save v2 slots (metadata, backup recovery, interrupted
   writes, migration), autosave, the safehouse, vehicle enter/exit, traffic collision, the lane
@@ -527,6 +561,11 @@ thread work; planning runs on workers.
   spam, pause mid-swing, driving lockout, hand-animation pose/extension/alternation, pedestrian
   punch/grab/knockout/recovery, traffic theft and driver ejection, audio registration, and a 2 ms
   strike-query budget.
+- The dedicated firearm acceptance scene adds 127 checks: weapon/reload bindings, initial state,
+  draw and ammo HUD, melee lockout, aim pose/facing/movement/reticle, fire-interval gating, body
+  and headshot damage, tracers and impact FX, manual/automatic/partial reloads, switch
+  cancellation, pedestrian knockdown/flee/defeat/recovery, wall blocking, driving lockout, arm
+  animation and recoil, audio registration, and a 3 ms shot-query budget.
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.

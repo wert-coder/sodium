@@ -21,9 +21,13 @@
 | Jump | `Space` | `A` / Cross | 5 m/s launch |
 | Enter / exit vehicle | `F` | `Y` / Triangle | Within 4.5 m of a car |
 | Interact | `E` | `X` / Square | Mission markers |
-| Punch / throw | `LMB` | `RB` / `R1` | Three-hit combo; throws a held target |
-| Block | `RMB` (hold) | `LB` / `L1` (hold) | Front damage reduced by 85%; drains stamina |
+| Punch / throw | `LMB` | `RB` / `R1` | Three-hit combo; throws a held target; fists only |
+| Block | `RMB` (hold) | `LB` / `L1` (hold) | Front damage reduced by 85%; drains stamina; fists only |
 | Grab / drop | `G` | D-pad Down | Light targets within 2.2 m and in front |
+| Draw pistol / equip fists | `2` / `1` | D-pad Right / Left | Contextual attack and block become fire and aim |
+| Fire | `LMB` | `RB` / `R1` | Semi-automatic; one round per press with a pistol drawn |
+| Aim | `RMB` (hold) | `LB` / `L1` (hold) | Tightens spread, locks facing, slows movement |
+| Reload | `R` | D-pad Up | Retry keeps priority while a mission is failed |
 | Retry after mission failure | `R` | D-pad Up | Checkpoint retry; only active while failed |
 | Map | `M` | View / Create | Opens the full city map |
 | AI debug | `F3` | — | Developer overlay: lane lines, car paths, signal state, sidewalk graph, pedestrian routes |
@@ -65,8 +69,33 @@ sidewalk east of the south road at `(7, 36)`.
   facing cone. Whiffs still play the full swing.
 - Guard breaks when stamina reaches zero: the player staggers for 0.6 s and takes the full hit.
 - The HUD shows a stamina bar under the health bar and a target strip after a landed hit.
-- The target contract is a duck-typed `melee_targets` group; pedestrians are ambient and cannot
-  be hit in this step.
+- The target contract is a duck-typed `melee_targets` group. Every sidewalk pedestrian and every
+  driver ejected from a carjacked traffic car implements it, so all of them can be punched,
+  grabbed, thrown, and knocked out.
+
+## Firearms
+
+Weapon slots are contextual: `LMB`/`RB` throws a punch with fists out and fires the pistol when
+it is drawn. `RMB`/`LB` blocks with fists and aims with the pistol.
+
+| Action | Keyboard / mouse | Gamepad | Notes |
+| --- | --- | --- | --- |
+| Draw pistol | `2` | D-pad Right | Melee attack, grab, and block are locked out |
+| Equip fists | `1` | D-pad Left | Holsters the pistol and restores melee |
+| Fire | `LMB` | `RB` / `R1` | 26 body / 52 headshot; 0.22 s between shots |
+| Aim | `RMB` (hold) | `LB` / `L1` (hold) | 0.008 rad spread instead of 0.045; 45% movement |
+| Reload | `R` | D-pad Up | 1.35 s; auto-starts when firing an empty magazine |
+
+- The pistol starts with a 12-round magazine and 48 reserve rounds. Switching to fists cancels a
+  reload without losing ammo.
+- A headshot is classified by hit height and deals double damage: two headshots or three body
+  shots defeat the training dummy; one headshot defeats a pedestrian.
+- Shots are hitscan from the camera crosshair and stop on the first world, vehicle, pedestrian, or
+  melee target collider. Walls fully block shots.
+- The ammo panel only appears while the pistol is drawn. The reticle tightens while aiming and
+  flashes gold for a body hit, red for a headshot.
+- `R` reloads during normal play. While a mission is failed, the same input retries the mission
+  instead, so the failure prompt is never stolen by the weapon.
 
 ## Deadzones and sensitivity
 
@@ -76,7 +105,8 @@ sidewalk east of the south road at `(7, 36)`.
 - The pause menu's **Sensitivity** slider scales mouse look (rad/px) and right-stick look
   (rad/s). At 100%, the stick turns at 2.8 rad/s and pitches at 2.0 rad/s.
 - **Invert Y** applies to both the mouse and the right stick.
-- Aiming is not implemented yet; the camera deadzone will be revisited when firearms land.
+- Aim sensitivity uses the same sliders as look sensitivity; there is no separate scoped
+  multiplier in this slice.
 
 ## Pause and settings
 

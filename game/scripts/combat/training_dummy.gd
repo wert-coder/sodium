@@ -234,6 +234,21 @@ func take_melee_hit(damage: float, impulse: Vector3, hit_point: Vector3) -> bool
 	return true
 
 
+## Firearm contract. Bullets rock the weighted base harder than a punch but
+## still only slide it a fraction of the impulse, so follow-up shots stay on
+## target. Headshots are resolved by the shooter from `firearm_head_height`.
+func take_firearm_hit(damage: float, impulse: Vector3, hit_point: Vector3) -> bool:
+	if _defeated or _grabbed:
+		return false
+	_apply_damage(damage, impulse * 0.2, hit_point)
+	_stagger_time = maxf(_stagger_time, STAGGER_HEAVY)
+	return true
+
+
+func firearm_head_height() -> float:
+	return 1.55
+
+
 func _apply_damage(damage: float, impulse: Vector3, _hit_point: Vector3) -> void:
 	health = maxf(0.0, health - damage)
 	hit_count += 1

@@ -33,3 +33,5 @@ settings.json
 
 # Logs
 *.log
+*.bundle
+logs/

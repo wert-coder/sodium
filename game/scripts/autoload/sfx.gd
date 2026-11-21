@@ -21,6 +21,9 @@ const SOUND_PATHS := {
 	"melee_hit": preload("res://assets/audio/melee_hit.wav"),
 	"melee_block": preload("res://assets/audio/melee_block.wav"),
 	"melee_grab": preload("res://assets/audio/melee_grab.wav"),
+	"pistol_shot": preload("res://assets/audio/pistol_shot.wav"),
+	"pistol_reload": preload("res://assets/audio/pistol_reload.wav"),
+	"pistol_empty": preload("res://assets/audio/pistol_empty.wav"),
 	"engine": preload("res://assets/audio/engine_loop.wav"),
 }
 

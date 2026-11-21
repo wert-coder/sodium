@@ -7,6 +7,9 @@ var money_label: Label
 var objective_label: Label
 var prompt_label: Label
 var speed_label: Label
+var weapon_panel: Control
+var weapon_label: Label
+var ammo_label: Label
 var health_bar: ProgressBar
 var stamina_bar: ProgressBar
 var target_panel: Control
@@ -23,6 +26,12 @@ var _hit_flash := 0.0
 var _stamina_flash := 0.0
 var _stamina_fill: StyleBoxFlat
 var _crosshair_color := Color(1, 1, 1, 0.55)
+var _weapon_name := "Pistol"
+var _magazine := 12
+var _reserve := 48
+var _weapon_visible := false
+var _aiming := false
+var _reloading := false
 
 const STAMINA_COLOR := Color("#F5C451")
 const DANGER_COLOR := Color("#E5484D")
@@ -44,6 +53,7 @@ func _ready() -> void:
 	set_speed(0.0)
 	_apply_text()
 	_refresh_hint()
+	_sync_crosshair()
 
 
 func _build_ui() -> void:
@@ -237,6 +247,43 @@ func _build_ui() -> void:
 	speed_label.add_theme_color_override("font_color", Color("#7CC7FF"))
 	root.add_child(speed_label)
 
+	weapon_panel = PanelContainer.new()
+	weapon_panel.anchor_left = 1.0
+	weapon_panel.anchor_right = 1.0
+	weapon_panel.anchor_top = 1.0
+	weapon_panel.anchor_bottom = 1.0
+	weapon_panel.offset_left = -244.0
+	weapon_panel.offset_right = -24.0
+	weapon_panel.offset_top = -140.0
+	weapon_panel.offset_bottom = -88.0
+	weapon_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var weapon_style := StyleBoxFlat.new()
+	weapon_style.bg_color = Color(0.035, 0.045, 0.065, 0.82)
+	weapon_style.border_color = Color(0.27, 0.85, 0.75, 0.45)
+	weapon_style.set_border_width_all(1)
+	weapon_style.set_corner_radius_all(6)
+	weapon_style.set_content_margin_all(8)
+	weapon_panel.add_theme_stylebox_override("panel", weapon_style)
+	weapon_panel.visible = false
+	root.add_child(weapon_panel)
+
+	var weapon_box := VBoxContainer.new()
+	weapon_box.add_theme_constant_override("separation", 0)
+	weapon_panel.add_child(weapon_box)
+
+	weapon_label = Label.new()
+	weapon_label.text = "PISTOL"
+	weapon_label.add_theme_font_size_override("font_size", 12)
+	weapon_label.add_theme_color_override("font_color", Color("#9AA3B2"))
+	weapon_box.add_child(weapon_label)
+
+	ammo_label = Label.new()
+	ammo_label.text = "12 / 48"
+	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ammo_label.add_theme_font_size_override("font_size", 22)
+	ammo_label.add_theme_color_override("font_color", Color("#F2F0EA"))
+	weapon_box.add_child(ammo_label)
+
 	toast_label = Label.new()
 	toast_label.anchor_left = 0.5
 	toast_label.anchor_right = 0.5
@@ -315,6 +362,72 @@ func flash_hit() -> void:
 	_hit_flash = HIT_FLASH_SECONDS
 	if crosshair:
 		crosshair.color = STAMINA_COLOR
+
+
+## Stronger, red hit marker for a headshot.
+func flash_headshot() -> void:
+	_hit_flash = HIT_FLASH_SECONDS * 1.5
+	if crosshair:
+		crosshair.color = DANGER_COLOR
+
+
+func set_weapon_name(weapon_name: String) -> void:
+	_weapon_name = weapon_name
+	if weapon_label:
+		weapon_label.text = weapon_name.to_upper()
+
+
+## Shows or hides the ammo panel and tightens the reticle while a gun is out.
+func set_weapon_visible(visible: bool) -> void:
+	_weapon_visible = visible
+	if weapon_panel:
+		weapon_panel.visible = visible
+	_sync_crosshair()
+
+
+func set_ammo(magazine: int, reserve: int) -> void:
+	_magazine = magazine
+	_reserve = reserve
+	_refresh_ammo_text()
+
+
+func set_aiming(aiming: bool) -> void:
+	_aiming = aiming
+	_sync_crosshair()
+
+
+func set_reloading(reloading: bool) -> void:
+	_reloading = reloading
+	_refresh_ammo_text()
+
+
+func _refresh_ammo_text() -> void:
+	if ammo_label == null:
+		return
+	if _reloading:
+		ammo_label.text = "RELOADING"
+	else:
+		ammo_label.text = "%d / %d" % [_magazine, _reserve]
+
+
+func _sync_crosshair() -> void:
+	if _weapon_visible:
+		_crosshair_color = Color(0.45, 0.95, 0.85, 0.9) if _aiming else Color(1, 1, 1, 0.7)
+		var spread := 2.5 if _aiming else 5.0
+		if crosshair:
+			crosshair.offset_left = -spread
+			crosshair.offset_right = spread
+			crosshair.offset_top = -spread
+			crosshair.offset_bottom = spread
+			crosshair.color = _crosshair_color
+		return
+	_crosshair_color = Color(1, 1, 1, 0.55)
+	if crosshair:
+		crosshair.offset_left = -2.0
+		crosshair.offset_right = 2.0
+		crosshair.offset_top = -2.0
+		crosshair.offset_bottom = 2.0
+		crosshair.color = _crosshair_color
 
 
 func set_objective(text: String) -> void:

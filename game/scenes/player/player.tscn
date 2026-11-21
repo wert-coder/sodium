@@ -1,9 +1,10 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/player/camera_rig.gd" id="2_camera"]
 [ext_resource type="Script" path="res://scripts/combat/melee_controller.gd" id="3_melee"]
 [ext_resource type="Script" path="res://scripts/player/punch_animator.gd" id="4_punch"]
+[ext_resource type="Script" path="res://scripts/combat/firearm_controller.gd" id="5_firearm"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.4
@@ -79,6 +80,9 @@ shape = SubResource("CapsuleShape3D_body")
 
 [node name="Melee" type="Node" parent="."]
 script = ExtResource("3_melee")
+
+[node name="Firearm" type="Node" parent="."]
+script = ExtResource("5_firearm")
 
 [node name="Body" type="MeshInstance3D" parent="Visual"]
 position = Vector3(0, 0.85, 0)

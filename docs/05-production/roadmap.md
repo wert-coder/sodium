@@ -96,7 +96,7 @@ running out of things to do.
 - ✅ Melee: punch, block, grab, throw; stamina
 - ✅ World reactions: visible hand animation, carjackable traffic with an ejected driver, and
   every pedestrian as a melee target
-- Firearms: aim, fire, reload, hit reactions, damage model
+- ✅ Firearms: pistol aim, fire, reload, hit reactions, and the body/headshot damage model
 - Cover queries and simple cover AI
 - Health, death, respawn, cash penalty
 - Police heat model and patrol response (no full pursuit yet)
@@ -180,4 +180,5 @@ compliance.
 E2-3 pause/settings, E2-4 data-driven missions, E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7
 minimap/map screen, E2-8 lane-graph traffic with signals, E2-9 pedestrian navigation, E2-10
 controller support and glyphs, E2-11 streaming, and E3-1 melee (with E3-1a world reactions) are
-complete. The next step is E3-2 firearms (aim, fire, reload, hit reactions).
+complete. E3-2 firearms are complete. The next step is E3-3 damage, death, respawn, and the cash
+penalty.

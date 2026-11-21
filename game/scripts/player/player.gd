@@ -26,6 +26,7 @@ const ON_FOOT_MASK := 45
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var visual: Node3D = $Visual
 @onready var melee: MeleeController = $Melee
+@onready var firearm: FirearmController = $Firearm
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var health := MAX_HEALTH
@@ -66,9 +67,45 @@ func attach_hud(hud_ref: HUD) -> void:
 	if not melee.grabbed.is_connected(_on_grabbed):
 		melee.grabbed.connect(_on_grabbed)
 
+	hud.set_weapon_name("Pistol")
+	hud.set_weapon_visible(firearm.armed)
+	hud.set_ammo(firearm.magazine, firearm.reserve)
+	hud.set_aiming(firearm.aiming)
+	hud.set_reloading(firearm.reloading)
+	if not firearm.armed_changed.is_connected(hud.set_weapon_visible):
+		firearm.armed_changed.connect(hud.set_weapon_visible)
+	if not firearm.ammo_changed.is_connected(hud.set_ammo):
+		firearm.ammo_changed.connect(hud.set_ammo)
+	if not firearm.aim_changed.is_connected(hud.set_aiming):
+		firearm.aim_changed.connect(hud.set_aiming)
+	if not firearm.reload_state_changed.is_connected(hud.set_reloading):
+		firearm.reload_state_changed.connect(hud.set_reloading)
+	if not firearm.hit_landed.is_connected(_on_firearm_hit_landed):
+		firearm.hit_landed.connect(_on_firearm_hit_landed)
+
 
 func _on_melee_hit_landed(_target: Node3D, _damage: float, _hit_point: Vector3) -> void:
 	if hud:
+		hud.flash_hit()
+
+
+func _on_firearm_hit_landed(
+	target: Node3D,
+	_damage: float,
+	_hit_point: Vector3,
+	headshot: bool
+) -> void:
+	if hud == null or target == null:
+		return
+	if target.has_method("melee_display_name") and target.has_method("melee_health"):
+		hud.show_target(
+			str(target.call("melee_display_name")),
+			float(target.call("melee_health")),
+			float(target.call("melee_max_health"))
+		)
+	if headshot:
+		hud.flash_headshot()
+	else:
 		hud.flash_hit()
 
 
@@ -134,8 +171,12 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= gravity * delta
 
 	var combat_scale := melee.movement_scale() if melee != null else 1.0
+	if firearm != null:
+		combat_scale = minf(combat_scale, firearm.movement_scale())
 	var staggered := melee != null and melee.is_staggered()
 	var can_jump := melee == null or not melee.blocks_jump()
+	if firearm != null and firearm.blocks_jump():
+		can_jump = false
 	if Input.is_action_just_pressed("jump") and is_on_floor() and can_jump:
 		velocity.y = JUMP_VELOCITY
 
@@ -155,7 +196,14 @@ func _physics_process(delta: float) -> void:
 	velocity.z = move_toward(velocity.z, target.z, accel * delta)
 
 	var facing_locked := melee != null and melee.locks_facing()
-	if direction.length_squared() > 0.01 and not facing_locked and not staggered:
+	if firearm != null and firearm.locks_facing():
+		facing_locked = true
+		visual.rotation.y = lerp_angle(
+			visual.rotation.y,
+			camera_rig.rotation.y,
+			TURN_RATE * delta
+		)
+	elif direction.length_squared() > 0.01 and not facing_locked and not staggered:
 		var target_yaw := atan2(-direction.x, -direction.z)
 		visual.rotation.y = lerp_angle(visual.rotation.y, target_yaw, TURN_RATE * delta)
 
@@ -250,6 +298,8 @@ func enter_vehicle(car: Vehicle) -> void:
 		return
 	if melee:
 		melee.cancel_action()
+	if firearm:
+		firearm.cancel_action()
 	in_vehicle = true
 	current_car = car
 	visual.visible = false
@@ -352,6 +402,8 @@ func teleport_to(target: Vector3) -> void:
 		exit_vehicle()
 	if melee:
 		melee.cancel_action()
+	if firearm:
+		firearm.cancel_action()
 	global_position = target
 	velocity = Vector3.ZERO
 	_knockback_time = 0.0
@@ -366,6 +418,8 @@ func restore_health() -> void:
 	_hit_cooldown = 1.0
 	if melee:
 		melee.reset_state()
+	if firearm:
+		firearm.cancel_action()
 	if hud:
 		hud.set_health(health)
 
@@ -378,6 +432,8 @@ func respawn() -> void:
 	_hit_cooldown = 1.5
 	if melee:
 		melee.reset_state()
+	if firearm:
+		firearm.cancel_action()
 	Sfx.play("error", -8.0, 0.9)
 	if hud:
 		hud.set_speed(0.0)
@@ -412,6 +468,8 @@ func load_save_data(data: Dictionary) -> void:
 	_knockback_time = 0.0
 	if melee:
 		melee.reset_state()
+	if firearm:
+		firearm.cancel_action()
 	camera_rig.rotation.y = rotation.y
 	if hud:
 		hud.set_health(health)

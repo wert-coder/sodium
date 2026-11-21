@@ -62,6 +62,7 @@ const TARGET_GROUP := "melee_targets"
 var player: Node3D = null
 var camera_rig: Node3D = null
 var visual: Node3D = null
+var firearm: Node = null
 
 var stamina := MAX_STAMINA
 var phase := Phase.IDLE
@@ -92,6 +93,7 @@ func _ready() -> void:
 	if player != null:
 		camera_rig = player.get_node_or_null("CameraRig") as Node3D
 		visual = player.get_node_or_null("Visual") as Node3D
+		firearm = player.get_node_or_null("Firearm")
 	process_physics_priority = 10
 
 
@@ -139,6 +141,13 @@ func _is_player_driving() -> bool:
 	return bool(player.get("in_vehicle"))
 
 
+## A drawn firearm owns the attack/block verbs; melee must not double-fire.
+func _ranged_armed() -> bool:
+	if firearm == null:
+		return false
+	return firearm.has_method("is_armed") and bool(firearm.call("is_armed"))
+
+
 func _tick_stagger(delta: float) -> void:
 	_phase_time = maxf(0.0, _phase_time - delta)
 	if _phase_time <= 0.0:
@@ -171,7 +180,7 @@ func _tick_attack(delta: float) -> void:
 
 
 func _update_block(delta: float) -> void:
-	if _holding != null or phase != Phase.IDLE:
+	if _holding != null or phase != Phase.IDLE or _ranged_armed():
 		_blocking = false
 		return
 	var wants_block := Input.is_action_pressed("block")
@@ -207,7 +216,7 @@ func _update_holding() -> void:
 
 ## Starts a punch or buffers the next combo hit during the current swing.
 func try_attack() -> bool:
-	if player == null or _is_player_driving():
+	if player == null or _is_player_driving() or _ranged_armed():
 		return false
 	if _holding != null:
 		return throw_held()
@@ -227,7 +236,7 @@ func try_attack() -> bool:
 
 ## Grabs a light target in front, or drops the target already held.
 func try_grab() -> bool:
-	if player == null or _is_player_driving() or phase != Phase.IDLE:
+	if player == null or _is_player_driving() or _ranged_armed() or phase != Phase.IDLE:
 		return false
 	if _holding != null:
 		drop_held()

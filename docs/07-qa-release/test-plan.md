@@ -212,6 +212,31 @@ The training dummy stands on the east sidewalk of the south road at `(7, 36)`.
 | ME19 | Enter a moving traffic car with `F` | The AI driver leaves through the near door as a fleeing pedestrian, the car becomes drivable with capped speed, and the player can drive away |
 | ME20 | Exit and re-enter a stolen traffic car; punch its ejected driver | The car stays parked and drivable, does not rejoin ambient traffic, and the driver takes punch damage |
 
+### Firearms (E3-2)
+
+The pistol starts holstered with a full 12-round magazine and 48 reserve rounds.
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| FA1 | Press `2` / D-pad Right | The pistol appears in the right hand at low ready; the ammo panel reads `PISTOL 12 / 48`; the reticle becomes a gun reticle |
+| FA2 | Press `LMB` / `RB` once | One shot, muzzle flash, tracer to the impact point, shot sound, recoil kick, and magazine drops to 11 |
+| FA3 | Hold `LMB` / `RB` | No automatic fire; each press after 0.22 s fires one round |
+| FA4 | Hold `RMB` / `LB` | Both arms raise to the aim pose, the reticle tightens, movement slows, and the body turns with the camera |
+| FA5 | Shoot the dummy in the chest three times | 26 damage each; dummy flashes and rocks, HUD shows `Training Dummy` and its health, and it falls at zero |
+| FA6 | Shoot the dummy in the head twice | 52 damage each, red reticle flash, and it falls after the second hit |
+| FA7 | Shoot a wall next to a pedestrian | The tracer stops at the wall, an impact spark appears, and the pedestrian takes no damage |
+| FA8 | Press `R` / D-pad Up with a partial magazine | Arms drop, `RELOADING` appears for 1.35 s, then the magazine is full and reserve is reduced |
+| FA9 | Fire the last round and keep pulling the trigger | Dry click; an automatic reload starts if reserve ammo remains |
+| FA10 | Start a reload, then press `1` / D-pad Left | Reload cancels, the pistol holsters, and ammo is unchanged; drawing it again does not resume the reload |
+| FA11 | Press `1` / D-pad Left, then punch the dummy | Melee is restored; the third hit still deals 18 damage; drawing the pistol locks melee out again |
+| FA12 | Shoot a walking pedestrian in the body | They flash, fall for 0.55 s, get up, and flee; two body shots or one headshot defeat them; they respawn after 12 s |
+| FA13 | Try to fire or reload while driving | No shot and no reload; exiting the car restores both |
+| FA14 | Die or retry a mission with the pistol drawn | The pistol stays drawn after respawn, but aim and reload are cleared; ammo persists for the session |
+| FA15 | Use a gamepad for FA1–FA14 | D-pad Right/Left draws/holsters, `RB`/`R1` fires, `LB`/`L1` aims, D-pad Up reloads; glyphs match the device |
+| FA16 | Run `firearm_test.tscn` | 127 checks pass; shot query stays under 3 ms |
+| FA17 | Run the smoke test | Firearm controller/HUD/input wiring, draw, aim, one damaging shot, and reload state pass |
+| FA18 | Wait for a failed mission, then press `R` / D-pad Up | The mission retries; the pistol does not start a reload while the failure prompt is active |
+
 ### Vehicles
 
 | ID | Steps | Expected |

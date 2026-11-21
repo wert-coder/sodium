@@ -23,12 +23,19 @@ const PUNCH_HEAVY_DRAW := Vector3(-0.72, -0.12, 0.12)
 const PUNCH_ACTIVE := Vector3(1.62, -0.04, 0.06)
 const PUNCH_HEAVY_ACTIVE := Vector3(1.78, 0.02, 0.10)
 const HOOK_ACTIVE := Vector3(1.40, 0.92, -0.24)
+const GUN_LOW_L := Vector3(0.72, 0.28, -0.18)
+const GUN_LOW_R := Vector3(0.72, -0.20, 0.14)
+const GUN_AIM_L := Vector3(1.47, 0.22, -0.16)
+const GUN_AIM_R := Vector3(1.56, -0.10, 0.08)
+const GUN_RELOAD_L := Vector3(0.42, 0.34, -0.24)
+const GUN_RELOAD_R := Vector3(0.30, -0.30, 0.22)
 const ARM_LENGTH := 0.58
 const ARM_CENTER := 0.29
 const EXTENDED_SCALE := 1.85
 
 @onready var player: PlayerController = get_parent() as PlayerController
 @onready var melee: MeleeController = player.get_node_or_null("Melee") as MeleeController
+@onready var firearm: Node = player.get_node_or_null("Firearm")
 @onready var left_pivot: Node3D = player.get_node_or_null("Visual/ArmPivotL") as Node3D
 @onready var right_pivot: Node3D = player.get_node_or_null("Visual/ArmPivotR") as Node3D
 @onready var left_arm: MeshInstance3D = player.get_node_or_null("Visual/ArmPivotL/ArmL") as MeshInstance3D
@@ -61,6 +68,28 @@ func _process(delta: float) -> void:
 
 	if player.in_vehicle:
 		pass
+	elif firearm != null and bool(firearm.call("is_armed")):
+		var gun_aiming := bool(firearm.call("is_aiming"))
+		var gun_reloading := bool(firearm.call("is_reloading"))
+		if gun_reloading:
+			left_target = GUN_RELOAD_L
+			right_target = GUN_RELOAD_R
+		elif gun_aiming:
+			left_target = GUN_AIM_L
+			right_target = GUN_AIM_R
+		else:
+			var gun_bob := sin(_idle_clock * 2.0) * 0.012
+			left_target = GUN_LOW_L + Vector3(gun_bob, 0, 0)
+			right_target = GUN_LOW_R + Vector3(gun_bob, 0, 0)
+		left_scale_target = 0.94
+		right_scale_target = 0.94
+		var kick := float(firearm.call("recoil_amount"))
+		if kick > 0.0:
+			# Muzzle climb: the shoulder tilts the arm past horizontal for a
+			# few frames, then the pose settles back onto the sight line.
+			left_target.x += kick * 0.12
+			right_target.x += kick * 0.30
+			right_target.z += kick * 0.10
 	elif melee.is_staggered():
 		left_target = STAGGER_L
 		right_target = STAGGER_R

@@ -60,7 +60,8 @@ main ──●────●────●────●────●──
 
 1. Pull `main`.
 2. Create a branch: `feat/42-vehicle-damage`.
-3. Commit in small logical steps using Conventional Commits.
+3. Commit in small logical steps using Conventional Commits. The local post-commit hook mirrors
+   each commit to the bare backup; see [local-backup.md](local-backup.md).
 4. Push and open a PR (draft early if you want feedback).
 5. CI must pass.
 6. Self-review the diff before requesting review.

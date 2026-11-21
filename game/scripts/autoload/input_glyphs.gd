@@ -34,6 +34,9 @@ const GLYPHS := {
 	"grab": ["G", "D-pad Down", "D-pad Down"],
 	"enter_vehicle": ["F", "Y", "Triangle"],
 	"retry_mission": ["R", "D-pad Up", "D-pad Up"],
+	"reload": ["R", "D-pad Up", "D-pad Up"],
+	"weapon_fists": ["1", "D-pad Left", "D-pad Left"],
+	"weapon_pistol": ["2", "D-pad Right", "D-pad Right"],
 	"toggle_map": ["M", "View", "Create"],
 	"release_mouse": ["Esc", "Menu", "Options"],
 	"cancel": ["Esc", "B", "Circle"],
@@ -124,21 +127,21 @@ func format(text: String) -> String:
 func hud_hint() -> String:
 	if is_gamepad():
 		return (
-			"%s move · %s sprint · %s punch · %s block · %s grab · %s vehicle · %s interact · %s map"
+			"%s move · %s sprint · %s attack · %s block/aim · %s grab · %s reload · %s vehicle · %s map"
 			% [
 				glyph("move"),
 				glyph("sprint"),
 				glyph("attack"),
 				glyph("block"),
 				glyph("grab"),
+				glyph("reload"),
 				glyph("enter_vehicle"),
-				glyph("interact"),
 				glyph("toggle_map"),
 			]
 		)
 	return (
-		"WASD move · Shift sprint · LMB punch · RMB block · G grab · Space jump · "
-		+ "F vehicle · E interact · M map"
+		"WASD move · Shift sprint · LMB attack/fire · RMB block/aim · G grab · "
+		+ "1 fists · 2 pistol · R reload · F vehicle · E interact · M map"
 	)
 
 

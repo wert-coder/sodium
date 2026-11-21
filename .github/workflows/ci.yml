@@ -43,6 +43,10 @@ jobs:
         run: |
           ./godot --headless --path game res://tests/melee_test.tscn
 
+      - name: Run firearm acceptance test
+        run: |
+          ./godot --headless --path game res://tests/firearm_test.tscn
+
       - name: Run streaming acceptance sweep
         run: |
           ./godot --headless --path game res://tests/streaming_test.tscn
@@ -51,6 +55,7 @@ jobs:
         run: |
           test -f game/project.godot
           test -f game/scenes/main.tscn
+          test -f game/tests/firearm_test.tscn
           test -f README.md
           test -f CHANGELOG.md
           echo "Required files present."

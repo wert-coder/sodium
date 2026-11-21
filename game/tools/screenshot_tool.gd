@@ -16,6 +16,7 @@ extends Node
 ##   Godot --path game -- --screenshot=pedestrians
 ##   Godot --path game -- --screenshot=gamepad
 ##   Godot --path game -- --screenshot=punch
+##   Godot --path game -- --screenshot=shoot
 ##
 ## Output: user://nightfall_screenshot_<scenario>.png
 
@@ -70,6 +71,29 @@ func _run() -> void:
 			for frame in PUNCH_CAPTURE_FRAMES:
 				await get_tree().physics_frame
 			await get_tree().process_frame
+	elif _scenario == "shoot":
+		var controller := player as PlayerController
+		if controller != null and controller.firearm != null:
+			var dummy: Node3D = null
+			for node in get_tree().get_nodes_in_group("melee_targets"):
+				if node is TrainingDummy:
+					dummy = node as Node3D
+					break
+			if dummy != null:
+				controller.firearm.debug_aim_at(
+					dummy.global_position + Vector3(0.0, 1.0, 0.0)
+				)
+			controller.firearm.try_fire()
+			for frame in 1:
+				await get_tree().physics_frame
+			await get_tree().process_frame
+			if dummy != null:
+				# Turn the body toward the dummy for a readable gun profile while
+				# the camera keeps looking down the street. The shot still traces
+				# to the dummy through the debug aim point.
+				var to_target := dummy.global_position - controller.global_position
+				controller.visual.rotation.y = atan2(-to_target.x, -to_target.z)
+			controller.set_physics_process(false)
 
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
@@ -186,6 +210,22 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			var visual := player.get_node_or_null("Visual") as Node3D
 			if visual:
 				visual.rotation.y = 0.0
+		"shoot":
+			# Stand to the side of the range, pistol drawn and aimed, so the
+			# gun profile, tracer, HUD ammo, and reticle are all readable.
+			player.global_position = Vector3(5.6, 0.25, 38.2)
+			if camera_rig:
+				camera_rig.rotation.y = 0.0
+			var visual := player.get_node_or_null("Visual") as Node3D
+			if visual:
+				visual.rotation.y = -0.57
+			var controller := player as PlayerController
+			if controller != null and controller.firearm != null:
+				controller.firearm.set_armed(true)
+				controller.firearm.debug_set_ammo(12, 48)
+				Input.action_press("block")
+			else:
+				push_warning("[Screenshot] Firearm controller not found")
 		"gamepad":
 			# Stand inside the pickup prompt with the gamepad glyph set active,
 			# so the capture shows the controller hint, prompt, and HUD together.

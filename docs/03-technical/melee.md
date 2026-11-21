@@ -12,8 +12,8 @@
 E3-1 adds the first combat verb on foot: a three-hit punch combo, held block, grab, and throw,
 plus stamina, hit feedback, and one stationary target. E3-1a extends the same contract to every
 pedestrian, gives every swing a visible procedural arm animation, and lets the player carjack
-ambient traffic so its driver leaves the car as a hittable walker. Firearms, cover, and formal
-enemy AI are later steps.
+ambient traffic so its driver leaves the car as a hittable walker. Firearms live in their own
+controller; cover and formal enemy AI are later steps.
 
 ## Controls
 

@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.3 — Combat and consequences (in progress); melee and world reactions playable
+**Status:** Milestone 0.3 — Combat and consequences (in progress); melee, world reactions, and firearms playable
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
 **Genre:** Third-person open-world action / crime sandbox
@@ -41,11 +41,14 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (387 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, streaming, melee wiring, carjacking, pedestrian targets, audio, settings, controller input and glyphs)
+# Headless integration test (401 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, streaming, melee and firearm wiring, carjacking, pedestrian targets, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Melee acceptance (144 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking, input spam, pause, driving lockout)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/melee_test.tscn
+
+# Firearm acceptance (127 checks: bindings, equip/aim, fire rate, body/headshot damage, reload, reactions, walls, vehicle lockout)
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/firearm_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/streaming_test.tscn
@@ -62,6 +65,7 @@ The first launch imports assets and may take a few seconds.
 
 # Capture a deterministic view for visual review
 /Applications/Godot.app/Contents/MacOS/Godot --path game -- --screenshot=pickup
+/Applications/Godot.app/Contents/MacOS/Godot --path game -- --screenshot=shoot
 
 # macOS: keep a windowed run out of the foreground
 ./tools/run_background.sh --path "$PWD/game" --resolution 1280x720 -- --screenshot=pickup
@@ -72,11 +76,24 @@ The first launch imports assets and may take a few seconds.
 ```
 
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
-`traffic`, `pedestrians`, `gamepad`, and `punch`. Images are written to
+`traffic`, `pedestrians`, `gamepad`, `punch`, and `shoot`. Images are written to
 `~/Library/Application Support/Godot/app_userdata/Nightfall City/`
 on macOS (`user://nightfall_screenshot_<scenario>.png` in Godot paths). On macOS,
 `tools/run_background.sh` launches windowed runs with `open -g`, so they do not take focus from
 the current app.
+
+### Local backup
+
+GitHub is the shared remote, not the only copy. Every commit is mirrored to
+`~/Projects/nightfall-city-backups/nightfall-city.git` by the tracked post-commit hook. After a
+finished step, write a full-history bundle and archive the test logs:
+
+```bash
+./tools/local_backup.sh /path/to/smoke.log /path/to/melee.log /path/to/firearm.log
+```
+
+See [`docs/05-production/local-backup.md`](docs/05-production/local-backup.md) for restore
+commands and rules.
 
 ### Controls
 
@@ -89,8 +106,11 @@ the current app.
 | Enter / exit vehicle | `F` | `Y` / Triangle |
 | Interact (missions) | `E` | `X` / Square |
 | Punch / throw | `LMB` | `RB` / `R1` |
-| Block (hold) | `RMB` | `LB` / `L1` |
+| Block / aim | `RMB` (hold) | `LB` / `L1` (hold) |
 | Grab / drop | `G` | D-pad Down |
+| Draw pistol / equip fists | `2` / `1` | D-pad Right / Left |
+| Fire | `LMB` | `RB` / `R1` |
+| Reload | `R` | D-pad Up |
 | Retry after mission failure | `R` | D-pad Up |
 | Map | `M` (drag to pan, scroll or `+`/`-` to zoom, `M`/`Esc` to close) | View / Create (stick pans, triggers zoom, `B` closes) |
 | Traffic debug overlay | `F3` | — |
@@ -111,9 +131,9 @@ for deadzones, sensitivity, and the full binding table.
 | --- | --- |
 | ![Driving at dusk](docs/media/screenshot-car.png) | ![Player standing on the raised sidewalk](docs/media/screenshot-sidewalk.png) |
 
-| Melee punch animation |
-| --- |
-| ![Player throwing a right straight at the training dummy, with the extended arm, hit flash, and target health strip](docs/media/screenshot-punch.png) |
+| Melee punch animation | Pistol aim and fire |
+| --- | --- |
+| ![Player throwing a right straight at the training dummy, with the extended arm, hit flash, and target health strip](docs/media/screenshot-punch.png) | ![Player aiming a pistol at the training dummy with a tracer, muzzle flash, ammo panel, and target health strip](docs/media/screenshot-shoot.png) |
 
 | Pause and audio settings | Mission failure and retry |
 | --- | --- |
@@ -143,6 +163,10 @@ Captured from the current build with the in-project screenshot harness.
   extends, and alternates hands; held block with stamina and guard breaks; grab/drop and throws;
   HUD stamina and target-health feedback; a training dummy at `(7, 36)` and every pedestrian on
   the street are valid targets
+- Firearms: a 12-round pistol with reserve ammo and hitscan shots; held aim tightens spread, locks
+  facing, and slows movement; 26 body / 52 headshot damage; manual and automatic reloads; muzzle
+  flash, tracers, impact sparks, and a gold/red hit marker. Shot pedestrians are knocked down, then
+  flee; every existing melee target accepts firearm damage
 - Procedurally generated 5×5-block city with roads, sidewalks, buildings, neon signs, and lighting
 - Static city content streamed in four 128 m cells with asynchronous planning, hysteresis, and a
   4 ms frame budget; cars, pedestrians, signals, and mission markers persist across unload/reload

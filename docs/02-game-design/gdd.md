@@ -95,7 +95,7 @@ superhero. They get tired, bleed, and can be talked out of a job.
 | Interact (pick up, talk, use) | ✅ basic | Context actions |
 | Melee attack | ✅ punch combo, animated arms | Punch, grab, throw, counters |
 | Block | ✅ hold | Directional guard, parry |
-| Firearms | — | Aim, cover, reload |
+| Firearms | ✅ pistol aim/fire/reload | Multiple guns, cover, enemy fire |
 | Stealth | — | Crouch, takedown, visibility meter |
 | Phone | — | Contacts, jobs, map, camera |
 | Inventory | — | Small, diegetic (pockets, trunk) |
@@ -113,6 +113,10 @@ superhero. They get tired, bleed, and can be talked out of a job.
   shoulder/arm rig through wind-up, active, and recovery so the hands visibly strike.
 - Ambient traffic can be carjacked: the driver leaves through the near door as a fleeing
   pedestrian, and the stolen car stays drivable after the player exits.
+- Firearms (slice): a 12-round pistol with 48 reserve, 0.22 s between shots, and a 1.35 s reload.
+  Body shots deal 26, headshots 52. Aiming is held, tightens spread, slows movement, and locks the
+  body to the camera. Shots are hitscan from the crosshair and walls stop them completely.
+  Pedestrians shot but not killed are knocked down, then get up and flee.
 - Death: the active mission fails; the player respawns on the south street and can retry from the
   last mission checkpoint.
 - Full game: respawn at the nearest safehouse or hospital and lose a percentage of carried cash.

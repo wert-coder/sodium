@@ -89,6 +89,7 @@ func _run() -> void:
 		await _check_input(hud, scene)
 	await _check_streaming(scene)
 	await _check_melee_smoke(scene)
+	await _check_firearm_smoke(scene)
 
 	# Mission: pick up.
 	player.global_position = mission.current_target_position() + Vector3(0, 0.2, 0)
@@ -818,6 +819,58 @@ func _check_melee_smoke(scene: Node) -> void:
 	melee.reset_state()
 	player.teleport_to(PlayerController.SPAWN_POSITION)
 	await _wait_physics(2)
+
+
+## Smoke-level firearm wiring. The exhaustive rules live in
+## `firearm_test.tscn`; this proves the main scene attaches the controller,
+## HUD, melee lockout, aim, one damaging shot, and reload state.
+func _check_firearm_smoke(scene: Node) -> void:
+	var firearm := player.firearm
+	var hud := scene.get_node_or_null("HUD") as HUD
+	_check(firearm != null, "firearm controller is attached to the player")
+	_check(hud != null and hud.weapon_panel != null, "HUD has an ammo panel")
+	var dummy: TrainingDummy = null
+	for node in get_tree().get_nodes_in_group("melee_targets"):
+		if node is TrainingDummy:
+			dummy = node
+			break
+	if firearm == null or hud == null or dummy == null:
+		push_error("[FAIL] firearm smoke check is missing its scene pieces")
+		failures += 1
+		return
+
+	dummy.reset_dummy()
+	firearm.debug_set_ammo(12, 48)
+	firearm.set_armed(true)
+	player.teleport_to(dummy.global_position + Vector3(0.0, 0.25, 1.7))
+	player.camera_rig.rotation.y = 0.0
+	player.visual.rotation.y = 0.0
+	await _wait_physics(3)
+	_check(firearm.is_armed(), "smoke check draws the pistol")
+	_check(hud.weapon_panel.visible, "smoke check shows the ammo panel")
+	_check(hud.ammo_label.text == "12 / 48", "smoke check shows the starting ammo")
+	_check(not player.melee.try_attack(), "drawn pistol locks out the melee punch")
+
+	Input.action_press("block")
+	await _wait_physics(5)
+	_check(firearm.is_aiming(), "smoke check enters the aim state")
+	_check(hud.crosshair.offset_right <= 2.6, "smoke check tightens the crosshair")
+	Input.action_release("block")
+
+	firearm.debug_aim_at(dummy.global_position + Vector3(0.0, 1.0, 0.0))
+	var health_before := dummy.health
+	_check(firearm.try_fire(), "smoke check fires the pistol")
+	_check(firearm.magazine == 11, "smoke check spends one round")
+	_check(dummy.health == health_before - FirearmController.BODY_DAMAGE, "smoke shot damages the dummy")
+	_check(hud.target_panel.visible, "smoke shot shows the target strip")
+	_check(firearm.try_reload(), "smoke check starts a reload")
+	_check(hud.ammo_label.text == "RELOADING", "smoke check shows the reload state")
+	firearm.debug_set_ammo(12, 48)
+	firearm.debug_clear_aim()
+	firearm.set_armed(false)
+	dummy.reset_dummy()
+	player.teleport_to(PlayerController.SPAWN_POSITION)
+	await _wait_physics(3)
 
 
 func _check_curb_step() -> void:

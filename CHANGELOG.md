@@ -10,6 +10,19 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Firearms (E3-2): a 12-round pistol with 48 reserve rounds, 0.22 s between shots, and a 1.35 s
+  reload. `1`/`2` or D-pad Left/Right switch between fists and pistol; `LMB`/`RB` fires,
+  `RMB`/`LB` aims, and `R`/D-pad Up reloads. Aim tightens spread from 0.045 to 0.008 rad, slows
+  movement, and locks the body to the camera. Hitscan shots deal 26 body / 52 headshot damage,
+  stop on the first world or vehicle collider, and reuse the melee target contract through
+  `take_firearm_hit` and `firearm_head_height`. Shot pedestrians are knocked down before fleeing.
+  Adds a procedural pistol mesh, aim/reload/recoil arm poses, an ammo panel, an aim reticle,
+  headshot feedback, muzzle flash, tracers, impact sparks, and three original synthesized sounds.
+- A 127-check firearm acceptance scene (`game/tests/firearm_test.tscn`) plus smoke coverage for
+  controller/HUD/input wiring, draw, aim, one damaging shot, and reload state.
+- Local backup: every commit is mirrored to a bare repository outside the working tree, and
+  `tools/local_backup.sh` writes a full-history bundle and archives test logs for each step. See
+  `docs/05-production/local-backup.md`.
 - Melee combat (E3-1): a three-hit punch combo (12/12/18 damage), held block with stamina drain
   and 85% front absorption, guard breaks, grab/drop, and a throw with landing impact damage. The
   player has 100 stamina, a gold stamina bar, target-name/health feedback, and a training dummy

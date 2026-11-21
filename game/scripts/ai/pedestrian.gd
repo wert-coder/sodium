@@ -347,6 +347,35 @@ func take_melee_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> boo
 	return true
 
 
+## Firearm contract. A surviving civilian is knocked off their feet for a
+## moment, then scrambles up and flees; a lethal hit uses the normal defeat
+## state. Headshots are resolved by the shooter from `firearm_head_height`.
+func take_firearm_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> bool:
+	if state == State.DEFEATED or state == State.GRABBED:
+		return false
+	health = maxf(0.0, health - damage)
+	hit_count += 1
+	_flash = 1.0
+	_threat_position = global_position - impulse.normalized() * 3.0
+	_flee_time = FLEE_TIME
+	path.clear()
+	path_index = 0
+	velocity = Vector3(impulse.x, 0.0, impulse.z)
+	collision_mask = SOLID_MASK
+	if health <= 0.0:
+		_defeat()
+		return true
+	state = State.DOWN
+	_down_time = 0.55
+	if _visual != null:
+		_visual.rotation.z = PI * 0.5
+	return true
+
+
+func firearm_head_height() -> float:
+	return 1.08
+
+
 func melee_health() -> float:
 	return health
 

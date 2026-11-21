@@ -41,7 +41,8 @@ curated view and are filed during milestone grooming.
 **In progress:** none. E2-1 audio, E2-2 sounds, E2-3 pause/settings, E2-4 data-driven missions,
 E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7 minimap/map screen, E2-8 lane-graph traffic with
 fixed-time signals, E2-9 pedestrian navigation, E2-10 controller support and glyphs, E2-11
-streaming, and E3-1 melee are complete. The next planned step is E3-2 firearms.
+streaming, E3-1 melee, and E3-2 firearms are complete. The next planned step is E3-3 damage,
+death, respawn, and the cash penalty.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -71,7 +72,7 @@ remains for visual pop review on minimum-spec hardware.
 | --- | --- | --- | --- | --- |
 | E3-1 | Melee: punch, block, grab, throw | P0 | L | 0.3 ✅ |
 | E3-1a | World reactions: hand animation, carjacking, pedestrian targets | P0 | L | 0.3 ✅ |
-| E3-2 | Firearms: aim, fire, reload, hit reactions | P0 | XL | 0.3 |
+| E3-2 | Firearms: aim, fire, reload, hit reactions | P0 | XL | 0.3 ✅ |
 | E3-3 | Damage/health/death/respawn + cash penalty | P0 | M | 0.3 |
 | E3-4 | Cover system and cover AI | P1 | L | 0.3 |
 | E3-5 | Police heat model and patrols | P0 | L | 0.3 |
@@ -82,6 +83,12 @@ remains for visual pop review on minimum-spec hardware.
 plus smoke wiring checks. A physical-controller melee feel pass and a manual visual review of the
 dummy's impact flash, punch arm extension, throw arc, carjacking, pedestrian reactions, and HUD
 target strip remain (ME1–ME20 in [the test plan](../07-qa-release/test-plan.md)).
+
+**E3-2 QA follow-up:** firearms are covered by 127 headless acceptance checks plus smoke wiring
+checks. A manual pass remains for physical-controller trigger/shoulder feel, reticle legibility at
+1080p, tracer lifetime at distance, muzzle-light flicker on nearby geometry, and the failed-mission
+reload/retry priority (FA1–FA18 in [the test plan](../07-qa-release/test-plan.md)). Ammo is
+session-only until the economy step defines persistence.
 
 ## Epic E4 — Economy and city life (0.4)
 

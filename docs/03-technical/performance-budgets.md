@@ -122,13 +122,21 @@ E3-1 melee adds one target and a four-state controller. The strike query is the 
 work: a group walk plus one short world ray per candidate. The acceptance probe measured
 **0.024–0.044 ms** per strike over five runs, against a 2 ms test guard. Idle combat costs one
 stamina tick and one `Input.is_action_pressed` per physics frame; it allocates nothing. The
-training dummy is one `CharacterBody3D` and does not affect streaming cells. Re-run the 1080p
-probe during E3-2 because firearms will add per-frame aim work.
+training dummy is one `CharacterBody3D` and does not affect streaming cells. Firearms add per-frame
+aim state and per-shot ray/FX work; see the E3-2 measurement below.
 
 E3-1 melee measured through `res://tests/melee_test.tscn`: worst strike-query cost **0.024–0.044
 ms** across repeated headless runs (target 2 ms). The query walks one group with one target, so it
 scales with the number of damageable NPCs rather than scene size. The controller adds a 100-point
 stamina update and no per-frame allocation; the training dummy is a single `CharacterBody3D`.
+
+E3-2 firearms measured through `res://tests/firearm_test.tscn`: worst hitscan ray query **0.55 ms**
+over a full acceptance run against a 3 ms test guard, after one warm-up query in a fresh
+process. Earlier probes that timed tracer/impact mesh creation as part of the shot measured up to
+2.6 ms, which is feedback cost rather than collision query cost; the counter now wraps only
+`intersect_ray`. Aiming adds one state read and one lerp per physics frame; firing allocates one
+tracer and one spark mesh that free themselves after 0.07 s and 0.09 s. The 1080p GPU probe still
+needs a manual pass on the dev machine.
 
 ## Future considerations
 

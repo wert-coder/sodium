@@ -29,6 +29,7 @@ flowchart LR
         CAM[camera_rig.gd]
         CAR[car.gd]
         MELEE[melee_controller.gd]
+        FIREARM[firearm_controller.gd]
         DUMMY[training_dummy.gd]
         MISSION[mission_manager.gd]
         MDEF[mission_definition.gd]
@@ -81,7 +82,9 @@ flowchart LR
     PLAYER --> CAR
     PLAYER --> SX
     PLAYER --> MELEE
+    PLAYER --> FIREARM
     MELEE --> SX
+    FIREARM --> SX
     MAIN --> DUMMY
     CAR --> SX
     CAM --> CS
@@ -130,8 +133,9 @@ from the gameplay dependency map above.
 | `player.gd` | Movement, camera input, vehicle transition | Know about missions or money |
 | `punch_animator.gd` | Procedural shoulder/fist poses driven by melee phases | Own combat state or input |
 | `melee_controller.gd` | Stamina, combo/block/grab/throw state, hit arc, strike query | Own target health or UI |
-| `training_dummy.gd` | Melee-target health, stagger, grab/throw response, reset | Handle input or global combat rules |
-| `pedestrian.gd` | Sidewalk routing, avoidance, melee-target health/reactions | Handle input or global combat rules |
+| `firearm_controller.gd` | Weapon selection, aim/fire/reload, ammo, hitscan, gun visual and shot FX | Own target health or UI |
+| `training_dummy.gd` | Melee/firearm-target health, stagger, grab/throw response, reset | Handle input or global combat rules |
+| `pedestrian.gd` | Sidewalk routing, avoidance, melee/firearm-target health/reactions | Handle input or global combat rules |
 | `camera_rig.gd` | Yaw/pitch, spring arm behaviour | Move the player |
 | `vehicle.gd` | Shared player-driven throttle, steering, braking, gravity, engine audio | Spawn itself or run AI |
 | `car.gd` | Parked car paint and `cars` registration | Spawn itself; manage traffic |
@@ -187,6 +191,7 @@ from the gameplay dependency map above.
 | `traffic_director` | TrafficDirector | Signal/debug lookup |
 | `traffic_debug` | TrafficDebug | Screenshot and manual debugging |
 | `melee_targets` | TrainingDummy and Pedestrian | Melee strike queries and target lookup |
+| `gun_fx` | Tracer and impact meshes | Firearm visual checks and cleanup |
 | `world` | Ground and buildings | Future queries |
 
 ## Signals
@@ -196,6 +201,8 @@ from the gameplay dependency map above.
 | `money_changed` | `GameState` | HUD, mission | `int` new total |
 | `toast` | `GameState` | HUD | `String` message |
 | `died` | `PlayerController` | `MissionManager` | none |
+| `armed_changed` / `ammo_changed` | `FirearmController` | Player, HUD | armed flag; magazine/reserve |
+| `hit_landed` | `MeleeController`, `FirearmController` | Player, HUD | target, damage, point (+ headshot for firearms) |
 
 Signals are connected in `_ready` and disconnected automatically when nodes are freed. Do not
 connect the same signal twice; guard with `is_connected` if a system re-initialises.
@@ -264,7 +271,7 @@ the runner and the safehouse never touch the filesystem. See
 | New mission | Add `game/data/missions/<id>.json`; call `start_mission(path)` — no runner edits |
 | New vehicle class | `VehicleSpec` Resource (mass, speed, grip, model) |
 | Streaming | `WorldChunk` scenes + `StreamingManager` in `main` |
-| Combat | `melee_controller.gd` + duck-typed `melee_targets`; firearms will add weapon resources and hit reactions |
+| Combat | `melee_controller.gd` + `firearm_controller.gd` over the duck-typed `melee_targets` contract |
 | Police | `HeatSystem` autoload + `PursuitDirector` |
 | Remapping | Input map persisted in `user://settings.cfg` |
 | Localisation | `TranslationServer` + CSV keys |
