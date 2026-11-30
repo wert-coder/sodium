@@ -68,8 +68,8 @@ The streamer prints one line per load/unload, prefixed `[Stream]`.
 
 - `res://tests/smoke_test.tscn` covers cell partitioning (every building and every square metre of
   sidewalk appears exactly once), the full cold-load ring, far-corner unload/reload, bounded
-  hysteresis, node count returning to baseline, stable car and marker instance IDs, and the
-  frame/build budgets.
+  hysteresis, node count returning to baseline, stable car and marker instance IDs, and a
+  one-frame streaming stall ceiling. The dedicated streaming suite owns the 4 ms p95 gate.
 - `res://tests/streaming_test.tscn` drives a 122 m square at 20 m/s for 60 s, crossing cell
   boundaries on every edge, and checks visible-cell coverage, a nine-cell resident bound, build
   p95/p100, 4 ms p95 streaming work with a one-frame ceiling, node/memory high-water, entity

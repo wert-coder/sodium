@@ -187,8 +187,9 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Fixed
 
-- Streaming budget checks now use p95 with a one-frame ceiling, so a single scheduling spike on a
-  shared CI runner no longer fails the smoke suite.
+- The dedicated streaming suite now gates on p95 with a one-frame ceiling, while the smoke suite
+  checks the one-frame ceiling; a single scheduling spike on a shared CI runner no longer fails
+  the 4 ms assertion.
 - The ground mesh sat 0.4 m above its collision surface, burying sidewalks, curbs, lane paint,
   and vehicle wheels.
 - Curbs and sidewalks were visual only; the player and cars now collide with them and the player

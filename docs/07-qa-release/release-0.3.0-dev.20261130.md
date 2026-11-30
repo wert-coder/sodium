@@ -39,8 +39,9 @@ are not part of the pipeline yet; run the project from source with Godot 4.7.2.
   updated for the new scale.
 - Repository hosting, CI, issue tracking, and release assets are consolidated on GitHub; the
   unused alternate CI configuration and its documentation were removed.
-- Streaming performance gates now use p95 with a one-frame ceiling, so a single scheduling spike
-  on a shared CI runner cannot fail the acceptance suite.
+- The dedicated streaming suite now gates on p95 with a one-frame ceiling, while the smoke suite
+  checks the one-frame ceiling; a single scheduling spike on a shared CI runner no longer fails
+  the 4 ms assertion.
 
 ## Fixed
 
