@@ -3,6 +3,7 @@
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
 **Status:** Milestone 0.3 — Combat and consequences (in progress); district-scale city, melee, world reactions, and firearms playable
+**Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/nightfall-city/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
 **Genre:** Third-person open-world action / crime sandbox
@@ -161,8 +162,10 @@ Captured from the current build with the in-project screenshot harness.
 
 ### Demo
 
-The v0.1.0 capture is kept locally at `dist/nightfall-v0.1.0-demo.mp4`. It is being re-uploaded to
-Bitbucket Downloads; the old GitHub release link is inactive while that account is suspended.
+The v0.1.0 capture is attached to the
+[current GitHub pre-release](https://github.com/wert-coder/nightfall-city/releases/tag/v0.3.0-dev.20261130)
+together with the current source snapshot and the acceptance-test logs. The GitHub repository is a
+private archive; Bitbucket remains the primary shared remote.
 
 ### What works today
 

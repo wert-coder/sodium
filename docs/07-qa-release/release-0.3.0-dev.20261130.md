@@ -1,0 +1,104 @@
+# Nightfall City v0.3.0-dev.20261130 — District-Scale World Expansion
+
+**Type:** Source-only pre-release
+**Tag:** `v0.3.0-dev.20261130`
+**Code tested:** `69b8783`
+**Engine:** Godot 4.7.2
+**Date:** 2026-11-30
+
+This pre-release turns the original 5 × 5-block vertical slice into a **31 × 31-block city**
+(about 1.66 km across) with four districts, 196 streamed cells, 48 ambient cars, and 64
+pedestrians. Spawn, safehouse, training-dummy, and mission coordinates are unchanged because
+block `(15, 15)` remains at world origin.
+
+This is a **source snapshot**, not a signed platform binary. Export presets and platform builds
+are not part of the pipeline yet; run the project from source with Godot 4.7.2.
+
+## New
+
+- **District-scale city:** 31 × 31 blocks, 40 m plots, 14 m roads, about 2,750 buildings, and a
+  1.66 km footprint. Downtown, commercial, residential, and industrial districts each have their
+  own palette, height range, window density, and neon chance.
+- **Street-level detail:** tiered buildings with setbacks, warm/cool/dark window grids,
+  ground-floor storefronts, shop glazing, rooftop boxes, antennas, water tanks, neon bands, and
+  batched traffic-signal masts.
+- **Parks and plazas:** grass, crossed paths, trees, benches, planters, and fountains. The minimap
+  and full map paint parks and plazas.
+- **196-cell streaming:** static content loads in 128 m cells with 120/160 m hysteresis, worker-
+  thread planning, and a 4 ms main-thread budget. Cars, pedestrians, signals, and mission markers
+  persist across unload/reload.
+- **More life:** 48 ambient traffic cars and 64 pedestrians on a 3,844-node, 7,444-edge sidewalk
+  graph with 3,600 painted crossings.
+- **New captures:** downtown, skyline, park, and refreshed spawn screenshots.
+
+## Improved
+
+- Traffic cars use configurable city bounds instead of a fixed 140 m wrap.
+- The traffic soak covers the expanded city and configurable bounds.
+- Map, minimap, screenshot harness, documentation, test plan, and performance budgets were
+  updated for the new scale.
+
+## Fixed
+
+- `traffic_soak.gd` no longer references the removed `TrafficCar.BOUNDS`; it uses each car's
+  `bounds` and `CityGenerator.CITY_EXTENT`.
+
+## Test evidence
+
+All suites pass on the code commit (`69b8783`):
+
+| Suite | Result |
+| --- | --- |
+| Project import / parse | pass |
+| Smoke | 403 checks pass |
+| Melee acceptance | 144 checks pass; max strike 0.136 ms |
+| Firearm acceptance | 127 checks pass; max shot 0.036 ms |
+| Streaming sweep (60 s) | pass; loads 27, unloads 20, resident 7, peak 9; build p95 2.34 ms, max 2.42 ms; plan max 18.71 ms; stream frame max 2.81 ms; visible misses 0; memory 105.8 → 107.4 MB (peak 109.3 MB) |
+| Traffic soak (60 s) | pass; 0 stalled windows, 132 turns, 263 signal stops, 102 pedestrian crossings |
+
+The complete logs are attached as `nightfall-city-69b8783-test-evidence.zip`, including the
+prior-run logs kept in the local backup for continuity.
+
+## Known issues
+
+- **Source-only:** no signed macOS, Windows, or Linux binaries yet. Export presets and templates
+  are a future build-pipeline task.
+- Industrial blocks are still plain sheds; sawtooth roofs, silos, fences, and loading bays are the
+  next visual pass.
+- No LODs or impostors; resident cells keep full meshes.
+- Traffic and pedestrian density is uniform rather than district-weighted.
+- The 10-minute traffic soak has not yet been run on the expanded city; the 60-second gate passes.
+- The headless melee and firearm harnesses print Godot ObjectDB/resource cleanup warnings after
+  their pass line. Both exit 0; this is test-harness cleanup, not a gameplay failure.
+
+## How to play
+
+1. Install **Godot 4.7.2** (standard build, not .NET).
+2. Download `nightfall-city-v0.3.0-dev.20261130-source.zip` and extract it.
+3. Open Godot, choose **Import**, select `game/project.godot`, and open the project.
+4. Press **F5**.
+
+Controls and the full feature list are in `README.md`. The previous v0.1.0 demo capture is
+attached as `nightfall-v0.1.0-demo.mp4`.
+
+## Assets
+
+- `nightfall-city-v0.3.0-dev.20261130-source.zip` — tracked source at the release tag (no `.git`,
+  saves, logs, or editor cache).
+- `nightfall-city-69b8783-test-evidence.zip` — final acceptance logs, prior-run logs, and a
+  manifest.
+- `nightfall-v0.1.0-demo.mp4` — previous demo capture.
+- `SHA256SUMS` — checksums for the three assets.
+
+## Repository notes
+
+- GitHub is a private archive; Bitbucket remains the primary shared remote.
+- Bitbucket’s issue tracker and Downloads endpoint are currently unavailable, so this release is
+  hosted on GitHub for now.
+- The v0.1.0 release was source-only. This release follows the same pattern until export presets
+  and platform builds are introduced.
+
+## Thanks
+
+Nightfall City is built with Godot 4.7.2 and original procedural assets. See `LICENSE` for the
+split MIT/content licensing.
