@@ -72,16 +72,17 @@ The streamer prints one line per load/unload, prefixed `[Stream]`.
   frame/build budgets.
 - `res://tests/streaming_test.tscn` drives a 122 m square at 20 m/s for 60 s, crossing cell
   boundaries on every edge, and checks visible-cell coverage, a nine-cell resident bound, build
-  p95/p100, 4 ms streaming work, node/memory high-water, entity survival, and mission state.
+  p95/p100, 4 ms p95 streaming work with a one-frame ceiling, node/memory high-water, entity
+  survival, and mission state.
 
 Measured on the target machine (Apple silicon, Godot 4.7.2 headless):
 
 | Metric | Result |
 | --- | --- |
 | Cold load, 6 cells | ~36 ms |
-| Cell build p95 / max | 2.3 ms / 2.4 ms |
-| Plan max | 18.7 ms |
-| Streaming main-thread max | 2.8 ms |
+| Cell build p95 / max | 2.6 ms / 2.7 ms |
+| Plan max | 17.7 ms |
+| Streaming main-thread p95 / max | 2.7 ms / 2.9 ms |
 | Resident cells, peak | 9 during the boundary sweep, 6 at spawn |
 | Missing visible cells | 0 frames |
 | Node count, 60 s sweep | 2,843 → 3,003 (peak 3,356) |
@@ -146,7 +147,9 @@ for tests and the slice.
 - Asynchronous `ResourceLoader.load_threaded_request()` for baked cell scenes.
 - A cell is added to the tree only when fully loaded; no partial pop-in. The prototype already
   enforces this by building detached.
-- Budget: ≤ 4 ms main-thread work per frame for streaming.
+- Budget: ≤ 4 ms p95 main-thread work per frame for streaming, with a hard ceiling of one 60 FPS
+  frame (16.7 ms). A single cell attach may overrun the budget on a loaded host; p95 is the
+  regression gate.
 - Preload the next cell while the player is within 64 m of its boundary.
 - On teleport/fast travel, fade to black, load, then fade in.
 
@@ -191,8 +194,9 @@ for tests and the slice.
 
 ## Metrics
 
-- Cell load p95: **< 150 ms** on the target machine. Current: ~2.3 ms.
-- Streaming main-thread cost p95: **< 4 ms/frame**. Current max: 2.8 ms.
+- Cell load p95: **< 150 ms** on the target machine. Current: ~2.6 ms.
+- Streaming main-thread cost p95: **< 4 ms/frame**. Current p95/max: 2.7 / 2.9 ms; no frame may
+  exceed 16.7 ms.
 - Pop-in: no visible geometry within 100 m. Prototype: 96 m visibility / 120 m load, 0 misses.
 - Memory: under budget after 30 minutes of driving. Current: +1.6 MB over 60 s.
 - Cell crossing: no frame over 33 ms attributable to streaming.

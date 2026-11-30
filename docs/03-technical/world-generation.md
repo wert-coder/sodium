@@ -107,9 +107,9 @@ Measured on the target Apple-silicon machine with Godot 4.7.2 headless (2026-11-
 | Metric | Result |
 | --- | --- |
 | Cold load at spawn | 6 cells, ~36 ms |
-| Cell plan max | 19.1 ms |
-| Cell build p95 / max | 2.3 ms / 2.4 ms |
-| Streaming main-thread max | 2.8 ms (budget 4 ms) |
+| Cell plan max | 17.7 ms |
+| Cell build p95 / max | 2.6 ms / 2.7 ms |
+| Streaming main-thread p95 / max | 2.7 ms / 2.9 ms (budget 4 ms p95) |
 | Resident cells, peak | 9 (3 × 3 ring with hysteresis) |
 | Missing visible cells | 0 frames |
 | Node count, 60 s sweep | 2,843 → 3,003 (peak 3,356) |

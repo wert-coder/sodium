@@ -114,10 +114,11 @@ not.
 
 E2-12 streaming measured through `res://tests/streaming_test.tscn` (60 s, 122 m square at 20 m/s)
 after the city grew to 31 × 31 blocks and 196 cells: cold load of six cells ~36 ms, cell build
-p95/max 2.3/2.4 ms, planning max 18.7 ms, main-thread streaming max 2.8 ms, zero frames with a
-visible cell missing, node count 2,843 → 3,003 (peak 3,356), and static memory 105.8 → 107.4 MB
-(peak 109.3 MB). The ceiling of one cell per frame keeps streaming work bounded; a frame that
-streams a cell still fits the 16.7 ms budget.
+p95/max 2.6/2.7 ms, planning max 17.7 ms, main-thread streaming p95/max 2.7/2.9 ms, zero frames
+with a visible cell missing, node count 2,843 → 3,003 (peak 3,356), and static memory 105.8 →
+107.4 MB (peak 109.3 MB). The ceiling of one cell per frame keeps streaming work bounded; a frame
+that streams a cell still fits the 16.7 ms budget. The 4 ms gate is applied at p95 because a
+single cell attach can overrun it on a shared host.
 
 The 31 × 31 city has not yet had a full 1080p frame-time pass. The old 14-agent baseline above is
 kept only as history; re-run `--perf` before treating any FPS number as current.
@@ -144,8 +145,8 @@ needs a manual pass on the dev machine.
 
 ## Future considerations
 
-- **Streaming:** baked cell scenes and LOD will add file I/O and GPU upload; keep the 4 ms
-  main-thread ceiling and never block on disk.
+- **Streaming:** baked cell scenes and LOD will add file I/O and GPU upload; keep the 4 ms p95
+  main-thread budget, never exceed one 60 FPS frame, and never block on disk.
 - **Crowds:** use multimesh/instancing for far pedestrians and parked cars.
 - **Lighting:** no real-time GI; baked or probe-based lighting for production.
 - **Shadows:** one cascade for the sun; local lights mostly unshadowed.

@@ -184,7 +184,7 @@ the issue tracker, pull requests, CI, and release assets.
   lit window grids, ground-floor storefronts, rooftop props, neon, parks, plazas, roads,
   sidewalks, and dusk lighting
 - Static city content streamed in 196 128 m cells with asynchronous planning, hysteresis, and a
-  4 ms frame budget; cars, pedestrians, signals, and mission markers persist across unload/reload
+  4 ms p95 frame budget; cars, pedestrians, signals, and mission markers persist across unload/reload
 - Arcade vehicle driving with enter/exit, including carjacking any ambient traffic car: the AI
   driver is pulled out as a fleeing pedestrian and the stolen car stays drivable after exit
 - Ambient traffic that follows the grid, turns at intersections, and hits the player instead of

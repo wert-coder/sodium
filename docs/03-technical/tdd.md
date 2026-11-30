@@ -268,7 +268,8 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
   is pure and runs on `WorkerThreadPool` threads.
 - `CityStreamer` loads a cell when its AABB is within 120 m of the player and unloads it beyond
   160 m, giving 40 m of hysteresis. The 96 m visibility threshold is covered by the 24 m load
-  lead. At most one cell is attached per frame, and only while the 4 ms streaming budget has room.
+  lead. At most one cell is attached per frame, and only while the 4 ms p95 streaming budget has
+  room.
   A cell is fully built while detached, then added, so partial cells are never visible.
 - The initial resident set (six cells at spawn) loads synchronously before the first frame.
 - One ground body (3,000 × 3,000 m) whose visual top matches its collision surface at y = 0.
@@ -525,8 +526,8 @@ layer 4 so the player can enter it again after exiting.
 
 Targets and measurement method are in [performance-budgets.md](performance-budgets.md). Slice
 expectations: < 250 draw calls, < 300k triangles, 48 traffic cars + 64 pedestrians, one shadowed
-directional light, no real-time GI. Streaming is limited to one cell per frame and 4 ms of main
-thread work; planning runs on workers.
+directional light, no real-time GI. Streaming is limited to one cell per frame and 4 ms p95 of
+main-thread work, with a one-frame ceiling; planning runs on workers.
 
 ## 12. Testing and CI
 

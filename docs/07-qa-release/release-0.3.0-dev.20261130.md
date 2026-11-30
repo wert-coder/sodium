@@ -25,8 +25,8 @@ are not part of the pipeline yet; run the project from source with Godot 4.7.2.
 - **Parks and plazas:** grass, crossed paths, trees, benches, planters, and fountains. The minimap
   and full map paint parks and plazas.
 - **196-cell streaming:** static content loads in 128 m cells with 120/160 m hysteresis, worker-
-  thread planning, and a 4 ms main-thread budget. Cars, pedestrians, signals, and mission markers
-  persist across unload/reload.
+  thread planning, and a 4 ms p95 main-thread budget with a one-frame ceiling. Cars, pedestrians,
+  signals, and mission markers persist across unload/reload.
 - **More life:** 48 ambient traffic cars and 64 pedestrians on a 3,844-node, 7,444-edge sidewalk
   graph with 3,600 painted crossings.
 - **New captures:** downtown, skyline, park, and refreshed spawn screenshots.
@@ -56,7 +56,7 @@ All suites pass on the code commit (`c498698`) locally and in
 | Smoke | 403 checks pass |
 | Melee acceptance | 144 checks pass; max strike 0.223 ms |
 | Firearm acceptance | 127 checks pass; max shot 0.034 ms |
-| Streaming sweep (60 s) | pass; loads 27, unloads 20, resident 7, peak 9; build p95 2.15 ms, max 2.28 ms; plan max 16.48 ms; stream frame max 2.49 ms; visible misses 0; memory 105.8 → 107.4 MB (peak 109.3 MB) |
+| Streaming sweep (60 s) | pass; loads 27, unloads 20, resident 7, peak 9; build p95 2.56 ms, max 2.74 ms; plan max 17.70 ms; frame p95 2.73 ms, max 2.90 ms; visible misses 0; memory 105.8 → 107.4 MB (peak 109.3 MB) |
 | Traffic soak (60 s) | pass; 0 stalled windows, 132 turns, 263 signal stops, 102 pedestrian crossings |
 | GitHub Actions CI | pass in 1m45s; 403 smoke, 144 melee, 127 firearm, and streaming checks |
 

@@ -54,6 +54,7 @@ var stats := {
 	"max_plan_ms": 0.0,
 	"last_frame_ms": 0.0,
 	"max_frame_ms": 0.0,
+	"frame_samples": [],
 	"cold_load_ms": 0.0,
 	"max_resident": 0,
 	"load_samples": [],
@@ -238,6 +239,10 @@ func _pump() -> void:
 			break
 	stats["last_frame_ms"] = _elapsed_ms(started)
 	stats["max_frame_ms"] = maxf(float(stats["max_frame_ms"]), float(stats["last_frame_ms"]))
+	var frame_samples: Array = stats["frame_samples"]
+	frame_samples.append(float(stats["last_frame_ms"]))
+	if frame_samples.size() > MAX_LOAD_SAMPLES:
+		frame_samples.pop_front()
 
 
 func _first_ready_index() -> int:

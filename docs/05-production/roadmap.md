@@ -88,7 +88,7 @@ running out of things to do.
 - ✅ Controller parity for movement, camera, driving, interaction, pause, and map, with deadzones,
   Xbox/PlayStation glyphs, and device-following prompts (E2-10)
 - ✅ Streaming prototype: four 128 m static cells with worker-thread planning, 120/160 m
-  load/unload hysteresis, a 4 ms frame budget, and persistent cars, pedestrians, and markers
+  load/unload hysteresis, a 4 ms p95 frame budget, and persistent cars, pedestrians, and markers
   (E2-11)
 - ✅ District-scale city: 31 × 31 blocks (~1.66 km), 196 streamed cells, downtown/commercial/
   residential/industrial palettes, parks and plazas, tiered buildings with window grids and
