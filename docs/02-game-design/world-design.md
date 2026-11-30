@@ -1,7 +1,7 @@
 # World Design
 
 **Status:** Active
-**Last updated:** 2026-11-14
+**Last updated:** 2026-11-30
 
 This document covers city structure, districts, the vertical-slice map, and generation rules.
 
@@ -40,39 +40,42 @@ neon signage, and through-traffic. It is a test bed, not canon geography.
 - Blocks: 120–160, with 30–40 enterable interiors.
 - Streaming cell: 128 m × 128 m, with a 256 m loaded radius.
 
-## Vertical slice map
+## Current map (0.3)
 
-The slice is a 5×5 grid of 40 m blocks separated by 14 m roads. Block centres are spaced 54 m
-apart. Overall playable extent is roughly 270 m × 270 m.
+The playable city is a 31 × 31 grid of 40 m blocks separated by 14 m roads, with block centres
+spaced 54 m apart. The footprint is about **1.66 km × 1.66 km** (roughly 2.8 km²). Block
+`(15, 15)` sits at world origin, so the original 5 × 5 slice — and every spawn and mission
+coordinate — remains the centre of the larger city.
 
 ```
-        -108   -54     0     54    108          X →
-   -108  ┌────┬────┬────┬────┬────┐
-         │ B  │ B  │ B  │ B  │ B  │
-    -54  ├────┼────┼────┼────┼────┤
-         │ B  │ B  │ B  │ B  │ B  │
-      0  ├────┼────┼────┼────┼────┤   ← player spawns on the road at (0, 27)
-         │ B  │ B  │ ★  │ B  │ B  │      pickup at (18, 18)
-     54  ├────┼────┼────┼────┼────┤      delivery at (72, 18)
-         │ B  │ B  │ B  │ B  │ B  │
-    108  └────┴────┴────┴────┴────┘
-          B = building block, ★ = central block
+   31 × 31 blocks, 54 m pitch, 128 m streaming cells
+
+   industrial ring        residential        commercial        downtown
+   ┌──────────────────────────────────────────────────────────────┐
+   │  low sheds   ·   apartments / parks   ·   shops   ·  towers  │
+   └──────────────────────────────────────────────────────────────┘
+                              ↑
+                     block (15,15) = world origin
+                     spawn, safehouse, dummy, missions unchanged
 ```
 
-### Slice generation rules
+### Generation rules
 
-- **Grid:** 5×5 blocks, deterministic seed `20261114`.
+- **Grid:** 31 × 31 blocks, deterministic seed `20261114`.
 - **Block plot:** 40 × 40 m, with a 4 m sidewalk margin. Buildings occupy the inner 32 × 32 m.
-- **Road:** 14 m wide between blocks, two lanes, no traffic lights in the slice.
-- **Buildings:** 1–4 boxes per block, 8–40 m tall, muted concrete palette, occasional neon facade
-  sign. All buildings are solid.
-- **Street furniture:** one streetlight per block corner, lane dashes on every road.
+- **Road:** 14 m wide between blocks, two lanes, fixed-time signals at every intersection.
+- **Districts:** downtown (≤ 3.5 blocks), commercial (≤ 8.5), residential (≤ 14), industrial
+  (outer ring), each with its own palette, height range, window density, and neon chance.
+- **Block kinds:** buildings, parks (grass, paths, trees, benches), plazas (paving, fountain,
+  benches), one fixed landmark tower, and one fixed spawn plaza.
+- **Buildings:** 1–6 per block, 8–150 m tall, tiered setbacks above 32 m and 80 m, rooftop boxes,
+  antennas, water tanks, warm/cool/dark window grids, ground-floor storefronts, and neon bands.
+- **Street furniture:** two streetlights per block, lane dashes, double-yellow centre lines, white
+  edge lines, zebra crosswalks, raised curbs.
 - **Lighting:** fixed dusk. Warm directional sun, cool ambient sky, light purple fog, glowing
-  neon and headlights.
-- **Ambient population:** 14 traffic cars, 14 pedestrians.
-- **Drivable vehicles:** 3, parked on roads near the spawn.
-- **Landmarks (slice):** the tallest building (central block, north-east corner) and a magenta
-  neon sign on the block east of spawn.
+  neon, shopfronts, and headlights.
+- **Ambient population:** 48 traffic cars, 64 pedestrians, plus parked drivable cars.
+- **Landmarks:** the 150 m tower on block `(16, 15)` and the safehouse plaza on `(15, 16)`.
 
 ### Spawn and mission geography
 

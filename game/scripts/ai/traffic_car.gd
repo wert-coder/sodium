@@ -10,7 +10,6 @@ extends Vehicle
 
 const PedestrianScript := preload("res://scripts/ai/pedestrian.gd")
 
-const BOUNDS := 140.0
 const LANE_OFFSET := 3.0
 const SENSOR_LENGTH := 9.0
 const CRUISE_ACCELERATION := 7.0
@@ -29,6 +28,7 @@ var direction := Vector3.RIGHT
 var body_color := Color(0.55, 0.55, 0.58)
 var driver_color := Color(0.2, 0.24, 0.32)
 var cruise_speed := 10.0
+var bounds := 140.0
 var road_centers: Array[float] = []
 var sidewalk_graph: SidewalkGraph = null
 var director: TrafficDirector = null
@@ -53,11 +53,18 @@ var _waiting := false
 var _was_signal_stopped := false
 
 
-func setup(move_direction: Vector3, start_position: Vector3, move_speed: float, color: Color) -> void:
+func setup(
+	move_direction: Vector3,
+	start_position: Vector3,
+	move_speed: float,
+	color: Color,
+	bounds_value := 140.0
+) -> void:
 	direction = move_direction.normalized()
 	position = start_position
 	cruise_speed = move_speed
 	body_color = color
+	bounds = bounds_value
 
 
 func _ready() -> void:
@@ -320,13 +327,13 @@ func _eject_driver() -> void:
 		driver_color,
 		hash(Vector2i(int(global_position.x * 10.0), int(global_position.z * 10.0))) ^ 0x5F3759DF
 	)
-	walker.global_position = door
-	walker.panic_from(global_position, 6.0)
 	var host := get_parent()
 	if host == null:
 		host = get_tree().current_scene
 	if host != null:
 		host.add_child(walker)
+		walker.global_position = door
+		walker.panic_from(global_position, 6.0)
 
 
 ###### Road graph ######
@@ -361,9 +368,9 @@ func _plan_next_leg() -> void:
 		# Beyond the last road line: teleport to the opposite edge, then plan
 		# the first intersection from there.
 		if horizontal:
-			global_position.x = -BOUNDS * sign_axis
+			global_position.x = -bounds * sign_axis
 		else:
-			global_position.z = -BOUNDS * sign_axis
+			global_position.z = -bounds * sign_axis
 		_plan_next_leg()
 		return
 
@@ -563,17 +570,17 @@ func _set_brake_lights(active: bool) -> void:
 
 func _wrap_at_bounds() -> bool:
 	if absf(direction.x) > 0.1:
-		if global_position.x > BOUNDS:
-			global_position.x = -BOUNDS
+		if global_position.x > bounds:
+			global_position.x = -bounds
 			return true
-		elif global_position.x < -BOUNDS:
-			global_position.x = BOUNDS
+		elif global_position.x < -bounds:
+			global_position.x = bounds
 			return true
 	else:
-		if global_position.z > BOUNDS:
-			global_position.z = -BOUNDS
+		if global_position.z > bounds:
+			global_position.z = -bounds
 			return true
-		elif global_position.z < -BOUNDS:
-			global_position.z = BOUNDS
+		elif global_position.z < -bounds:
+			global_position.z = bounds
 			return true
 	return false

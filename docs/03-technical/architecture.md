@@ -1,7 +1,7 @@
 # Architecture
 
 **Status:** Active
-**Last updated:** 2026-11-20
+**Last updated:** 2026-11-30
 
 This is the map of the codebase: what exists, who owns what, and which direction dependencies may
 flow. Keep it current when modules move.
@@ -139,8 +139,8 @@ from the gameplay dependency map above.
 | `camera_rig.gd` | Yaw/pitch, spring arm behaviour | Move the player |
 | `vehicle.gd` | Shared player-driven throttle, steering, braking, gravity, engine audio | Spawn itself or run AI |
 | `car.gd` | Parked car paint and `cars` registration | Spawn itself; manage traffic |
-| `city_generator.gd` | Immutable block specs, global ground/paint, ambient spawns, cell planning API | Hold gameplay state or build cells directly |
-| `city_cell_plan.gd` | Pure per-cell data (slabs, buildings, curbs, lights, neon) | Create nodes or resources |
+| `city_generator.gd` | 31 × 31 immutable block specs, districts, global ground/paint, ambient spawns, cell planning API | Hold gameplay state or build cells directly |
+| `city_cell_plan.gd` | Pure per-cell data (slabs, buildings, windows, storefronts, curbs, lights, neon, park props) | Create nodes or resources |
 | `city_cell.gd` | One cell's static geometry and collision | Own gameplay actors or global systems |
 | `city_streamer.gd` | Load/unload policy, worker planning, frame budget, streaming stats | Modify cells, actors, or mission state |
 | `safehouse.gd` | Entry trigger and autosave request | Own save data or write files |
@@ -148,7 +148,7 @@ from the gameplay dependency map above.
 | `traffic_director.gd` | First-come-first-served reservations and fixed-time signal phases | Move cars |
 | `traffic_signals.gd` | Emissive signal masts and 10 Hz lamp colours | Change signal timing |
 | `traffic_debug.gd` | Dormant F3 lane/light/sidewalk/pedestrian overlay | Cost anything while hidden |
-| `sidewalk_graph.gd` | Deterministic 100-node sidewalk and crossing graph, A* paths, slab heights | Own agents or move anything |
+| `sidewalk_graph.gd` | Deterministic 3,844-node sidewalk and 3,600-crossing graph, A* paths, slab heights | Own agents or move anything |
 | `pedestrian.gd` | Graph routing, seeded destinations/idle, local avoidance, car collision | Leave the sidewalk graph or block cars/player |
 | `mission_manager.gd` | Active definition, checkpoints, failure/retry, markers, rewards, autosave requests | Hardcode mission content |
 | `mission_definition.gd` | JSON parsing and schema validation | Run missions or touch the HUD |

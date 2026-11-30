@@ -142,6 +142,9 @@ func draw_map(canvas: Control) -> void:
 	var origin := view_size * 0.5
 	canvas.draw_rect(Rect2(Vector2.ZERO, view_size), CityMap.BACKGROUND)
 	CityMap.draw_city(canvas, center_world, origin, pixels_per_meter)
+	var city := get_tree().get_first_node_in_group("city") as CityGenerator
+	if city != null:
+		CityMap.draw_landmarks(canvas, city, center_world, origin, pixels_per_meter)
 
 	var half := CityMap.EXTENT * pixels_per_meter
 	var city_origin := origin + (Vector2.ZERO - center_world) * pixels_per_meter

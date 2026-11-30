@@ -1,8 +1,8 @@
 # Test Plan
 
 **Status:** Active
-**Version:** 0.2-dev
-**Last updated:** 2026-11-20
+**Version:** 0.3-dev
+**Last updated:** 2026-11-30
 
 ## Test levels
 
@@ -17,15 +17,17 @@
 
 ## L0 — Automated (CI)
 
-The `Validate Godot project` workflow:
+CI runs:
 
 1. Downloads Godot 4.7.2 headless for Linux.
 2. Imports `game/` with `--editor --quit`.
-3. Runs `res://tests/smoke_test.tscn` headlessly (387 checks); the test quits non-zero on any failed check.
+3. Runs `res://tests/smoke_test.tscn` headlessly (403 checks); the test quits non-zero on any
+   failed check.
 4. Runs `res://tests/melee_test.tscn` headlessly; 144 acceptance checks cover the full E3-1 and
    E3-1a contract.
-5. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
-6. Fails the job if any process exits non-zero.
+5. Runs `res://tests/firearm_test.tscn` headlessly; 127 acceptance checks cover E3-2.
+6. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
+7. Fails the job if any process exits non-zero.
 
 This catches syntax errors, missing resources, broken scene references, import failures, and
 regressions in the mission/economy/save/vehicle spine. It does **not** replace visual and feel
@@ -142,7 +144,7 @@ Run from the editor with F5.
 | TS5 | Watch two perpendicular approaches over a full cycle | One axis moves at a time; an all-red gap separates them |
 | TS6 | Stand in a moving lane | Traffic still hits the player instead of pre-braking (0.1 acceptance) |
 | TS7 | Press `F3`, then `F3` again | Lane lines, car paths, light markers, blue sidewalk edges, violet crossings, and cyan pedestrian routes appear with a legend, then disappear |
-| TS8 | Run `traffic_soak.tscn -- --soak-seconds=600` | 10 minutes simulated; 0 stalled windows; turns, signal stops, 6+ moving pedestrians per window, and crossings recorded; no car or pedestrian outside ±140 m; no pedestrian inside a building |
+| TS8 | Run `traffic_soak.tscn -- --soak-seconds=600` | 10 minutes simulated; 0 stalled windows; turns, signal stops, 6+ moving pedestrians per window, and crossings recorded; no car or pedestrian outside the city extent (cars ±842 m, pedestrians ±830 m); no pedestrian inside a building |
 | TS9 | Run `--perf` and `--perf-map` at 1080p uncapped | Average frame time stays within the 16.6 ms budget on a quiet machine; a pedestrian A/B stays within noise |
 
 ### Pedestrians
@@ -155,7 +157,7 @@ Run from the editor with F5.
 | PD4 | Park a car across the crosswalk ahead of a walker | The walker cannot pass through it; it stops or steps around |
 | PD5 | Watch several walkers for 30 s | Some pause at corners and destinations; idle walkers face slightly different directions |
 | PD6 | Walk into a building, then check a nearby pedestrian's route | No pedestrian enters a building footprint; routes stay on sidewalks and crossings |
-| PD7 | Run the smoke test | 387 checks pass, including 100 nodes, 164 edges, 64 crossings, graph determinism, building clearance, park-car collision, idle, controller input, melee wiring, and streaming |
+| PD7 | Run the smoke test | 403 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, park-car collision, idle, controller input, melee/firearm wiring, and streaming |
 | PD8 | Launch `--screenshot=pedestrians` | Five walkers appear on a zebra crossing with the sidewalk graph and cyan routes visible |
 
 ### Streaming
@@ -163,10 +165,25 @@ Run from the editor with F5.
 | ID | Steps | Expected |
 | --- | --- | --- |
 | ST1 | Drive across every cell boundary at speed | No visible hole or late building pop; the 96 m visibility ring is always covered |
-| ST2 | Drive to the south-west corner `(-120, 120)`, then back to spawn | The far south-east cell unloads (three resident) and reloads on return; no hitch attributable to streaming |
+| ST2 | Drive to the far corner `(783, 783)`, then back to spawn | Central cells unload (four resident at the corner), the six-cell spawn ring reloads on return, and no hitch is attributable to streaming |
 | ST3 | Leave a mission marker and a drivable car inside a cell that unloads, then return | Both survive with the same identity; objective state is unchanged |
-| ST4 | Run `streaming_test.tscn` | 60 s sweep passes: 0 visible misses, ≤4 resident cells, build p95 under 150 ms, streaming work under 4 ms, bounded nodes/memory, cars and markers intact |
+| ST4 | Run `streaming_test.tscn` | 60 s sweep passes: 0 visible misses, ≤9 resident cells (3 × 3 hysteresis ring), build p95 under 150 ms, streaming work under 4 ms, bounded nodes/memory, cars and markers intact |
 | ST5 | Run `traffic_soak.tscn -- --soak-seconds=600` after a long drive | 0 stalled windows; traffic and pedestrians are unaffected by cell churn |
+| ST6 | Teleport to `(783, 783)`, then `(-783, -783)`, then spawn | Resident set follows the load ring, never exceeds nine, and returns to the six-cell spawn set |
+| ST7 | Inspect the city plan in the debugger | 196 cells cover 961 blocks and ~2,750 buildings; every building and every slab belongs to exactly one cell |
+
+### World variety
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| WT1 | Launch `--screenshot=spawn` | Towers with lit window grids, ground-floor storefronts, neon, signals, and a minimap showing more than the immediate 3 × 3 blocks |
+| WT2 | Launch `--screenshot=downtown` | A deep street canyon of 45–110 m towers with dense windows and neon strips |
+| WT3 | Launch `--screenshot=skyline` | A long avenue with layered mid-rise buildings and the downtown towers in the distance |
+| WT4 | Launch `--screenshot=park` | Grass, crossed paths, trees, benches, planters, and a fountain framed by the surrounding district |
+| WT5 | Walk or drive from downtown to the outer ring | Building heights drop, palettes shift, storefronts disappear, and industrial sheds replace towers |
+| WT6 | Open `M` and the minimap | The full map fits the 1.66 km city; parks are green, plazas grey, and the player/objective/car icons stay on their world positions |
+| WT7 | Run `--perf` at 1080p in each district | Record avg/p95/max; investigate anything above the 16.7 ms budget before the next milestone |
+| WT8 | Run the 30 s traffic soak | 48 cars and 64 pedestrians still produce ≥3 moving cars and ≥6 moving pedestrians per window, with no gridlock |
 
 ### Controller
 
@@ -183,7 +200,7 @@ Run from the editor with F5.
 | CT9 | While a mission prompt is visible, press a key, then a controller button | The prompt and hint swap between `E` and `X` (or Square) immediately without restarting |
 | CT10 | Test on both an Xbox pad and a DualSense | Xbox shows A/X/Y/B letters; DualSense shows Cross/Square/Triangle/Circle |
 | CT11 | Launch `--screenshot=gamepad` | Pickup prompt shows the controller face button and the footer shows stick/trigger/d-pad glyphs |
-| CT12 | Run the smoke test | 387 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee wiring, and streaming |
+| CT12 | Run the smoke test | 403 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee wiring, and streaming |
 
 ### Melee (E3-1)
 
@@ -205,7 +222,7 @@ The training dummy stands on the east sidewalk of the south road at `(7, 36)`.
 | ME12 | Try to attack while driving | No swing; the vehicle controls stay responsive |
 | ME13 | Pause mid-swing, resume, then spam attack | The swing completes or cancels cleanly; the player returns to idle and can act |
 | ME14 | Run `melee_test.tscn` | 144 checks pass; strike query stays under 2 ms |
-| ME15 | Run the smoke test | 387 checks pass, including melee controller/HUD/input wiring and the hand rig |
+| ME15 | Run the smoke test | 403 checks pass, including melee controller/HUD/input wiring and the hand rig |
 | ME16 | Punch a walking pedestrian | They flash, lose 12 health, turn and flee; HUD reads `Civilian` |
 | ME17 | Grab, carry, then throw a pedestrian | They leave the ground, land, take impact damage, and flee when they recover |
 | ME18 | Punch a pedestrian until they are knocked out | Health reaches zero, collision turns off, they tip over, and respawn after 12 s |

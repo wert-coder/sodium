@@ -1,7 +1,7 @@
 # Roadmap
 
 **Status:** Active
-**Last updated:** 2026-11-20
+**Last updated:** 2026-11-30
 **Planning assumption:** one developer working 10–15 hours/week with AI assistance. Calendar
 estimates are ranges, not promises. Content scope may shrink; quality gates may not.
 
@@ -90,6 +90,9 @@ running out of things to do.
 - ✅ Streaming prototype: four 128 m static cells with worker-thread planning, 120/160 m
   load/unload hysteresis, a 4 ms frame budget, and persistent cars, pedestrians, and markers
   (E2-11)
+- ✅ District-scale city: 31 × 31 blocks (~1.66 km), 196 streamed cells, downtown/commercial/
+  residential/industrial palettes, parks and plazas, tiered buildings with window grids and
+  storefronts, batched signals, 48 traffic cars, and 64 pedestrians (E2-12)
 
 ### 0.3 — Combat and consequences (2–3 weeks)
 
@@ -107,7 +110,6 @@ running out of things to do.
 - Three repeatable job types: delivery, theft, intimidation
 - Ambient events: street race, mugging, breakdown
 - Radio framework and one station (original/CC0 music)
-- Streaming prototype for one 128 m cell
 
 **Exit criteria:** one district, 45–60 minutes of self-directed play, 60 FPS, save/load of owned
 vehicles and world state. Playtest with 5 people outside the project.

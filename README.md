@@ -2,15 +2,16 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.3 — Combat and consequences (in progress); melee, world reactions, and firearms playable
+**Status:** Milestone 0.3 — Combat and consequences (in progress); district-scale city, melee, world reactions, and firearms playable
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
 **Genre:** Third-person open-world action / crime sandbox
 
 Nightfall City is an independent open-world game inspired by the *structure* of classic crime
 sandboxes: a dense city, drivable vehicles, pedestrian life, missions, and the freedom to ignore
-all of it. The current build is a **vertical slice** — a small, deliberately blocky ("greybox")
-city that proves the core loop end-to-end before production art and content are made.
+all of it. The current build is a **district-scale greybox city** — 31 × 31 blocks across about
+1.66 km, with downtown, commercial, residential, and industrial neighbourhoods — that proves the
+core loop end-to-end before production art and content are made.
 
 ---
 
@@ -41,7 +42,7 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (401 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, streaming, melee and firearm wiring, carjacking, pedestrian targets, audio, settings, controller input and glyphs)
+# Headless integration test (403 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, streaming, melee and firearm wiring, carjacking, pedestrian targets, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Melee acceptance (144 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking, input spam, pause, driving lockout)
@@ -76,7 +77,7 @@ The first launch imports assets and may take a few seconds.
 ```
 
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
-`traffic`, `pedestrians`, `gamepad`, `punch`, and `shoot`. Images are written to
+`traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `downtown`, `skyline`, and `park`. Images are written to
 `~/Library/Application Support/Godot/app_userdata/Nightfall City/`
 on macOS (`user://nightfall_screenshot_<scenario>.png` in Godot paths). On macOS,
 `tools/run_background.sh` launches windowed runs with `open -g`, so they do not take focus from
@@ -136,6 +137,14 @@ for deadzones, sensitivity, and the full binding table.
 | --- | --- |
 | ![Player throwing a right straight at the training dummy, with the extended arm, hit flash, and target health strip](docs/media/screenshot-punch.png) | ![Player aiming a pistol at the training dummy with a tracer, muzzle flash, ammo panel, and target health strip](docs/media/screenshot-shoot.png) |
 
+| Downtown avenue | Long skyline |
+| --- | --- |
+| ![Downtown street canyon with lit towers, storefronts, and neon](docs/media/screenshot-downtown.png) | ![Layered avenue leading toward the downtown towers at dusk](docs/media/screenshot-skyline.png) |
+
+| Park | Full city map |
+| --- | --- |
+| ![Park with grass, crossed paths, trees, benches, and planters surrounded by buildings](docs/media/screenshot-park.png) | ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
+
 | Pause and audio settings | Mission failure and retry |
 | --- | --- |
 | ![Pause menu with audio, camera settings, save slots, and quit](docs/media/screenshot-pause.png) | ![Mission failed HUD with retry prompt](docs/media/screenshot-failed.png) |
@@ -168,8 +177,10 @@ Bitbucket Downloads; the old GitHub release link is inactive while that account 
   facing, and slows movement; 26 body / 52 headshot damage; manual and automatic reloads; muzzle
   flash, tracers, impact sparks, and a gold/red hit marker. Shot pedestrians are knocked down, then
   flee; every existing melee target accepts firearm damage
-- Procedurally generated 5×5-block city with roads, sidewalks, buildings, neon signs, and lighting
-- Static city content streamed in four 128 m cells with asynchronous planning, hysteresis, and a
+- Procedurally generated 31 × 31-block city (~1.66 km) with four districts, tiered buildings,
+  lit window grids, ground-floor storefronts, rooftop props, neon, parks, plazas, roads,
+  sidewalks, and dusk lighting
+- Static city content streamed in 196 128 m cells with asynchronous planning, hysteresis, and a
   4 ms frame budget; cars, pedestrians, signals, and mission markers persist across unload/reload
 - Arcade vehicle driving with enter/exit, including carjacking any ambient traffic car: the AI
   driver is pulled out as a fleeing pedestrian and the stolen car stays drivable after exit
@@ -178,7 +189,7 @@ Bitbucket Downloads; the old GitHub release link is inactive while that account 
 - Fixed-time traffic signals with visible masts: cars stop on red, commit through yellow, and
   proceed on green; a 10-minute soak verifies no gridlock or missed signals
 - Walkable raised sidewalks and curbs
-- Fourteen pedestrians that navigate a 100-node sidewalk graph, cross only at painted
+- Sixty-four pedestrians that navigate a 3,844-node sidewalk graph, cross only at painted
   crosswalks, avoid the player and cars, wait briefly at destinations, and cannot walk through
   buildings or parked cars; all of them can be punched, grabbed, thrown, and knocked out
 - Pause menu with persistent audio, camera sensitivity/invert/FOV settings, three save slots, and quit
@@ -194,8 +205,9 @@ Bitbucket Downloads; the old GitHub release link is inactive while that account 
 
 ### What is intentionally not here yet
 
-Firearms, full mission scripting, district-scale streaming, character art, animation,
-radio, police AI, shops, progression, and everything else a full game needs. See
+Interiors, production art, LODs, police AI, shops, progression, radio, a story campaign, and
+everything else a full game needs. The city is still a greybox: primitives, flat facades, and
+procedural props rather than authored kits. See
 [`docs/05-production/roadmap.md`](docs/05-production/roadmap.md).
 
 ---

@@ -361,7 +361,11 @@ func _check_signal_visuals(scene_ref: Node) -> void:
 	var signals := scene_ref.get_node_or_null("City/TrafficSignals") as TrafficSignals
 	_check(signals != null, "intersections have signal masts")
 	if signals != null:
-		_check(signals.get_child_count() >= 2, "signal masts exist at more than one corner")
+		_check(signals.intersection_count() > 1, "signal masts exist at more than one corner")
+		_check(
+			signals.lamp_count() == signals.intersection_count() * 4,
+			"signal lamps are batched four per intersection"
+		)
 	var traffic_debug := scene_ref.get_node_or_null("City/TrafficDebug") as TrafficDebug
 	_check(traffic_debug != null, "traffic debug overlay exists")
 	if traffic_debug != null:
@@ -431,9 +435,17 @@ func _check_sidewalk_graph(scene_ref: Node) -> void:
 	if city == null or city.sidewalk_graph == null:
 		return
 	var graph := city.sidewalk_graph
-	_check(graph.node_count() == 100, "the sidewalk graph has four corners per block")
-	_check(graph.edge_count == 164, "sidewalk rings and crosswalks are connected")
-	_check(graph.crossing_edges.size() == 64, "crossings exist only at painted crosswalks")
+	var expected_nodes := CityGenerator.GRID_SIZE * CityGenerator.GRID_SIZE * 4
+	var expected_crossings := 4 * (CityGenerator.GRID_SIZE - 1) * (CityGenerator.GRID_SIZE - 1)
+	_check(graph.node_count() == expected_nodes, "the sidewalk graph has four corners per block")
+	_check(
+		graph.edge_count == expected_nodes + expected_crossings,
+		"sidewalk rings and crosswalks are connected"
+	)
+	_check(
+		graph.crossing_edges.size() == expected_crossings,
+		"crossings exist only at painted crosswalks"
+	)
 	_check(graph.is_connected_graph(), "every sidewalk node is reachable")
 	_check(not city.building_bounds.is_empty(), "city records building footprints")
 
@@ -452,7 +464,7 @@ func _check_sidewalk_graph(scene_ref: Node) -> void:
 	_check(clear_of_buildings, "sidewalk nodes stay clear of buildings")
 
 	var from := graph.block_node(0, 0, 0)
-	var to := graph.block_node(4, 4, 2)
+	var to := graph.block_node(CityGenerator.GRID_SIZE - 1, CityGenerator.GRID_SIZE - 1, 2)
 	var route := graph.find_path(from, to)
 	_check(
 		route.size() >= 2 and route[0] == from and route.back() == to,
@@ -499,7 +511,10 @@ func _check_sidewalk_graph(scene_ref: Node) -> void:
 func _check_pedestrians(scene_ref: Node) -> void:
 	var city := scene_ref.get_node_or_null("City") as CityGenerator
 	var pedestrians := get_tree().get_nodes_in_group("pedestrians")
-	_check(pedestrians.size() >= 14, "fourteen pedestrians are active")
+	_check(
+		pedestrians.size() >= int(CityGenerator.PEDESTRIAN_COUNT * 0.75),
+		"a crowd of pedestrians is active"
+	)
 	if city == null or city.sidewalk_graph == null or pedestrians.is_empty():
 		return
 
@@ -531,7 +546,8 @@ func _check_pedestrians(scene_ref: Node) -> void:
 	for index in pedestrians.size():
 		var pedestrian := pedestrians[index] as Pedestrian
 		var position := pedestrian.global_position
-		if absf(position.x) > 140.0 or absf(position.z) > 140.0:
+		if absf(position.x) > CityGenerator.CITY_EXTENT + 2.0 \
+			or absf(position.z) > CityGenerator.CITY_EXTENT + 2.0:
 			outside = true
 		for bounds in city.building_bounds:
 			if (position.x >= bounds.position.x - 0.2
@@ -644,7 +660,11 @@ func _check_world_reactions() -> void:
 	await _wait_frames(2)
 	_check(not car.driver and car.is_in_group("cars"), "carjacked car stays parked and enterable")
 	player.teleport_to(PlayerController.SPAWN_POSITION)
-	await _wait_frames(2)
+	var city := player.get_parent().get_node_or_null("City") as CityGenerator
+	if city != null and city.streamer != null:
+		city.streamer.refresh_now()
+		await city.streamer.wait_until_idle()
+	await _wait_frames(3)
 
 
 ## Cell format, async load/unload, hysteresis, and entity survival.
@@ -658,13 +678,34 @@ func _check_streaming(scene_ref: Node) -> void:
 	if streamer == null:
 		return
 
+	# Settle at spawn first: earlier checks may have moved the player.
+	player.teleport_to(PlayerController.SPAWN_POSITION)
+	streamer.refresh_now()
+	await streamer.wait_until_idle()
+	await _wait_frames(3)
+
 	_check(CityStreamer.CELL_SIZE == 128.0, "streaming cells are 128 m")
-	_check(city.city_cell_coords().size() == 4, "the slice footprint is four cells")
-	_check(streamer.loaded.size() == 4, "spawn cold-loads four resident cells")
+	var footprint := city.city_cell_coords().size()
+	var cells_per_side := 2 * ceili(CityGenerator.CITY_EXTENT / CityStreamer.CELL_SIZE)
+	_check(
+		footprint == cells_per_side * cells_per_side,
+		"the city footprint covers the whole grid in cells"
+	)
+	var spawn_expected := _expected_resident(city, player.global_position)
+	var spawn_complete := spawn_expected.size() >= 4
+	for coord in spawn_expected.keys():
+		if not streamer.is_loaded(coord):
+			spawn_complete = false
+	_check(spawn_complete, "spawn cold-loads every cell in the load ring")
+	_check(
+		streamer.loaded.size() <= spawn_expected.size() + 3,
+		"unload hysteresis keeps at most three extra cells"
+	)
 	_check(
 		streamer.is_loaded(city.cell_coord_at(player.global_position)),
 		"the player's cell is resident"
 	)
+	var spawn_coords := streamer.loaded.keys()
 
 	# Plans partition the block data: every building and every slab is in
 	# exactly one cell.
@@ -684,7 +725,10 @@ func _check_streaming(scene_ref: Node) -> void:
 	)
 
 	var cell_nodes := get_tree().get_nodes_in_group("city_cells")
-	_check(cell_nodes.size() == 4, "four cell nodes are in the tree")
+	_check(
+		cell_nodes.size() == streamer.loaded.size(),
+		"every resident cell has one node in the tree"
+	)
 	var shaped := true
 	for node in cell_nodes:
 		var cell := node as CityCell
@@ -703,26 +747,46 @@ func _check_streaming(scene_ref: Node) -> void:
 	var pedestrian_count := get_tree().get_nodes_in_group("pedestrians").size()
 	var baseline_nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 
-	# South-east corner: evicts the south-east cell, which holds a drivable car.
-	player.teleport_to(Vector3(-120.0, 0.2, 120.0))
+	# A car parked near the centre lives in a cell that the far corner evicts.
+	var far_road: float = city.road_centers[city.road_centers.size() - 1]
+	var far_corner := Vector3(far_road, 0.2, far_road)
+	var far_expected := _expected_resident(city, far_corner)
+	var evicted: Array[Vector2i] = []
+	for coord in spawn_coords:
+		if not far_expected.has(coord):
+			evicted.append(coord)
+	_check(not evicted.is_empty(), "the far corner evicts central cells")
+	var evicted_car: Car = null
+	for node in cars:
+		var car := node as Car
+		if car != null and evicted.has(city.cell_coord_at(car.global_position)):
+			evicted_car = car
+			break
+	_check(evicted_car != null, "an evicted cell contains a drivable car")
+
+	player.teleport_to(far_corner)
 	streamer.refresh_now()
 	await streamer.wait_until_idle()
 	await _wait_frames(3)
-	var south_east := Vector2i(0, -1)
-	_check(not streamer.is_loaded(south_east), "a distant cell unloads")
-	_check(streamer.loaded.size() == 3, "three cells stay resident at the corner")
-	_check(get_tree().get_nodes_in_group("city_cells").size() == 3, "the evicted cell leaves the tree")
-	var car_in_cell := false
-	for node in get_tree().get_nodes_in_group("cars"):
-		if city.cell_coord_at((node as Node3D).global_position) == south_east:
-			car_in_cell = true
-	_check(car_in_cell, "the evicted cell contains a drivable car")
-	_check(cars.size() == car_ids.size(), "drivable cars survive a cell unload")
-	var cars_same := true
-	for index in cars.size():
-		if cars[index].get_instance_id() != car_ids[index]:
-			cars_same = false
-	_check(cars_same, "car identity is stable across a cell unload")
+	var far_loaded := _loaded_set(streamer)
+	_check(
+		far_loaded.size() == far_expected.size(),
+		"the far corner keeps only cells inside the load ring"
+	)
+	_check(far_loaded.size() < spawn_coords.size(), "distant cells unload at the far corner")
+	_check(
+		get_tree().get_nodes_in_group("city_cells").size() == far_loaded.size(),
+		"the evicted cells leave the tree"
+	)
+	if evicted_car != null:
+		_check(
+			is_instance_valid(evicted_car) and evicted_car.is_in_group("cars"),
+			"drivable cars survive a cell unload"
+		)
+		_check(
+			evicted_car.get_instance_id() == car_ids[cars.find(evicted_car)],
+			"car identity is stable across a cell unload"
+		)
 	_check(marker != null and is_instance_valid(marker), "mission markers survive a cell unload")
 	_check(
 		get_tree().get_nodes_in_group("traffic").size() == traffic_count,
@@ -735,27 +799,35 @@ func _check_streaming(scene_ref: Node) -> void:
 	var corner_nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	_check(corner_nodes < baseline_nodes, "unloading frees nodes")
 
-	# South-west corner: evicts the north-east cell, which holds the pickup
-	# marker. The south-east cell reloads on the way.
-	player.teleport_to(Vector3(-120.0, 0.2, -120.0))
+	# Opposite corner: the remaining central cells unload and identities hold.
+	player.teleport_to(Vector3(-far_road, 0.2, -far_road))
 	streamer.refresh_now()
 	await streamer.wait_until_idle()
 	await _wait_frames(3)
-	var north_east := Vector2i(0, 0)
-	_check(streamer.is_loaded(south_east), "a cell reloads when the player approaches")
-	_check(not streamer.is_loaded(north_east), "the opposite cell unloads")
+	_check(
+		streamer.is_loaded(city.cell_coord_at(Vector3(-far_road, 0.2, -far_road))),
+		"the opposite corner loads its own cell"
+	)
 	_check(
 		marker != null and is_instance_valid(marker) and marker.get_instance_id() == marker_id,
 		"a marker inside an evicted cell keeps its identity"
 	)
 
-	# Return to spawn: both evicted cells are resident again.
+	# Return to spawn: the evicted cells are resident again.
 	player.teleport_to(PlayerController.SPAWN_POSITION)
 	streamer.refresh_now()
 	await streamer.wait_until_idle()
 	await _wait_frames(3)
-	_check(streamer.is_loaded(north_east), "the evicted cell reloads after the round trip")
-	_check(streamer.loaded.size() == 4, "the round trip restores the resident set")
+	var restored := _loaded_set(streamer)
+	_check(
+		restored.size() >= spawn_expected.size(),
+		"the round trip restores the resident set"
+	)
+	var restored_all := true
+	for coord in spawn_expected.keys():
+		if not restored.has(coord):
+			restored_all = false
+	_check(restored_all, "every cold-loaded cell reloads after the round trip")
 	cars = get_tree().get_nodes_in_group("cars")
 	var cars_restored := cars.size() == car_ids.size()
 	if cars_restored:
@@ -775,6 +847,22 @@ func _check_streaming(scene_ref: Node) -> void:
 	_check(int(stats["unloads"]) >= 2, "streamer records unloads")
 	_check(float(stats["max_load_ms"]) < 150.0, "cell build time stays under 150 ms")
 	_check(float(stats["max_frame_ms"]) < CityStreamer.FRAME_BUDGET_MS, "streaming stays inside its frame budget")
+
+
+func _expected_resident(city: CityGenerator, point: Vector3) -> Dictionary:
+	var expected := {}
+	var xz := Vector2(point.x, point.z)
+	for coord in city.city_cell_coords():
+		if city.cell_distance(coord, xz) <= CityStreamer.LOAD_DISTANCE:
+			expected[coord] = true
+	return expected
+
+
+func _loaded_set(streamer: CityStreamer) -> Dictionary:
+	var result := {}
+	for coord in streamer.loaded.keys():
+		result[coord] = true
+	return result
 
 
 ## Smoke-level combat integration. The exhaustive melee rules live in
@@ -979,7 +1067,8 @@ func _check_camera_settings() -> void:
 	rig.spring_arm.rotation.x = rig.pitch
 	var yaw_before := rig.rotation.y
 	rig.apply_look(Vector2(100.0, 0.0))
-	_check(absf(rig.rotation.y - (yaw_before - 0.5)) < 0.001, "sensitivity scales mouse look")
+	var yaw_delta := wrapf(rig.rotation.y - yaw_before, -PI, PI)
+	_check(absf(yaw_delta + 0.5) < 0.001, "sensitivity scales mouse look")
 	var pitch_before := rig.pitch
 	rig.apply_look(Vector2(0.0, 100.0))
 	_check(rig.pitch < pitch_before, "normal mouse look pitches down")

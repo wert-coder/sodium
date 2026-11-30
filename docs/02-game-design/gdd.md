@@ -3,7 +3,7 @@
 **Status:** Active (living document)
 **Version:** 0.1
 **Owner:** Design
-**Last updated:** 2026-11-14
+**Last updated:** 2026-11-30
 
 This is the master design reference. It describes the intended game, not only the current build.
 Where the slice differs, it is called out explicitly. Technical implementation lives in the
@@ -61,8 +61,8 @@ through the docks. The game begins at dusk and the slice holds that moment perma
 
 The city is a grid of blocks separated by roads, interrupted by a diagonal avenue, a waterfront,
 a rail corridor, and elevated highways. The full game targets **four districts** within roughly
-**4 km²**. The slice is a **5×5-block greybox neighbourhood** — see
-[world-design.md](world-design.md).
+**4 km²**. The current build is a **31 × 31-block greybox city** (~1.66 km across) that
+already contains all four district characters — see [world-design.md](world-design.md).
 
 ### 4.3 Traversal
 
@@ -154,7 +154,7 @@ speed. A sedan is not a sports car; a sports car is not a tank. Surface and weat
 ### 7.1 Pedestrians
 
 - Walk a sidewalk graph, wait at crossings, react to danger and horns.
-- Slice: fourteen agents on a 100-node sidewalk graph with 64 painted crossings, seeded
+- Current: 64 agents on a 3,844-node sidewalk graph with 3,600 painted crossings, seeded
   destinations and idle pauses, local avoidance around the player and cars, and solid
   collision against cars.
 - Full game: schedule-based destinations, small group conversations, phone use, umbrellas in rain,
@@ -280,10 +280,10 @@ subtitles, and motion toggles are not yet present. See [controls.md](controls.md
 
 | Area | Slice (0.1) | Full game target |
 | --- | --- | --- |
-| Map | 5×5 greybox blocks, ~270 m across | 4 districts, ~4 km² |
+| Map | 31×31 greybox blocks, ~1.66 km across | 4 districts, ~4 km² |
 | Missions | 1 delivery | 20+ authored + systemic jobs |
 | Vehicles | 3 drivable + ambient traffic | 25+ models, 7 classes |
-| Combat | None | Melee, firearms, cover |
+| Combat | Melee + pistol | Cover, police, full weapon set |
 | Police | None | District heat and pursuit |
 | Characters | None | 12+ speaking roles |
 | Audio | None | Full SFX, radio, score |

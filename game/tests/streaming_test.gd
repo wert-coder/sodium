@@ -4,7 +4,7 @@ extends Node
 ## Moves the player along a 122 m square at 20 m/s for 60 s of simulated game
 ## time, crossing cell boundaries on every edge. Fails when:
 ## - a cell inside the 96 m visibility ring is missing geometry,
-## - more than the four city cells are resident,
+## - more than nine city cells are resident (a 3x3 ring around a cell corner),
 ## - a cell build exceeds the 150 ms load budget,
 ## - streaming main-thread work exceeds the 4 ms frame budget,
 ## - node or static-memory growth exceeds the bounded allowance,
@@ -20,11 +20,16 @@ const DEFAULT_SECONDS := 60.0
 const SPEED := 20.0
 const ROUTE_HALF := 122.0
 const STEP := 1.0 / 60.0
-const NODE_SLACK := 8
+## Unload hysteresis can keep three extra 128 m cells resident, at roughly
+## 160 nodes each. The node bound allows for that plus sampling noise.
+const NODE_SLACK := 700
 const MEMORY_SLACK_MB := 32.0
 const LOAD_BUDGET_MS := 150.0
 const CELL_BUILD_BUDGET_MS := CityStreamer.FRAME_BUDGET_MS
 const MEMORY_SAMPLE_FRAMES := 15
+## A point can touch four cells, and the 160 m unload ring reaches the full
+## 3x3 neighbourhood around a cell corner.
+const MAX_RESIDENT := 9
 
 var failures := 0
 var city: CityGenerator = null
@@ -126,7 +131,7 @@ func _ready() -> void:
 	var p95 := _percentile_95(samples)
 
 	_check(missing_visible_frames == 0, "no cell inside 96 m is missing geometry")
-	_check(max_resident <= 4, "resident cell count stays bounded")
+	_check(max_resident <= MAX_RESIDENT, "resident cell count stays bounded")
 	_check(float(stats["max_load_ms"]) < LOAD_BUDGET_MS, "cell build p100 stays under 150 ms")
 	_check(p95 < LOAD_BUDGET_MS, "cell build p95 stays under 150 ms")
 	_check(

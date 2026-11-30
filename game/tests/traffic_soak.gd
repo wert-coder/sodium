@@ -69,8 +69,8 @@ func _ready() -> void:
 			if node.global_position.distance_to(_pedestrian_last[index]) > 0.3:
 				ped_moving += 1
 			_pedestrian_last[index] = node.global_position
-			if absf(node.global_position.x) > TrafficCar.BOUNDS + 1.0 \
-				or absf(node.global_position.z) > TrafficCar.BOUNDS + 1.0:
+			if absf(node.global_position.x) > CityGenerator.CITY_EXTENT + 1.0 \
+				or absf(node.global_position.z) > CityGenerator.CITY_EXTENT + 1.0:
 				ped_outside = true
 			if _inside_building(node.global_position):
 				ped_inside_building = true
@@ -88,8 +88,8 @@ func _ready() -> void:
 		var car := node as TrafficCar
 		turns += car.turns_taken
 		signal_stops += car.signal_stops
-		if absf(car.global_position.x) > TrafficCar.BOUNDS + 1.0 \
-			or absf(car.global_position.z) > TrafficCar.BOUNDS + 1.0:
+		if absf(car.global_position.x) > car.bounds + 1.0 \
+			or absf(car.global_position.z) > car.bounds + 1.0:
 			inside_bounds = false
 
 	var crossings := 0

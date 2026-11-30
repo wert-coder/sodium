@@ -227,7 +227,9 @@ func _pump() -> void:
 			request.task_id = -1
 		if plan == null:
 			continue
-		if city.cell_distance(coord, _target_xz()) > UNLOAD_DISTANCE:
+		# A request can finish after the player has moved on. Drop it when it
+		# is no longer inside the load ring instead of attaching stale geometry.
+		if city.cell_distance(coord, _target_xz()) > LOAD_DISTANCE:
 			stats["dropped"] += 1
 			continue
 		_attach_cell(coord, plan, plan_ms)

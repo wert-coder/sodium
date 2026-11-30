@@ -27,7 +27,7 @@ until proven otherwise — fix it in the same change.
 
 - [gdd.md](02-game-design/gdd.md) — the master game design document
 - [core-loop.md](02-game-design/core-loop.md) — moment-to-moment and long-term loops
-- [world-design.md](02-game-design/world-design.md) — city structure, districts, slice map
+- [world-design.md](02-game-design/world-design.md) — city structure, districts, current 31 × 31 map
 - [mission-design.md](02-game-design/mission-design.md) — mission template, JSON schema, checkpoints/failure, and the "First Job" spec
 - [controls.md](02-game-design/controls.md) — input scheme and accessibility
 - [economy.md](02-game-design/economy.md) — money sources, sinks, and tuning
@@ -39,7 +39,8 @@ until proven otherwise — fix it in the same change.
 - [architecture.md](03-technical/architecture.md) — module map, scenes, signals, collision layers
 - [melee.md](03-technical/melee.md) — combo/block/grab/throw state machine, target contract, tests
 - [firearms.md](03-technical/firearms.md) — pistol aim/fire/reload, hitscan, headshots, reactions, tests
-- [world-streaming.md](03-technical/world-streaming.md) — current single scene and the streaming plan
+- [world-generation.md](03-technical/world-generation.md) — districts, block kinds, buildings, storefronts, determinism
+- [world-streaming.md](03-technical/world-streaming.md) — 196-cell streaming, hysteresis, budgets, and the production plan
 - [ai-traffic.md](03-technical/ai-traffic.md) — ambient traffic and graph-navigating pedestrians
 - [audio.md](03-technical/audio.md) — buses, volume settings, pause mixer, and the sound library
 - [settings.md](03-technical/settings.md) — audio/camera preference files, pause actions, persistence

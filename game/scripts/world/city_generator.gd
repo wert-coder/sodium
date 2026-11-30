@@ -1,26 +1,36 @@
 class_name CityGenerator
 extends Node3D
-## Builds the vertical-slice city from primitives with a deterministic seed.
+## Builds a large, district-driven city from primitives with a deterministic seed.
 ##
-## Static block content (sidewalks, buildings, curbs, streetlights, neon) is
-## described once as immutable block data. [CityStreamer] clips that data into
-## 128 m cells and attaches the cells around the player. Ground, lane paint,
-## signals, the sidewalk graph, and gameplay actors are global: they are never
-## unloaded, so traffic and missions survive cell boundaries.
+## The original 5×5 vertical slice sits at the centre of a 31×31 grid (about
+## 1.7 km across). Blocks are grouped into downtown, commercial, residential,
+## and industrial districts, with parks and plazas mixed in. Static block
+## content (sidewalks, buildings, windows, streetlights, neon, park furniture)
+## is described once as immutable block data. [CityStreamer] clips that data
+## into 128 m cells and attaches the cells around the player. Ground, lane
+## paint, signals, the sidewalk graph, and gameplay actors are global: they are
+## never unloaded, so traffic and missions survive cell boundaries.
 ##
 ## Gameplay is wired by main.gd.
 
-const GRID_SIZE := 5
+enum District { DOWNTOWN, COMMERCIAL, RESIDENTIAL, INDUSTRIAL }
+
+const GRID_SIZE := 31
 const BLOCK_SIZE := 40.0
 const ROAD_WIDTH := 14.0
 const PITCH := BLOCK_SIZE + ROAD_WIDTH
+## Block (15, 15) is the centre of the grid and sits at world origin. Keeping
+## this anchor means the spawn, safehouse, training dummy, and mission markers
+## from the original slice do not move when the city grows.
+const CENTER_INDEX := 15
 const SEED := 20261114
-const TRAFFIC_COUNT := 14
-const PEDESTRIAN_COUNT := 14
+const TRAFFIC_COUNT := 48
+const PEDESTRIAN_COUNT := 64
 
-## Streaming grid. The slice footprint is exactly 2×2 cells.
+## Streaming grid. The city footprint is 14×14 cells.
 const CELL_SIZE := 128.0
-const CITY_EXTENT := 128.0
+const CITY_EXTENT := CENTER_INDEX * PITCH + BLOCK_SIZE * 0.5
+const GROUND_SIZE := 3000.0
 
 const CarScene := preload("res://scenes/vehicles/car.tscn")
 const TrafficCarScript := preload("res://scripts/ai/traffic_car.gd")
@@ -39,7 +49,38 @@ const BUILDING_COLORS := [
 	Color(0.33, 0.40, 0.45),
 	Color(0.39, 0.33, 0.31),
 ]
-const NEON_COLORS := [Color("#45E0D0"), Color("#FF4FA3"), Color("#FFB25E")]
+const DOWNTOWN_COLORS := [
+	Color("#3B4B5C"),
+	Color("#2D3B4A"),
+	Color("#4B5867"),
+	Color("#24313F"),
+	Color("#566374"),
+	Color("#35485A"),
+]
+const COMMERCIAL_COLORS := [
+	Color("#5B3C33"),
+	Color("#6B4A3A"),
+	Color("#4C3C46"),
+	Color("#3F4B53"),
+	Color("#6E5A42"),
+	Color("#53424A"),
+]
+const RESIDENTIAL_COLORS := [
+	Color("#6A5A4A"),
+	Color("#7A6A55"),
+	Color("#5A5A62"),
+	Color("#8A6A52"),
+	Color("#4E5A5A"),
+	Color("#71604C"),
+]
+const INDUSTRIAL_COLORS := [
+	Color("#4A4A48"),
+	Color("#5A5248"),
+	Color("#3E4448"),
+	Color("#6A5A48"),
+	Color("#52504A"),
+]
+const NEON_COLORS := [Color("#45E0D0"), Color("#FF4FA3"), Color("#FFB25E"), Color("#7C9CFF")]
 const TRAFFIC_COLORS := [
 	Color(0.55, 0.55, 0.58),
 	Color(0.30, 0.33, 0.40),
@@ -66,13 +107,16 @@ var _materials: Dictionary = {}
 var _building_materials: Dictionary = {}
 var _blocks: Array[Dictionary] = []
 var _cell_coords: Array[Vector2i] = []
+var _lane_segment_cache: Array[Vector2] = []
 var _traffic_director: TrafficDirector = null
 
 
 func generate() -> void:
+	add_to_group("city")
 	rng.seed = SEED
 	road_centers = _compute_road_centers()
 	_cell_coords = _compute_cell_coords()
+	_compute_lane_segments()
 	_create_materials()
 	_build_block_specs()
 
@@ -83,7 +127,6 @@ func generate() -> void:
 	cells = Node3D.new()
 	cells.name = "Cells"
 	add_child(cells)
-	_create_lane_markings()
 
 	_traffic_director = TrafficDirectorScript.new()
 	_traffic_director.name = "TrafficDirector"
@@ -103,8 +146,8 @@ func generate() -> void:
 	_spawn_traffic()
 	_spawn_pedestrians()
 	print(
-		"[City] Generated %d×%d blocks across %d cells, %d road lines"
-		% [GRID_SIZE, GRID_SIZE, _cell_coords.size(), road_centers.size()]
+		"[City] Generated %d×%d blocks across %d cells, %d road lines, %d buildings"
+		% [GRID_SIZE, GRID_SIZE, _cell_coords.size(), road_centers.size(), building_bounds.size()]
 	)
 
 
@@ -121,7 +164,7 @@ func start_streaming(player_ref: Node3D) -> CityStreamer:
 
 func _compute_road_centers() -> Array[float]:
 	var centers: Array[float] = []
-	var offset := (GRID_SIZE - 1) * PITCH * 0.5
+	var offset := CENTER_INDEX * PITCH
 	for i in GRID_SIZE - 1:
 		centers.append(-offset + i * PITCH + PITCH * 0.5)
 	return centers
@@ -138,74 +181,523 @@ func _compute_cell_coords() -> Array[Vector2i]:
 
 
 func _block_center(i: int, j: int) -> Vector3:
-	var offset := (GRID_SIZE - 1) * PITCH * 0.5
-	return Vector3(i * PITCH - offset, 0.0, j * PITCH - offset)
+	return Vector3((i - CENTER_INDEX) * PITCH, 0.0, (j - CENTER_INDEX) * PITCH)
 
 
-## Buildings and ambient spawns share the same deterministic stream as the
-## original slice, so the streaming refactor does not reshuffle traffic. Every
-## random decision happens once here, before any cell can be requested; load
-## order therefore cannot change the city.
+## Public read-only views of the immutable block plan. Screenshots, the map,
+## and tests use these instead of reaching into the private block data.
+func block_center(i: int, j: int) -> Vector3:
+	return _block_center(i, j)
+
+
+func block_kind(i: int, j: int) -> String:
+	if i < 0 or i >= GRID_SIZE or j < 0 or j >= GRID_SIZE:
+		return ""
+	return String(_blocks[i * GRID_SIZE + j]["kind"])
+
+
+func district_at(i: int, j: int) -> int:
+	return _district_for(i, j)
+
+
+func _block_seed(i: int, j: int, salt := 0) -> int:
+	return abs(hash(Vector3i(i, j, SEED + salt)))
+
+
+func _district_for(i: int, j: int) -> int:
+	var dx := float(i - CENTER_INDEX)
+	var dz := float(j - CENTER_INDEX)
+	var distance := sqrt(dx * dx + dz * dz)
+	# A small deterministic wobble keeps the district borders from looking like
+	# perfect circles.
+	distance += float(_block_seed(i, j, 17) % 1000) / 1000.0 * 1.6 - 0.8
+	if distance <= 3.5:
+		return District.DOWNTOWN
+	if distance <= 8.5:
+		return District.COMMERCIAL
+	if distance <= 14.0:
+		return District.RESIDENTIAL
+	return District.INDUSTRIAL
+
+
+func _district_colors(district: int) -> Array:
+	match district:
+		District.DOWNTOWN:
+			return DOWNTOWN_COLORS
+		District.COMMERCIAL:
+			return COMMERCIAL_COLORS
+		District.RESIDENTIAL:
+			return RESIDENTIAL_COLORS
+		_:
+			return INDUSTRIAL_COLORS
+
+
+func _district_height_range(district: int) -> Vector2:
+	match district:
+		District.DOWNTOWN:
+			return Vector2(45.0, 110.0)
+		District.COMMERCIAL:
+			return Vector2(18.0, 55.0)
+		District.RESIDENTIAL:
+			return Vector2(9.0, 28.0)
+		_:
+			return Vector2(8.0, 18.0)
+
+
+func _district_window_density(district: int) -> float:
+	match district:
+		District.DOWNTOWN:
+			return 0.72
+		District.COMMERCIAL:
+			return 0.60
+		District.RESIDENTIAL:
+			return 0.45
+		_:
+			return 0.15
+
+
+func _district_neon_chance(district: int) -> float:
+	match district:
+		District.DOWNTOWN:
+			return 0.38
+		District.COMMERCIAL:
+			return 0.55
+		District.RESIDENTIAL:
+			return 0.12
+		_:
+			return 0.05
+
+
+## Buildings, park furniture, and ambient spawns use a deterministic stream.
+## Every random decision happens once here, before any cell can be requested;
+## load order therefore cannot change the city.
 func _build_block_specs() -> void:
 	_blocks.clear()
 	building_bounds.clear()
 	for i in GRID_SIZE:
 		for j in GRID_SIZE:
-			var center := _block_center(i, j)
-			var buildings := _plan_buildings(center, i, j)
-			_blocks.append({
-				"center": center,
-				"sidewalk": Rect2(
-					center.x - BLOCK_SIZE * 0.5,
-					center.z - BLOCK_SIZE * 0.5,
-					BLOCK_SIZE,
-					BLOCK_SIZE
-				),
-				"curbs": _block_curbs(center),
-				"buildings": buildings,
-				"streetlight": center + Vector3(-18.5, 0.0, 18.5),
-				"neon": _plan_neon(buildings),
-			})
+			_blocks.append(_plan_block(i, j))
 
 
-func _plan_buildings(center: Vector3, i: int, j: int) -> Array[Dictionary]:
+func _plan_block(i: int, j: int) -> Dictionary:
+	var center := _block_center(i, j)
+	var district := _district_for(i, j)
+	var block_rng := RandomNumberGenerator.new()
+	block_rng.seed = _block_seed(i, j)
+
+	var kind := _choose_block_kind(i, j, district, block_rng)
+	var buildings: Array[Dictionary] = []
+	var grass_rects: Array[Rect2] = []
+	var plaza_rects: Array[Rect2] = []
+	var path_rects: Array[Rect2] = []
+	var trees: Array[Dictionary] = []
+	var benches: Array[Transform3D] = []
+	var planters: Array[Transform3D] = []
+	var fountains: Array[Dictionary] = []
+
+	if kind == "buildings":
+		buildings = _plan_buildings(center, i, j, district, block_rng)
+	elif kind == "park":
+		var park := _plan_park(center, block_rng)
+		grass_rects = park["grass_rects"]
+		path_rects = park["path_rects"]
+		trees = park["trees"]
+		benches = park["benches"]
+		planters = park["planters"]
+	else:
+		var plaza := _plan_plaza(center, block_rng, i == CENTER_INDEX and j == CENTER_INDEX + 1)
+		plaza_rects = plaza["plaza_rects"]
+		path_rects = plaza["path_rects"]
+		trees = plaza["trees"]
+		benches = plaza["benches"]
+		planters = plaza["planters"]
+		fountains = plaza["fountains"]
+
+	return {
+		"center": center,
+		"district": district,
+		"kind": kind,
+		"sidewalk": Rect2(
+			center.x - BLOCK_SIZE * 0.5,
+			center.z - BLOCK_SIZE * 0.5,
+			BLOCK_SIZE,
+			BLOCK_SIZE
+		),
+		"curbs": _block_curbs(center),
+		"buildings": buildings,
+		"streetlights": _plan_streetlights(center, block_rng),
+		"neon": _plan_neon(buildings, district, block_rng),
+		"grass_rects": grass_rects,
+		"plaza_rects": plaza_rects,
+		"path_rects": path_rects,
+		"trees": trees,
+		"benches": benches,
+		"planters": planters,
+		"fountains": fountains,
+	}
+
+
+func _choose_block_kind(
+	i: int,
+	j: int,
+	district: int,
+	block_rng: RandomNumberGenerator
+) -> String:
+	# Keep the spawn readable: a plaza around the safehouse and a landmark tower
+	# on the block north-east of the player.
+	if i == CENTER_INDEX and j == CENTER_INDEX + 1:
+		return "plaza"
+	if i == CENTER_INDEX + 1 and j == CENTER_INDEX:
+		return "buildings"
+
+	var park_chance := 0.03
+	var plaza_chance := 0.02
+	match district:
+		District.COMMERCIAL:
+			park_chance = 0.04
+			plaza_chance = 0.05
+		District.RESIDENTIAL:
+			park_chance = 0.08
+			plaza_chance = 0.03
+		District.INDUSTRIAL:
+			park_chance = 0.02
+			plaza_chance = 0.01
+	var roll := block_rng.randf()
+	if roll < park_chance:
+		return "park"
+	if roll < park_chance + plaza_chance:
+		return "plaza"
+	return "buildings"
+
+
+func _plan_buildings(
+	center: Vector3,
+	i: int,
+	j: int,
+	district: int,
+	block_rng: RandomNumberGenerator
+) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	var offsets := [Vector2(-8, -8), Vector2(8, -8), Vector2(-8, 8), Vector2(8, 8)]
-	var chosen: Array[int] = []
+	var landmark := i == CENTER_INDEX + 1 and j == CENTER_INDEX
+	if landmark:
+		result.append(_make_building(
+			center, 30.0, 30.0, 150.0,
+			Color("#3D5268"), District.DOWNTOWN, block_rng, true
+		))
+		return result
 
-	for quadrant in 4:
-		if rng.randf() < 0.82:
-			chosen.append(quadrant)
-	if chosen.is_empty():
-		chosen.append(rng.randi_range(0, 3))
+	var layouts: Array[Vector2] = []
+	match district:
+		District.DOWNTOWN:
+			if block_rng.randf() < 0.55:
+				layouts = [Vector2.ZERO]
+			else:
+				layouts = [Vector2(-8.5, 0.0), Vector2(8.5, 0.0)]
+		District.COMMERCIAL:
+			var commercial_count := block_rng.randi_range(2, 4)
+			layouts = [
+				Vector2(-8.5, -8.5),
+				Vector2(8.5, -8.5),
+				Vector2(-8.5, 8.5),
+				Vector2(8.5, 8.5),
+			]
+			while layouts.size() > commercial_count:
+				layouts.remove_at(block_rng.randi_range(0, layouts.size() - 1))
+		District.RESIDENTIAL:
+			var residential_count := block_rng.randi_range(4, 6)
+			layouts = [
+				Vector2(-9.0, -12.0),
+				Vector2(9.0, -12.0),
+				Vector2(-9.0, 0.0),
+				Vector2(9.0, 0.0),
+				Vector2(-9.0, 12.0),
+				Vector2(9.0, 12.0),
+			]
+			while layouts.size() > residential_count:
+				layouts.remove_at(block_rng.randi_range(0, layouts.size() - 1))
+		District.INDUSTRIAL:
+			if block_rng.randf() < 0.8:
+				layouts = [Vector2.ZERO]
+			else:
+				layouts = [Vector2(-8.5, 0.0), Vector2(8.5, 0.0)]
 
-	for quadrant in chosen:
-		var foot: Vector2 = Vector2(center.x, center.z) + offsets[quadrant]
-		var width := rng.randf_range(12.0, 15.0)
-		var depth := rng.randf_range(12.0, 15.0)
-		var height := rng.randf_range(8.0, 34.0)
+	var height_range := _district_height_range(district)
+	var colors := _district_colors(district)
 
-		# One deliberate landmark for orientation.
-		if i == 2 and j == 2 and quadrant == 1:
-			width = 15.0
-			depth = 15.0
-			height = 52.0
+	for offset in layouts:
+		var width := 14.0
+		var depth := 14.0
+		match district:
+			District.DOWNTOWN:
+				if layouts.size() == 1:
+					width = block_rng.randf_range(23.0, 29.0)
+					depth = block_rng.randf_range(23.0, 29.0)
+				else:
+					width = block_rng.randf_range(14.0, 16.0)
+					depth = block_rng.randf_range(22.0, 28.0)
+			District.COMMERCIAL:
+				width = block_rng.randf_range(12.0, 16.0)
+				depth = block_rng.randf_range(12.0, 17.0)
+			District.RESIDENTIAL:
+				width = block_rng.randf_range(11.0, 15.0)
+				depth = block_rng.randf_range(9.0, 12.0)
+			District.INDUSTRIAL:
+				if layouts.size() == 1:
+					width = block_rng.randf_range(26.0, 31.0)
+					depth = block_rng.randf_range(22.0, 30.0)
+				else:
+					width = block_rng.randf_range(14.0, 16.0)
+					depth = block_rng.randf_range(20.0, 26.0)
 
-		var color: Color = BUILDING_COLORS[rng.randi_range(0, BUILDING_COLORS.size() - 1)]
-		var size := Vector3(width, height, depth)
-		var base_center := Vector3(foot.x, 0.12, foot.y)
-		result.append({"center": base_center, "size": size, "color": color})
-		building_bounds.append(AABB(
-			base_center - Vector3(width * 0.5, 0.0, depth * 0.5),
-			Vector3(width, height, depth)
+		var height := block_rng.randf_range(height_range.x, height_range.y)
+		if district == District.DOWNTOWN and layouts.size() > 1:
+			height *= 0.72
+		var color: Color = colors[block_rng.randi_range(0, colors.size() - 1)]
+		var foot := Vector3(center.x + offset.x, 0.12, center.z + offset.y)
+		result.append(_make_building(
+			foot, width, depth, height, color, district, block_rng, false
 		))
 
 	return result
 
 
-func _plan_neon(buildings: Array[Dictionary]) -> Dictionary:
-	if buildings.is_empty() or rng.randf() >= 0.35:
-		return {}
+func _make_building(
+	base_center: Vector3,
+	width: float,
+	depth: float,
+	height: float,
+	color: Color,
+	district: int,
+	block_rng: RandomNumberGenerator,
+	landmark: bool
+) -> Dictionary:
+	var size := Vector3(width, height, depth)
+	var tier_count := 1
+	if height > 80.0:
+		tier_count = 3
+	elif height > 32.0:
+		tier_count = 2
+
+	var tiers: Array[Dictionary] = []
+	for tier in tier_count:
+		var fraction := 1.0 - tier * 0.16
+		var tier_height := height / tier_count
+		var tier_width := width * fraction
+		var tier_depth := depth * fraction
+		var tier_center := base_center + Vector3(
+			0.0,
+			tier * tier_height + tier_height * 0.5,
+			0.0
+		)
+		tiers.append({
+			"center": tier_center,
+			"size": Vector3(tier_width, tier_height, tier_depth),
+		})
+
+	var roof: Array[Dictionary] = []
+	var top := base_center + Vector3(0, height, 0)
+	var props := 1 if height < 25.0 else 2
+	for _prop in props:
+		roof.append({
+			"kind": "box",
+			"position": top + Vector3(
+				block_rng.randf_range(-width * 0.24, width * 0.24),
+				0.0,
+				block_rng.randf_range(-depth * 0.24, depth * 0.24)
+			),
+			"size": Vector3(
+				block_rng.randf_range(1.8, 3.8),
+				block_rng.randf_range(0.8, 1.8),
+				block_rng.randf_range(1.8, 3.8)
+			),
+			"color": Color(0.36, 0.38, 0.40),
+		})
+	if height > 60.0 and block_rng.randf() < 0.72:
+		roof.append({
+			"kind": "antenna",
+			"position": top + Vector3(block_rng.randf_range(-3.0, 3.0), 0.0, block_rng.randf_range(-3.0, 3.0)),
+			"height": block_rng.randf_range(8.0, 20.0),
+			"color": Color(0.48, 0.50, 0.54),
+		})
+	elif district == District.RESIDENTIAL and block_rng.randf() < 0.55:
+		roof.append({
+			"kind": "tank",
+			"position": top + Vector3(block_rng.randf_range(-3.0, 3.0), 0.0, block_rng.randf_range(-3.0, 3.0)),
+			"size": Vector3(2.2, 2.8, 2.2),
+			"color": Color(0.40, 0.34, 0.28),
+		})
+
+	var windows := {
+		"seed": block_rng.randi(),
+		"spacing": 2.2 if district == District.DOWNTOWN else 2.8,
+		"floor_height": 3.1 if district == District.DOWNTOWN else 3.4,
+		"density": 0.0 if district == District.INDUSTRIAL else _district_window_density(district),
+		"warm_chance": 0.34,
+		"cool_chance": 0.28,
+	}
+
+	# Street-level storefronts break up the tower bases and give the sidewalk
+	# something to read at eye level. Industrial blocks keep their plain sheds.
+	var storefront := {}
+	if district != District.INDUSTRIAL and block_rng.randf() < 0.78:
+		storefront = {
+			"height": block_rng.randf_range(3.0, 3.9),
+			"color": color.darkened(block_rng.randf_range(0.28, 0.48)),
+			"seed": block_rng.randi(),
+		}
+	elif district == District.DOWNTOWN:
+		storefront = {
+			"height": 4.2,
+			"color": color.darkened(0.42),
+			"seed": block_rng.randi(),
+		}
+	if district == District.INDUSTRIAL and block_rng.randf() < 0.5:
+		windows["density"] = 0.18
+
+	building_bounds.append(AABB(
+		base_center - Vector3(width * 0.5, 0.0, depth * 0.5),
+		Vector3(width, height, depth)
+	))
+
+	return {
+		"center": base_center,
+		"size": size,
+		"color": color,
+		"tiers": tiers,
+		"roof": roof,
+		"windows": windows,
+		"storefront": storefront,
+		"landmark": landmark,
+	}
+
+
+func _plan_park(center: Vector3, block_rng: RandomNumberGenerator) -> Dictionary:
+	var grass_rects: Array[Rect2] = [
+		Rect2(center.x - 16.0, center.z - 16.0, 32.0, 32.0)
+	]
+	var path_rects: Array[Rect2] = [
+		Rect2(center.x - 16.0, center.z - 1.5, 32.0, 3.0),
+		Rect2(center.x - 1.5, center.z - 16.0, 3.0, 32.0),
+	]
+	var trees: Array[Dictionary] = []
+	for gx in [-10.0, 0.0, 10.0]:
+		for gz in [-10.0, 0.0, 10.0]:
+			if absf(gx) < 2.0 or absf(gz) < 2.0:
+				continue
+			if block_rng.randf() < 0.22:
+				continue
+			trees.append({
+				"position": Vector3(center.x + gx, 0.13, center.z + gz),
+				"scale": block_rng.randf_range(0.8, 1.35),
+			})
+
+	var benches: Array[Transform3D] = [
+		_bench(center + Vector3(-6.0, 0.14, 3.2), PI),
+		_bench(center + Vector3(6.0, 0.14, -3.2), 0.0),
+		_bench(center + Vector3(3.2, 0.14, 6.0), -PI * 0.5),
+		_bench(center + Vector3(-3.2, 0.14, -6.0), PI * 0.5),
+	]
+	var planters: Array[Transform3D] = []
+	for offset in [Vector2(-14.0, -14.0), Vector2(14.0, 14.0)]:
+		planters.append(Transform3D(Basis.IDENTITY, Vector3(
+			center.x + offset.x, 0.14, center.z + offset.y
+		)))
+	return {
+		"grass_rects": grass_rects,
+		"path_rects": path_rects,
+		"trees": trees,
+		"benches": benches,
+		"planters": planters,
+	}
+
+
+func _plan_plaza(
+	center: Vector3,
+	block_rng: RandomNumberGenerator,
+	clear_north: bool
+) -> Dictionary:
+	var plaza_rects: Array[Rect2] = [
+		Rect2(center.x - 17.0, center.z - 17.0, 34.0, 34.0)
+	]
+	var path_rects: Array[Rect2] = [
+		Rect2(center.x - 17.0, center.z - 1.2, 34.0, 2.4),
+		Rect2(center.x - 1.2, center.z - 17.0, 2.4, 34.0),
+	]
+	var fountains: Array[Dictionary] = [{
+		"center": Vector3(center.x, 0.14, center.z),
+		"radius": block_rng.randf_range(2.6, 3.6),
+	}]
+
+	var trees: Array[Dictionary] = []
+	for offset in [Vector2(-12.0, -12.0), Vector2(12.0, -12.0), Vector2(-12.0, 12.0), Vector2(12.0, 12.0)]:
+		if clear_north and offset.y < 0.0:
+			continue
+		if block_rng.randf() < 0.2:
+			continue
+		trees.append({
+			"position": Vector3(center.x + offset.x, 0.14, center.z + offset.y),
+			"scale": block_rng.randf_range(0.85, 1.2),
+		})
+
+	var benches: Array[Transform3D] = []
+	for offset in [
+		Vector2(-6.5, 6.0),
+		Vector2(6.5, 6.0),
+		Vector2(-6.5, -6.0),
+		Vector2(6.5, -6.0),
+	]:
+		if clear_north and offset.y < 0.0:
+			continue
+		var yaw := PI if offset.y > 0.0 else 0.0
+		benches.append(_bench(center + Vector3(offset.x, 0.14, offset.y), yaw))
+
+	var planters: Array[Transform3D] = []
+	for offset in [
+		Vector2(-14.5, 14.5),
+		Vector2(14.5, 14.5),
+		Vector2(-14.5, -14.5),
+		Vector2(14.5, -14.5),
+	]:
+		if clear_north and offset.y < 0.0:
+			continue
+		planters.append(Transform3D(Basis.IDENTITY, Vector3(
+			center.x + offset.x, 0.14, center.z + offset.y
+		)))
+
+	return {
+		"plaza_rects": plaza_rects,
+		"path_rects": path_rects,
+		"trees": trees,
+		"benches": benches,
+		"planters": planters,
+		"fountains": fountains,
+	}
+
+
+func _bench(position: Vector3, yaw: float) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, yaw), position)
+
+
+func _plan_streetlights(center: Vector3, block_rng: RandomNumberGenerator) -> Array[Dictionary]:
+	return [
+		{
+			"position": center + Vector3(-18.5, 0.0, 18.5),
+			"lit": block_rng.randf() < 0.40,
+		},
+		{
+			"position": center + Vector3(18.5, 0.0, -18.5),
+			"lit": block_rng.randf() < 0.40,
+		},
+	]
+
+
+func _plan_neon(
+	buildings: Array[Dictionary],
+	district: int,
+	block_rng: RandomNumberGenerator
+) -> Array[Dictionary]:
+	if buildings.is_empty() or block_rng.randf() > _district_neon_chance(district):
+		return []
 
 	var tallest: Dictionary = buildings[0]
 	for building in buildings:
@@ -214,12 +706,28 @@ func _plan_neon(buildings: Array[Dictionary]) -> Dictionary:
 
 	var building_size: Vector3 = tallest["size"]
 	var center: Vector3 = tallest["center"]
-	var color: Color = NEON_COLORS[rng.randi_range(0, NEON_COLORS.size() - 1)]
-	return {
-		"center": center + Vector3(0, building_size.y * 0.72, 0),
-		"size": Vector3(building_size.x + 0.25, 0.35, building_size.z + 0.25),
+	var color: Color = NEON_COLORS[block_rng.randi_range(0, NEON_COLORS.size() - 1)]
+	var bands: Array[Dictionary] = [{
+		"center": center + Vector3(0, building_size.y - 0.8, 0),
+		"size": Vector3(building_size.x + 0.3, 0.4, building_size.z + 0.3),
 		"color": color,
-	}
+	}]
+
+	if district == District.DOWNTOWN or district == District.COMMERCIAL:
+		var strips := block_rng.randi_range(1, 2)
+		for strip in strips:
+			var side := -1.0 if strip % 2 == 0 else 1.0
+			bands.append({
+				"center": center + Vector3(
+					side * (building_size.x * 0.5 + 0.18),
+					building_size.y * 0.45,
+					block_rng.randf_range(-building_size.z * 0.3, building_size.z * 0.3)
+				),
+				"size": Vector3(0.25, building_size.y * 0.55, 0.25),
+				"color": color,
+			})
+	return bands
+
 
 ## Materials
 
@@ -230,9 +738,29 @@ func _create_materials() -> void:
 	_materials["lane"] = _make_material(Color("#DCD8CB"), 0.75, 0.0)
 	_materials["centerline"] = _make_material(Color("#D8A63A"), 0.75, 0.0)
 	_materials["metal"] = _make_material(Color("#43505A"), 0.4, 0.7)
-	# Pre-create every building colour so cells only ever share materials.
-	for color in BUILDING_COLORS:
-		_building_material(color)
+	_materials["grass"] = _make_material(Color("#3E5A38"), 0.95, 0.0)
+	_materials["plaza"] = _make_material(Color("#777266"), 0.9, 0.0)
+	_materials["path"] = _make_material(Color("#9A9382"), 0.9, 0.0)
+	_materials["trunk"] = _make_material(Color("#4A3728"), 0.95, 0.0)
+	_materials["canopy"] = _make_material(Color("#3F6B3C"), 0.95, 0.0)
+	_materials["bench_wood"] = _make_material(Color("#6A4A32"), 0.9, 0.0)
+	_materials["planter"] = _make_material(Color("#6A6258"), 0.9, 0.0)
+	_materials["foliage"] = _make_material(Color("#4E7A42"), 0.95, 0.0)
+	_materials["window_warm"] = _make_unshaded(Color("#FFD7A0"), 0.55)
+	_materials["window_cool"] = _make_unshaded(Color("#A8D8FF"), 0.45)
+	_materials["window_dark"] = _make_unshaded(Color("#1A2230"), 0.0)
+	_materials["window_shop"] = _make_unshaded(Color("#FFE6BE"), 0.9)
+
+	var water := _make_material(Color("#2F6F86"), 0.2, 0.1)
+	water.emission_enabled = true
+	water.emission = Color("#2F8FA6")
+	water.emission_energy_multiplier = 0.25
+	_materials["water"] = water
+
+	# Pre-create every district colour so cells only ever share materials.
+	for colors in [DOWNTOWN_COLORS, COMMERCIAL_COLORS, RESIDENTIAL_COLORS, INDUSTRIAL_COLORS]:
+		for color in colors:
+			_building_material(color)
 
 
 func get_materials() -> Dictionary:
@@ -248,6 +776,17 @@ func _make_material(color: Color, roughness: float, metallic: float) -> Standard
 	material.albedo_color = color
 	material.roughness = roughness
 	material.metallic = metallic
+	return material
+
+
+func _make_unshaded(color: Color, emission_energy: float) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = color
+	if emission_energy > 0.0:
+		material.emission_enabled = true
+		material.emission = color
+		material.emission_energy_multiplier = emission_energy
 	return material
 
 
@@ -318,6 +857,19 @@ func plan_cell(coord: Vector2i) -> CityCellPlan:
 		if slab.has_area():
 			plan.slabs.append(slab)
 
+		for grass in block["grass_rects"]:
+			var clipped: Rect2 = (grass as Rect2).intersection(plan.rect)
+			if clipped.has_area():
+				plan.grass_rects.append(clipped)
+		for plaza in block["plaza_rects"]:
+			var clipped: Rect2 = (plaza as Rect2).intersection(plan.rect)
+			if clipped.has_area():
+				plan.plaza_rects.append(clipped)
+		for path in block["path_rects"]:
+			var clipped: Rect2 = (path as Rect2).intersection(plan.rect)
+			if clipped.has_area():
+				plan.path_rects.append(clipped)
+
 		var curbs: Array = block["curbs"]
 		for curb in curbs:
 			var curb_rect: Rect2 = curb
@@ -330,18 +882,212 @@ func plan_cell(coord: Vector2i) -> CityCellPlan:
 			var base: Vector3 = building["center"]
 			if plan.rect.has_point(Vector2(base.x, base.z)):
 				plan.buildings.append(building)
+				_append_windows(plan, building)
 
-		var streetlight: Vector3 = block["streetlight"]
-		if plan.rect.has_point(Vector2(streetlight.x, streetlight.z)):
-			plan.streetlights.append(streetlight)
+		for streetlight in block["streetlights"]:
+			var light_position: Vector3 = streetlight["position"]
+			if plan.rect.has_point(Vector2(light_position.x, light_position.z)):
+				plan.streetlights.append(streetlight)
 
-		var neon: Dictionary = block["neon"]
-		if not neon.is_empty():
-			var neon_center: Vector3 = neon["center"]
+		for band in block["neon"]:
+			var neon_center: Vector3 = band["center"]
 			if plan.rect.has_point(Vector2(neon_center.x, neon_center.z)):
-				plan.neon.append(neon)
+				plan.neon.append(band)
 
+		for tree in block["trees"]:
+			var tree_position: Vector3 = tree["position"]
+			if plan.rect.has_point(Vector2(tree_position.x, tree_position.z)):
+				plan.trees.append(Transform3D(
+					Basis.IDENTITY.scaled(Vector3.ONE * float(tree["scale"])),
+					tree_position
+				))
+		for bench in block["benches"]:
+			var bench_transform: Transform3D = bench
+			if plan.rect.has_point(Vector2(bench_transform.origin.x, bench_transform.origin.z)):
+				plan.benches.append(bench_transform)
+		for planter in block["planters"]:
+			var planter_transform: Transform3D = planter
+			if plan.rect.has_point(Vector2(planter_transform.origin.x, planter_transform.origin.z)):
+				plan.planters.append(planter_transform)
+		for fountain in block["fountains"]:
+			var fountain_center: Vector3 = fountain["center"]
+			if plan.rect.has_point(Vector2(fountain_center.x, fountain_center.z)):
+				plan.fountains.append(fountain)
+
+	_append_paint(plan)
 	return plan
+
+
+func _append_windows(plan: CityCellPlan, building: Dictionary) -> void:
+	var window: Dictionary = building.get("windows", {})
+	if window.is_empty():
+		return
+	var density: float = window["density"]
+	if density <= 0.0:
+		return
+
+	var window_rng := RandomNumberGenerator.new()
+	window_rng.seed = int(window["seed"])
+	var spacing: float = window["spacing"]
+	var floor_height: float = window["floor_height"]
+	var warm_chance: float = window["warm_chance"]
+	var cool_chance: float = window["cool_chance"]
+
+	for tier in building["tiers"]:
+		var center: Vector3 = tier["center"]
+		var size: Vector3 = tier["size"]
+		var half_w := size.x * 0.5
+		var half_d := size.z * 0.5
+		var floors := maxi(1, int((size.y - 1.6) / floor_height))
+		var cols_x := maxi(1, int((size.x - 2.4) / spacing))
+		var cols_z := maxi(1, int((size.z - 2.4) / spacing))
+		var start_y := center.y - size.y * 0.5 + floor_height * 0.75
+		for floor in floors:
+			var y := start_y + floor * floor_height
+			if y > center.y + size.y * 0.5 - 1.0:
+				break
+			for column in cols_x:
+				var x := center.x - half_w + 1.2 + (column + 0.5) * ((size.x - 2.4) / cols_x)
+				for side: float in [-1.0, 1.0]:
+					if window_rng.randf() > density:
+						continue
+					var z := center.z + side * (half_d + 0.04)
+					var transform := Transform3D(
+						Basis.IDENTITY.scaled(Vector3(1.15, 1.45, 0.06)),
+						Vector3(x, y, z)
+					)
+					_add_window(plan, transform, window_rng, warm_chance, cool_chance)
+			for column in cols_z:
+				var z := center.z - half_d + 1.2 + (column + 0.5) * ((size.z - 2.4) / cols_z)
+				for side: float in [-1.0, 1.0]:
+					if window_rng.randf() > density:
+						continue
+					var x := center.x + side * (half_w + 0.04)
+					var transform := Transform3D(
+						Basis.IDENTITY.scaled(Vector3(0.06, 1.45, 1.15)),
+						Vector3(x, y, z)
+					)
+					_add_window(plan, transform, window_rng, warm_chance, cool_chance)
+
+	_append_shop_windows(plan, building)
+
+
+func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
+	var storefront: Dictionary = building.get("storefront", {})
+	if storefront.is_empty():
+		return
+	var size: Vector3 = building["size"]
+	var base: Vector3 = building["center"]
+	var band_height: float = storefront["height"]
+	var shop_rng := RandomNumberGenerator.new()
+	shop_rng.seed = int(storefront["seed"])
+	var y := base.y + band_height * 0.56
+	var half_w := size.x * 0.5
+	var half_d := size.z * 0.5
+
+	# Two to four windows per face, sized like shop glazing rather than rooms.
+	var cols_x := maxi(2, int(size.x / 4.2))
+	var cols_z := maxi(2, int(size.z / 4.2))
+	for side: float in [-1.0, 1.0]:
+		for column in cols_x:
+			if shop_rng.randf() < 0.18:
+				continue
+			var x := -half_w + 1.6 + (column + 0.5) * ((size.x - 3.2) / cols_x)
+			var transform := Transform3D(
+				Basis.IDENTITY.scaled(Vector3(2.1, 1.5, 0.08)),
+				Vector3(base.x + x, y, base.z + side * (half_d + 0.3))
+			)
+			plan.windows_shop.append(transform)
+	for side: float in [-1.0, 1.0]:
+		for column in cols_z:
+			if shop_rng.randf() < 0.18:
+				continue
+			var z := -half_d + 1.6 + (column + 0.5) * ((size.z - 3.2) / cols_z)
+			var transform := Transform3D(
+				Basis.IDENTITY.scaled(Vector3(0.08, 1.5, 2.1)),
+				Vector3(base.x + side * (half_w + 0.3), y, base.z + z)
+			)
+			plan.windows_shop.append(transform)
+
+
+func _add_window(
+	plan: CityCellPlan,
+	transform: Transform3D,
+	window_rng: RandomNumberGenerator,
+	warm_chance: float,
+	cool_chance: float
+) -> void:
+	var roll := window_rng.randf()
+	if roll < warm_chance:
+		plan.windows_warm.append(transform)
+	elif roll < warm_chance + cool_chance:
+		plan.windows_cool.append(transform)
+	else:
+		plan.windows_dark.append(transform)
+
+
+func _append_paint(plan: CityCellPlan) -> void:
+	for z in road_centers:
+		if z < plan.rect.position.y or z >= plan.rect.end.y:
+			continue
+		for segment in _lane_segment_cache:
+			var start := maxf(segment.x, plan.rect.position.x)
+			var end := minf(segment.y, plan.rect.end.x)
+			if end - start <= 1.0:
+				continue
+			var middle := (start + end) * 0.5
+			var length := end - start
+			for offset in [-0.14, 0.14]:
+				plan.paint_center.append(_box_transform(
+					Vector3(middle, 0.018, z + offset),
+					Vector3(length, 0.02, 0.12)
+				))
+			for side: float in [-1.0, 1.0]:
+				plan.paint_edge.append(_box_transform(
+					Vector3(middle, 0.016, z + side * 6.15),
+					Vector3(length, 0.02, 0.1)
+				))
+
+	for x in road_centers:
+		if x < plan.rect.position.x or x >= plan.rect.end.x:
+			continue
+		for segment in _lane_segment_cache:
+			var start := maxf(segment.x, plan.rect.position.y)
+			var end := minf(segment.y, plan.rect.end.y)
+			if end - start <= 1.0:
+				continue
+			var middle := (start + end) * 0.5
+			var length := end - start
+			for offset in [-0.14, 0.14]:
+				plan.paint_center.append(_box_transform(
+					Vector3(x + offset, 0.018, middle),
+					Vector3(0.12, 0.02, length)
+				))
+			for side: float in [-1.0, 1.0]:
+				plan.paint_edge.append(_box_transform(
+					Vector3(x + side * 6.15, 0.016, middle),
+					Vector3(0.1, 0.02, length)
+				))
+
+	var stripe_size := Vector3(2.2, 0.02, 0.45)
+	for x in road_centers:
+		for z in road_centers:
+			if not plan.rect.has_point(Vector2(x, z)):
+				continue
+			for side: float in [-1.0, 1.0]:
+				var band_x: float = x + side * 8.2
+				for step in range(-6, 7):
+					plan.paint_crosswalk.append(_box_transform(
+						Vector3(band_x, 0.02, z + step * 1.0),
+						stripe_size
+					))
+				var band_z: float = z + side * 8.2
+				for step in range(-6, 7):
+					plan.paint_crosswalk.append(_box_transform(
+						Vector3(x + step * 1.0, 0.02, band_z),
+						stripe_size,
+						PI * 0.5
+					))
 
 
 func _curb_transform(rect: Rect2) -> Transform3D:
@@ -361,17 +1107,15 @@ func _create_ground() -> void:
 
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
-	# Keep the visual top at y=0, matching the collision shape. The old slab
-	# was 0.4 m tall above the collision surface, which buried the sidewalks,
-	# lane paint, and vehicle wheels.
-	box.size = Vector3(700, 0.2, 700)
+	# Keep the visual top at y=0, matching the collision shape.
+	box.size = Vector3(GROUND_SIZE, 0.2, GROUND_SIZE)
 	mesh.mesh = box
 	mesh.material_override = _materials["asphalt"]
 	body.add_child(mesh)
 
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(700, 0.2, 700)
+	shape.size = Vector3(GROUND_SIZE, 0.2, GROUND_SIZE)
 	collision.shape = shape
 	body.add_child(collision)
 
@@ -379,50 +1123,8 @@ func _create_ground() -> void:
 	body.add_to_group("world")
 
 
-func _create_lane_markings() -> void:
-	_create_center_lines()
-	_create_edge_lines()
-	_create_crosswalks()
-
-
-func _create_center_lines() -> void:
-	var transforms: Array[Transform3D] = []
-	for z in road_centers:
-		for segment in _lane_segments():
-			var length: float = segment.y - segment.x
-			var middle: float = (segment.x + segment.y) * 0.5
-			for offset in [-0.14, 0.14]:
-				transforms.append(_box_transform(Vector3(middle, 0.018, z + offset), Vector3(length, 0.02, 0.12)))
-	for x in road_centers:
-		for segment in _lane_segments():
-			var length: float = segment.y - segment.x
-			var middle: float = (segment.x + segment.y) * 0.5
-			for offset in [-0.14, 0.14]:
-				transforms.append(_box_transform(Vector3(x + offset, 0.018, middle), Vector3(0.12, 0.02, length)))
-	_add_multimesh("CenterLines", BoxMesh.new(), transforms, _materials["centerline"])
-
-
-func _create_edge_lines() -> void:
-	var transforms: Array[Transform3D] = []
-	var offset := 6.15
-	for z in road_centers:
-		for segment in _lane_segments():
-			var length: float = segment.y - segment.x
-			var middle: float = (segment.x + segment.y) * 0.5
-			for side in [-1.0, 1.0]:
-				transforms.append(_box_transform(Vector3(middle, 0.016, z + side * offset), Vector3(length, 0.02, 0.1)))
-	for x in road_centers:
-		for segment in _lane_segments():
-			var length: float = segment.y - segment.x
-			var middle: float = (segment.x + segment.y) * 0.5
-			for side in [-1.0, 1.0]:
-				transforms.append(_box_transform(Vector3(x + side * offset, 0.016, middle), Vector3(0.1, 0.02, length)))
-	_add_multimesh("EdgeLines", BoxMesh.new(), transforms, _materials["lane"])
-
-
-## Paint runs between crossings, not through them. Each intersection reserves
-## its crosswalk band plus a small apron on both sides.
-func _lane_segments() -> Array[Vector2]:
+func _compute_lane_segments() -> void:
+	_lane_segment_cache.clear()
 	var centers := road_centers.duplicate()
 	centers.sort()
 	var edges: Array[float] = [-CITY_EXTENT]
@@ -431,49 +1133,20 @@ func _lane_segments() -> Array[Vector2]:
 		edges.append(center + 9.3)
 	edges.append(CITY_EXTENT)
 
-	var segments: Array[Vector2] = []
 	for index in range(0, edges.size() - 1, 2):
 		var start := edges[index]
 		var end := edges[index + 1]
 		if end - start > 1.0:
-			segments.append(Vector2(start, end))
-	return segments
+			_lane_segment_cache.append(Vector2(start, end))
 
 
-func _create_crosswalks() -> void:
-	var transforms: Array[Transform3D] = []
-	var stripe_size := Vector3(2.2, 0.02, 0.45)
-	for x in road_centers:
-		for z in road_centers:
-			for side in [-1.0, 1.0]:
-				var band_x: float = x + side * 8.2
-				for step in range(-6, 7):
-					transforms.append(_box_transform(Vector3(band_x, 0.02, z + step * 1.0), stripe_size))
-				var band_z: float = z + side * 8.2
-				for step in range(-6, 7):
-					transforms.append(_box_transform(Vector3(x + step * 1.0, 0.02, band_z), stripe_size, PI * 0.5))
-	_add_multimesh("Crosswalks", BoxMesh.new(), transforms, _materials["lane"])
+func _lane_segments() -> Array[Vector2]:
+	return _lane_segment_cache
 
 
 func _box_transform(position: Vector3, size: Vector3, yaw := 0.0) -> Transform3D:
 	var basis := Basis(Vector3.UP, yaw).scaled(size)
 	return Transform3D(basis, position)
-
-
-func _add_multimesh(node_name: String, mesh: Mesh, transforms: Array[Transform3D], material: Material) -> void:
-	if transforms.is_empty():
-		return
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = mesh
-	multimesh.instance_count = transforms.size()
-	for index in transforms.size():
-		multimesh.set_instance_transform(index, transforms[index])
-	var instance := MultiMeshInstance3D.new()
-	instance.name = node_name
-	instance.multimesh = multimesh
-	instance.material_override = material
-	add_child(instance)
 
 
 ## Actors
@@ -483,6 +1156,11 @@ func _spawn_drivable_cars() -> void:
 		{"position": Vector3(-8, 0.05, 27), "rotation": PI * 0.5, "color": Color("#8E2F33")},
 		{"position": Vector3(27, 0.05, -40), "rotation": 0.0, "color": Color("#2E4A5C")},
 		{"position": Vector3(-27, 0.05, 60), "rotation": PI, "color": Color("#B08A3E")},
+		{"position": Vector3(90, 0.05, 21), "rotation": PI * 0.5, "color": Color("#3E5E4A")},
+		{"position": Vector3(-90, 0.05, -33), "rotation": PI * 0.5, "color": Color("#5A3E62")},
+		{"position": Vector3(33, 0.05, 90), "rotation": 0.0, "color": Color("#8A5A2E")},
+		{"position": Vector3(-21, 0.05, -90), "rotation": PI, "color": Color("#2E5A62")},
+		{"position": Vector3(135, 0.05, 33), "rotation": PI * 0.5, "color": Color("#6A2E3E")},
 	]
 
 	for spec in specs:
@@ -498,19 +1176,21 @@ func _spawn_drivable_cars() -> void:
 func _spawn_traffic() -> void:
 	for index in TRAFFIC_COUNT:
 		var horizontal := index % 2 == 0
+		var road: float = road_centers[(index >> 1) % road_centers.size()]
 		var direction_sign := 1.0 if rng.randf() < 0.5 else -1.0
-		var road: float = road_centers[rng.randi_range(0, road_centers.size() - 1)]
+		var along := clampf(
+			rng.randfn(0.0, CITY_EXTENT * 0.45),
+			-CITY_EXTENT + 24.0,
+			CITY_EXTENT - 24.0
+		)
 		var direction: Vector3
 		var start: Vector3
-		var edge := CITY_EXTENT + 2.0
 
 		if horizontal:
-			var lane_z := road + 3.0 * direction_sign
-			start = Vector3(rng.randf_range(-edge, edge), 0.05, lane_z)
+			start = Vector3(along, 0.05, road + 3.0 * direction_sign)
 			direction = Vector3(direction_sign, 0, 0)
 		else:
-			var lane_x := road - 3.0 * direction_sign
-			start = Vector3(lane_x, 0.05, rng.randf_range(-edge, edge))
+			start = Vector3(road - 3.0 * direction_sign, 0.05, along)
 			direction = Vector3(0, 0, direction_sign)
 
 		var color: Color = TRAFFIC_COLORS[rng.randi_range(0, TRAFFIC_COLORS.size() - 1)]
@@ -520,21 +1200,38 @@ func _spawn_traffic() -> void:
 		car.director = _traffic_director
 		car.sidewalk_graph = sidewalk_graph
 		car.driver_color = driver_color
-		car.setup(direction, start, rng.randf_range(9.0, 13.0), color)
+		car.setup(
+			direction,
+			start,
+			rng.randf_range(9.0, 13.0),
+			color,
+			CITY_EXTENT + 12.0
+		)
 		add_child(car)
 
 
 func _spawn_pedestrians() -> void:
-	var blocks: Array[Vector2i] = []
-	for i in GRID_SIZE:
-		for j in GRID_SIZE:
-			blocks.append(Vector2i(i, j))
+	var used: Dictionary = {}
+	var central_radius := 8
+	for index in PEDESTRIAN_COUNT:
+		var cell := Vector2i(-1, -1)
+		var central := index < int(PEDESTRIAN_COUNT * 0.7)
+		for _attempt in 24:
+			var i: int
+			var j: int
+			if central:
+				i = rng.randi_range(CENTER_INDEX - central_radius, CENTER_INDEX + central_radius)
+				j = rng.randi_range(CENTER_INDEX - central_radius, CENTER_INDEX + central_radius)
+			else:
+				i = rng.randi_range(0, GRID_SIZE - 1)
+				j = rng.randi_range(0, GRID_SIZE - 1)
+			if not used.has(Vector2i(i, j)):
+				cell = Vector2i(i, j)
+				used[cell] = true
+				break
+		if cell.x < 0:
+			continue
 
-	var count := mini(PEDESTRIAN_COUNT, blocks.size())
-	for index in count:
-		var pick := rng.randi_range(0, blocks.size() - 1)
-		var cell: Vector2i = blocks[pick]
-		blocks.remove_at(pick)
 		var corner := rng.randi_range(0, 3)
 		var start_node := sidewalk_graph.block_node(cell.x, cell.y, corner)
 		var color: Color = JACKET_COLORS[rng.randi_range(0, JACKET_COLORS.size() - 1)]

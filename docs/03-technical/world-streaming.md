@@ -1,19 +1,19 @@
 # World Streaming
 
-**Status:** Prototype implemented (E2-11); production cell pipeline pending
-**Last updated:** 2026-11-19
+**Status:** District-scale streaming implemented (E2-11, E2-12); baked cell pipeline pending
+**Last updated:** 2026-11-30
 
-## Implemented prototype (0.2)
+## Implemented district streaming (0.2–0.3)
 
-The vertical slice now streams its static block content in four 128 m × 128 m cells. The footprint
-is deliberately 2×2: it proves the cell boundary, asynchronous load, unload/reload, and entity
-persistence rules without changing the map or mission layout.
+The city streams its static block content in 196 128 m × 128 m cells. The 31 × 31 block grid spans
+about 1.66 km, or 14 × 14 cells. The original 2 × 2 slice sits at the centre and still loads first,
+so the opening view and mission coordinates are unchanged.
 
 ### Ownership
 
 | Owner | Content |
 | --- | --- |
-| `CityCell` | Sidewalks, buildings, curb visuals, streetlights, neon |
+| `CityCell` | Sidewalks, buildings, storefronts, windows, curb visuals, streetlights, neon, park furniture, fountains |
 | `CityGenerator` (global) | Ground, lane paint, signals, sidewalk graph, business managers |
 | Gameplay (global) | Drivable cars, ambient traffic, pedestrians, mission markers, player |
 
@@ -23,8 +23,7 @@ cell remains alive and keeps its identity; only static geometry disappears.
 ### Data flow
 
 1. `CityGenerator.generate()` computes road centres, materials, and immutable block specs once.
-   Buildings, neon, and ambient spawns use the same seeded stream as the original slice, so the
-   streaming refactor does not reshuffle the city.
+   Every block is seeded independently, so load order and cell boundaries cannot change the city.
 2. `CityStreamer` chooses cells by the distance from the player to each cell's XZ AABB.
 3. `CityGenerator.plan_cell(coord)` clips the block specs to the cell rectangle. It is pure and
    thread-safe: no nodes, materials, or random decisions. `WorkerThreadPool` runs it.
@@ -37,7 +36,7 @@ cell remains alive and keeps its identity; only static geometry disappears.
 | Parameter | Value | Rationale |
 | --- | --- | --- |
 | Cell size | 128 m | Matches the reference design and divides the slice cleanly |
-| Footprint | 2×2 cells (256 m) | One full cell along each city edge |
+| Footprint | 14×14 cells (1,792 m) | Covers the 1.66 km city with margin |
 | Visibility threshold | 96 m | No visible pop inside this distance |
 | Load distance (AABB) | 120 m | Geometry is resident 24 m before it can be seen |
 | Unload distance (AABB) | 160 m | 40 m of hysteresis prevents boundary thrash |
@@ -46,9 +45,12 @@ cell remains alive and keeps its identity; only static geometry disappears.
 | Streaming frame budget | 4 ms | Existing performance budget |
 | Scan interval | 0.2 s | Cheap; also refreshed on cell change and by tests |
 | Cold load | Synchronous | The first frame always shows the spawn city |
+| Resident peak | 9 cells | 3 × 3 ring at a cell corner with hysteresis |
 
-At the south-west city corner `(-120, 120)`, the far south-east cell is 169.7 m away and evicts;
-the resident set drops to three. Walking back restores all four.
+At spawn the cold load holds six cells: the four cells touching the origin plus the two cells
+whose nearest edge is 101 m north. Walking to the far corner of the map evicts every central cell
+and leaves four. Returning to spawn restores the six-cell set. The unload ring can hold up to nine
+cells while the player moves along a boundary; that is expected hysteresis, not a leak.
 
 ### Instrumentation
 
@@ -65,31 +67,33 @@ The streamer prints one line per load/unload, prefixed `[Stream]`.
 ### Verification
 
 - `res://tests/smoke_test.tscn` covers cell partitioning (every building and every square metre of
-  sidewalk appears exactly once), the cold resident set, unload/reload at both far corners, node
-  count returning to baseline, stable car and marker instance IDs, and the frame/build budgets.
+  sidewalk appears exactly once), the full cold-load ring, far-corner unload/reload, bounded
+  hysteresis, node count returning to baseline, stable car and marker instance IDs, and the
+  frame/build budgets.
 - `res://tests/streaming_test.tscn` drives a 122 m square at 20 m/s for 60 s, crossing cell
-  boundaries on every edge, and checks visible-cell coverage, resident bounds, build p95/p100,
-  4 ms streaming work, node/memory high-water, entity survival, and mission state.
+  boundaries on every edge, and checks visible-cell coverage, a nine-cell resident bound, build
+  p95/p100, 4 ms streaming work, node/memory high-water, entity survival, and mission state.
 
 Measured on the target machine (Apple silicon, Godot 4.7.2 headless):
 
 | Metric | Result |
 | --- | --- |
-| Cold load, 4 cells | ~3.5 ms |
-| Cell build p95 / max | 1.6 ms / 1.6 ms |
-| Plan max | 0.28 ms |
-| Streaming main-thread max | 1.72 ms |
-| Resident cells, peak | 3 during the corner sweep, 4 at spawn |
+| Cold load, 6 cells | ~36 ms |
+| Cell build p95 / max | 2.3 ms / 2.4 ms |
+| Plan max | 18.7 ms |
+| Streaming main-thread max | 2.8 ms |
+| Resident cells, peak | 9 during the boundary sweep, 6 at spawn |
 | Missing visible cells | 0 frames |
-| Node count, 60 s sweep | 1141 → 1141 (peak 1037 while cells are evicted) |
-| Static memory, 60 s sweep | 55.8 → 55.9 MB |
+| Node count, 60 s sweep | 2,843 → 3,003 (peak 3,356) |
+| Static memory, 60 s sweep | 105.8 → 107.4 MB (peak 109.3 MB) |
 
 ### Known limits
 
-- Only four cells exist; the streamer is ready for a larger grid but the map is still the slice.
 - No LOD or impostors yet: distant resident cells keep full meshes.
-- Cells rebuild plans on each load. That is cheap now; baked cell scenes are the production path.
-- Global lane paint and ground are not streamed, so they do not yet scale to a 4 km² city.
+- Cells rebuild plans on each load. That is cheap at 1.66 km; baked cell scenes are the production
+  path for 4 km².
+- Global lane paint and ground are not streamed, so they must be chunked before the 4 km² target.
+- Cell plans still allocate transient arrays; the 0.2 s scan interval keeps that negligible.
 - Cell state (doors, props, destruction) is not persisted; only gameplay actors survive.
 - Cell scans allocate transient arrays. The 0.2 s interval keeps this negligible.
 
@@ -177,18 +181,18 @@ for tests and the slice.
 
 ## Implementation milestones
 
-1. **S1 — Cell format:** four 128 m cells planned from immutable block data. ✅
+1. **S1 — Cell format:** 128 m cells planned from immutable block data. ✅
 2. **S2 — Streaming manager:** load/unload radius, hysteresis, worker planning, 4 ms budget,
    instrumentation, and persistence checks. ✅
 3. **S3 — LOD:** two levels + impostors for buildings and props. ⬜
 4. **S4 — Collision/navmesh:** per-cell collision and navigation, validated. ⬜
 5. **S5 — State:** persistent object IDs and per-cell state save/load. ⬜
-6. **S6 — Districts:** stream a full district with traffic and pedestrians. ⬜
+6. **S6 — Districts:** stream a full district with traffic and pedestrians. ✅ (31 × 31 city)
 
 ## Metrics
 
-- Cell load p95: **< 150 ms** on the target machine. Prototype: ~1.6 ms.
-- Streaming main-thread cost p95: **< 4 ms/frame**. Prototype max: 1.72 ms.
+- Cell load p95: **< 150 ms** on the target machine. Current: ~2.3 ms.
+- Streaming main-thread cost p95: **< 4 ms/frame**. Current max: 2.8 ms.
 - Pop-in: no visible geometry within 100 m. Prototype: 96 m visibility / 120 m load, 0 misses.
-- Memory: under budget after 30 minutes of driving. Prototype: +0.1 MB over 60 s.
+- Memory: under budget after 30 minutes of driving. Current: +1.6 MB over 60 s.
 - Cell crossing: no frame over 33 ms attributable to streaming.

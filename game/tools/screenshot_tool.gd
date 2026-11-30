@@ -17,6 +17,9 @@ extends Node
 ##   Godot --path game -- --screenshot=gamepad
 ##   Godot --path game -- --screenshot=punch
 ##   Godot --path game -- --screenshot=shoot
+##   Godot --path game -- --screenshot=downtown
+##   Godot --path game -- --screenshot=skyline
+##   Godot --path game -- --screenshot=park
 ##
 ## Output: user://nightfall_screenshot_<scenario>.png
 
@@ -226,6 +229,37 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				Input.action_press("block")
 			else:
 				push_warning("[Screenshot] Firearm controller not found")
+		"downtown":
+			# Stand west of the landmark tower and look east down the avenue.
+			player.global_position = Vector3(-135.0, 0.2, 27.0)
+			if camera_rig:
+				camera_rig.rotation.y = -PI * 0.5
+				camera_rig.set("pitch", 0.08)
+		"skyline":
+			# Stand on the western ring road and look east down the long avenue
+			# toward the downtown towers.
+			player.global_position = Vector3(-300.0, 0.2, 27.0)
+			if camera_rig:
+				camera_rig.rotation.y = -PI * 0.5
+				camera_rig.set("pitch", 0.12)
+		"park":
+			# Find the park closest to the centre and look across it.
+			var city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var best := Vector3.ZERO
+			var best_distance := INF
+			if city != null:
+				for i in CityGenerator.GRID_SIZE:
+					for j in CityGenerator.GRID_SIZE:
+						if city.block_kind(i, j) != "park":
+							continue
+						var center := city.block_center(i, j)
+						var distance := Vector2(center.x, center.z).length()
+						if distance < best_distance:
+							best_distance = distance
+							best = center
+			player.global_position = best + Vector3(0.0, 0.2, 15.0)
+			if camera_rig:
+				camera_rig.rotation.y = 0.0
 		"gamepad":
 			# Stand inside the pickup prompt with the gamepad glyph set active,
 			# so the capture shows the controller hint, prompt, and HUD together.

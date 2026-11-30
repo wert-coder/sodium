@@ -10,6 +10,18 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- District-scale city (E2-12): the map grew from a 5 × 5 slice to a 31 × 31-block city
+  (~1.66 km across) while keeping block `(15, 15)` at world origin, so spawn, safehouse, dummy,
+  and mission coordinates are unchanged. Blocks are grouped into downtown, commercial,
+  residential, and industrial districts with their own palettes, height ranges, window density,
+  and neon chance. Adds parks and plazas, tiered buildings with setbacks, warm/cool/dark window
+  grids, ground-floor storefronts, rooftop boxes, antennas, water tanks, and batched signal masts.
+  The static city now streams across 196 128 m cells with a 120/160 m hysteresis ring, and ambient
+  population rose to 48 traffic cars and 64 pedestrians. The minimap and full map paint parks and
+  plazas. Adds `downtown`, `skyline`, and `park` screenshot scenarios, updates the smoke suite to
+  403 checks, and updates the traffic soak to the configurable car bounds and expanded city
+  extent; the 60-second gate passes with 132 turns, 263 signal stops, 102 pedestrian crossings,
+  and zero stalled windows.
 - Firearms (E3-2): a 12-round pistol with 48 reserve rounds, 0.22 s between shots, and a 1.35 s
   reload. `1`/`2` or D-pad Left/Right switch between fists and pistol; `LMB`/`RB` fires,
   `RMB`/`LB` aims, and `R`/D-pad Up reloads. Aim tightens spread from 0.045 to 0.008 rad, slows

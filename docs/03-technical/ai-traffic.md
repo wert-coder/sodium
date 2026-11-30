@@ -1,7 +1,7 @@
 # AI and Traffic
 
 **Status:** Active for the slice; target design is proposed
-**Last updated:** 2026-11-20
+**Last updated:** 2026-11-30
 
 ## Current implementation (0.1 + post-release polish)
 
@@ -30,7 +30,7 @@
   It builds nothing while hidden.
 - Moves with `move_and_slide()` on collision layer 8, masking world, player, drivable cars, and
   other traffic.
-- Wraps to the opposite edge at ±140 m, then plans its next leg from there.
+- Wraps to the opposite edge at ±842 m (city extent + 12 m), then plans its next leg from there.
 - Solid against the player, drivable cars, and other traffic.
 - A 9 m forward `RayCast3D` brakes for the world, drivable cars, and other traffic; the red tail
   lamps brighten while braking. The sensor deliberately masks out the player layer, so traffic
@@ -94,11 +94,11 @@ passes with 0 stalled windows, 458 turns, 889 signal stops, and 230 pedestrian c
 
 ### Pedestrians
 
-- Fourteen `CharacterBody3D` walkers share one `SidewalkGraph` built by `CityGenerator`
+- Sixty-four `CharacterBody3D` walkers share one `SidewalkGraph` built by `CityGenerator`
   before any agent spawns.
-- The graph has four corner nodes per block (100 total), 1.5 m inside each 40 m slab. Ring
+- The graph has four corner nodes per block (3,844 total), 1.5 m inside each 40 m slab. Ring
   edges connect the corners around a block; crossing edges connect neighbouring blocks only
-  at painted crosswalks. That yields 100 ring edges plus 64 crossings, 164 in total.
+  at painted crosswalks. That yields 7,444 edges, including 3,600 crossings.
 - A* pathfinding over node IDs (`find_path`), so a route between blocks always uses a
   crosswalk instead of jaywalking. The graph contains no randomness: the same block layout
   always produces the same nodes, edges, and paths.
@@ -128,12 +128,12 @@ passes with 0 stalled windows, 458 turns, 889 signal stops, and 230 pedestrian c
 **Purpose:** make sidewalks read as a network rather than four looping decorations. Walkers
 keep to the slabs, cross where the city paints stripes, and stay out of buildings and cars.
 
-**Validation:** the smoke suite checks the 100 nodes, 164 edges, 64 crossings, whole-graph
-connectivity, building clearance, deterministic graph and pathfinding, crosswalk use between
-distant blocks, 14 active agents, movement over four seconds, bounds, a pedestrian blocked by
-a parked car, the idle transition, and the avoidance helper. The soak adds pedestrian movement
-windows, crossings, bounds, and a building-penetration check. The 600-second run passes with
-230 crossings and zero stalled windows.
+**Validation:** the smoke suite checks the 3,844 nodes, 7,444 edges, 3,600 crossings,
+whole-graph connectivity, building clearance, deterministic graph and pathfinding, crosswalk use
+between distant blocks, 64 active agents, movement over four seconds, bounds, a pedestrian
+blocked by a parked car, the idle transition, and the avoidance helper. The 60-second soak gate
+adds pedestrian movement windows, crossings, bounds, and a building-penetration check; it passes
+with 132 turns, 263 signal stops, 102 crossings, and zero stalled windows.
 
 **Known limitations:**
 

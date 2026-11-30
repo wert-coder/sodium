@@ -1,7 +1,7 @@
 # Performance Budgets
 
 **Status:** Active
-**Last updated:** 2026-11-20
+**Last updated:** 2026-11-30
 
 ## Target hardware
 
@@ -95,7 +95,7 @@ V-Sync disabled. Debug build, so treat these as upper bounds.
 
 | Scene | FPS | Frame ms | Draw calls | Triangles | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Spawn, on foot | 55–70 | 14.3–18.3 avg, p95 17.0–24.4, max 31.6–120.7 | TBD | TBD | 14 traffic + 14 pedestrians + signal masts; six background runs |
+| Spawn, on foot | Re-measure | E2-12 city expansion invalidated the old slice numbers | TBD | TBD | 48 traffic + 64 pedestrians + 900 signal intersections |
 | Full map open | 47–63 | 15.8–21.5 avg, p95 19.9–29.6, max 43.9–79.4 | TBD | TBD | `--perf-map`, city fit zoom; six background runs |
 | Driving through centre | TBD | TBD | TBD | TBD | Measure on dev machine |
 | Looking at skyline | TBD | TBD | TBD | TBD | Worst-case draw distance |
@@ -112,11 +112,15 @@ in a loaded run. Re-measure before raising quality settings.
 Update this table whenever the slice changes significantly. Numbers are evidence; estimates are
 not.
 
-E2-11 streaming measured through `res://tests/streaming_test.tscn` (60 s, 122 m square at 20 m/s):
-cold load of four cells ~3.5 ms, cell build p95/max 1.6 ms, planning max 0.28 ms, main-thread
-streaming max 1.72 ms, zero frames with a visible cell missing, node count 1141 → 1141, and static
-memory 55.8 → 55.9 MB. The ceiling of one cell per frame keeps streaming work bounded; a frame
-that streams a cell still fits the 16.7 ms budget.
+E2-12 streaming measured through `res://tests/streaming_test.tscn` (60 s, 122 m square at 20 m/s)
+after the city grew to 31 × 31 blocks and 196 cells: cold load of six cells ~36 ms, cell build
+p95/max 2.3/2.4 ms, planning max 18.7 ms, main-thread streaming max 2.8 ms, zero frames with a
+visible cell missing, node count 2,843 → 3,003 (peak 3,356), and static memory 105.8 → 107.4 MB
+(peak 109.3 MB). The ceiling of one cell per frame keeps streaming work bounded; a frame that
+streams a cell still fits the 16.7 ms budget.
+
+The 31 × 31 city has not yet had a full 1080p frame-time pass. The old 14-agent baseline above is
+kept only as history; re-run `--perf` before treating any FPS number as current.
 
 E3-1 melee adds one target and a four-state controller. The strike query is the only per-swing
 work: a group walk plus one short world ray per candidate. The acceptance probe measured

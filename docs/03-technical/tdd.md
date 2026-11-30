@@ -3,7 +3,7 @@
 **Status:** Active
 **Version:** 0.1
 **Engine:** Godot 4.7.2 (standard, GDScript)
-**Last updated:** 2026-11-20
+**Last updated:** 2026-11-30
 
 This document describes how the game is built. Gameplay intent lives in the
 [GDD](../02-game-design/gdd.md). Decisions with long-term consequences are recorded as
@@ -150,7 +150,7 @@ flowchart TD
 1. Builds the environment (sky, fog, sun).
 2. Instantiates `CityGenerator`, which precomputes the static world and ambient actors.
 3. Instantiates the player at a fixed spawn.
-4. Starts cell streaming around the player; the initial four cells load synchronously.
+4. Starts cell streaming around the player; the initial load ring (six cells at spawn) loads synchronously.
 5. Instantiates the HUD.
 6. Instantiates `MissionManager` and calls `setup(player, hud)`.
 7. Connects global signals.
@@ -260,8 +260,9 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
 - Deterministic `RandomNumberGenerator` seeded with `20261114`. All random decisions (buildings,
   neon, ambient spawns) happen once during `generate()`, before any cell can be requested, so load
   order cannot change the city.
-- 5×5 blocks, 40 m plot, 14 m roads, 54 m pitch, within a 256 m × 256 m footprint.
-- Static block content is split into four 128 m × 128 m cells around x = 0 / z = 0.
+- 31 × 31 blocks, 40 m plot, 14 m roads, 54 m pitch, within a 1.66 km × 1.66 km footprint.
+  Block (15, 15) is anchored at the origin so the original slice coordinates do not move.
+- Static block content is split into 196 128 m × 128 m cells (14 × 14) around the origin.
   `CityGenerator` stores immutable block specs; `plan_cell()` clips sidewalks and curbs with
   `Rect2.intersection` and assigns buildings, streetlights, and neon by centre position. Planning
   is pure and runs on `WorkerThreadPool` threads.
@@ -269,19 +270,20 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
   160 m, giving 40 m of hysteresis. The 96 m visibility threshold is covered by the 24 m load
   lead. At most one cell is attached per frame, and only while the 4 ms streaming budget has room.
   A cell is fully built while detached, then added, so partial cells are never visible.
-- The initial resident set (four cells at spawn) loads synchronously before the first frame.
-- One ground body (700 × 700 m) whose visual top matches its collision surface at y = 0.
+- The initial resident set (six cells at spawn) loads synchronously before the first frame.
+- One ground body (3,000 × 3,000 m) whose visual top matches its collision surface at y = 0.
 - One sidewalk slab per block (40 × 40 m, 0.12 m above the road) with matching static collision
   and a raised curb ring. Slabs and curbs that cross a cell boundary are clipped to each cell.
-- 1–4 building boxes per block, 8–40 m tall, with matching static collision.
-- Neon facade strips on ~35% of blocks (emissive material).
+- 1–6 tiered buildings per block, 8–150 m tall, with matching static collision, window grids,
+  ground-floor storefronts, rooftop props, and optional neon.
+- Neon facade strips on downtown/commercial blocks (emissive material), batched by colour.
 - Double-yellow centre lines, white edge lines, and zebra crosswalks as MultiMesh paint.
   Centre and edge paint stops at every intersection; crosswalks occupy the gap. Lane paint is
   global and never streamed.
 - Streetlights as lightweight MeshInstance3D nodes plus a small OmniLight3D, owned by their cell.
-- Spawns three drivable cars, fourteen traffic cars, and fourteen pedestrians on sidewalk-graph
-  corner nodes. Cars, traffic, pedestrians, signals, the sidewalk graph, mission markers, and the
-  ground stay outside cells and therefore survive unload/reload.
+- Spawns eight drivable cars, 48 traffic cars, and 64 pedestrians. Pedestrians start on
+  sidewalk-graph corner nodes. Cars, traffic, pedestrians, signals, the sidewalk graph, mission
+  markers, and the ground stay outside cells and therefore survive unload/reload.
 
 Buildings, ground, and sidewalks share collision layer 1. All generated meshes use shared materials
 to keep material count low.
@@ -298,8 +300,8 @@ to keep material count low.
 
 ### 8.6 Ambient traffic and pedestrians
 
-- Traffic: lane-graph travel with random turns and wrap-around at ±140 m. Layer 8, mask
-  1 + 2 + 4 + 8 (world, player, drivable cars, other traffic).
+- Traffic: lane-graph travel with random turns and wrap-around at ±842 m (city extent + 12 m).
+  Layer 8, mask 1 + 2 + 4 + 8 (world, player, drivable cars, other traffic).
 - `CityGenerator` passes its road centres to each car. The car drives to a lane point short of the
   next intersection, then goes straight (55%) or turns right (25%) / left (20%).
 - Corners are quadratic Beziers through the lane-line corner, sampled at three points, which keeps
@@ -327,8 +329,8 @@ to keep material count low.
   `-- --soak-seconds=600` for the 10-minute unattended acceptance run. `--fixed-fps 60` makes the
   same physics ticks run without real-time waiting.
 - Pedestrians are `CharacterBody3D` agents on a shared `SidewalkGraph`: four corner nodes per
-  block (100 total), ring edges, and crossing edges only at painted crosswalks (164 edges, 64
-  crossings). Paths come from `AStar3D`; destinations and idle pauses come from a per-agent
+  block (3,844 total), ring edges, and crossing edges only at painted crosswalks (7,444 edges,
+  3,600 crossings). Paths come from `AStar3D`; destinations and idle pauses come from a per-agent
   seeded RNG. Layer 16, mask 4 + 8, so cars are solid but walkers never block the player or a
   car. Local steering avoids the player (2.2 m) and cars (3.0 m), and the feet follow sidewalk
   height 0.12 m versus road height 0.0 m. See [ai-traffic.md](ai-traffic.md).
@@ -522,7 +524,7 @@ layer 4 so the player can enter it again after exiting.
 ## 11. Performance
 
 Targets and measurement method are in [performance-budgets.md](performance-budgets.md). Slice
-expectations: < 250 draw calls, < 300k triangles, 14 traffic cars + 14 pedestrians, one shadowed
+expectations: < 250 draw calls, < 300k triangles, 48 traffic cars + 64 pedestrians, one shadowed
 directional light, no real-time GI. Streaming is limited to one cell per frame and 4 ms of main
 thread work; planning runs on workers.
 
@@ -554,7 +556,7 @@ thread work; planning runs on workers.
   world streaming (cell partition, cold load, hysteresis, unload/reload, entity identity,
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (387 checks).
+  mission fixtures, plus a simulated gamepad-only First Job run (403 checks).
 - The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   guard break and stagger recovery, grab/hold/throw/landing damage, dummy defeat and reset, input

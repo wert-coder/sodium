@@ -18,6 +18,9 @@ Generate the slice city **at runtime from a deterministic seed** using engine pr
 gameplay so production can replace it with authored cells without touching player, vehicle, or
 mission code.
 
+> **Update (E2-12):** the grid grew to 31 × 31 blocks. The runtime-procedural decision, the
+> deterministic seed, and the separation from gameplay are unchanged.
+
 ## Options considered
 
 | Option | Pros | Cons | Verdict |

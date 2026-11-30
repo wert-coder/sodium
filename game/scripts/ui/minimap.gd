@@ -8,7 +8,7 @@ extends Control
 ## player arrow.
 
 const MAP_SIZE := 200.0
-const RANGE_METERS := 130.0
+const RANGE_METERS := 180.0
 const REFRESH_INTERVAL := 0.1
 const EDGE_MARGIN := 10.0
 const BOTTOM_OFFSET := 86.0
@@ -66,6 +66,9 @@ func _draw() -> void:
 
 	draw_rect(Rect2(Vector2.ZERO, map_size), CityMap.BACKGROUND)
 	CityMap.draw_city(self, center, origin, pixels_per_meter())
+	var city := get_tree().get_first_node_in_group("city") as CityGenerator
+	if city != null:
+		CityMap.draw_landmarks(self, city, center, origin, pixels_per_meter())
 
 	var safehouse := get_tree().get_first_node_in_group("safehouse") as Node3D
 	if safehouse != null:

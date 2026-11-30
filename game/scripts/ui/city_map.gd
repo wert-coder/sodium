@@ -6,11 +6,13 @@ extends RefCounted
 ## Vector2(x, z) in metres; callers convert them to screen space with a centre
 ## and a pixels-per-metre scale.
 
-const EXTENT := 128.0
+const EXTENT := CityGenerator.CITY_EXTENT
 
 const BACKGROUND := Color(0.035, 0.045, 0.065)
 const BLOCK_FILL := Color(0.105, 0.125, 0.165)
 const BLOCK_EDGE := Color(0.20, 0.23, 0.29)
+const PARK_FILL := Color(0.10, 0.22, 0.14)
+const PLAZA_FILL := Color(0.20, 0.19, 0.17)
 const ROAD_EDGE := Color(0.27, 0.30, 0.36)
 const PLAYER := Color("#F2F0EA")
 const OBJECTIVE := Color("#6FE3C1")
@@ -50,6 +52,31 @@ static func draw_city(
 				canvas.draw_rect(rect, BLOCK_EDGE, false, 1.0)
 
 	canvas.draw_rect(footprint, ROAD_EDGE, false, 1.0)
+
+
+## Paints parks and plazas over the block grid so the map reads as more than
+## uniform grey rectangles. Call right after [method draw_city].
+static func draw_landmarks(
+	canvas: CanvasItem,
+	city: CityGenerator,
+	center: Vector2,
+	origin: Vector2,
+	pixels_per_meter: float
+) -> void:
+	var block_size := CityGenerator.BLOCK_SIZE * pixels_per_meter
+	var half := block_size * 0.5
+	for i in CityGenerator.GRID_SIZE:
+		for j in CityGenerator.GRID_SIZE:
+			var kind := city.block_kind(i, j)
+			if kind == "buildings":
+				continue
+			var world := city.block_center(i, j)
+			var screen := origin + (Vector2(world.x, world.z) - center) * pixels_per_meter
+			var color := PARK_FILL if kind == "park" else PLAZA_FILL
+			canvas.draw_rect(
+				Rect2(screen - Vector2(half, half), Vector2(block_size, block_size)),
+				color
+			)
 
 
 static func draw_objective(canvas: CanvasItem, center: Vector2, color: Color, size := 7.0) -> void:

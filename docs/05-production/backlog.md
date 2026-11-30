@@ -1,7 +1,7 @@
 # Backlog
 
 **Status:** Active
-**Last updated:** 2026-11-20
+**Last updated:** 2026-11-30
 
 The backlog is ordered by value, not by ease. Priority: **P0** blocks the current milestone,
 **P1** required for the next milestone, **P2** valuable but deferrable, **P3** idea parking lot.
@@ -41,8 +41,8 @@ curated view and are filed during milestone grooming.
 **In progress:** none. E2-1 audio, E2-2 sounds, E2-3 pause/settings, E2-4 data-driven missions,
 E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7 minimap/map screen, E2-8 lane-graph traffic with
 fixed-time signals, E2-9 pedestrian navigation, E2-10 controller support and glyphs, E2-11
-streaming, E3-1 melee, and E3-2 firearms are complete. The next planned step is E3-3 damage,
-death, respawn, and the cash penalty.
+streaming, E2-12 district-scale world expansion, E3-1 melee, and E3-2 firearms are complete. The
+next planned step is E3-3 damage, death, respawn, and the cash penalty.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -56,7 +56,8 @@ death, respawn, and the cash penalty.
 | E2-8 | Traffic lane graph, turns, lights | P0 | XL | 0.2 ✅ |
 | E2-9 | Sidewalk graph + pedestrian navigation | P1 | L | 0.2 ✅ |
 | E2-10 | Controller support and glyphs | P1 | M | 0.2 ✅ |
-| E2-11 | Streaming prototype: four 128 m cells | P1 | XL | 0.2 ✅ |
+| E2-11 | Streaming prototype: 128 m cells with worker planning | P1 | XL | 0.2 ✅ |
+| E2-12 | District-scale city: 31 × 31 blocks, districts, parks, storefronts | P0 | XL | 0.2 ✅ |
 
 **E2-10 QA follow-up:** the gameplay path is covered by simulated joypad events in the smoke suite;
 a physical Xbox/DualSense pass (glyph family, trigger feel, focus order) remains as CT1–CT12 in
@@ -65,6 +66,11 @@ a physical Xbox/DualSense pass (glyph family, trigger feel, focus order) remains
 **E2-11 QA follow-up:** the automated 60-second sweep crosses every cell boundary and verifies
 pop coverage, budgets, memory, and entity identity. A manual drive (ST1–ST5 in the test plan)
 remains for visual pop review on minimum-spec hardware.
+
+**E2-12 QA follow-up:** the expanded city is covered by 403 smoke checks, the 60-second streaming
+sweep, and 127/144 combat checks. Remaining work is visual rather than functional: industrial
+sawtooth roofs, silos, fences, loading bays, district-weighted traffic/pedestrian density, and a
+1080p frame-time pass across all four districts (WT1–WT8 in the test plan).
 
 ## Epic E3 — Combat and consequences (0.3)
 

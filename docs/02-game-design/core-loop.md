@@ -1,7 +1,7 @@
 # Core Loop
 
 **Status:** Active
-**Last updated:** 2026-11-14
+**Last updated:** 2026-11-30
 
 The core loop is the repeated pattern of play. It exists at three time scales: seconds,
 minutes, and hours. Every system must feed at least one of them.
@@ -81,7 +81,7 @@ No daily login, no timed event pressure.
 
 ```
 Spawn on a road at dusk
-  → Explore the 5×5-block neighbourhood
+  → Explore the 31×31-block city
   → Notice the yellow package marker 20 m away
   → Walk or drive there
   → Press E to collect

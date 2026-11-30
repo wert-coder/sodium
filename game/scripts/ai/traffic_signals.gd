@@ -4,8 +4,9 @@ extends Node3D
 ##
 ## Each intersection gets two masts on opposite corners. The top lamp shows the
 ## north-south state and the bottom lamp the east-west state, read from
-## TrafficDirector at 10 Hz. Poles and heads are batched through MultiMesh to
-## keep the extra draw calls small; masts are decorative and have no collision.
+## TrafficDirector at 10 Hz. Poles, heads, and lamps are batched through
+## MultiMesh, so a 31×31 city adds five draw calls instead of thousands of
+## nodes. Masts are decorative and have no collision.
 
 const REFRESH_INTERVAL := 0.1
 const CORNER_OFFSET := 8.2
@@ -16,8 +17,7 @@ const LAMP_SPACING := 0.52
 var director: TrafficDirector = null
 
 var _intersections: Array[Dictionary] = []
-var _pole_transforms: Array[Transform3D] = []
-var _head_transforms: Array[Transform3D] = []
+var _lamp_multimesh: MultiMesh = null
 var _refresh := 0.0
 var _pole_material: StandardMaterial3D = null
 var _head_material: StandardMaterial3D = null
@@ -29,14 +29,54 @@ var _lamp_mesh: BoxMesh = null
 func setup(director_ref: TrafficDirector, road_centers: Array[float]) -> void:
 	director = director_ref
 	_build_materials()
+
+	var pole_transforms: Array[Transform3D] = []
+	var head_transforms: Array[Transform3D] = []
+	var lamp_transforms: Array[Transform3D] = []
+
 	for x in road_centers.size():
 		for z in road_centers.size():
-			_build_intersection(
-				Vector3(road_centers[x], 0.0, road_centers[z]),
-				Vector2i(x, z)
-			)
-	_add_multimesh(_pole_mesh, _pole_material, _pole_transforms)
-	_add_multimesh(_head_mesh, _head_material, _head_transforms)
+			var center := Vector3(road_centers[x], 0.0, road_centers[z])
+			var key := Vector2i(x, z)
+			var ns_indices: Array[int] = []
+			var ew_indices: Array[int] = []
+			for corner in [
+				Vector3(CORNER_OFFSET, 0.12, -CORNER_OFFSET),
+				Vector3(-CORNER_OFFSET, 0.12, CORNER_OFFSET),
+			]:
+				var mast_transform := Transform3D(Basis.IDENTITY, center + corner).looking_at(
+					center + Vector3(0, corner.y, 0),
+					Vector3.UP
+				)
+				pole_transforms.append(
+					mast_transform * Transform3D(Basis.IDENTITY, Vector3(0, POLE_HEIGHT * 0.5, 0))
+				)
+				head_transforms.append(
+					mast_transform * Transform3D(Basis.IDENTITY, Vector3(0, LAMP_HEIGHT, 0))
+				)
+				ns_indices.append(lamp_transforms.size())
+				lamp_transforms.append(
+					mast_transform * Transform3D(
+						Basis.IDENTITY,
+						Vector3(0, LAMP_HEIGHT + LAMP_SPACING * 0.5, -0.18)
+					)
+				)
+				ew_indices.append(lamp_transforms.size())
+				lamp_transforms.append(
+					mast_transform * Transform3D(
+						Basis.IDENTITY,
+						Vector3(0, LAMP_HEIGHT - LAMP_SPACING * 0.5, -0.18)
+					)
+				)
+			_intersections.append({
+				"key": key,
+				"ns": ns_indices,
+				"ew": ew_indices,
+			})
+
+	_add_multimesh(_pole_mesh, _pole_material, pole_transforms, "Poles")
+	_add_multimesh(_head_mesh, _head_material, head_transforms, "Heads")
+	_add_multimesh(_lamp_mesh, _lamp_material(), lamp_transforms, "Lamps", true)
 	_refresh_now()
 
 
@@ -63,70 +103,51 @@ func _build_materials() -> void:
 	_lamp_mesh.size = Vector3(0.26, 0.26, 0.26)
 
 
-func _build_intersection(center: Vector3, key: Vector2i) -> void:
-	var ns_material := _lamp_material()
-	var ew_material := _lamp_material()
-	_intersections.append({
-		"key": key,
-		"ns": ns_material,
-		"ew": ew_material,
-	})
-
-	for corner in [
-		Vector3(CORNER_OFFSET, 0.12, -CORNER_OFFSET),
-		Vector3(-CORNER_OFFSET, 0.12, CORNER_OFFSET),
-	]:
-		var mast_transform := Transform3D(Basis.IDENTITY, center + corner).looking_at(
-			center + Vector3(0, corner.y, 0),
-			Vector3.UP
-		)
-		var mast := Node3D.new()
-		mast.name = "Signal_%d_%d" % [key.x, key.y]
-		mast.transform = mast_transform
-		add_child(mast)
-
-		_pole_transforms.append(
-			mast_transform * Transform3D(Basis.IDENTITY, Vector3(0, POLE_HEIGHT * 0.5, 0))
-		)
-		_head_transforms.append(
-			mast_transform * Transform3D(Basis.IDENTITY, Vector3(0, LAMP_HEIGHT, 0))
-		)
-		_add_lamp(mast, Vector3(0, LAMP_HEIGHT + LAMP_SPACING * 0.5, -0.18), ns_material)
-		_add_lamp(mast, Vector3(0, LAMP_HEIGHT - LAMP_SPACING * 0.5, -0.18), ew_material)
+func intersection_count() -> int:
+	return _intersections.size()
 
 
-func _add_lamp(mast: Node3D, offset: Vector3, material: StandardMaterial3D) -> void:
-	var lamp := MeshInstance3D.new()
-	lamp.mesh = _lamp_mesh
-	lamp.material_override = material
-	lamp.position = offset
-	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mast.add_child(lamp)
-
-
-func _add_multimesh(mesh: Mesh, material: Material, transforms: Array[Transform3D]) -> void:
-	if transforms.is_empty():
-		return
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = mesh
-	multimesh.instance_count = transforms.size()
-	for index in transforms.size():
-		multimesh.set_instance_transform(index, transforms[index])
-	var instance := MultiMeshInstance3D.new()
-	instance.multimesh = multimesh
-	instance.material_override = material
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(instance)
+func lamp_count() -> int:
+	if _lamp_multimesh == null:
+		return 0
+	return _lamp_multimesh.instance_count
 
 
 func _lamp_material() -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color(0.05, 0.05, 0.05)
-	material.emission_enabled = true
-	material.emission_energy_multiplier = 2.4
+	material.vertex_color_use_as_albedo = true
+	material.albedo_color = Color.WHITE
 	return material
+
+
+func _add_multimesh(
+	mesh: Mesh,
+	material: Material,
+	transforms: Array[Transform3D],
+	node_name: String,
+	use_colors := false
+) -> void:
+	if transforms.is_empty():
+		return
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = mesh
+	multimesh.use_colors = use_colors
+	multimesh.instance_count = transforms.size()
+	for index in transforms.size():
+		multimesh.set_instance_transform(index, transforms[index])
+		if use_colors:
+			multimesh.set_instance_color(index, Color(0.1, 0.1, 0.1))
+
+	var instance := MultiMeshInstance3D.new()
+	instance.name = node_name
+	instance.multimesh = multimesh
+	instance.material_override = material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instance)
+	if use_colors:
+		_lamp_multimesh = multimesh
 
 
 func _process(delta: float) -> void:
@@ -140,26 +161,23 @@ func _process(delta: float) -> void:
 
 
 func _refresh_now() -> void:
-	if director == null:
+	if director == null or _lamp_multimesh == null:
 		return
-	for entry in _intersections:
-		var key: Vector2i = entry["key"]
-		_apply((entry["ns"] as StandardMaterial3D), director.light_state(key, Vector3.FORWARD))
-		_apply((entry["ew"] as StandardMaterial3D), director.light_state(key, Vector3.RIGHT))
+	for intersection in _intersections:
+		var key: Vector2i = intersection["key"]
+		var ns_color := _color_for(director.light_state(key, Vector3.FORWARD))
+		var ew_color := _color_for(director.light_state(key, Vector3.RIGHT))
+		for index in intersection["ns"]:
+			_lamp_multimesh.set_instance_color(index, ns_color)
+		for index in intersection["ew"]:
+			_lamp_multimesh.set_instance_color(index, ew_color)
 
 
-func _apply(material: StandardMaterial3D, state: int) -> void:
-	var color := signal_color(state)
-	material.albedo_color = color
-	material.emission = color
-
-
-## Shared colour language for signal masts, debug markers, and tests.
-static func signal_color(state: int) -> Color:
+func _color_for(state: int) -> Color:
 	match state:
 		TrafficDirector.LIGHT_GREEN:
-			return Color(0.20, 1.0, 0.38)
+			return Color(0.10, 1.0, 0.35)
 		TrafficDirector.LIGHT_YELLOW:
-			return Color(1.0, 0.80, 0.10)
+			return Color(1.0, 0.72, 0.08)
 		_:
-			return Color(1.0, 0.16, 0.12)
+			return Color(1.0, 0.08, 0.06)
