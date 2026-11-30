@@ -2,7 +2,7 @@
 
 **Type:** Source-only pre-release
 **Tag:** `v0.3.0-dev.20261130`
-**Code tested:** `4a014f8`
+**Code tested:** `a4532b0`
 **Engine:** Godot 4.7.2
 **Date:** 2026-11-30
 
@@ -51,19 +51,19 @@ are not part of the pipeline yet; run the project from source with Godot 4.7.2.
 ## Test evidence
 
 All suites pass on the code commit (`4a014f8`) locally and in
-[GitHub Actions run 46357330084](https://github.com/wert-coder/nightfall-city/actions/runs/46357330084):
+[GitHub Actions run 46358216855](https://github.com/wert-coder/nightfall-city/actions/runs/46358216855):
 
 | Suite | Result |
 | --- | --- |
 | Project import / parse | pass |
 | Smoke | 403 checks pass |
-| Melee acceptance | 144 checks pass; max strike 0.628 ms |
-| Firearm acceptance | 127 checks pass; max shot 0.641 ms |
-| Streaming sweep (60 s) | pass; loads 27, unloads 20, resident 7, peak 9; build p95 2.56 ms, max 2.74 ms; plan max 17.70 ms; frame p95 2.73 ms, max 2.90 ms; visible misses 0; memory 105.8 → 107.4 MB (peak 109.3 MB) |
+| Melee acceptance | 144 checks pass; max strike 0.202 ms |
+| Firearm acceptance | 127 checks pass; max shot 1.165 ms |
+| Streaming sweep (60 s) | pass; loads 27, unloads 20, resident 7, peak 9; build p95 2.32 ms, max 2.51 ms; plan max 15.81 ms; frame p95 2.31 ms, max 2.65 ms; visible misses 0; memory 105.8 → 107.4 MB (peak 109.3 MB) |
 | Traffic soak (60 s) | pass; 0 stalled windows, 132 turns, 263 signal stops, 102 pedestrian crossings |
-| GitHub Actions CI | pass in 1m43s; 403 smoke, 144 melee, 127 firearm, and streaming checks |
+| GitHub Actions CI | pass in 1m45s; 403 smoke, 144 melee, 127 firearm, and streaming checks |
 
-The complete local logs are attached as `nightfall-city-4a014f8-test-evidence.zip`, together with
+The complete local logs are attached as `nightfall-city-a4532b0-test-evidence.zip`, together with
 the GitHub Actions logs and the prior-run logs kept in the local backup for continuity.
 
 ## Known issues
@@ -92,7 +92,7 @@ attached as `nightfall-v0.1.0-demo.mp4`.
 
 - `nightfall-city-v0.3.0-dev.20261130-source.zip` — tracked source at the release tag (no `.git`,
   saves, logs, or editor cache).
-- `nightfall-city-4a014f8-test-evidence.zip` — local acceptance logs, GitHub Actions logs,
+- `nightfall-city-a4532b0-test-evidence.zip` — local acceptance logs, GitHub Actions logs,
   prior-run logs, and a manifest.
 - `nightfall-v0.1.0-demo.mp4` — previous demo capture.
 - `SHA256SUMS` — checksums for the three assets.
