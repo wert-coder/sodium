@@ -50,7 +50,7 @@ are not part of the pipeline yet; run the project from source with Godot 4.7.2.
 
 ## Test evidence
 
-All suites pass on the code commit (`4a014f8`) locally and in
+All suites pass on the code commit (`a4532b0`) locally and in
 [GitHub Actions run 46358216855](https://github.com/wert-coder/nightfall-city/actions/runs/46358216855):
 
 | Suite | Result |
