@@ -1,7 +1,7 @@
 # Release Checklist
 
 **Status:** Active
-**Last updated:** 2026-11-15
+**Last updated:** 2026-11-30
 
 Use this for every tagged release. For 0.1, ignore the store/publish items and complete the
 build, changelog, tag, and release notes.
@@ -46,7 +46,7 @@ build, changelog, tag, and release notes.
 - [ ] Screenshots/demo capture archived.
 - [ ] Tag created: `git tag -a v0.1.0 -m "v0.1.0 — vertical slice"`.
 - [ ] Tag pushed: `git push origin v0.1.0`.
-- [ ] Bitbucket Downloads entry created with notes, known issues, and artifacts.
+- [ ] GitHub Release published with notes, known issues, and artifacts.
 - [ ] `main` is tagged at the exact release commit.
 
 ## 6. Communication

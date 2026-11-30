@@ -17,9 +17,10 @@
 
 ## L0 — Automated (CI)
 
-CI runs:
+GitHub Actions runs the `CI` workflow on every push to `main`, every pull request, and every
+`v*` tag:
 
-1. Downloads Godot 4.7.2 headless for Linux.
+1. Caches or downloads Godot 4.7.2 headless for Linux.
 2. Imports `game/` with `--editor --quit`.
 3. Runs `res://tests/smoke_test.tscn` headlessly (403 checks); the test quits non-zero on any
    failed check.
@@ -28,6 +29,7 @@ CI runs:
 5. Runs `res://tests/firearm_test.tscn` headlessly; 127 acceptance checks cover E3-2.
 6. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
 7. Fails the job if any process exits non-zero.
+8. Uploads the import and test logs as the `test-logs` workflow artifact.
 
 This catches syntax errors, missing resources, broken scene references, import failures, and
 regressions in the mission/economy/save/vehicle spine. It does **not** replace visual and feel
@@ -367,7 +369,7 @@ regression entry for every bug that reaches `main`.
 
 ## Reporting
 
-- Log bugs as Bitbucket issues with the bug template.
+- Log bugs as GitHub issues with the bug template.
 - Include: build/commit, OS, steps, expected, actual, screenshot/video, console log.
 - Severity and priority per [bug-triage.md](bug-triage.md).
 - Do not log the same bug twice; search first.

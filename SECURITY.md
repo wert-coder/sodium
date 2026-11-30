@@ -9,8 +9,8 @@ Only the latest `main` branch is supported.
 ## Reporting a vulnerability
 
 Do **not** open a public issue for a vulnerability. Contact the maintainer through the GitHub
-profile listed on the repository, or use GitHub's private vulnerability reporting feature
-(Security → Report a vulnerability). Include:
+profile listed on the repository. If private vulnerability reporting is available for the
+repository, use Security → Report a vulnerability. Include:
 
 - A description of the issue and its impact.
 - Steps to reproduce.

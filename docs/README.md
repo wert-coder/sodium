@@ -61,7 +61,7 @@ until proven otherwise — fix it in the same change.
 - [backlog.md](05-production/backlog.md) — prioritized epics and stories
 - [risk-register.md](05-production/risk-register.md) — what could go wrong and what we do about it
 - [local-backup.md](05-production/local-backup.md) — local mirror, bundles, and archived test logs
-- [workflow.md](05-production/workflow.md) — Bitbucket process, commits, reviews, releases
+- [workflow.md](05-production/workflow.md) — GitHub process, commits, reviews, releases
 - [definition-of-done.md](05-production/definition-of-done.md) — the quality gate
 - [retrospective-0.1.md](05-production/retrospective-0.1.md) — what worked and what changes next
 
@@ -73,7 +73,7 @@ until proven otherwise — fix it in the same change.
 - [0004 — Procedural city for the slice](06-adr/0004-procedural-city-generation.md)
 - [0005 — JSON save format](06-adr/0005-json-save-format.md)
 - [0006 — Split licensing](06-adr/0006-split-licensing.md)
-- [0007 — Move the shared remote to Bitbucket](06-adr/0007-bitbucket-remote.md)
+- [0007 — GitHub as the canonical remote](06-adr/0007-github-remote.md)
 - [Template](06-adr/template.md)
 
 ### 07 — QA and release

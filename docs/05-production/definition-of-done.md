@@ -1,7 +1,7 @@
 # Definition of Done
 
 **Status:** Active
-**Last updated:** 2026-11-14
+**Last updated:** 2026-11-30
 
 A change is done only when every applicable item is true. No "done for now". If an item does not
 apply, say why in the PR.
@@ -49,7 +49,7 @@ apply, say why in the PR.
 
 - [ ] Version bumped in `project.godot` and changelog.
 - [ ] Release checklist completed.
-- [ ] Tag pushed; Bitbucket Downloads entry created with notes and capture.
+- [ ] Tag pushed; GitHub Release published with notes and capture.
 - [ ] Exported build tested on a clean machine.
 - [ ] Known issues listed.
 

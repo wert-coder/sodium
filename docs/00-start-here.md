@@ -21,8 +21,7 @@ Godot reads `.tscn` files (scenes) and `.gd` files (scripts) and turns them into
 | `game/scenes/` | Reusable objects: player, vehicle, main world | Programmers |
 | `game/scripts/` | Behaviour written in GDScript | Programmers |
 | `game/assets/` | Art, audio, materials | Artists |
-| `.github/` | Legacy GitHub Actions and templates (kept for portability) | Maintainers |
-| `bitbucket-pipelines.yml` | Primary CI: import and acceptance tests | Maintainers |
+| `.github/` | GitHub Actions CI, issue forms, and PR template | Maintainers |
 | `tools/` | Helper scripts | Maintainers |
 
 Inside Godot, a **scene** is a tree of **nodes**. A node is a small object with one job: a mesh
@@ -92,7 +91,7 @@ These terms appear constantly. You can skip the ones you know.
 - **Repository / repo** — the versioned project folder tracked by git.
 - **Commit** — a saved snapshot of changes with a message.
 - **Branch** — a parallel line of work, merged back when ready.
-- **Issue** — a tracked task, bug, or idea on Bitbucket.
+- **Issue** — a tracked task, bug, or idea on GitHub.
 - **Pull request (PR)** — a request to merge a branch, with review and checks.
 - **Save versioning** — a number in save files so old saves can be upgraded safely.
 
@@ -105,7 +104,7 @@ A feature is not done when it compiles. It is done when:
 3. It is documented (design or technical, whichever applies).
 4. It is listed in `CHANGELOG.md`.
 5. It passes the smoke checklist in `docs/07-qa-release/test-plan.md`.
-6. It is pushed to Bitbucket with a clear commit.
+6. It is pushed to GitHub with a clear commit.
 
 ## Where to go next
 

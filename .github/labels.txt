@@ -1,5 +1,5 @@
 # Label definitions for gh / label sync.
-# Apply with: bash tools/setup_github.sh
+# Apply with: tools/setup_github.sh
 #
 # Format: name|color|description
 

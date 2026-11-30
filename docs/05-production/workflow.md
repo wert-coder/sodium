@@ -1,7 +1,7 @@
 # Production Workflow
 
 **Status:** Active
-**Last updated:** 2026-11-14
+**Last updated:** 2026-11-30
 
 This is how work moves from idea to `main`. It is deliberately lightweight: enough structure to
 stay sane, not enough to become a second job.
@@ -12,28 +12,28 @@ stay sane, not enough to become a second job.
 | --- | --- |
 | What are we building? | [Vision](../01-vision/vision.md) and [GDD](../02-game-design/gdd.md) |
 | How is it built? | [TDD](../03-technical/tdd.md) and [architecture](../03-technical/architecture.md) |
-| What is next? | [Roadmap](roadmap.md) and Bitbucket milestones |
+| What is next? | [Roadmap](roadmap.md) and GitHub milestones |
 | What exactly is done now? | [Milestone doc](milestone-0.1-vertical-slice.md) |
 | Why did we choose this? | [ADRs](../06-adr/) |
-| What is broken? | Bitbucket issues |
+| What is broken? | GitHub issues |
 
-## 2. Bitbucket structure
+## 2. GitHub structure
 
-Bitbucket Cloud hosts the repository, pull requests, issues, and Pipelines. The historical GitHub
-repository remains configured as the `github` remote but is inactive; see
-[ADR-0007](../06-adr/0007-bitbucket-remote.md).
+GitHub hosts the canonical repository, pull requests, issues, Actions, and Releases. The local
+mirror and bundles are independent recovery copies; see
+[ADR-0007](../06-adr/0007-github-remote.md).
 
 ### Issue fields
 
 | Field | Values |
 | --- | --- |
-| Kind | `bug`, `enhancement`, `proposal`, `task` |
-| Priority | `blocker`, `critical`, `major`, `minor`, `trivial` |
-| Component | `player`, `vehicles`, `world`, `ai`, `mission`, `ui`, `save`, `build` |
-| Status | `new`, `open`, `on hold`, `resolved`, `invalid`, `duplicate`, `wontfix` |
+| Kind | `bug`, `feature`, `task` |
+| Priority | `P0: critical`, `P1: high`, `P2: normal`, `P3: low` |
+| Area | selected in the issue form: `player`, `vehicles`, `world`, `ai`, `mission`, `ui`, `save`, `build` |
+| State | open or closed, with optional `status:blocked`, `status:needs-review`, or `status:good-first-issue` |
 
-The P0–P3 shorthand in the backlog maps to Bitbucket priorities: P0 = blocker/critical,
-P1 = major, P2 = minor, P3 = trivial.
+The P0–P3 shorthand in the backlog maps to GitHub priority labels: P0 = critical, P1 = high,
+P2 = normal, P3 = low.
 
 ### Milestones
 
@@ -68,8 +68,8 @@ main ──●────●────●────●────●──
 2. Create a branch: `feat/42-vehicle-damage`.
 3. Commit in small logical steps using Conventional Commits. The local post-commit hook mirrors
    each commit to the bare backup; see [local-backup.md](local-backup.md).
-4. Push and open a PR on Bitbucket (draft early if you want feedback).
-5. Pipelines must pass.
+4. Push and open a PR on GitHub (draft early if you want feedback).
+5. GitHub Actions must pass.
 6. Self-review the diff before requesting review.
 7. Squash-merge with a conventional title.
 8. Delete the branch.
@@ -109,7 +109,7 @@ changelog, CI, pushed.
 - **Versioning:** SemVer. `0.x` during development; `1.0.0` at release.
 - **Tags:** `v0.1.0`, annotated, pushed with the release commit.
 - **Release notes:** from `CHANGELOG.md`, with a demo capture and known issues.
-- **Artifacts:** exported builds attached to Bitbucket Downloads (once export presets exist).
+- **Artifacts:** exported builds attached to a GitHub Release (once export presets exist).
 - **Checklist:** [release-checklist.md](../07-qa-release/release-checklist.md).
 
 ## 8. Weekly rhythm

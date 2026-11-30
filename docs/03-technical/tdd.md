@@ -52,8 +52,8 @@ Alternatives and trade-offs: [ADR-0001](../06-adr/0001-use-godot-4.md).
 | Physics | Godot Physics 3D | CharacterBody3D controllers |
 | UI | Godot Control nodes | Built in code for the slice |
 | Persistence | JSON via `FileAccess` | Versioned schema |
-| Version control | Git + Bitbucket | Trunk-based, CI on every push |
-| CI | Bitbucket Pipelines (GitHub Actions retained) | Headless import/parse validation |
+| Version control | Git + GitHub | Trunk-based, CI on every push |
+| CI | GitHub Actions | Headless import and acceptance tests |
 | Art (future) | Blender → glTF | Source files outside the Godot project |
 | Audio (future) | Ogg Vorbis / WAV | Licensed or original only |
 
@@ -539,10 +539,10 @@ thread work; planning runs on workers.
 | Traffic soak | `tests/traffic_soak.tscn` | Traffic deadlock/stall soak |
 
 - Local smoke test: [test plan](../07-qa-release/test-plan.md).
-- CI: download Godot 4.7.2 headless, import with `--editor --quit`, then run
-  `res://tests/smoke_test.tscn`, `res://tests/melee_test.tscn`,
-  `res://tests/firearm_test.tscn`, and the 60-second
-  `res://tests/streaming_test.tscn` sweep; any failed check exits non-zero.
+- CI: GitHub Actions caches the Godot 4.7.2 headless download, imports with `--editor --quit`,
+  then runs `res://tests/smoke_test.tscn`, `res://tests/melee_test.tscn`,
+  `res://tests/firearm_test.tscn`, and the 60-second `res://tests/streaming_test.tscn` sweep;
+  any failed check exits non-zero, and the logs are uploaded as a workflow artifact.
 - The smoke test covers mission flow, cash, save v2 slots (metadata, backup recovery, interrupted
   writes, migration), autosave, the safehouse, vehicle enter/exit, traffic collision, the lane
   graph, intersection reservation grants and releases, signal phases and offsets, the red/yellow
@@ -591,8 +591,7 @@ thread work; planning runs on workers.
 | Web | Compatibility renderer | Evaluated later |
 
 Exports are not committed. Release builds are produced from tagged commits and attached to
-Bitbucket Downloads (or a future GitHub release if the account is restored). See the
-[release checklist](../07-qa-release/release-checklist.md).
+GitHub Releases. See the [release checklist](../07-qa-release/release-checklist.md).
 
 ## 14. Risks
 

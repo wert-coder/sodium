@@ -7,9 +7,9 @@ The backlog is ordered by value, not by ease. Priority: **P0** blocks the curren
 **P1** required for the next milestone, **P2** valuable but deferrable, **P3** idea parking lot.
 Estimates: S (< 1 day), M (1–3 days), L (1 week), XL (> 1 week).
 
-Bitbucket issues are the live tracker; this file is the curated view and planning record.
-**Tracker state (2026-11-14):** issues are open for milestones 0.1–0.3. Later epics stay in this
-curated view and are filed during milestone grooming.
+GitHub issues are the live tracker; this file is the curated view and planning record.
+**Tracker state (2026-11-30):** the curated backlog is authoritative until issues are filed during
+milestone grooming. Later epics stay in this view rather than being opened early.
 
 ## Epic E0 — Foundation ✅
 

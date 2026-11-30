@@ -135,10 +135,12 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Changed
 
-- The shared remote moved to Bitbucket Cloud (`oopencode/nightfall-city`) after the original
-  GitHub account was suspended. GitHub remains configured as an inactive `github` remote. The
-  local bare mirror, bundles, and archived logs continue to provide an independent copy. See
-  `docs/06-adr/0007-bitbucket-remote.md`.
+- The canonical remote is now GitHub (`wert-coder/nightfall-city`), a private repository during
+  pre-1.0 development. GitHub Actions runs the acceptance suite, and releases carry the source
+  snapshot, test evidence, and demo. The local bare mirror, bundles, and archived logs continue to
+  provide an independent copy. See `docs/06-adr/0007-github-remote.md`.
+- Removed the retired alternate-host CI configuration and documentation, and consolidated the
+  repository, issue tracking, and release process on GitHub.
 - The procedural city now precomputes immutable block specs and clips them into streamed cells.
   The generation stream is unchanged, so buildings, traffic, and pedestrian spawns match the
   pre-streaming build exactly.

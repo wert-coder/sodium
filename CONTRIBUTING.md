@@ -14,10 +14,13 @@ context.
 ## Setup
 
 ```bash
-git clone <repo-url> nightfall-city
+git clone https://github.com/wert-coder/nightfall-city.git
 cd nightfall-city
 # Open game/project.godot in Godot 4.7.2 and press F5.
 ```
+
+The repository is private during pre-1.0 development; collaborators need access to the
+`wert-coder/nightfall-city` repository.
 
 Recommended editor: Godot's built-in editor. Optional: `gdformat` / `gdlint` if you have
 `gdtoolkit` installed.
@@ -62,7 +65,7 @@ Rules:
 - Include a screenshot or short recording for visible changes.
 - List the manual test steps you performed.
 - Link the issue (`Closes #42`).
-- CI must pass (`Validate Godot project`).
+- CI must pass (the `CI` workflow in GitHub Actions).
 - A PR is merged only when it meets the
   [Definition of Done](docs/05-production/definition-of-done.md).
 

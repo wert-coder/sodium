@@ -37,7 +37,7 @@ missions, 4–6 hours) is a valid de-scope and is the recommended fallback.
 - [x] Git repository, MIT/CC BY split licensing
 - [x] Production bible: vision, GDD, TDD, art, audio, QA
 - [x] Godot 4.7.2 installed and project scaffolded
-- [x] Shared repository, issue/PR templates, CI (now Bitbucket)
+- [x] Shared repository, issue/PR templates, CI (now GitHub Actions)
 - [x] First commit and push
 
 **Exit:** a new contributor can clone, read the docs, and run the project.
@@ -174,7 +174,7 @@ compliance.
 
 - **Weekly:** one playable build, one changelog entry, one risk review.
 - **Per milestone:** demo capture, retrospective note, roadmap update.
-- **Per release:** tag, Bitbucket Downloads entry, release checklist.
+- **Per release:** tag, GitHub Release, release checklist.
 
 ## Current focus
 

@@ -92,9 +92,9 @@ attached as `nightfall-v0.1.0-demo.mp4`.
 
 ## Repository notes
 
-- GitHub is a private archive; Bitbucket remains the primary shared remote.
-- Bitbucket’s issue tracker and Downloads endpoint are currently unavailable, so this release is
-  hosted on GitHub for now.
+- GitHub is the canonical remote: source, issues, pull requests, CI, and releases live here.
+- The repository is private during pre-1.0 development; the local mirror and bundles provide an
+  independent recovery copy.
 - The v0.1.0 release was source-only. This release follows the same pattern until export presets
   and platform builds are introduced.
 
