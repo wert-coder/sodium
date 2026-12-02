@@ -12,7 +12,8 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 - Renamed the project to **Sodium**; **Nightfall City** remains the in-game setting. The GitHub
   repository is now `wert-coder/sodium`, and the app name, docs, capture paths, backup mirror,
-  and local repository folder use Sodium.
+  and local repository folder use Sodium. The Godot user-data directory follows the app name, so
+  saves and settings from older builds are not migrated automatically.
 
 ### Added
 
