@@ -1,7 +1,7 @@
 # UI / UX
 
 **Status:** Active (slice rules implemented)
-**Last updated:** 2026-11-20
+**Last updated:** 2026-12-02
 
 ## UX principles
 
@@ -46,6 +46,7 @@ three seconds after each landed hit.
 | Above the controls hint | Target name and health strip after a melee hit | Centre-bottom |
 | Bottom-right | Vehicle speed (visible only while driving) | Bottom-right |
 | Top-centre | Toast notifications (fade in/out) | Top-centre |
+| Full screen | Knockout shade, title, medical bill, and safehouse line; display-only | Full screen |
 | Bottom-centre (below) | Controls hint, small and dim | Centre-bottom |
 
 The slice HUD is built in code so it can be iterated quickly. Production will move to scenes and
@@ -55,7 +56,8 @@ a shared theme resource.
 
 - **Interaction:** prompt appears only when the action is valid; it names the key and the verb.
 - **Success:** toast + cash pulse + sound (audio planned).
-- **Failure:** error sound + cause text + immediate retry prompt; markers hide.
+- **Failure:** error sound + cause text + immediate retry prompt; markers hide. A knockout
+  replaces the prompt with a full-screen shade for 2.2 s, then returns to the retry prompt.
 - **Save/load:** slot metadata is visible before loading; success names the slot in a toast, and
   a corrupt slot recovers from its backup with an explicit "recovered backup" note.
 - **Vehicle:** speed appears on entry, hides on exit; engine audio carries most feedback.

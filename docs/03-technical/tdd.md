@@ -3,7 +3,7 @@
 **Status:** Active
 **Version:** 0.1
 **Engine:** Godot 4.7.2 (standard, GDScript)
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-02
 
 This document describes how the game is built. Gameplay intent lives in the
 [GDD](../02-game-design/gdd.md). Decisions with long-term consequences are recorded as
@@ -81,6 +81,8 @@ game/
 │   │   ├── player.gd          # Movement, vehicle enter/exit
 │   │   └── camera_rig.gd      # Mouse orbit + spring arm
 │   ├── vehicles/car.gd        # Arcade driving
+│   ├── core/
+│   │   └── death_penalty.gd   # Medical bill, knockout overlay, respawn autosave
 │   ├── world/
 │   │   ├── main.gd            # Composition root
 │   │   ├── city_generator.gd  # Block specs, global roads/props, ambient spawns
@@ -103,6 +105,7 @@ game/
 │       └── pause_menu.gd      # Pause, settings, save slots, quit
 ├── tests/
 │   ├── smoke_test.gd          # Headless integration checks
+│   ├── death_test.gd          # Death, respawn, and medical-bill acceptance
 │   ├── streaming_test.gd      # 60 s cell-boundary acceptance sweep
 │   └── traffic_soak.gd        # Traffic and pedestrian soak
 ├── tools/screenshot_tool.gd   # Dev-only PNG capture autoload
@@ -243,7 +246,13 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
 - A `test_move` step assist lifts the body up to 0.35 m when forward motion is blocked at foot
   height but clear at knee height. Walls still block; curbs and low steps are walkable.
 - `hit_by_vehicle()` locks input for 0.5 s, sets the launch velocity, and subtracts health with a
-  0.55 s cooldown. Zero health respawns at `SPAWN_POSITION` with full health.
+  0.55 s cooldown. `take_melee_hit()` and traffic damage can reach zero health.
+- Zero health starts a 2.2 s death hold: `dead` disables input, combat, damage, and collision, the
+  mission fails via the `died` signal, and `DeathPenalty` fades in a knockout overlay. `respawn()`
+  wakes the player at `RESPAWN_POSITION` on the safehouse sidewalk with full health, a 2 s grace
+  period, and a `respawned` signal. `DeathPenalty` charges a medical bill of 10% of cash on hand
+  capped at $500, hides the overlay, toasts the amount, and autosaves. `get_save_data()` stores the
+  safehouse respawn and full health while the hold is active.
 
 ### 8.3 Camera
 
@@ -536,14 +545,16 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 | Smoke | `tests/smoke_test.tscn` | Boot, world, traffic, missions, save, melee wiring, firearm wiring |
 | Melee | `tests/melee_test.tscn` | Combo, block, grab/throw, stamina, target reactions, audio |
 | Firearm | `tests/firearm_test.tscn` | Bindings, equip/aim, fire rate, damage, headshots, reload, reactions, walls, vehicle lockout |
+| Death | `tests/death_test.tscn` | Lethal/non-lethal damage, death hold, bill cap/floor, safehouse respawn, invulnerability, mission retry, save snapshot |
 | Streaming | `tests/streaming_test.tscn` | Cell coverage, budgets, entity persistence |
 | Traffic soak | `tests/traffic_soak.tscn` | Traffic deadlock/stall soak |
 
 - Local smoke test: [test plan](../07-qa-release/test-plan.md).
 - CI: GitHub Actions caches the Godot 4.7.2 headless download, imports with `--editor --quit`,
   then runs `res://tests/smoke_test.tscn`, `res://tests/melee_test.tscn`,
-  `res://tests/firearm_test.tscn`, and the 60-second `res://tests/streaming_test.tscn` sweep;
-  any failed check exits non-zero, and the logs are uploaded as a workflow artifact.
+  `res://tests/firearm_test.tscn`, `res://tests/death_test.tscn`, and the 60-second
+  `res://tests/streaming_test.tscn` sweep; any failed check exits non-zero, and the logs are
+  uploaded as a workflow artifact.
 - The smoke test covers mission flow, cash, save v2 slots (metadata, backup recovery, interrupted
   writes, migration), autosave, the safehouse, vehicle enter/exit, traffic collision, the lane
   graph, intersection reservation grants and releases, signal phases and offsets, the red/yellow
@@ -556,7 +567,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   deadzones, glyph switching and token formatting, right-stick look, controller map navigation,
   world streaming (cell partition, cold load, hysteresis, unload/reload, entity identity,
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
-  contracts, traffic carjacking/ejection, and three data-driven
+  contracts, traffic carjacking/ejection, delayed death respawn, and three data-driven
   mission fixtures, plus a simulated gamepad-only First Job run (403 checks).
 - The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
@@ -569,6 +580,10 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   and headshot damage, tracers and impact FX, manual/automatic/partial reloads, switch
   cancellation, pedestrian knockdown/flee/defeat/recovery, wall blocking, driving lockout, arm
   animation and recoil, audio registration, and a 3 ms shot-query budget.
+- The dedicated death acceptance scene adds 76 checks: lethal and non-lethal melee/traffic
+  damage, the death hold, one-shot `died`/`respawned` signals, HUD overlay fade, mission failure and
+  retry blocking, the 10%/$500 medical bill with cap and empty-wallet floor, safehouse respawn,
+  2 s invulnerability, collision restoration, save snapshots during the hold, and overlay cleanup.
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.

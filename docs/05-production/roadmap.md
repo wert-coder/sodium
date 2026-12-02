@@ -101,7 +101,7 @@ running out of things to do.
   every pedestrian as a melee target
 - ✅ Firearms: pistol aim, fire, reload, hit reactions, and the body/headshot damage model
 - Cover queries and simple cover AI
-- Health, death, respawn, cash penalty
+- ✅ Health, death, respawn, and a 10% capped cash medical bill
 - Police heat model and patrol response (no full pursuit yet)
 
 ### 0.4 — Economy and city life (2–4 weeks)

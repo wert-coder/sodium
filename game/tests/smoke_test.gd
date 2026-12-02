@@ -1826,6 +1826,8 @@ func _check_mission_death(target: MissionManager) -> void:
 	await _wait_frames(3)
 	_check(target.failed, "death fails the active mission")
 	_check(target.failure_reason.contains("knocked out"), "death failure names the reason")
+	var death_wait := int(ceil(PlayerController.DEATH_DELAY * Engine.physics_ticks_per_second)) + 5
+	await _wait_physics(death_wait)
 	_check(player.health == PlayerController.MAX_HEALTH, "respawn restores health before retry")
 	_check(target.retry_mission(), "retry after death restores the mission")
 	_check(target.state == "pickup", "death retry restores the active step")

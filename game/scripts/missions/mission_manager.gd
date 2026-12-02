@@ -156,6 +156,8 @@ func fail_mission(reason: String) -> void:
 func retry_mission() -> bool:
 	if definition == null or not failed:
 		return false
+	if player != null and player.dead:
+		return false
 	failed = false
 	failure_reason = ""
 	var index := definition.find_step_index(checkpoint_step)

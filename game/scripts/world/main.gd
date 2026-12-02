@@ -6,6 +6,7 @@ const CityGeneratorScript := preload("res://scripts/world/city_generator.gd")
 const SafehouseScript := preload("res://scripts/world/safehouse.gd")
 const TrainingDummyScript := preload("res://scripts/combat/training_dummy.gd")
 const MissionManagerScript := preload("res://scripts/missions/mission_manager.gd")
+const DeathPenaltyScript := preload("res://scripts/core/death_penalty.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
 const PauseMenuScript := preload("res://scripts/ui/pause_menu.gd")
 const MinimapScript := preload("res://scripts/ui/minimap.gd")
@@ -51,6 +52,11 @@ func _ready() -> void:
 	add_child(hud)
 	player.attach_hud(hud)
 	hud.set_health(player.health)
+
+	var death_penalty: DeathPenalty = DeathPenaltyScript.new()
+	death_penalty.name = "DeathPenalty"
+	add_child(death_penalty)
+	death_penalty.setup(player, hud)
 
 	var minimap: Minimap = MinimapScript.new()
 	minimap.name = "Minimap"

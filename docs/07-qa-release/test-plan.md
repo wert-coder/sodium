@@ -2,7 +2,7 @@
 
 **Status:** Active
 **Version:** 0.3-dev
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-02
 
 ## Test levels
 
@@ -27,9 +27,10 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
 4. Runs `res://tests/melee_test.tscn` headlessly; 144 acceptance checks cover the full E3-1 and
    E3-1a contract.
 5. Runs `res://tests/firearm_test.tscn` headlessly; 127 acceptance checks cover E3-2.
-6. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
-7. Fails the job if any process exits non-zero.
-8. Uploads the import and test logs as the `test-logs` workflow artifact.
+6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
+7. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
+8. Fails the job if any process exits non-zero.
+9. Uploads the import and test logs as the `test-logs` workflow artifact.
 
 This catches syntax errors, missing resources, broken scene references, import failures, and
 regressions in the mission/economy/save/vehicle spine. It does **not** replace visual and feel
@@ -256,6 +257,23 @@ The pistol starts holstered with a full 12-round magazine and 48 reserve rounds.
 | FA17 | Run the smoke test | Firearm controller/HUD/input wiring, draw, aim, one damaging shot, and reload state pass |
 | FA18 | Wait for a failed mission, then press `R` / D-pad Up | The mission retries; the pistol does not start a reload while the failure prompt is active |
 
+### Health and death (E3-3)
+
+The player has 100 health. Melee and traffic are the damage sources until enemies arrive.
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| DE1 | Let traffic hit the player once | Health drops by the impact damage, knockback plays, the red bar updates, and the next 0.55 s cannot be hit again |
+| DE2 | Take non-lethal melee damage | Health drops by the full unblocked damage; a front block still absorbs 85% |
+| DE3 | Take lethal damage on foot | Health reaches 0; the `KNOCKED OUT` overlay fades in with the bill preview and safehouse line; the active mission fails |
+| DE4 | Inspect the death hold | Input, combat, and retry are ignored; the body stays put; no bill is charged until respawn |
+| DE5 | Wait for the timer | After 2.2 s the screen clears, the player wakes on the safehouse sidewalk at full health, and the bill is deducted |
+| DE6 | Check the bill | 10% of cash on hand, capped at $500, never below $0; the overlay and toast show the amount |
+| DE7 | Take a hit immediately after waking | The two-second grace period absorbs it; damage works again after it expires |
+| DE8 | Die during First Job, then press `R` | The mission fails during the hold; after respawn, retry restores the checkpoint, step, and full health; the bill is never charged twice |
+| DE9 | Press `F5` during the death hold | The save records the safehouse respawn and full health, never a dead body |
+| DE10 | Run `death_test.tscn` | 76 checks pass; lethal/non-lethal damage, bill cap/floor, overlay fade, respawn, invulnerability, mission retry, and save snapshot are covered |
+
 ### Vehicles
 
 | ID | Steps | Expected |
@@ -271,7 +289,7 @@ The pistol starts holstered with a full 12-round magazine and 48 reserve rounds.
 | V9 | Stand in a traffic lane ahead of a car | The car does not pre-brake; it hits, knocks the player back, and reduces health |
 | V10 | Watch traffic cross and turn at intersections | Cars follow their lane, take turns, and reserve each intersection; no overlap, no permanent jam |
 | V11 | Walk from road onto a sidewalk | Player steps up 12 cm; feet rest on the slab; walls still block |
-| V12 | Take repeated traffic hits until health reaches zero | Mission fails; player respawns on the south street with full health; `R` retries the checkpoint |
+| V12 | Take repeated traffic hits until health reaches zero | Mission fails; the knockout screen fades in; after 2.2 s the player wakes on the safehouse sidewalk at full health, pays a medical bill of 10% of cash (capped at $500), and gets 2 s of grace; `R` retries the checkpoint |
 
 ### Mission
 

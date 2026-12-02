@@ -52,6 +52,9 @@ The first launch imports assets and may take a few seconds.
 # Firearm acceptance (127 checks: bindings, equip/aim, fire rate, body/headshot damage, reload, reactions, walls, vehicle lockout)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/firearm_test.tscn
 
+# Death and respawn acceptance (76 checks: lethal damage, knockout hold, 10% capped medical bill, safehouse respawn, invulnerability, mission retry)
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/death_test.tscn
+
 # 60-second streaming acceptance sweep across cell boundaries
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/streaming_test.tscn
 
@@ -180,6 +183,10 @@ the issue tracker, pull requests, CI, and release assets.
   facing, and slows movement; 26 body / 52 headshot damage; manual and automatic reloads; muzzle
   flash, tracers, impact sparks, and a gold/red hit marker. Shot pedestrians are knocked down, then
   flee; every existing melee target accepts firearm damage
+- Health, death, and respawn: lethal melee or traffic damage fails the active mission, fades in a
+  knockout screen, and wakes the player on the safehouse sidewalk after 2.2 s. The medical bill is
+  10% of cash on hand, capped at $500; a two-second grace period prevents an immediate re-hit.
+  Saves taken during the hold store the safehouse respawn, never a dead body
 - Procedurally generated 31 × 31-block city (~1.66 km) with four districts, tiered buildings,
   lit window grids, ground-floor storefronts, rooftop props, neon, parks, plazas, roads,
   sidewalks, and dusk lighting

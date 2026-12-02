@@ -83,7 +83,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if player == null:
+	if player == null or player.dead:
 		return
 	if event.is_action_pressed("weapon_pistol"):
 		set_armed(true)
@@ -103,7 +103,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if player == null:
+	if player == null or player.dead:
 		return
 	_cooldown = maxf(0.0, _cooldown - delta)
 	_recoil = maxf(0.0, _recoil - delta * 6.0)

@@ -1,7 +1,7 @@
 # Performance Budgets
 
 **Status:** Active
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-02
 
 ## Target hardware
 
@@ -113,10 +113,10 @@ Update this table whenever the slice changes significantly. Numbers are evidence
 not.
 
 E2-12 streaming measured through `res://tests/streaming_test.tscn` (60 s, 122 m square at 20 m/s)
-after the city grew to 31 × 31 blocks and 196 cells: cold load of six cells ~36 ms, cell build
-p95/max 2.6/2.7 ms, planning max 17.7 ms, main-thread streaming p95/max 2.7/2.9 ms, zero frames
-with a visible cell missing, node count 2,843 → 3,003 (peak 3,356), and static memory 105.8 →
-107.4 MB (peak 109.3 MB). The ceiling of one cell per frame keeps streaming work bounded; a frame
+after the city grew to 31 × 31 blocks and 196 cells: cold load of six cells ~33 ms, cell build
+p95/max 2.5/2.9 ms, planning max 21.3 ms, main-thread streaming p95/max 2.7/3.1 ms, zero frames
+with a visible cell missing, node count 2,850 → 3,010 (peak 3,363), and static memory 106.5 →
+108.1 MB (peak 110.0 MB). The ceiling of one cell per frame keeps streaming work bounded; a frame
 that streams a cell still fits the 16.7 ms budget. The 4 ms gate is applied at p95 because a
 single cell attach can overrun it on a shared host.
 

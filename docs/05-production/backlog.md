@@ -1,7 +1,7 @@
 # Backlog
 
 **Status:** Active
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-02
 
 The backlog is ordered by value, not by ease. Priority: **P0** blocks the current milestone,
 **P1** required for the next milestone, **P2** valuable but deferrable, **P3** idea parking lot.
@@ -41,8 +41,8 @@ milestone grooming. Later epics stay in this view rather than being opened early
 **In progress:** none. E2-1 audio, E2-2 sounds, E2-3 pause/settings, E2-4 data-driven missions,
 E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7 minimap/map screen, E2-8 lane-graph traffic with
 fixed-time signals, E2-9 pedestrian navigation, E2-10 controller support and glyphs, E2-11
-streaming, E2-12 district-scale world expansion, E3-1 melee, and E3-2 firearms are complete. The
-next planned step is E3-3 damage, death, respawn, and the cash penalty.
+streaming, E2-12 district-scale world expansion, E3-1 melee, E3-2 firearms, and E3-3 death and
+respawn are complete. The next planned step is E3-4 cover queries and simple cover AI.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -79,7 +79,7 @@ sawtooth roofs, silos, fences, loading bays, district-weighted traffic/pedestria
 | E3-1 | Melee: punch, block, grab, throw | P0 | L | 0.3 ✅ |
 | E3-1a | World reactions: hand animation, carjacking, pedestrian targets | P0 | L | 0.3 ✅ |
 | E3-2 | Firearms: aim, fire, reload, hit reactions | P0 | XL | 0.3 ✅ |
-| E3-3 | Damage/health/death/respawn + cash penalty | P0 | M | 0.3 |
+| E3-3 | Damage/health/death/respawn + cash penalty | P0 | M | 0.3 ✅ |
 | E3-4 | Cover system and cover AI | P1 | L | 0.3 |
 | E3-5 | Police heat model and patrols | P0 | L | 0.3 |
 | E3-6 | Pursuit director (first pass) | P1 | XL | 0.3 |
@@ -95,6 +95,11 @@ checks. A manual pass remains for physical-controller trigger/shoulder feel, ret
 1080p, tracer lifetime at distance, muzzle-light flicker on nearby geometry, and the failed-mission
 reload/retry priority (FA1–FA18 in [the test plan](../07-qa-release/test-plan.md)). Ammo is
 session-only until the economy step defines persistence.
+
+**E3-3 QA follow-up:** death, respawn, and the medical bill are covered by 76 headless acceptance
+checks. A manual pass remains for knockout-screen legibility at 1080p, the 2.2 s hold's readability
+with the pause menu, and bill/toast timing on a physical controller (DE1–DE10 in
+[the test plan](../07-qa-release/test-plan.md)).
 
 ## Epic E4 — Economy and city life (0.4)
 

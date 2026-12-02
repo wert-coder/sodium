@@ -1,7 +1,7 @@
 # World Streaming
 
 **Status:** District-scale streaming implemented (E2-11, E2-12); baked cell pipeline pending
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-02
 
 ## Implemented district streaming (0.2–0.3)
 
@@ -79,14 +79,14 @@ Measured on the target machine (Apple silicon, Godot 4.7.2 headless):
 
 | Metric | Result |
 | --- | --- |
-| Cold load, 6 cells | ~36 ms |
-| Cell build p95 / max | 2.6 ms / 2.7 ms |
-| Plan max | 17.7 ms |
-| Streaming main-thread p95 / max | 2.7 ms / 2.9 ms |
+| Cold load, 6 cells | ~33 ms |
+| Cell build p95 / max | 2.5 ms / 2.9 ms |
+| Plan max | 21.3 ms |
+| Streaming main-thread p95 / max | 2.7 ms / 3.1 ms |
 | Resident cells, peak | 9 during the boundary sweep, 6 at spawn |
 | Missing visible cells | 0 frames |
-| Node count, 60 s sweep | 2,843 → 3,003 (peak 3,356) |
-| Static memory, 60 s sweep | 105.8 → 107.4 MB (peak 109.3 MB) |
+| Node count, 60 s sweep | 2,850 → 3,010 (peak 3,363) |
+| Static memory, 60 s sweep | 106.5 → 108.1 MB (peak 110.0 MB) |
 
 ### Known limits
 
@@ -194,8 +194,8 @@ for tests and the slice.
 
 ## Metrics
 
-- Cell load p95: **< 150 ms** on the target machine. Current: ~2.6 ms.
-- Streaming main-thread cost p95: **< 4 ms/frame**. Current p95/max: 2.7 / 2.9 ms; no frame may
+- Cell load p95: **< 150 ms** on the target machine. Current: ~2.5 ms.
+- Streaming main-thread cost p95: **< 4 ms/frame**. Current p95/max: 2.7 / 3.1 ms; no frame may
   exceed 16.7 ms.
 - Pop-in: no visible geometry within 100 m. Prototype: 96 m visibility / 120 m load, 0 misses.
 - Memory: under budget after 30 minutes of driving. Current: +1.6 MB over 60 s.

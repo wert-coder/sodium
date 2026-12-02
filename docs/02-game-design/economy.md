@@ -1,7 +1,7 @@
 # Economy
 
 **Status:** Draft (slice values active)
-**Last updated:** 2026-11-14
+**Last updated:** 2026-12-02
 
 ## Goals
 
@@ -27,10 +27,11 @@ The slice implements **cash only**.
 | Starting cash | $250 | Enough to feel like something, not enough to buy comfort |
 | "First Job" payout | $500 | A clear, memorable first reward |
 | Cash after first mission | $750 | Seed for the next phase |
-| Death penalty | 0 (no damage yet) | Not applicable |
+| Death penalty | 10% of cash, capped at $500 | Damage exists; a knockout costs money without wiping progress |
 | Shops | 0 | Not in slice |
 
-There are no sinks in the slice. The $500 exists to prove reward feedback and save persistence.
+The E3-3 medical bill is the first sink. It charges once on respawn, never while the knockout
+screen is up, and the $500 mission payout still proves reward feedback and save persistence.
 
 ## Full-game economy targets
 
@@ -95,8 +96,8 @@ No telemetry in the slice. All data stays local.
 
 ## Open questions
 
-1. Does the player lose carried cash on death, or pay a hospital fee? **Lean:** percentage of
-   carried cash, capped.
+1. ~~Does the player lose carried cash on death, or pay a hospital fee?~~ **Resolved (E3-3):**
+   a medical bill of 10% of cash on hand, capped at $500, charged on respawn.
 2. Should vehicle repairs be instant or timed? **Lean:** instant with a small fee; waiting is not
    fun.
 3. Are safehouses a one-time purchase or a rent? **Lean:** one-time purchase, upgrades optional.

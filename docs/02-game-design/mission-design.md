@@ -1,7 +1,7 @@
 # Mission Design
 
 **Status:** Active
-**Last updated:** 2026-11-18
+**Last updated:** 2026-12-02
 
 ## Philosophy
 
@@ -77,9 +77,11 @@ The mission has no scripted timer, but the city can still end it: traffic damage
 to zero. Leaving a step that declares `vehicle_required` after entering a vehicle, and exceeding a
 step `time_limit`, are also failures.
 
-Failure freezes progress, hides markers, and shows the reason with `R — Retry mission`. Retry
-restores the player at the last checkpoint with full health, the active step, and a reset step
-timer. Checkpoints are the mission-start position and then each completed objective. Retrying never
+Failure freezes progress, hides markers, and shows the reason with `R — Retry mission`. A
+knockout also fades in a death screen, charges a medical bill of 10% of cash on hand (capped at
+$500) on respawn, and wakes the player at the safehouse after 2.2 s; retry is blocked during the
+hold. Retry restores the player at the last checkpoint with full health, the active step, and a
+reset step timer. Checkpoints are the mission-start position and then each completed objective. Retrying never
 creates extra markers or pays the reward.
 
 The slice remains forgiving: there is no scripted enemy and no mission-specific failure state.

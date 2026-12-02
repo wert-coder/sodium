@@ -98,7 +98,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if player == null or not is_inside_tree():
+	if player == null or player.dead or not is_inside_tree():
 		return
 	if event.is_action_pressed("attack"):
 		if try_attack():
@@ -109,7 +109,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if player == null:
+	if player == null or player.dead:
 		return
 	_refusal_time = maxf(0.0, _refusal_time - delta)
 	_combo_time = maxf(0.0, _combo_time - delta)

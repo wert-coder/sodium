@@ -10,6 +10,14 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Health, death, and respawn (E3-3): health already drove melee and traffic damage; a lethal hit
+  now starts a 2.2 s knockout hold instead of teleporting instantly. The HUD fades in a
+  `KNOCKED OUT` screen, the active mission fails, and the player wakes on the safehouse sidewalk
+  with full health and a two-second grace period. Each death charges a medical bill of 10% of cash
+  on hand, capped at $500; the bill is previewed on the knockout screen and deducted on respawn.
+  A manual save taken during the hold stores the safehouse respawn with full health, never a dead
+  body. Adds a 76-check death acceptance scene (`game/tests/death_test.tscn`) and smoke coverage
+  for the delayed respawn.
 - District-scale city (E2-12): the map grew from a 5 × 5 slice to a 31 × 31-block city
   (~1.66 km across) while keeping block `(15, 15)` at world origin, so spawn, safehouse, dummy,
   and mission coordinates are unchanged. Blocks are grouped into downtown, commercial,

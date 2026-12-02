@@ -73,6 +73,12 @@ jobs:
           set -o pipefail
           godot --headless --path game res://tests/firearm_test.tscn 2>&1 | tee "$RUNNER_TEMP/firearm.log"
 
+      - name: Death acceptance test
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path game res://tests/death_test.tscn 2>&1 | tee "$RUNNER_TEMP/death.log"
+
       - name: Streaming acceptance test
         shell: bash
         run: |
@@ -86,6 +92,7 @@ jobs:
           test -f game/project.godot
           test -f game/scenes/main.tscn
           test -f game/tests/firearm_test.tscn
+          test -f game/tests/death_test.tscn
           test -f README.md
           test -f CHANGELOG.md
           echo "Required files present."

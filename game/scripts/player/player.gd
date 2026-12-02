@@ -4,6 +4,7 @@ extends CharacterBody3D
 ## The body never rotates; the visual mesh faces the movement direction.
 
 signal died
+signal respawned
 
 const WALK_SPEED := 6.0
 const SPRINT_SPEED := 10.0
@@ -16,6 +17,13 @@ const EXIT_OFFSET := 2.2
 const STEP_HEIGHT := 0.35
 const SPAWN_POSITION := Vector3(0.0, 0.2, 27.0)
 const MAX_HEALTH := 100.0
+## A death holds the body on the ground before the safehouse respawn.
+const DEATH_DELAY := 2.2
+## Grace period after waking up; traffic cannot take health during it.
+const RESPAWN_INVULNERABILITY := 2.0
+## The safehouse sidewalk, just east of the safehouse trigger so respawning
+## does not immediately autosave over the death state.
+const RESPAWN_POSITION := Vector3(3.0, 0.2, 36.0)
 const HIT_COOLDOWN := 0.55
 const KNOCKBACK_TIME := 0.5
 const KNOCKBACK_DRAG := 7.0
@@ -30,10 +38,12 @@ const ON_FOOT_MASK := 45
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var health := MAX_HEALTH
+var dead := false
 var in_vehicle := false
 var current_car: Vehicle = null
 var hud: HUD = null
 var footsteps_played := 0
+var _death_time_left := 0.0
 var _hit_cooldown := 0.0
 var _knockback_time := 0.0
 var _step_distance := 0.0
@@ -132,6 +142,8 @@ func _on_grabbed(target: Node3D) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if dead:
+		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not in_vehicle:
 		camera_rig.apply_look(event.relative)
 
@@ -148,6 +160,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	_hit_cooldown = maxf(0.0, _hit_cooldown - delta)
+
+	if dead:
+		_death_time_left = maxf(0.0, _death_time_left - delta)
+		if _death_time_left <= 0.0:
+			respawn()
+		return
 
 	if in_vehicle:
 		_follow_vehicle(delta)
@@ -356,7 +374,7 @@ func get_facing_yaw() -> float:
 ## the hit and spends stamina; a depleted guard breaks and staggers the player.
 ## Returns the health actually removed so tests can verify the block rule.
 func take_melee_hit(damage: float, source_position: Vector3, impulse := Vector3.ZERO) -> float:
-	if in_vehicle:
+	if in_vehicle or dead:
 		return 0.0
 	var blocked := melee != null and melee.try_block_hit(source_position)
 	var final_damage := damage
@@ -372,15 +390,14 @@ func take_melee_hit(damage: float, source_position: Vector3, impulse := Vector3.
 	if not blocked:
 		Sfx.play("melee_hit", -6.0, 0.8)
 	if health <= 0.0:
-		died.emit()
-		respawn()
+		_die()
 	return final_damage
 
 
 ## Called by ambient traffic on body contact. Applies knockback and damage; the
 ## short cooldown prevents one bumper from draining health across many frames.
 func hit_by_vehicle(impulse: Vector3, damage: float) -> void:
-	if in_vehicle or _hit_cooldown > 0.0:
+	if in_vehicle or dead or _hit_cooldown > 0.0:
 		return
 	_hit_cooldown = HIT_COOLDOWN
 	_knockback_time = KNOCKBACK_TIME
@@ -391,8 +408,7 @@ func hit_by_vehicle(impulse: Vector3, damage: float) -> void:
 		hud.set_health(health)
 	GameState.show_toast("Hit by traffic! -%d health" % int(round(damage)))
 	if health <= 0.0:
-		died.emit()
-		respawn()
+		_die()
 
 
 ## Puts the body at a mission checkpoint and clears transient movement state.
@@ -414,6 +430,8 @@ func teleport_to(target: Vector3) -> void:
 
 ## Restores health after a retry and grants a brief hit grace period.
 func restore_health() -> void:
+	if dead:
+		return
 	health = MAX_HEALTH
 	_hit_cooldown = 1.0
 	if melee:
@@ -424,34 +442,82 @@ func restore_health() -> void:
 		hud.set_health(health)
 
 
-func respawn() -> void:
-	global_position = SPAWN_POSITION
+## Starts the death hold. Damage sources call this once when health reaches
+## zero; the `died` signal carries the failure to the mission and consequences,
+## and respawn() completes the hold when the timer expires.
+func _die() -> void:
+	if dead:
+		return
+	if in_vehicle:
+		exit_vehicle()
+	dead = true
+	health = 0.0
+	_death_time_left = DEATH_DELAY
 	velocity = Vector3.ZERO
-	health = MAX_HEALTH
 	_knockback_time = 0.0
-	_hit_cooldown = 1.5
+	_hit_cooldown = DEATH_DELAY + RESPAWN_INVULNERABILITY
+	collision_layer = 0
+	collision_mask = 0
 	if melee:
 		melee.reset_state()
 	if firearm:
 		firearm.cancel_action()
-	Sfx.play("error", -8.0, 0.9)
+	if hud:
+		hud.set_health(0.0)
+	Sfx.play("error", -6.0, 0.85)
+	died.emit()
+
+
+## Wakes the player on the safehouse sidewalk with full health. The medical
+## bill, knockout overlay, and respawn autosave live in DeathPenalty, which
+## reacts to the `respawned` signal. Called by the death timer; tests may call
+## it directly to skip the hold.
+func respawn() -> void:
+	if not dead:
+		return
+	dead = false
+	_death_time_left = 0.0
+	collision_layer = 2
+	collision_mask = ON_FOOT_MASK
+	global_position = RESPAWN_POSITION
+	rotation.y = 0.0
+	velocity = Vector3.ZERO
+	health = MAX_HEALTH
+	_knockback_time = 0.0
+	_hit_cooldown = RESPAWN_INVULNERABILITY
+	# Face west, back toward the safehouse.
+	camera_rig.rotation.y = PI * 0.5
+	if melee:
+		melee.reset_state()
+	if firearm:
+		firearm.cancel_action()
 	if hud:
 		hud.set_speed(0.0)
 		hud.set_health(health)
-	GameState.show_toast("Knocked out. Back on the south street")
+	respawned.emit()
 
 
 func get_save_data() -> Dictionary:
+	# A manual save during the death hold must not persist a dead body.
+	var saved_position := RESPAWN_POSITION if dead else global_position
+	var saved_health := MAX_HEALTH if dead else health
 	return {
-		"position": [global_position.x, global_position.y, global_position.z],
+		"position": [saved_position.x, saved_position.y, saved_position.z],
 		"rotation_y": rotation.y,
-		"health": health,
+		"health": saved_health,
 	}
 
 
 func load_save_data(data: Dictionary) -> void:
 	if in_vehicle:
 		exit_vehicle()
+	if dead:
+		dead = false
+		_death_time_left = 0.0
+		collision_layer = 2
+		collision_mask = ON_FOOT_MASK
+		if hud:
+			hud.hide_death()
 
 	var position_data: Variant = data.get("position", [0.0, 0.2, 27.0])
 	if typeof(position_data) == TYPE_ARRAY and position_data.size() == 3:

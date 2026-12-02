@@ -1,7 +1,7 @@
 # Architecture
 
 **Status:** Active
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-02
 
 This is the map of the codebase: what exists, who owns what, and which direction dependencies may
 flow. Keep it current when modules move.
@@ -22,6 +22,10 @@ flowchart LR
 
     subgraph Composition
         MAIN[main.gd]
+    end
+
+    subgraph Services
+        DEATH[death_penalty.gd]
     end
 
     subgraph Gameplay
@@ -66,6 +70,7 @@ flowchart LR
     MAIN --> MAP
     MAIN --> SAFE
     MAIN --> GS
+    MAIN --> DEATH
 
     HUD --> MINIMAP
     MINIMAP --> CITYMAP
@@ -83,6 +88,10 @@ flowchart LR
     PLAYER --> SX
     PLAYER --> MELEE
     PLAYER --> FIREARM
+    DEATH --> PLAYER
+    DEATH --> HUD
+    DEATH --> GS
+    DEATH --> SM
     MELEE --> SX
     FIREARM --> SX
     MAIN --> DUMMY
@@ -130,7 +139,8 @@ from the gameplay dependency map above.
 | Script | Owns | Must not |
 | --- | --- | --- |
 | `main.gd` | Wiring, environment, spawn order | Contain gameplay rules |
-| `player.gd` | Movement, camera input, vehicle transition | Know about missions or money |
+| `death_penalty.gd` | Medical bill, knockout overlay, respawn autosave | Own health, movement, or mission state |
+| `player.gd` | Movement, camera input, vehicle transition, health, death hold, safehouse respawn | Know about missions or money |
 | `punch_animator.gd` | Procedural shoulder/fist poses driven by melee phases | Own combat state or input |
 | `melee_controller.gd` | Stamina, combo/block/grab/throw state, hit arc, strike query | Own target health or UI |
 | `firearm_controller.gd` | Weapon selection, aim/fire/reload, ammo, hitscan, gun visual and shot FX | Own target health or UI |

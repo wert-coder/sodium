@@ -102,18 +102,18 @@ only the static geometry disappears.
 
 ## Budgets and measured results
 
-Measured on the target Apple-silicon machine with Godot 4.7.2 headless (2026-11-29):
+Measured on the target Apple-silicon machine with Godot 4.7.2 headless (2026-12-02):
 
 | Metric | Result |
 | --- | --- |
-| Cold load at spawn | 6 cells, ~36 ms |
-| Cell plan max | 17.7 ms |
-| Cell build p95 / max | 2.6 ms / 2.7 ms |
-| Streaming main-thread p95 / max | 2.7 ms / 2.9 ms (budget 4 ms p95) |
+| Cold load at spawn | 6 cells, ~33 ms |
+| Cell plan max | 21.3 ms |
+| Cell build p95 / max | 2.5 ms / 2.9 ms |
+| Streaming main-thread p95 / max | 2.7 ms / 3.1 ms (budget 4 ms p95) |
 | Resident cells, peak | 9 (3 × 3 ring with hysteresis) |
 | Missing visible cells | 0 frames |
-| Node count, 60 s sweep | 2,843 → 3,003 (peak 3,356) |
-| Static memory, 60 s sweep | 105.8 → 107.4 MB (peak 109.3 MB) |
+| Node count, 60 s sweep | 2,850 → 3,010 (peak 3,363) |
+| Static memory, 60 s sweep | 106.5 → 108.1 MB (peak 110.0 MB) |
 
 The 60-second acceptance sweep still runs on a 122 m square in the centre, so it exercises cell
 boundaries without spending the whole test crossing the map. A separate manual drive is still the
