@@ -102,8 +102,8 @@ running out of things to do.
 - ✅ Firearms: pistol aim, fire, reload, hit reactions, and the body/headshot damage model
 - ✅ Cover queries and simple cover AI, with a visible safehouse drill
 - ✅ Health, death, respawn, and a 10% capped cash medical bill
-- ✅ Police heat model and patrol response, with six foot patrols and a district HUD readout
-  (no full pursuit yet)
+- ✅ Police heat model, foot patrols, pursuit, baton/pistol response, and a district HUD readout
+  (vehicle pursuit and roadblocks still out of scope)
 
 ### 0.4 — Economy and city life (2–4 weeks)
 

@@ -997,10 +997,19 @@ func _check_police_smoke(scene: Node) -> void:
 		return
 	_check(police.officers.size() == 6, "six police officers patrol the city")
 	var on_graph := true
+	var armed := true
 	for officer in police.officers:
 		if officer.graph == null:
 			on_graph = false
+		if officer.health <= 0.0:
+			armed = false
 	_check(on_graph, "police officers share the sidewalk graph")
+	_check(armed, "police officers spawn with combat health")
+	_check(police.officers[0].is_in_group("melee_targets"), "police officers are melee targets")
+	_check(
+		FirearmController.HIT_MASK & PoliceOfficer.BODY_LAYER != 0,
+		"the pistol hitscan includes the police layer"
+	)
 	_check(hud.police_panel != null, "HUD has a police panel")
 	_check(police.player == player, "police director tracks the player")
 
@@ -1011,7 +1020,7 @@ func _check_police_smoke(scene: Node) -> void:
 		police.get_heat(police.current_district) == PoliceDirector.GUNSHOT_HEAT,
 		"smoke shot reports gunshot heat"
 	)
-	_check(hud.police_label.text.contains("PATROL ALERT"), "smoke shot raises the HUD police tier")
+	_check(hud.police_label.text.contains("INVESTIGATING"), "smoke shot raises the HUD police tier")
 	police.clear_heat()
 	await _wait_physics(2)
 	_check(hud.police_label.text.contains("CALM"), "clearing heat returns the HUD to calm")

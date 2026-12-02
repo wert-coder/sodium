@@ -19,6 +19,8 @@ var district_events := 0
 var investigation_events := 0
 var finished_events := 0
 var resumed_events := 0
+var engaged_events := 0
+var downed_events := 0
 
 
 func _ready() -> void:
@@ -33,6 +35,8 @@ func _ready() -> void:
 	await _check_decay()
 	await _check_dispatch()
 	await _check_officer_states()
+	await _check_combat()
+	await _check_pursuit()
 	_check_clear()
 	await _check_hud()
 	await _check_main_wiring()
@@ -58,6 +62,8 @@ func _build_world() -> void:
 	director.heat_cleared.connect(_on_heat_cleared)
 	director.district_changed.connect(_on_district_changed)
 	director.officer_dispatched.connect(_on_officer_dispatched)
+	director.officer_engaged.connect(_on_officer_engaged)
+	director.officer_down.connect(_on_officer_down)
 	for officer in director.officers:
 		officer.investigation_started.connect(_on_investigation_started)
 		officer.investigation_finished.connect(_on_investigation_finished)
@@ -66,18 +72,18 @@ func _build_world() -> void:
 
 func _check_tier_math() -> void:
 	_check(PoliceDirector.tier_for_value(0.0) == 0, "zero heat is calm")
-	_check(PoliceDirector.tier_for_value(11.99) == 0, "heat below the alert line stays calm")
-	_check(PoliceDirector.tier_for_value(12.0) == 1, "heat at the alert line dispatches patrol")
-	_check(PoliceDirector.tier_for_value(44.99) == 1, "heat below wanted stays at patrol alert")
-	_check(PoliceDirector.tier_for_value(45.0) == 2, "heat at wanted raises the response tier")
-	_check(PoliceDirector.tier_for_value(74.99) == 2, "heat below lockdown stays wanted")
-	_check(PoliceDirector.tier_for_value(75.0) == 3, "heat at lockdown raises the top tier")
+	_check(PoliceDirector.tier_for_value(19.99) == 0, "heat below the alert line stays calm")
+	_check(PoliceDirector.tier_for_value(20.0) == 1, "heat at the alert line starts an investigation")
+	_check(PoliceDirector.tier_for_value(49.99) == 1, "heat below wanted stays at alert")
+	_check(PoliceDirector.tier_for_value(50.0) == 2, "heat at wanted raises the response tier")
+	_check(PoliceDirector.tier_for_value(79.99) == 2, "heat below lockdown stays wanted")
+	_check(PoliceDirector.tier_for_value(80.0) == 3, "heat at lockdown raises the top tier")
 	_check(PoliceDirector.tier_for_value(100.0) == 3, "maximum heat stays at lockdown")
 	_check(PoliceDirector.district_name(0) == "DOWNTOWN", "downtown district name resolves")
 	_check(PoliceDirector.district_name(3) == "INDUSTRIAL", "industrial district name resolves")
 	_check(PoliceDirector.district_name(9) == "UNKNOWN", "invalid district name is rejected")
 	_check(PoliceDirector.state_name(0) == "CALM", "calm state name resolves")
-	_check(PoliceDirector.state_name(1) == "PATROL ALERT", "alert state name resolves")
+	_check(PoliceDirector.state_name(1) == "INVESTIGATING", "alert state name resolves")
 	_check(PoliceDirector.state_name(3) == "LOCKDOWN", "lockdown state name resolves")
 
 
@@ -180,9 +186,10 @@ func _check_decay() -> void:
 	var heat_after_crime := director.get_heat(district)
 	director._process(3.0)
 	_check(director.get_heat(district) == heat_after_crime, "heat holds during the quiet delay")
-	director._process(3.1)
+	director._process(4.0)
 	_check(director.get_heat(district) == heat_after_crime, "heat holds as the delay expires")
-	director._process(2.0)
+	director._process(1.2)
+	director._process(0.5)
 	_check(
 		director.get_heat(district) < heat_after_crime,
 		"heat decays after the quiet delay"
@@ -202,8 +209,8 @@ func _check_dispatch() -> void:
 	dispatched_events = 0
 	var scene := city.block_center(17, 17)
 	director.report_gunshot(scene)
-	_check(director.dispatched_count == 1, "a patrol alert dispatches one responder")
-	_check(director.active_investigations() >= 1, "at least one officer is investigating")
+	_check(director.dispatched_count == 2, "an alert dispatches two responders")
+	_check(director.active_investigations() >= 2, "both responders investigate the scene")
 	var assigned := 0
 	for officer in director.officers:
 		if officer.is_investigating():
@@ -214,7 +221,8 @@ func _check_dispatch() -> void:
 	director.clear_heat()
 	director.report_crime(scene, PoliceDirector.WANTED_THRESHOLD)
 	_check(director.tier_for(director.current_district) == 2, "a wanted-tier crime raises the tier")
-	_check(director.dispatched_count == 3, "wanted dispatches a second responder")
+	_check(director.dispatched_count == 5, "wanted adds three more responders")
+	_check(director.engaged_officers() >= 2, "wanted officers pursue instead of searching")
 	director.clear_heat()
 	await _wait_physics(1)
 
@@ -285,6 +293,144 @@ func _check_officer_states() -> void:
 
 	director.clear_heat()
 	await _wait_physics(1)
+
+
+func _check_combat() -> void:
+	director.set_process(false)
+	director.clear_heat()
+	var officer := director.officers[1]
+	officer.set_physics_process(false)
+	officer.global_position = city.sidewalk_graph.point(officer.home_node)
+	await _wait_physics(1)
+	_check(officer.is_in_group("police"), "officers remain in the police group")
+	_check(officer.is_in_group("melee_targets"), "officers can be punched and grabbed")
+	_check(
+		FirearmController.HIT_MASK & PoliceOfficer.BODY_LAYER != 0,
+		"the pistol hitscan includes the police collision layer"
+	)
+	_check(
+		officer.firearm_head_height() > 1.0,
+		"officers expose a head height for headshot checks"
+	)
+	_check(
+		officer.melee_display_name() == "Police Officer",
+		"officers expose a target name for the HUD"
+	)
+	_check(
+		is_equal_approx(officer.health, PoliceOfficer.MAX_HEALTH),
+		"officers start at full health"
+	)
+
+	var first := officer.take_firearm_hit(
+		FirearmController.BODY_DAMAGE,
+		Vector3.FORWARD,
+		officer.global_position + Vector3.UP
+	)
+	_check(first, "a body shot registers on an officer")
+	_check(
+		is_equal_approx(officer.health, PoliceOfficer.MAX_HEALTH - FirearmController.BODY_DAMAGE),
+		"a body shot removes the pistol's damage"
+	)
+	_check(officer.is_engaged(), "a shot officer turns to pursue the attacker")
+	_check(officer._pistol != null and officer._pistol.visible, "an engaged officer draws a pistol")
+	_check(officer._health_root.visible, "a wounded officer shows a health strip")
+
+	var down_before := downed_events
+	var second := officer.take_firearm_hit(
+		FirearmController.BODY_DAMAGE,
+		Vector3.FORWARD,
+		officer.global_position + Vector3.UP
+	)
+	_check(second, "the second body shot registers")
+	_check(officer.health == 0.0, "two body shots put an officer down")
+	_check(officer.is_down(), "a downed officer leaves the fight")
+	_check(officer.collision_layer == 0, "a downed officer stops blocking bullets")
+	_check(downed_events == down_before + 1, "downing an officer is announced once")
+	_check(
+		director.get_heat(director.current_district) >= PoliceDirector.OFFICER_DOWN_HEAT,
+		"downing an officer spikes district heat"
+	)
+
+	officer.revive()
+	_check(not officer.is_down(), "an officer gets back up after the down timer")
+	_check(
+		is_equal_approx(officer.health, PoliceOfficer.MAX_HEALTH),
+		"a revived officer has full health"
+	)
+	_check(officer.collision_layer == PoliceOfficer.BODY_LAYER, "a revived officer blocks bullets again")
+	var punched := officer.take_melee_hit(
+		12.0,
+		Vector3.FORWARD,
+		officer.global_position + Vector3.UP
+	)
+	_check(punched, "an officer can be punched")
+	_check(
+		is_equal_approx(officer.health, PoliceOfficer.MAX_HEALTH - 12.0),
+		"melee damage removes officer health"
+	)
+	officer.set_physics_process(true)
+	director.clear_heat()
+	director.set_process(true)
+	await _wait_physics(2)
+
+
+func _check_pursuit() -> void:
+	director.set_process(false)
+	director.clear_heat()
+	var officer := director.officers[2]
+	officer.set_physics_process(true)
+	officer.global_position = PlayerController.SPAWN_POSITION + Vector3(0.0, 0.0, 6.0)
+	var target := CombatTarget.new()
+	target.name = "CombatTarget"
+	add_child(target)
+	target.global_position = PlayerController.SPAWN_POSITION
+	await _wait_physics(2)
+
+	officer.pursue(target, 2)
+	_check(officer.state == PoliceOfficer.State.CHASE, "pursue enters the chase state")
+	_check(officer._pistol != null and officer._pistol.visible, "wanted officers show a drawn pistol")
+	var start_distance := officer.global_position.distance_to(target.global_position)
+	await _wait_physics(15)
+	_check(
+		officer.global_position.distance_to(target.global_position) < start_distance,
+		"a chasing officer closes the distance"
+	)
+	_check(officer.shots_fired >= 1, "a wanted officer fires at the target")
+	_check(officer.shots_hit >= 1, "a police shot lands on the target")
+	_check(target.health < 100.0, "police fire removes target health")
+
+	officer.recall()
+	await _wait_physics(1)
+	officer.global_position = target.global_position + Vector3(0.0, 0.0, 1.5)
+	officer.pursue(target, 1)
+	officer.engagement_tier = 1
+	var health_before := target.health
+	await _wait_physics(10)
+	_check(officer.baton_swings >= 1, "an alert officer swings a baton at close range")
+	_check(officer.baton_hits >= 1, "a baton swing connects")
+	_check(target.health < health_before, "a baton hit removes target health")
+
+	target.queue_free()
+	officer.recall()
+	director.clear_heat()
+	director.set_process(true)
+	await _wait_physics(2)
+
+
+class CombatTarget:
+	extends Node3D
+	var health := 100.0
+	var hit_count := 0
+
+	func take_firearm_hit(damage: float, _impulse: Vector3, _hit_point: Vector3) -> float:
+		health = maxf(0.0, health - damage)
+		hit_count += 1
+		return damage
+
+	func take_melee_hit(damage: float, _impulse: Vector3, _hit_point: Vector3) -> float:
+		health = maxf(0.0, health - damage)
+		hit_count += 1
+		return damage
 
 
 func _check_clear() -> void:
@@ -364,8 +510,8 @@ func _check_main_wiring() -> void:
 		main_police.get_heat(CityGenerator.District.DOWNTOWN) == PoliceDirector.GUNSHOT_HEAT,
 		"main reports the gunshot in downtown"
 	)
-	_check(main_hud.police_label.text.contains("PATROL ALERT"), "main HUD shows the alert tier")
-	_check(main_police.active_investigations() >= 1, "main dispatches a patrol after a shot")
+	_check(main_hud.police_label.text.contains("INVESTIGATING"), "main HUD shows the investigation tier")
+	_check(main_police.active_investigations() >= 2, "main dispatches two investigators after a shot")
 
 	var pedestrian: Node3D = null
 	for node in get_tree().get_nodes_in_group("pedestrians"):
@@ -394,6 +540,36 @@ func _check_main_wiring() -> void:
 	else:
 		_check(false, "main scene includes the safehouse")
 
+	main_police.clear_heat()
+	var officer := main_police.officers[0]
+	var officer_heat := main_police.get_heat(CityGenerator.District.DOWNTOWN)
+	var officer_crimes := main_police.crimes_reported
+	main_player.firearm.hit_landed.emit(officer, 26.0, officer.global_position, false)
+	_check(
+		main_police.crimes_reported == officer_crimes + 1,
+		"main wires officer hits into the director"
+	)
+	_check(
+		main_police.get_heat(CityGenerator.District.DOWNTOWN)
+		== officer_heat + PoliceDirector.OFFICER_ASSAULT_HEAT,
+		"shooting an officer adds officer-assault heat"
+	)
+	main_police.clear_heat()
+
+	var health_before := main_player.health
+	var removed := main_player.take_firearm_hit(
+		PoliceOfficer.POLICE_DAMAGE,
+		Vector3.ZERO,
+		main_player.global_position
+	)
+	_check(is_equal_approx(removed, PoliceOfficer.POLICE_DAMAGE), "player accepts police bullet damage")
+	_check(
+		is_equal_approx(main_player.health, health_before - PoliceOfficer.POLICE_DAMAGE),
+		"police fire lowers player health"
+	)
+	_check(main_hud.damage_overlay.color.a > 0.0, "taking a bullet flashes the HUD damage overlay")
+	main_player.restore_health()
+
 	main.queue_free()
 	await _wait_physics(6)
 
@@ -408,6 +584,14 @@ func _on_heat_cleared() -> void:
 
 func _on_officer_dispatched(_district: int, _officer: PoliceOfficer) -> void:
 	dispatched_events += 1
+
+
+func _on_officer_engaged(_district: int, _officer: PoliceOfficer) -> void:
+	engaged_events += 1
+
+
+func _on_officer_down(_district: int, _officer: PoliceOfficer) -> void:
+	downed_events += 1
 
 
 func _on_district_changed(_district: int) -> void:

@@ -1,11 +1,11 @@
 # Firearms
 
-**Status:** Implemented (E3-2 first slice)
-**Last updated:** 2026-11-20
+**Status:** Implemented (E3-2 first slice; police targets and feedback follow-up 2026-12-02)
+**Last updated:** 2026-12-02
 **Code:** `game/scripts/combat/firearm_controller.gd`,
 `game/scripts/player/punch_animator.gd`, `game/scripts/combat/training_dummy.gd`,
-`game/scripts/ai/pedestrian.gd`
-**Acceptance:** `game/tests/firearm_test.tscn` (127 checks) and the firearm block in
+`game/scripts/ai/pedestrian.gd`, `game/scripts/ai/police_officer.gd`
+**Acceptance:** `game/tests/firearm_test.tscn` (138 checks) and the firearm block in
 `smoke_test.tscn`
 
 ## Scope
@@ -16,8 +16,9 @@ reactions on every existing melee target. Firearms deliberately reuse the melee 
 instead of introducing a second health system.
 
 Not in this slice: multiple guns, weapon pickups, ammunition economy, reload cancellation into
-another action beyond weapon switching, cover, enemy gunfire, and save persistence for ammo.
-Those belong to later combat and economy steps.
+another action beyond weapon switching, cover, and save persistence for ammo. Hostile police
+gunfire was added with the E3-5 response; other enemy shooters, suppression, and ballistics remain
+future work.
 
 ## Controls
 
@@ -81,11 +82,12 @@ Each shot:
 
 1. Reads the camera ray through the centre of the viewport.
 2. Applies the current spread cone with a seeded RNG (`0x5EED`), so tests are repeatable.
-3. Casts one `intersect_ray` against world 1, drivable cars 4, traffic 8, pedestrians 16, and
-   melee targets 32, excluding the player body.
+3. Casts one `intersect_ray` against world 1, drivable cars 4, traffic 8, pedestrians 16,
+   melee targets 32, and police 128, excluding the player body.
 4. Uses the first collider. World and vehicle hits only spawn an impact spark and tracer.
 5. For a target, classifies a headshot when the hit point is at least `firearm_head_height()`
-   above the target origin. The dummy reports 1.55 m; pedestrians report 1.08 m.
+   above the target origin. The dummy reports 1.55 m, pedestrians report 1.08 m, and officers
+   report 1.45 m.
 6. Calls `take_firearm_hit(damage, impulse, hit_point)`, falling back to `take_melee_hit` for
    older targets. Damage is 26 body / 52 headshot; impulse is 4.5 / 7.0.
 7. Emits `shot_fired(hit, headshot)` and, on a hit, `hit_landed(target, damage, point, headshot)`.
@@ -102,6 +104,9 @@ damaged twice by a shot. A wall is a complete shield: the ray stops on the first
 - **Pedestrian:** a surviving body shot applies damage, drops them into the existing `DOWN` state
   for 0.55 s, then they get up and flee for the normal 4.5 s. A lethal shot uses `DEFEATED`,
   disables collision, and the normal 12 s recovery brings them back.
+- **Police officer:** a surviving body shot staggers the officer for 0.25 s, shows its health
+  strip, and turns it onto the attacker. Two body shots or one headshot put it down for 25 s; a
+  down disables collision and adds 60 district heat.
 - **Driver ejected by carjacking:** an ordinary pedestrian, so bullets use the same reaction path.
 
 The melee health strip is reused: shooting shows the target's name and remaining health for 3 s.
@@ -111,11 +116,15 @@ The melee health strip is reused: shooting shows the target's name and remaining
 - `PunchAnimator` checks `Firearm.is_armed()` before the melee poses. It blends between a
   low-ready two-hand pose, a raised aim pose, and a lowered reload pose. Recoil raises both
   shoulders, with the gun arm moving further, and settles in about 0.17 s.
+- `CameraRig.add_recoil()` adds a small independent camera pitch/yaw kick, clamped and decayed
+  without changing the player's look pitch, so the reticle settles back onto the sight line.
 - The pistol is a procedural greybox mesh parented to `Visual/ArmPivotR/FistR`. Its barrel points
   along the arm, so the aim pose naturally points the muzzle forward. The script builds the slide,
-  grip, sight, muzzle marker, emissive flash, and a short-range `OmniLight3D`.
-- Firing spawns a thin emissive tracer from the muzzle to the impact point for 0.07 s and a small
-  impact spark for 0.09 s. Both live in the world under `gun_fx` and free themselves.
+  grip, sight, muzzle marker, emissive flash, and a short-range `OmniLight3D`. The slide cycles
+  backward for 0.055 s on every shot.
+- Firing spawns a thin emissive tracer from the muzzle to the impact point for 0.08 s, four
+  tweened impact sparks, and a brass casing that spins out for 0.7 s. All live in the world under
+  `gun_fx` and free themselves.
 - HUD: an ammo panel shows the weapon name and `magazine / reserve`; it hides with fists. Reload
   replaces the count with `RELOADING`. The reticle tightens cyan while aiming, flashes gold on a
   body hit and red on a headshot.
@@ -134,7 +143,7 @@ The melee health strip is reused: shooting shows the target's name and remaining
 | `RANGE` | 120 m | Maximum hitscan distance |
 | `HIP_SPREAD` / `AIM_SPREAD` | 0.045 / 0.008 rad | Accuracy cone |
 | `AIM_MOVE_SCALE` / `ARMED_MOVE_SCALE` | 0.45 / 0.92 | Movement while aiming / armed |
-| `HIT_MASK` | 61 | World, cars, traffic, pedestrians, targets |
+| `HIT_MASK` | 189 | World, cars, traffic, pedestrians, targets, police |
 | `IMPULSE` / `HEADSHOT_IMPULSE` | 4.5 / 7.0 | Target knockback |
 | `DEFAULT_HEAD_HEIGHT` | 1.35 m | Fallback for targets without a height method |
 
@@ -148,11 +157,12 @@ func firearm_head_height() -> float
 ```
 
 Both are duck-typed. Targets without them still work: the shooter falls back to
-`take_melee_hit` and a 1.35 m head threshold. `TrainingDummy` and `Pedestrian` implement both.
+`take_melee_hit` and a 1.35 m head threshold. `TrainingDummy`, `Pedestrian`, and `PoliceOfficer`
+implement both.
 
 ## Tests
 
-`game/tests/firearm_test.tscn` boots the real main scene and runs 127 checks:
+`game/tests/firearm_test.tscn` boots the real main scene and runs 138 checks:
 
 - Bindings: pistol/fists/reload on keyboard and gamepad; attack/block remain on mouse and
   shoulder buttons.
@@ -160,12 +170,14 @@ Both are duck-typed. Targets without them still work: the shooter falls back to
 - Equip/aim: visible gun and HUD, melee lockout, aim state, camera facing lock, slower movement,
   tight reticle, raised arm, release.
 - Fire/damage: one round per press, fire-interval rejection without ammo loss, 26 body damage,
-  HUD strip, tracer/impact FX, three-shot dummy defeat.
+  HUD strip, tracer/impact FX, ejected casing, camera recoil, three-shot dummy defeat.
 - Headshots: classification, double damage, two-shot defeat, counter.
 - Reload: manual, automatic on empty, full-magazine refusal, partial transfer, cancel on switch,
   unarmed refusal, fire lockout, HUD text.
 - Pedestrians: body knockdown then flee, lethal headshot, collision removal, defeat counter,
   timed recovery.
+- Police: hitscan includes layer 128, officer takes body damage, HUD names the target, two body
+  shots put the officer down, downed officer stops blocking, revive restores the target.
 - Wall blocking and vehicle lockout.
 - Animation: aim pose, recoil kick and settle, reload pose.
 - Switch back to fists and restore 12-damage melee.
@@ -177,7 +189,8 @@ reticle, one damaging shot, target strip, and reload state.
 ## Known limitations
 
 - One pistol, no pickups, shops, or ammo economy.
-- No cover system, enemy shooters, suppression, or bullet penetration.
+- No cover system, suppression, or bullet penetration. Police pistols are the only hostile
+  firearm in this pass.
 - Tracers are straight debug lines, not ballistics with travel time or drop.
 - Ammo is not stored in the save file yet; reloading the game restores the starting load.
 - Physical-controller aim and trigger feel still need the manual controller pass.

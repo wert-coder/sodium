@@ -22,6 +22,7 @@ var police_panel: PanelContainer
 var police_label: Label
 var police_detail_label: Label
 var police_bar: ProgressBar
+var damage_overlay: ColorRect
 var death_overlay: Control
 var death_title_label: Label
 var death_detail_label: Label
@@ -32,6 +33,7 @@ var _prompt_raw := ""
 var _target_timer := 0.0
 var _hit_flash := 0.0
 var _stamina_flash := 0.0
+var _damage_flash := 0.0
 var _stamina_fill: StyleBoxFlat
 var _crosshair_color := Color(1, 1, 1, 0.55)
 var _police_district := 0
@@ -57,6 +59,7 @@ const POLICE_COLORS := [
 const TARGET_HIDE_SECONDS := 3.0
 const HIT_FLASH_SECONDS := 0.12
 const STAMINA_FLASH_SECONDS := 0.35
+const DAMAGE_FLASH_SECONDS := 0.3
 
 
 func _ready() -> void:
@@ -81,6 +84,13 @@ func _build_ui() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+
+	damage_overlay = ColorRect.new()
+	damage_overlay.name = "DamageOverlay"
+	damage_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	damage_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	damage_overlay.color = Color(0.72, 0.06, 0.06, 0.0)
+	root.add_child(damage_overlay)
 
 	var title := Label.new()
 	title.text = "NIGHTFALL CITY"
@@ -446,6 +456,10 @@ func _process(delta: float) -> void:
 		_stamina_flash -= delta
 		if _stamina_flash <= 0.0 and _stamina_fill:
 			_stamina_fill.bg_color = STAMINA_COLOR
+	if _damage_flash > 0.0:
+		_damage_flash = maxf(0.0, _damage_flash - delta)
+		if damage_overlay:
+			damage_overlay.color.a = 0.18 * (_damage_flash / DAMAGE_FLASH_SECONDS)
 
 
 func set_stamina(value: float, maximum := 100.0) -> void:
@@ -493,6 +507,13 @@ func flash_stamina() -> void:
 	_stamina_flash = STAMINA_FLASH_SECONDS
 	if _stamina_fill:
 		_stamina_fill.bg_color = DANGER_COLOR
+
+
+## Red screen edge when police fire lands on the player.
+func flash_damage() -> void:
+	_damage_flash = DAMAGE_FLASH_SECONDS
+	if damage_overlay:
+		damage_overlay.color.a = 0.18
 
 
 ## Shows a defeated-target health strip for a few seconds after a melee hit.

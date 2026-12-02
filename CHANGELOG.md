@@ -10,17 +10,26 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
-- Police heat and patrols (E3-5): crimes now add heat to the district where they happen. Gunshots
-  add 14, non-lethal pedestrian assaults add 10, and lethal assaults add 25, capped at 100. Heat
-  holds for 6 s, then decays at 2/s. Crossing 12/45/75 enters patrol alert, wanted, or lockdown
-  and dispatches one, two, or three officers. Six visible foot patrols spawn on downtown sidewalk
-  corners, walk the shared sidewalk graph, respond to the nearest node, scan for 7 s with a
-  `SEARCHING` label, and return home. Death and safehouse entry clear heat. The HUD adds a
-  district/tier readout and heat bar. Adds a 102-check police acceptance scene
-  (`game/tests/police_test.tscn`), raises the smoke suite to 412 checks, and documents the model in
-  `docs/03-technical/police-heat.md`. The controls hint also moves below the health/stamina bars to
-  clear its old overlap. Pursuit driving, arrests, roadblocks, and officer shooting remain out of
-  scope.
+- Police response (E3-5): crimes now add heat to the district where they happen. Gunshots add 20,
+  non-lethal pedestrian assaults add 12, lethal assaults add 35, non-lethal officer hits add 30,
+  and downing an officer adds 60, capped at 100. Heat holds for 8 s, then decays at 3/s. Crossing
+  20/50/80 enters investigating, wanted, or lockdown and dispatches two, three, or six officers.
+  Six visible foot patrols spawn on downtown sidewalk corners, walk the shared sidewalk graph,
+  investigate the nearest node, and search for 7 s with a `SEARCHING` label. They now notice an
+  armed or recently offending player, chase at 4.4 m/s, swing a baton at alert, and draw a pistol
+  at wanted and lockdown. Officers have 52 health, a billboard health strip, stagger and down
+  reactions, and revive at their home corner after 25 s. The pistol hitscan now reaches the police
+  collision layer, police bullets damage the player and flash a red HUD overlay, and death or
+  safehouse entry clears heat. Adds a 139-check police acceptance scene
+  (`game/tests/police_test.tscn`), raises the smoke suite to 415 checks, and documents the model
+  in `docs/03-technical/police-heat.md`. Pursuit driving, arrests, roadblocks, and squad tactics
+  remain out of scope. The controls hint also moves below the health/stamina bars to clear its
+  old overlap.
+- Firearm feedback follow-up (E3-5): tracers now start at the visible muzzle and run for 0.08 s,
+  the muzzle flash and light are larger, the slide cycles on every shot, a brass casing spins
+  out for 0.7 s, impacts throw four tweened sparks, and the camera gets an independent recoil
+  kick. The firearm acceptance scene grows to 138 checks with police-target damage, casing, and
+  camera-recoil coverage.
 - Cover queries and simple cover AI (E3-4): `CoverQuery` samples two rings around an actor, rejects
   points without a floor or with a body in the way, and traces the threat's sight line at crouch
   and standing height. A blocked low ray with a clear high ray is low cover; both blocked is high
@@ -58,7 +67,7 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   `take_firearm_hit` and `firearm_head_height`. Shot pedestrians are knocked down before fleeing.
   Adds a procedural pistol mesh, aim/reload/recoil arm poses, an ammo panel, an aim reticle,
   headshot feedback, muzzle flash, tracers, impact sparks, and three original synthesized sounds.
-- A 127-check firearm acceptance scene (`game/tests/firearm_test.tscn`) plus smoke coverage for
+- A 138-check firearm acceptance scene (`game/tests/firearm_test.tscn`) plus smoke coverage for
   controller/HUD/input wiring, draw, aim, one damaging shot, and reload state.
 - Local backup: every commit is mirrored to a bare repository outside the working tree, and
   `tools/local_backup.sh` writes a full-history bundle and archives test logs for each step. See

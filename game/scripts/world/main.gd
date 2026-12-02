@@ -150,12 +150,24 @@ func _on_police_firearm_hit(
 	hit_point: Vector3,
 	_headshot: bool
 ) -> void:
-	if police != null and target != null and target.is_in_group("pedestrians"):
+	if police == null or target == null:
+		return
+	if target.is_in_group("police"):
+		if not _is_lethal_target(target):
+			police.report_officer_attacked(hit_point)
+		return
+	if target.is_in_group("pedestrians"):
 		police.report_assault(hit_point, _is_lethal_target(target))
 
 
 func _on_police_melee_hit(target: Node3D, _damage: float, hit_point: Vector3) -> void:
-	if police != null and target != null and target.is_in_group("pedestrians"):
+	if police == null or target == null:
+		return
+	if target.is_in_group("police"):
+		if not _is_lethal_target(target):
+			police.report_officer_attacked(hit_point)
+		return
+	if target.is_in_group("pedestrians"):
 		police.report_assault(hit_point, _is_lethal_target(target))
 
 

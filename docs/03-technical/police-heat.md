@@ -1,8 +1,10 @@
-# Police Heat and Patrols
+# Police Heat and Response
 
-**Status:** Implemented (E3-5, 0.3)
-**Scope:** per-district heat, six visible foot patrols, investigate/search response, HUD readout.
-Pursuit driving, arrests, roadblocks, shooting, and wanted-level persistence are out of scope.
+**Status:** Implemented (E3-5, 0.3; combat follow-up 2026-12-02)
+**Scope:** per-district heat, six visible foot patrols, investigate/search, foot pursuit, baton and
+pistol attacks, officer health and down/revive, HUD readout.
+Pursuit driving, arrests, roadblocks, squad formations, and wanted-level persistence are out of
+scope.
 
 ## Heat model
 
@@ -12,26 +14,35 @@ contains the crime position, and each district decays independently after a quie
 | Constant | Value | Meaning |
 | --- | --- | --- |
 | `MAX_HEAT` | 100 | Per-district cap |
-| `GUNSHOT_HEAT` | 14 | Any pistol shot |
-| `ASSAULT_HEAT` | 10 | Non-lethal hit on a pedestrian |
-| `LETHAL_ASSAULT_HEAT` | 25 | Hit that leaves a pedestrian at zero health |
-| `DECAY_DELAY` | 6 s | Quiet time before a district starts cooling |
-| `DECAY_RATE` | 2 /s | Heat removed after the delay |
-| `ALERT_THRESHOLD` | 12 | Tier 1, patrol alert |
-| `WANTED_THRESHOLD` | 45 | Tier 2, wanted |
-| `LOCKDOWN_THRESHOLD` | 75 | Tier 3, lockdown |
+| `GUNSHOT_HEAT` | 20 | Any pistol shot |
+| `ASSAULT_HEAT` | 12 | Non-lethal hit on a pedestrian |
+| `LETHAL_ASSAULT_HEAT` | 35 | Hit that leaves a pedestrian at zero health |
+| `OFFICER_ASSAULT_HEAT` | 30 | Non-lethal hit on an officer |
+| `OFFICER_DOWN_HEAT` | 60 | Officer is put down by a killing blow |
+| `DECAY_DELAY` | 8 s | Quiet time before a district starts cooling |
+| `DECAY_RATE` | 3 /s | Heat removed after the delay |
+| `ALERT_THRESHOLD` | 20 | Tier 1, investigating |
+| `WANTED_THRESHOLD` | 50 | Tier 2, wanted |
+| `LOCKDOWN_THRESHOLD` | 80 | Tier 3, lockdown |
 
-Tiers are presentation and response levels:
+Tiers are presentation and response levels. The response count includes officers already on the
+street; dispatch re-tasks the nearest available officers.
 
 | Tier | Name | Response |
 | --- | --- | --- |
 | 0 | `CALM` | Patrols keep walking their home routes |
-| 1 | `PATROL ALERT` | One officer is sent to search the scene |
-| 2 | `WANTED` | Two officers are sent |
-| 3 | `LOCKDOWN` | Three officers are sent |
+| 1 | `INVESTIGATING` | Two officers search the scene; they chase an armed or recently offending player on sight |
+| 2 | `WANTED` | Three officers pursue with pistols drawn and return fire |
+| 3 | `LOCKDOWN` | Six officers respond; every available officer joins the pursuit |
 
-A single gunshot therefore enters `PATROL ALERT`. A killing blow after a shot pushes the same
-district toward `WANTED`. Repeated reports re-task responders and extend the quiet delay.
+One gunshot reaches tier 1. Two shots reach 40 heat, three reach 60 and tier 2, and four reach 80
+and tier 3. A non-lethal hit on an officer adds 30, so it escalates a quiet district straight to
+wanted. Downing an officer adds 60 regardless of the tier, which almost always triggers a
+lockdown response. Repeated reports re-task responders and extend the quiet delay.
+
+Heat decays after 8 quiet seconds at 3/s. At tier 2 or 3 this gives the player a short window to
+break line of sight before officers drop back to a baton response; once heat falls below 20 every
+officer recalls to its home corner.
 
 ## District mapping
 
@@ -47,46 +58,82 @@ happened without adding a parallel map.
 
 - the four heat values and decay timers;
 - six `PoliceOfficer` nodes spawned at fixed sidewalk corners around the centre;
-- crime counters, dispatch selection, and the current player district.
+- crime counters, dispatch selection, perception, and the current player district.
 
 Public API:
 
 - `setup(city, player)` spawns the patrols and seeds the current district.
-- `report_gunshot(position)`, `report_assault(position, lethal)`, and
-  `report_crime(position, amount)` add heat and dispatch.
+- `report_gunshot(position)`, `report_assault(position, lethal)`,
+  `report_officer_attacked(position)`, and `report_crime(position, amount)` add heat and dispatch.
 - `clear_heat()` resets every district, recalls every officer, and emits `heat_cleared`.
-- `get_heat(district)`, `total_heat()`, `tier_for(district)`, `active_investigations()`.
+- `get_heat(district)`, `total_heat()`, `tier_for(district)`, `active_investigations()`,
+  `engaged_officers()`.
 - Signals: `heat_changed(district, value, tier)`, `district_changed(district)`,
-  `officer_dispatched(district, officer)`, `heat_cleared`.
+  `officer_dispatched(district, officer)`, `officer_engaged(district, officer)`,
+  `officer_down(district, officer)`, `heat_cleared`.
 
 Dispatch prefers officers whose home district matches the crime district, then falls back to the
-whole pool. Responders are sorted by distance to the scene. `tier` decides how many officers are
-sent, capped by the pool size.
+whole pool. Responders are sorted by distance to the scene. Tier 1 sends two officers to
+investigate; tiers 2 and 3 send three or six officers directly after the player.
+
+`_update_perception()` runs every 0.2 s. A tier-1 officer notices the player within 26 m when the
+player is visibly armed or committed a crime in the last 12 s, and pursues with a baton. At tier 2
+or 3 the notice range is 45 m and no suspicion check is needed. A world-only ray confirms line of
+sight before an officer engages.
 
 ## Officers
 
-`PoliceOfficer` is a `CharacterBody3D` on collision layer 128. It follows the shared
-`SidewalkGraph` and has four states:
+`PoliceOfficer` is a `CharacterBody3D` on collision layer 128 with mask 15 (world, player,
+drivable cars, traffic). The player's on-foot mask includes the police layer, so officers are
+solid and can be shot, punched, and grabbed. Officers do not collide with pedestrians.
+
+Seven states replace the original four:
 
 | State | Behaviour |
 | --- | --- |
 | `PATROL` | Pick a destination from its home patrol nodes, walk at 1.5 m/s, pause at nodes |
 | `INVESTIGATE` | Walk to the graph node nearest the crime at 3.1 m/s |
 | `SEARCH` | Stand and scan for 7 s with a small yaw sweep; show a `SEARCHING` label |
+| `CHASE` | Close on the player at 4.4 m/s, repath every 0.8 s, and attack when in range |
+| `STAGGER` | Absorb a hit for 0.25–0.35 s, then resume the chase |
+| `DOWN` | Lie still for 25 s with collision disabled, then revive at the home corner |
 | `RETURN` | Walk back to the home corner, then resume patrol |
 
-A search emits `investigation_started`, then `investigation_finished` when the timer expires;
-returning home emits `patrol_resumed`. Officers do not shoot, arrest, or collide with the player
-or pedestrians in this pass. The officer visual is a navy capsule with a skin-tone head, dark cap,
-gold badge, and a label that only appears while searching.
+Chase gives up beyond 55 m or after 5 s without line of sight. Giving up falls back to an
+investigation at the last seen position, so officers sweep the area instead of freezing.
+
+Each officer has 52 health. A body shot deals 26, a headshot deals 52, and a punch deals melee
+damage, so two body shots, one headshot, or a short fist combo puts an officer down. Wounded
+officers show a billboard health strip. A downed officer disables collision, hides the health
+strip and weapons, and emits `downed` once; the director uses that signal to add
+`OFFICER_DOWN_HEAT` and dispatch reinforcements. After 25 s the officer revives at full health on
+its home corner.
+
+Weapons are tier-driven: tier 1 carries a baton, tiers 2 and 3 draw a pistol. A surviving hit
+escalates that officer's personal engagement to tier 2 and turns it onto the attacker, even if the
+district is still at investigating. A baton swing deals
+9 damage at 2.3 m with a 1.25 s cooldown. A pistol shot deals 8 damage at up to 24 m with a 0.9 s
+cooldown, a small spread cone, muzzle flash, an `OmniLight3D`, and a tracer from the muzzle to the
+target. Officers slow to 55% while firing. Shots fire only with line of sight. Both weapons have
+greybox meshes parented to the officer visual and are hidden while patrolling or down.
+
+## Player damage
+
+`PlayerController.take_firearm_hit(damage, impulse, hit_point)` accepts police fire. It applies
+knockback, subtracts health, plays the impact sound, updates the health bar, and flashes a red
+full-screen overlay for 0.3 s. A lethal hit uses the existing knockout, medical-bill, and safehouse
+respawn flow. Police fire does not damage a player who is inside a vehicle; the car is treated as
+hard cover in this pass.
 
 ## Crime wiring
 
 `main.gd` connects the player's combat signals to the director:
 
 - `FirearmController.shot_fired` reports a gunshot at the player position.
-- `FirearmController.hit_landed` and `MeleeController.hit_landed` report an assault only when the
-  target is in the `pedestrians` group. Lethality is read from `melee_health()` after the hit.
+- `FirearmController.hit_landed` and `MeleeController.hit_landed` report pedestrian assaults and
+  officer assaults. Lethality is read from `melee_health()` after the hit.
+- `PoliceOfficer.downed` is reported by the director itself, so a killing blow cannot be counted
+  as both an assault and a down.
 - `PlayerController.respawned` clears heat, so death ends the response.
 - `Safehouse.player_entered` clears heat and shows `Heat cleared — safehouse`.
 
@@ -103,25 +150,33 @@ The HUD adds a compact police panel under the cash readout:
 
 `set_police_district()` changes the displayed district. `set_police_heat()` ignores updates for
 other districts, because heat is local to where the player is standing. `main.gd` re-sends the
-current district's values when the player crosses a boundary.
+current district's values when the player crosses a boundary. The damage overlay sits under the
+rest of the HUD so it tints the scene without hiding labels.
 
 ## Tests
 
-- `game/tests/police_test.tscn` adds 102 checks: tier math, district mapping and clamping,
-  six patrol spawns, heat accumulation/cap/cross-district routing, decay timing, dispatch counts,
-  officer patrol/investigate/search/return states, clear/recall, HUD district filtering, and
-  main-scene gunshot, assault, safehouse, and HUD wiring.
-- The smoke suite grows to 412 checks with police director, patrol, graph, HUD, gunshot-heat, and
-  clear-heat wiring checks.
-- The full local gate is verify + smoke 412 + melee 144 + firearm 127 + death 76 + cover 48 +
-  streaming 16 + police 102 + the 60 s traffic soak.
+- `game/tests/police_test.tscn` adds 139 checks: tier math, district mapping and clamping, six
+  patrol spawns, heat accumulation/cap/cross-district routing, decay timing, dispatch counts,
+  patrol/investigate/search/return states, chase movement, baton and pistol attacks, officer
+  health/damage, down/revive, health strip, clear/recall, HUD district filtering, and main-scene
+  gunshot, officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
+- The smoke suite grows to 415 checks with police director, patrol, graph, combat health, melee
+  contract, police collision layer, HUD, gunshot-heat, and clear-heat wiring checks.
+- The firearm acceptance scene adds 138 checks, including pistol hitscan against police, two-shot
+  officer downs, camera recoil, and ejected casings.
+- The full local gate is verify + smoke 415 + melee 144 + firearm 138 + death 76 + cover 48 +
+  streaming 16 + police 139 + the 60 s traffic soak.
+- `--screenshot=police` captures a wanted standoff with two officers, a drawn pistol, a wounded
+  officer's health strip, and the HUD tier.
 
 ## Tuning notes
 
-- Heat amounts are intentionally small enough that one shot produces a visible patrol response
-  without immediately escalating to a citywide lockdown.
+- A single shot now produces a clearly visible response instead of only a search. Three shots
+  raise the wanted tier, which keeps a short firefight from immediately becoming a lockdown.
+- Officers are intentionally fragile enough that a player can win a straight fight, but a down
+  adds 60 heat and summons the rest of the district.
 - Decay is deliberately slow enough to leave time to leave the district, and fast enough that a
-  quiet street returns to calm in under a minute.
+  quiet street returns to calm in about half a minute.
 - Six officers keep the response visible around the centre without adding meaningful frame cost.
-- The next step, E3-6, is a pursuit director. It should build on this heat API rather than adding
-  a second crime tracker.
+- The next step, E3-6, is a pursuit director. It should build on this heat and officer API rather
+  than adding a second crime tracker or a parallel combat health system.

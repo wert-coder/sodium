@@ -33,12 +33,14 @@ const HIP_SPREAD := 0.045
 const AIM_SPREAD := 0.008
 const AIM_MOVE_SCALE := 0.45
 const ARMED_MOVE_SCALE := 0.92
-const HIT_MASK := 1 | 4 | 8 | 16 | 32
+const HIT_MASK := 1 | 4 | 8 | 16 | 32 | 128
 const IMPULSE := 4.5
 const HEADSHOT_IMPULSE := 7.0
 const DEFAULT_HEAD_HEIGHT := 1.35
-const MUZZLE_TIME := 0.055
-const TRACER_TIME := 0.07
+const MUZZLE_TIME := 0.06
+const TRACER_TIME := 0.08
+const SLIDE_TIME := 0.055
+const SHELL_TIME := 0.7
 
 var player: Node3D = null
 var camera_rig: CameraRig = null
@@ -59,8 +61,11 @@ var _cooldown := 0.0
 var _reload_time := 0.0
 var _recoil := 0.0
 var _muzzle_time := 0.0
+var _slide_time := 0.0
 var _spread_rng := RandomNumberGenerator.new()
 var _gun: Node3D = null
+var _slide: MeshInstance3D = null
+var _slide_rest := Vector3.ZERO
 var _muzzle: Node3D = null
 var _muzzle_flash: MeshInstance3D = null
 var _muzzle_light: OmniLight3D = null
@@ -108,6 +113,9 @@ func _physics_process(delta: float) -> void:
 	_cooldown = maxf(0.0, _cooldown - delta)
 	_recoil = maxf(0.0, _recoil - delta * 6.0)
 	_muzzle_time = maxf(0.0, _muzzle_time - delta)
+	_slide_time = maxf(0.0, _slide_time - delta)
+	if _slide != null:
+		_slide.position.y = _slide_rest.y + 0.035 * (_slide_time / SLIDE_TIME)
 	if _muzzle_flash != null:
 		_muzzle_flash.visible = _muzzle_time > 0.0
 	if _muzzle_light != null:
@@ -200,7 +208,14 @@ func try_fire() -> bool:
 	shots_fired += 1
 	_cooldown = FIRE_INTERVAL
 	_recoil = 1.0
+	_slide_time = SLIDE_TIME
 	_show_muzzle_flash()
+	if camera_rig != null:
+		camera_rig.add_recoil(
+			_spread_rng.randf_range(0.014, 0.022),
+			_spread_rng.randf_range(-0.008, 0.008)
+		)
+	_eject_shell()
 	Sfx.play("pistol_shot", -3.0, _spread_rng.randf_range(0.95, 1.05))
 	ammo_changed.emit(magazine, reserve)
 
@@ -295,11 +310,11 @@ func _trace_shot() -> Dictionary:
 	var result := player.get_world_3d().direct_space_state.intersect_ray(query)
 	last_shot_usec = Time.get_ticks_usec() - start
 	if result.is_empty():
-		_spawn_tracer(origin, endpoint)
+		_spawn_tracer(_tracer_origin(origin), endpoint)
 		return {"hit": false, "headshot": false}
 
 	var point: Vector3 = result["position"]
-	_spawn_tracer(origin, point)
+	_spawn_tracer(_tracer_origin(origin), point)
 	_spawn_impact(point)
 	var collider := result.get("collider") as Node3D
 	if collider == null:
@@ -367,8 +382,17 @@ func _show_muzzle_flash() -> void:
 	if _muzzle_flash != null:
 		_muzzle_flash.visible = true
 		_muzzle_flash.rotation.z = _spread_rng.randf_range(0.0, TAU)
+		_muzzle_flash.scale = Vector3.ONE * _spread_rng.randf_range(0.8, 1.3)
 	if _muzzle_light != null:
 		_muzzle_light.visible = true
+
+
+## Tracers start at the visible muzzle when the pistol is drawn. The hit scan
+## still starts at the camera, so cover and aim remain honest.
+func _tracer_origin(camera_origin: Vector3) -> Vector3:
+	if _gun != null and _gun.is_visible_in_tree() and _muzzle != null:
+		return _muzzle.global_position
+	return camera_origin
 
 
 ## A thin emissive line from the muzzle to the impact point. It lives in the
@@ -384,12 +408,12 @@ func _spawn_tracer(from: Vector3, to: Vector3) -> void:
 	tracer.name = "Tracer"
 	tracer.add_to_group("gun_fx")
 	var box := BoxMesh.new()
-	box.size = Vector3(0.012, 0.012, length)
+	box.size = Vector3(0.018, 0.018, length)
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(1.0, 0.82, 0.45, 1.0)
 	material.emission_enabled = true
 	material.emission = Color(1.0, 0.74, 0.28, 1.0)
-	material.emission_energy_multiplier = 4.0
+	material.emission_energy_multiplier = 5.0
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	box.material = material
 	tracer.mesh = box
@@ -405,23 +429,63 @@ func _spawn_impact(point: Vector3) -> void:
 	var root: Node = player.get_parent() if player != null else null
 	if root == null:
 		return
-	var spark := MeshInstance3D.new()
-	spark.name = "Impact"
-	spark.add_to_group("gun_fx")
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.055
-	mesh.height = 0.11
+	for index in 4:
+		var spark := MeshInstance3D.new()
+		spark.name = "Impact"
+		spark.add_to_group("gun_fx")
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.045
+		mesh.height = 0.09
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(1.0, 0.72, 0.3, 1.0)
+		material.emission_enabled = true
+		material.emission = Color(1.0, 0.55, 0.18, 1.0)
+		material.emission_energy_multiplier = 3.5
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mesh.material = material
+		spark.mesh = mesh
+		root.add_child(spark)
+		spark.global_position = point
+		var scatter := Vector3(
+			_spread_rng.randf_range(-0.35, 0.35),
+			_spread_rng.randf_range(0.05, 0.4),
+			_spread_rng.randf_range(-0.35, 0.35)
+		)
+		var tween := spark.create_tween()
+		tween.set_parallel(true)
+		tween.tween_property(spark, "global_position", point + scatter, 0.11 + index * 0.015)
+		tween.tween_property(spark, "scale", Vector3.ONE * 0.1, 0.12 + index * 0.015)
+		tween.chain().tween_callback(spark.queue_free)
+
+
+func _eject_shell() -> void:
+	var root: Node = player.get_parent() if player != null else null
+	if root == null or _muzzle == null:
+		return
+	var shell := MeshInstance3D.new()
+	shell.name = "Shell"
+	shell.add_to_group("gun_fx")
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.012
+	mesh.bottom_radius = 0.012
+	mesh.height = 0.045
+	shell.mesh = mesh
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 0.72, 0.3, 1.0)
-	material.emission_enabled = true
-	material.emission = Color(1.0, 0.55, 0.18, 1.0)
-	material.emission_energy_multiplier = 3.5
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mesh.material = material
-	spark.mesh = mesh
-	root.add_child(spark)
-	spark.global_position = point
-	get_tree().create_timer(0.09).timeout.connect(spark.queue_free)
+	material.albedo_color = Color(0.82, 0.62, 0.22)
+	material.metallic = 0.7
+	material.roughness = 0.35
+	shell.material_override = material
+	root.add_child(shell)
+	shell.global_position = _muzzle.global_position + Vector3.UP * 0.05
+	var right := camera_rig.global_transform.basis.x if camera_rig != null else Vector3.RIGHT
+	var target := shell.global_position + right * _spread_rng.randf_range(0.5, 0.9)
+	target += Vector3.UP * _spread_rng.randf_range(0.2, 0.45)
+	target += Vector3.FORWARD * _spread_rng.randf_range(-0.15, 0.15)
+	var tween := shell.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(shell, "global_position", target, SHELL_TIME)
+	tween.tween_property(shell, "rotation", Vector3(TAU * 2.0, TAU, TAU * 0.5), SHELL_TIME)
+	tween.chain().tween_callback(shell.queue_free)
 
 
 func _build_gun() -> void:
@@ -433,7 +497,7 @@ func _build_gun() -> void:
 
 	_gun = Node3D.new()
 	_gun.name = "Gun"
-	_gun.scale = Vector3.ONE * 1.2
+	_gun.scale = Vector3.ONE * 1.35
 	hand.add_child(_gun)
 
 	var metal := StandardMaterial3D.new()
@@ -448,11 +512,13 @@ func _build_gun() -> void:
 	var slide := MeshInstance3D.new()
 	slide.name = "Slide"
 	var slide_mesh := BoxMesh.new()
-	slide_mesh.size = Vector3(0.075, 0.24, 0.09)
+	slide_mesh.size = Vector3(0.08, 0.26, 0.10)
 	slide.mesh = slide_mesh
 	slide.material_override = metal
-	slide.position = Vector3(0.0, -0.10, 0.0)
+	slide.position = Vector3(0.0, -0.11, 0.0)
 	_gun.add_child(slide)
+	_slide = slide
+	_slide_rest = slide.position
 
 	var grip := MeshInstance3D.new()
 	grip.name = "Grip"
@@ -480,33 +546,33 @@ func _build_gun() -> void:
 
 	_muzzle = Node3D.new()
 	_muzzle.name = "Muzzle"
-	_muzzle.position = Vector3(0.0, -0.255, 0.0)
+	_muzzle.position = Vector3(0.0, -0.27, 0.0)
 	_gun.add_child(_muzzle)
 
 	_muzzle_flash = MeshInstance3D.new()
 	_muzzle_flash.name = "MuzzleFlash"
 	var flash_mesh := SphereMesh.new()
-	flash_mesh.radius = 0.10
-	flash_mesh.height = 0.20
+	flash_mesh.radius = 0.14
+	flash_mesh.height = 0.30
 	_muzzle_flash.mesh = flash_mesh
 	var flash_material := StandardMaterial3D.new()
 	flash_material.albedo_color = Color(1.0, 0.82, 0.35, 1.0)
 	flash_material.emission_enabled = true
 	flash_material.emission = Color(1.0, 0.62, 0.18, 1.0)
-	flash_material.emission_energy_multiplier = 6.0
+	flash_material.emission_energy_multiplier = 7.0
 	flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_muzzle_flash.material_override = flash_material
-	_muzzle_flash.position = Vector3(0.0, -0.28, 0.0)
+	_muzzle_flash.position = Vector3(0.0, -0.32, 0.0)
 	_muzzle_flash.visible = false
 	_gun.add_child(_muzzle_flash)
 
 	_muzzle_light = OmniLight3D.new()
 	_muzzle_light.name = "MuzzleLight"
 	_muzzle_light.light_color = Color(1.0, 0.72, 0.32, 1.0)
-	_muzzle_light.light_energy = 3.0
-	_muzzle_light.omni_range = 4.0
+	_muzzle_light.light_energy = 5.0
+	_muzzle_light.omni_range = 6.0
 	_muzzle_light.shadow_enabled = false
-	_muzzle_light.position = Vector3(0.0, -0.30, 0.0)
+	_muzzle_light.position = Vector3(0.0, -0.34, 0.0)
 	_muzzle_light.visible = false
 	_gun.add_child(_muzzle_light)
 

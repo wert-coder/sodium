@@ -15,6 +15,8 @@ const STICK_PITCH_SPEED := 2.0
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
 
 var pitch := -0.22
+var _recoil_pitch := 0.0
+var _recoil_yaw := 0.0
 
 
 func _ready() -> void:
@@ -22,6 +24,28 @@ func _ready() -> void:
 	spring_arm.spring_length = FOOT_DISTANCE
 	CameraSettings.changed.connect(_on_camera_setting_changed)
 	_apply_camera_settings()
+
+
+func _process(delta: float) -> void:
+	if camera == null:
+		return
+	if absf(_recoil_pitch) > 0.0001 or absf(_recoil_yaw) > 0.0001:
+		_recoil_pitch = move_toward(_recoil_pitch, 0.0, delta * 0.22)
+		_recoil_yaw = move_toward(_recoil_yaw, 0.0, delta * 0.12)
+		camera.rotation.x = _recoil_pitch
+		camera.rotation.y = _recoil_yaw
+	elif camera.rotation != Vector3.ZERO:
+		camera.rotation = Vector3.ZERO
+
+
+## Short camera kick for firearm feedback; it decays independently of the
+## player's look pitch so the reticle settles back where it started.
+func add_recoil(pitch_kick: float, yaw_kick: float) -> void:
+	_recoil_pitch = clampf(_recoil_pitch + pitch_kick, -0.06, 0.06)
+	_recoil_yaw = clampf(_recoil_yaw + yaw_kick, -0.04, 0.04)
+	if camera != null:
+		camera.rotation.x = _recoil_pitch
+		camera.rotation.y = _recoil_yaw
 
 
 ## Called by the player while the mouse is captured.

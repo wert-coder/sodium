@@ -1,24 +1,44 @@
 class_name PoliceOfficer
 extends CharacterBody3D
-## A visible foot patrol for the E3-5 heat model.
+## A visible foot patrol that investigates, pursues, and fights.
 ##
-## Officers follow the sidewalk graph around a home block. When the police
-## director reports a crime in their district, an officer walks to the nearest
-## graph node, searches the area for a few seconds, then returns to patrol.
-## This first pass does not shoot, arrest, or pursue in vehicles.
+## Officers follow the sidewalk graph around a home block. Crimes send them to
+## the scene; if they see an armed or recently offending player, they chase.
+## At wanted and lockdown they draw a pistol and return fire; at alert they
+## close the distance and use a baton. They have health and can be shot or
+## punched like any other target, then get back up after a down timer.
 
 signal investigation_started
 signal investigation_finished
 signal patrol_resumed
+signal engaged
+signal shot_fired
+signal downed
 
-enum State { PATROL, INVESTIGATE, SEARCH, RETURN }
+enum State { PATROL, INVESTIGATE, SEARCH, CHASE, STAGGER, DOWN, RETURN }
 
 const PATROL_SPEED := 1.5
 const RESPONSE_SPEED := 3.1
+const CHASE_SPEED := 4.4
 const ARRIVE_RADIUS := 0.35
 const SEARCH_SECONDS := 7.0
 const BODY_LAYER := 128
-const SOLID_MASK := 1 | 4 | 8
+const SOLID_MASK := 1 | 2 | 4 | 8
+const LOS_MASK := 1 | 4 | 8
+const MAX_HEALTH := 52.0
+const BATON_DAMAGE := 9.0
+const BATON_RANGE := 2.3
+const BATON_COOLDOWN := 1.25
+const POLICE_DAMAGE := 8.0
+const SHOOT_RANGE := 24.0
+const SHOOT_COOLDOWN := 0.9
+const CHASE_GIVE_UP := 55.0
+const CHASE_DIRECT_RANGE := 10.0
+const CHASE_REPATH := 0.8
+const LOST_SIGHT_SECONDS := 5.0
+const DOWN_SECONDS := 25.0
+const HIT_FLASH_TIME := 0.18
+const MUZZLE_TIME := 0.06
 
 var graph: SidewalkGraph = null
 var state := State.PATROL
@@ -29,14 +49,44 @@ var path: Array[int] = []
 var path_index := 0
 var current_node := -1
 var investigations := 0
+var target_node: Node3D = null
+var player_ref: Node3D = null
+var engagement_tier := 1
+var health := MAX_HEALTH
+var shots_fired := 0
+var shots_hit := 0
+var baton_swings := 0
+var baton_hits := 0
+var damage_dealt := 0.0
+var down_count := 0
 
 var _search_timer := 0.0
 var _search_elapsed := 0.0
 var _search_yaw := 0.0
 var _patrol_pause := 0.0
+var _stagger_timer := 0.0
+var _down_timer := 0.0
+var _shoot_timer := 0.0
+var _baton_timer := 0.0
+var _lost_sight := 0.0
+var _last_seen := Vector3.ZERO
+var _chase_path: Array[int] = []
+var _chase_index := 0
+var _chase_repath := 0.0
+var _flash := 0.0
+var _muzzle_time := 0.0
 var _rng := RandomNumberGenerator.new()
 var _visual: Node3D = null
+var _uniform: StandardMaterial3D = null
 var _status_label: Label3D = null
+var _health_root: Node3D = null
+var _health_fill: MeshInstance3D = null
+var _health_fill_material: StandardMaterial3D = null
+var _pistol: Node3D = null
+var _baton: Node3D = null
+var _muzzle: Node3D = null
+var _muzzle_flash: MeshInstance3D = null
+var _muzzle_light: OmniLight3D = null
 
 
 func setup(
@@ -44,13 +94,16 @@ func setup(
 	start_node: int,
 	nodes: Array[int],
 	district: int,
-	seed_value: int
+	seed_value: int,
+	target_ref: Node3D = null
 ) -> void:
 	graph = graph_ref
 	current_node = start_node
 	home_node = start_node
 	patrol_nodes = nodes
 	home_district = district
+	target_node = target_ref
+	player_ref = target_ref
 	_rng.seed = seed_value
 	if graph != null:
 		position = graph.point(start_node)
@@ -58,17 +111,29 @@ func setup(
 
 func _ready() -> void:
 	add_to_group("police")
+	add_to_group("melee_targets")
 	collision_layer = BODY_LAYER
 	collision_mask = SOLID_MASK
 	floor_snap_length = 0.4
 	_build_collision()
 	_build_visual()
+	_update_health_bar()
 	_choose_patrol_path()
 
 
 func _physics_process(delta: float) -> void:
+	_tick_timers(delta)
+	if state == State.DOWN:
+		_tick_down(delta)
+		return
+	if state == State.STAGGER:
+		_tick_stagger(delta)
+		return
 	if state == State.SEARCH:
 		_tick_search(delta)
+		return
+	if state == State.CHASE:
+		_tick_chase(delta)
 		return
 	if state == State.PATROL and _patrol_pause > 0.0:
 		velocity = Vector3.ZERO
@@ -114,7 +179,7 @@ func _physics_process(delta: float) -> void:
 
 
 func investigate(world_position: Vector3) -> void:
-	if graph == null:
+	if graph == null or state == State.DOWN:
 		return
 	var target := graph.nearest_node(world_position)
 	if target < 0:
@@ -125,6 +190,7 @@ func investigate(world_position: Vector3) -> void:
 		_begin_search()
 		return
 	state = State.INVESTIGATE
+	_clear_engagement()
 	_patrol_pause = 0.0
 	path = graph.find_path(current_node, target)
 	if path.size() < 2:
@@ -134,10 +200,36 @@ func investigate(world_position: Vector3) -> void:
 	velocity = Vector3.ZERO
 
 
-## Drops an investigation and walks back to the home corner.
-func recall() -> void:
-	if graph == null:
+## Starts or refreshes a foot pursuit. `tier` decides whether the officer uses
+## a baton (alert) or a pistol (wanted and lockdown).
+func pursue(target_ref: Node3D, tier: int) -> void:
+	if graph == null or target_ref == null or state == State.DOWN:
 		return
+	engagement_tier = maxi(1, tier)
+	target_node = target_ref
+	if state == State.CHASE:
+		_show_weapons()
+		return
+	state = State.CHASE
+	path.clear()
+	path_index = 0
+	_chase_path.clear()
+	_chase_index = 0
+	_chase_repath = 0.0
+	_lost_sight = 0.0
+	_last_seen = target_ref.global_position
+	_patrol_pause = 0.0
+	velocity = Vector3.ZERO
+	_show_label("POLICE", Color("#E5484D"))
+	_show_weapons()
+	engaged.emit()
+
+
+## Drops an investigation or pursuit and walks back to the home corner.
+func recall() -> void:
+	if graph == null or state == State.DOWN:
+		return
+	_clear_engagement()
 	path.clear()
 	path_index = 0
 	state = State.RETURN
@@ -152,12 +244,298 @@ func recall() -> void:
 		path = fallback
 	path_index = 1
 	velocity = Vector3.ZERO
-	if _status_label != null:
-		_status_label.visible = false
 
 
 func is_investigating() -> bool:
 	return state == State.INVESTIGATE or state == State.SEARCH
+
+
+func is_engaged() -> bool:
+	return state == State.CHASE or state == State.STAGGER
+
+
+func is_down() -> bool:
+	return state == State.DOWN
+
+
+## Firearm target contract. Two body shots or one headshot put an officer down.
+func take_firearm_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> bool:
+	if state == State.DOWN:
+		return false
+	health = maxf(0.0, health - damage)
+	_flash = 1.0
+	velocity = Vector3(impulse.x, 0.0, impulse.z) * 0.35
+	_update_health_bar()
+	if health <= 0.0:
+		_down()
+		return true
+	_react_to_attacker()
+	_stagger_timer = 0.25
+	state = State.STAGGER
+	return true
+
+
+## Melee target contract. Baton officers can also be punched and grabbed.
+func take_melee_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> bool:
+	if state == State.DOWN:
+		return false
+	health = maxf(0.0, health - damage)
+	_flash = 1.0
+	velocity = Vector3(impulse.x, 0.0, impulse.z) * 0.35
+	_update_health_bar()
+	if health <= 0.0:
+		_down()
+		return true
+	_react_to_attacker()
+	_stagger_timer = 0.35
+	state = State.STAGGER
+	return true
+
+
+func firearm_head_height() -> float:
+	return 1.45
+
+
+func melee_health() -> float:
+	return health
+
+
+func melee_max_health() -> float:
+	return MAX_HEALTH
+
+
+func melee_display_name() -> String:
+	return "Police Officer"
+
+
+func melee_target_radius() -> float:
+	return 0.38
+
+
+func revive() -> void:
+	if state != State.DOWN:
+		return
+	state = State.PATROL
+	health = MAX_HEALTH
+	down_count = 0
+	global_position = graph.point(home_node) if graph != null else global_position
+	current_node = home_node
+	collision_layer = BODY_LAYER
+	collision_mask = SOLID_MASK
+	_visual.rotation = Vector3.ZERO
+	velocity = Vector3.ZERO
+	_clear_engagement()
+	_update_health_bar()
+	_patrol_pause = _rng.randf_range(0.6, 1.4)
+	_choose_patrol_path()
+
+
+func _tick_timers(delta: float) -> void:
+	_shoot_timer = maxf(0.0, _shoot_timer - delta)
+	_baton_timer = maxf(0.0, _baton_timer - delta)
+	_muzzle_time = maxf(0.0, _muzzle_time - delta)
+	_tick_flash(delta)
+	if _muzzle_flash != null:
+		_muzzle_flash.visible = _muzzle_time > 0.0
+	if _muzzle_light != null:
+		_muzzle_light.visible = _muzzle_time > 0.0
+
+
+func _tick_flash(delta: float) -> void:
+	if _flash <= 0.0:
+		return
+	_flash = maxf(0.0, _flash - delta / HIT_FLASH_TIME)
+	if _uniform != null:
+		_uniform.emission_enabled = true
+		_uniform.emission = Color(1.0, 0.55, 0.4)
+		_uniform.emission_energy_multiplier = _flash * 2.0
+
+
+func _tick_stagger(delta: float) -> void:
+	_stagger_timer = maxf(0.0, _stagger_timer - delta)
+	velocity = velocity.move_toward(Vector3.ZERO, 12.0 * delta)
+	velocity.y = 0.0
+	move_and_slide()
+	if _stagger_timer > 0.0:
+		return
+	if target_node != null and is_instance_valid(target_node):
+		state = State.CHASE
+		_show_weapons()
+	else:
+		recall()
+
+
+func _tick_chase(delta: float) -> void:
+	if target_node == null or not is_instance_valid(target_node):
+		recall()
+		return
+	var to_target := target_node.global_position - global_position
+	to_target.y = 0.0
+	var distance := to_target.length()
+	if distance > CHASE_GIVE_UP or target_node.get("dead") == true:
+		recall()
+		return
+
+	var visible := _has_line_of_sight(target_node)
+	if visible:
+		_last_seen = target_node.global_position
+		_lost_sight = 0.0
+	else:
+		_lost_sight += delta
+
+	if _lost_sight > LOST_SIGHT_SECONDS:
+		investigate(_last_seen)
+		return
+
+	if visible:
+		if engagement_tier >= 2 and distance <= SHOOT_RANGE:
+			_try_shoot(target_node, distance)
+		if distance <= BATON_RANGE:
+			_try_baton(target_node, to_target)
+
+	var direction := Vector3.ZERO
+	var speed := CHASE_SPEED
+	if distance > CHASE_DIRECT_RANGE:
+		_chase_repath = maxf(0.0, _chase_repath - delta)
+		if _chase_repath <= 0.0:
+			_rebuild_chase_path()
+			_chase_repath = CHASE_REPATH
+		direction = _next_chase_direction()
+		if direction == Vector3.ZERO:
+			direction = to_target.normalized()
+	else:
+		direction = to_target.normalized()
+
+	if visible and engagement_tier >= 2 and distance <= SHOOT_RANGE:
+		speed *= 0.55
+	if direction == Vector3.ZERO:
+		velocity = Vector3.ZERO
+		return
+	velocity.x = direction.x * speed
+	velocity.z = direction.z * speed
+	velocity.y = 0.0
+	move_and_slide()
+	if graph != null:
+		global_position.y = move_toward(
+			global_position.y,
+			graph.sidewalk_height(global_position),
+			10.0 * delta
+		)
+	rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 12.0 * delta)
+
+
+func _rebuild_chase_path() -> void:
+	if graph == null or target_node == null:
+		_chase_path.clear()
+		return
+	var from_node := graph.nearest_node(global_position)
+	var to_node := graph.nearest_node(target_node.global_position)
+	_chase_path = graph.find_path(from_node, to_node)
+	_chase_index = 1 if _chase_path.size() > 1 else 0
+
+
+func _next_chase_direction() -> Vector3:
+	while _chase_index < _chase_path.size():
+		var target := graph.point(_chase_path[_chase_index])
+		var to_target := target - global_position
+		to_target.y = 0.0
+		if to_target.length() <= ARRIVE_RADIUS:
+			_chase_index += 1
+			continue
+		return to_target.normalized()
+	return Vector3.ZERO
+
+
+func _try_shoot(target: Node3D, distance: float) -> void:
+	if _shoot_timer > 0.0 or distance > SHOOT_RANGE:
+		return
+	_shoot_timer = SHOOT_COOLDOWN
+	shots_fired += 1
+	_show_muzzle()
+	Sfx.play("pistol_shot", -8.0, 0.88)
+	shot_fired.emit()
+
+	var from := _muzzle.global_position if _muzzle != null else global_position + Vector3.UP * 1.2
+	var point := target.global_position + Vector3.UP * 1.1
+	var spread := Vector3(
+		_rng.randf_range(-0.035, 0.035),
+		_rng.randf_range(-0.02, 0.02),
+		_rng.randf_range(-0.035, 0.035)
+	)
+	point += spread
+	_spawn_tracer(from, point)
+	if not target.has_method("take_firearm_hit"):
+		return
+	var direction := (point - from).normalized()
+	var applied := float(target.call("take_firearm_hit", POLICE_DAMAGE, direction * 1.5, point))
+	if applied > 0.0:
+		shots_hit += 1
+		damage_dealt += applied
+
+
+func _try_baton(target: Node3D, direction: Vector3) -> void:
+	if _baton_timer > 0.0:
+		return
+	_baton_timer = BATON_COOLDOWN
+	baton_swings += 1
+	Sfx.play("melee_swing", -6.0, 0.9)
+	if not target.has_method("take_melee_hit"):
+		return
+	var point := target.global_position + Vector3.UP * 1.1
+	var before := float(target.get("health")) if target.get("health") != null else 0.0
+	target.call("take_melee_hit", BATON_DAMAGE, direction.normalized() * 2.0, point)
+	var after := float(target.get("health")) if target.get("health") != null else 0.0
+	if after < before:
+		baton_hits += 1
+		damage_dealt += before - after
+		Sfx.play("melee_hit", -5.0, 0.92)
+
+
+func _react_to_attacker() -> void:
+	var attacker := target_node
+	if attacker == null or not is_instance_valid(attacker):
+		attacker = player_ref
+	if attacker != null and is_instance_valid(attacker):
+		engagement_tier = maxi(engagement_tier, 2)
+		pursue(attacker, engagement_tier)
+	else:
+		state = State.STAGGER
+		_show_label("POLICE", Color("#E5484D"))
+
+
+func _down() -> void:
+	state = State.DOWN
+	down_count += 1
+	health = 0.0
+	_down_timer = DOWN_SECONDS
+	velocity = Vector3.ZERO
+	collision_layer = 0
+	collision_mask = 0
+	_visual.rotation.z = PI * 0.5
+	_status_label.visible = false
+	_health_root.visible = false
+	if _pistol != null:
+		_pistol.visible = false
+	if _baton != null:
+		_baton.visible = false
+	downed.emit()
+
+
+func _tick_down(delta: float) -> void:
+	_down_timer = maxf(0.0, _down_timer - delta)
+	if _down_timer <= 0.0:
+		revive()
+
+
+func _has_line_of_sight(target: Node3D) -> bool:
+	if target == null or not is_instance_valid(target) or not is_inside_tree():
+		return false
+	var from := global_position + Vector3.UP * 1.35
+	var to := target.global_position + Vector3.UP * 1.1
+	var query := PhysicsRayQueryParameters3D.create(from, to, LOS_MASK)
+	query.collide_with_areas = false
+	var result := get_world_3d().direct_space_state.intersect_ray(query)
+	return result.is_empty()
 
 
 func _arrive_at_node() -> void:
@@ -183,8 +561,7 @@ func _begin_search() -> void:
 	_search_timer = SEARCH_SECONDS
 	_search_elapsed = 0.0
 	_search_yaw = rotation.y
-	if _status_label != null:
-		_status_label.visible = true
+	_show_label("SEARCHING", Color("#F5C451"))
 	investigation_started.emit()
 
 
@@ -200,8 +577,7 @@ func _tick_search(delta: float) -> void:
 
 func _arrive_home() -> void:
 	state = State.PATROL
-	if _status_label != null:
-		_status_label.visible = false
+	_status_label.visible = false
 	patrol_resumed.emit()
 	_patrol_pause = _rng.randf_range(0.6, 1.4)
 
@@ -228,6 +604,75 @@ func _choose_patrol_path() -> void:
 		return
 
 
+func _clear_engagement() -> void:
+	target_node = null
+	engagement_tier = 1
+	_chase_path.clear()
+	_chase_index = 0
+	_chase_repath = 0.0
+	_lost_sight = 0.0
+	if _status_label != null:
+		_status_label.visible = false
+	if _pistol != null:
+		_pistol.visible = false
+	if _baton != null:
+		_baton.visible = false
+	_health_root.visible = health < MAX_HEALTH
+
+
+func _show_weapons() -> void:
+	if _pistol != null:
+		_pistol.visible = engagement_tier >= 2
+	if _baton != null:
+		_baton.visible = engagement_tier < 2
+	_health_root.visible = true
+
+
+func _show_label(text: String, color: Color) -> void:
+	if _status_label == null:
+		return
+	_status_label.text = text
+	_status_label.modulate = color
+	_status_label.visible = true
+
+
+func _show_muzzle() -> void:
+	_muzzle_time = MUZZLE_TIME
+	if _muzzle_flash != null:
+		_muzzle_flash.visible = true
+		_muzzle_flash.rotation.z = _rng.randf_range(0.0, TAU)
+	if _muzzle_light != null:
+		_muzzle_light.visible = true
+
+
+func _spawn_tracer(from: Vector3, to: Vector3) -> void:
+	var root := get_parent()
+	if root == null:
+		return
+	var length := from.distance_to(to)
+	if length < 0.05:
+		return
+	var tracer := MeshInstance3D.new()
+	tracer.name = "PoliceTracer"
+	tracer.add_to_group("gun_fx")
+	var box := BoxMesh.new()
+	box.size = Vector3(0.014, 0.014, length)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(1.0, 0.72, 0.55, 1.0)
+	material.emission_enabled = true
+	material.emission = Color(1.0, 0.55, 0.32, 1.0)
+	material.emission_energy_multiplier = 4.0
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	box.material = material
+	tracer.mesh = box
+	root.add_child(tracer)
+	tracer.global_position = (from + to) * 0.5
+	var direction := (to - from).normalized()
+	if absf(direction.dot(Vector3.UP)) < 0.999:
+		tracer.look_at(to, Vector3.UP)
+	get_tree().create_timer(0.08).timeout.connect(tracer.queue_free)
+
+
 func _build_collision() -> void:
 	var collision := CollisionShape3D.new()
 	collision.name = "Collision"
@@ -244,16 +689,16 @@ func _build_visual() -> void:
 	_visual.name = "Visual"
 	add_child(_visual)
 
-	var uniform := StandardMaterial3D.new()
-	uniform.albedo_color = Color("#1E3352")
-	uniform.roughness = 0.85
+	_uniform = StandardMaterial3D.new()
+	_uniform.albedo_color = Color("#1E3352")
+	_uniform.roughness = 0.85
 
 	var body := MeshInstance3D.new()
 	var capsule := CapsuleMesh.new()
 	capsule.radius = 0.3
 	capsule.height = 1.1
 	body.mesh = capsule
-	body.material_override = uniform
+	body.material_override = _uniform
 	body.position.y = 0.55
 	_visual.add_child(body)
 
@@ -298,6 +743,9 @@ func _build_visual() -> void:
 	badge.position = Vector3(0.12, 0.82, -0.27)
 	_visual.add_child(badge)
 
+	_build_weapons()
+	_build_health_bar()
+
 	_status_label = Label3D.new()
 	_status_label.text = "SEARCHING"
 	_status_label.font_size = 24
@@ -305,6 +753,129 @@ func _build_visual() -> void:
 	_status_label.outline_size = 7
 	_status_label.modulate = Color("#F5C451")
 	_status_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_status_label.position.y = 2.0
+	_status_label.position.y = 2.5
 	_status_label.visible = false
 	add_child(_status_label)
+
+
+func _build_weapons() -> void:
+	var metal := StandardMaterial3D.new()
+	metal.albedo_color = Color(0.18, 0.2, 0.24)
+	metal.metallic = 0.6
+	metal.roughness = 0.35
+
+	_pistol = Node3D.new()
+	_pistol.name = "Pistol"
+	_pistol.position = Vector3(0.3, 0.95, -0.18)
+	_visual.add_child(_pistol)
+
+	var slide := MeshInstance3D.new()
+	var slide_mesh := BoxMesh.new()
+	slide_mesh.size = Vector3(0.06, 0.08, 0.22)
+	slide.mesh = slide_mesh
+	slide.material_override = metal
+	slide.position.z = -0.09
+	_pistol.add_child(slide)
+
+	var grip := MeshInstance3D.new()
+	var grip_mesh := BoxMesh.new()
+	grip_mesh.size = Vector3(0.055, 0.14, 0.07)
+	grip.mesh = grip_mesh
+	var grip_material := StandardMaterial3D.new()
+	grip_material.albedo_color = Color(0.09, 0.08, 0.07)
+	grip_material.roughness = 0.9
+	grip.material_override = grip_material
+	grip.position = Vector3(0.0, -0.09, 0.02)
+	grip.rotation.x = 0.2
+	_pistol.add_child(grip)
+
+	_muzzle = Node3D.new()
+	_muzzle.name = "Muzzle"
+	_muzzle.position = Vector3(0.0, 0.0, -0.22)
+	_pistol.add_child(_muzzle)
+
+	_muzzle_flash = MeshInstance3D.new()
+	var flash_mesh := SphereMesh.new()
+	flash_mesh.radius = 0.09
+	flash_mesh.height = 0.18
+	_muzzle_flash.mesh = flash_mesh
+	var flash_material := StandardMaterial3D.new()
+	flash_material.albedo_color = Color(1.0, 0.78, 0.35, 1.0)
+	flash_material.emission_enabled = true
+	flash_material.emission = Color(1.0, 0.6, 0.18, 1.0)
+	flash_material.emission_energy_multiplier = 6.0
+	flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_muzzle_flash.material_override = flash_material
+	_muzzle_flash.position.z = -0.04
+	_muzzle_flash.visible = false
+	_muzzle.add_child(_muzzle_flash)
+
+	_muzzle_light = OmniLight3D.new()
+	_muzzle_light.light_color = Color(1.0, 0.72, 0.32, 1.0)
+	_muzzle_light.light_energy = 3.0
+	_muzzle_light.omni_range = 4.0
+	_muzzle_light.visible = false
+	_muzzle.add_child(_muzzle_light)
+
+	_baton = Node3D.new()
+	_baton.name = "Baton"
+	_baton.position = Vector3(0.3, 0.9, -0.16)
+	_visual.add_child(_baton)
+	var baton := MeshInstance3D.new()
+	var baton_mesh := CylinderMesh.new()
+	baton_mesh.top_radius = 0.028
+	baton_mesh.bottom_radius = 0.035
+	baton_mesh.height = 0.62
+	baton.mesh = baton_mesh
+	var baton_material := StandardMaterial3D.new()
+	baton_material.albedo_color = Color(0.12, 0.12, 0.14)
+	baton_material.roughness = 0.6
+	baton.material_override = baton_material
+	baton.rotation.x = PI * 0.5
+	_baton.add_child(baton)
+	_pistol.visible = false
+	_baton.visible = false
+
+
+func _build_health_bar() -> void:
+	_health_root = Node3D.new()
+	_health_root.name = "HealthBar"
+	_health_root.position.y = 2.15
+	add_child(_health_root)
+
+	var background := MeshInstance3D.new()
+	var back_mesh := QuadMesh.new()
+	back_mesh.size = Vector2(0.74, 0.09)
+	background.mesh = back_mesh
+	var back_material := StandardMaterial3D.new()
+	back_material.albedo_color = Color(0.04, 0.05, 0.07, 0.9)
+	back_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	back_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	background.material_override = back_material
+	_health_root.add_child(background)
+
+	_health_fill = MeshInstance3D.new()
+	var fill_mesh := QuadMesh.new()
+	fill_mesh.size = Vector2(0.68, 0.055)
+	_health_fill.mesh = fill_mesh
+	_health_fill_material = StandardMaterial3D.new()
+	_health_fill_material.albedo_color = Color("#E5484D")
+	_health_fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_health_fill_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_health_fill.material_override = _health_fill_material
+	_health_fill.position.z = 0.005
+	_health_root.add_child(_health_fill)
+	_health_root.visible = false
+
+
+func _update_health_bar() -> void:
+	if _health_fill == null:
+		return
+	var fraction := clampf(health / MAX_HEALTH, 0.0, 1.0)
+	_health_fill.scale.x = maxf(fraction, 0.001)
+	_health_fill.position.x = -0.34 * (1.0 - fraction)
+	_health_fill_material.albedo_color = Color("#E5484D").lerp(
+		Color("#6FE3C1"),
+		fraction
+	)
+	_health_root.visible = state != State.DOWN and health < MAX_HEALTH

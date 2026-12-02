@@ -43,6 +43,19 @@ func _ready() -> void:
 		_fail("player did not expose the punch animator")
 		_finish()
 		return
+	# This probe is about the melee model, not the police response. Freeze the
+	# director and its officers so a patrol cannot walk into the duel or return
+	# fire while the dummy checks run.
+	var police := scene.get_node_or_null("Police") as PoliceDirector
+	if police != null:
+		police.set_process(false)
+		for officer in police.officers:
+			officer.set_physics_process(false)
+			# Keep a parked patrol from stealing a punch aimed at the dummy or
+			# a civilian. The police suite covers their combat contract.
+			officer.remove_from_group("melee_targets")
+			officer.collision_layer = 0
+			officer.collision_mask = 0
 
 	_park_civilians()
 	_check_bindings()

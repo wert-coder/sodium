@@ -28,8 +28,8 @@ const HIT_COOLDOWN := 0.55
 const KNOCKBACK_TIME := 0.5
 const KNOCKBACK_DRAG := 7.0
 const STEP_DISTANCE := 2.2
-## World (1) + drivable cars (4) + traffic (8) + melee targets (32).
-const ON_FOOT_MASK := 45
+## World (1) + drivable cars (4) + traffic (8) + melee targets (32) + police (128).
+const ON_FOOT_MASK := 45 | 128
 
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var visual: Node3D = $Visual
@@ -392,6 +392,23 @@ func take_melee_hit(damage: float, source_position: Vector3, impulse := Vector3.
 	if health <= 0.0:
 		_die()
 	return final_damage
+
+
+## Police firearm entry point. Blocking does not stop a bullet, but the hit
+## still knocks the player back and updates the HUD.
+func take_firearm_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> float:
+	if in_vehicle or dead:
+		return 0.0
+	_knockback_time = minf(KNOCKBACK_TIME, 0.25)
+	velocity = impulse
+	health = maxf(0.0, health - damage)
+	Sfx.play("impact", -4.0, 0.78)
+	if hud:
+		hud.set_health(health)
+		hud.flash_damage()
+	if health <= 0.0:
+		_die()
+	return damage
 
 
 ## Called by ambient traffic on body contact. Applies knockback and damage; the

@@ -17,6 +17,7 @@ extends Node
 ##   Godot --path game -- --screenshot=gamepad
 ##   Godot --path game -- --screenshot=punch
 ##   Godot --path game -- --screenshot=shoot
+##   Godot --path game -- --screenshot=police
 ##   Godot --path game -- --screenshot=downtown
 ##   Godot --path game -- --screenshot=skyline
 ##   Godot --path game -- --screenshot=park
@@ -229,6 +230,48 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				Input.action_press("block")
 			else:
 				push_warning("[Screenshot] Firearm controller not found")
+		"police":
+			# Face a wanted response: two officers hold the street with pistols
+			# drawn, one already wounded, and the HUD reads WANTED.
+			player.global_position = Vector3(0.0, 0.2, 27.0)
+			if camera_rig:
+				camera_rig.rotation.y = 0.0
+			var visual := player.get_node_or_null("Visual") as Node3D
+			if visual:
+				visual.rotation.y = 0.0
+			var controller := player as PlayerController
+			var police := player.get_parent().get_node_or_null("Police") as PoliceDirector
+			if controller != null and controller.firearm != null:
+				controller.firearm.set_armed(true)
+				controller.firearm.debug_set_ammo(12, 48)
+				controller.firearm.debug_aim_at(Vector3(0.0, 1.2, 10.0))
+				Input.action_press("block")
+			if police != null and police.officers.size() >= 2:
+				police.clear_heat()
+				police.report_crime(player.global_position, 55.0)
+				for index in 2:
+					var officer := police.officers[index]
+					officer.global_position = player.global_position + Vector3(
+						-3.2 + index * 6.4,
+						0.0,
+						-8.0
+					)
+					officer.rotation.y = PI
+					officer.pursue(controller, 2)
+					officer.set_physics_process(false)
+				# One officer has taken a body shot: the health bar and hit
+				# flash make the damage model readable in a still.
+				police.officers[0].take_firearm_hit(
+					FirearmController.BODY_DAMAGE,
+					Vector3.FORWARD,
+					police.officers[0].global_position + Vector3.UP
+				)
+				police.officers[0].set_physics_process(false)
+				police.set_process(false)
+				for officer in police.officers:
+					officer.set_physics_process(false)
+			else:
+				push_warning("[Screenshot] Police director not found")
 		"downtown":
 			# Stand west of the landmark tower and look east down the avenue.
 			player.global_position = Vector3(-135.0, 0.2, 27.0)

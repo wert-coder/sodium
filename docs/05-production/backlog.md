@@ -42,8 +42,9 @@ milestone grooming. Later epics stay in this view rather than being opened early
 E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7 minimap/map screen, E2-8 lane-graph traffic with
 fixed-time signals, E2-9 pedestrian navigation, E2-10 controller support and glyphs, E2-11
 streaming, E2-12 district-scale world expansion, E3-1 melee, E3-2 firearms, E3-3 death and
-respawn, E3-4 cover queries and cover AI, and E3-5 police heat and patrols are complete. The next
-planned step is E3-6 pursuit director (first pass).
+respawn, E3-4 cover queries and cover AI, and E3-5 police heat, patrols, foot pursuit, and officer
+combat are complete. The next planned step is E3-6 pursuit director (vehicle pursuit and
+roadblocks).
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -68,8 +69,8 @@ a physical Xbox/DualSense pass (glyph family, trigger feel, focus order) remains
 pop coverage, budgets, memory, and entity identity. A manual drive (ST1–ST5 in the test plan)
 remains for visual pop review on minimum-spec hardware.
 
-**E2-12 QA follow-up:** the expanded city is covered by 412 smoke checks, the 60-second streaming
-sweep, and 127/144 combat checks. Remaining work is visual rather than functional: industrial
+**E2-12 QA follow-up:** the expanded city is covered by 415 smoke checks, the 60-second streaming
+sweep, and 138/144 combat checks. Remaining work is visual rather than functional: industrial
 sawtooth roofs, silos, fences, loading bays, district-weighted traffic/pedestrian density, and a
 1080p frame-time pass across all four districts (WT1–WT8 in the test plan).
 
@@ -82,7 +83,7 @@ sawtooth roofs, silos, fences, loading bays, district-weighted traffic/pedestria
 | E3-2 | Firearms: aim, fire, reload, hit reactions | P0 | XL | 0.3 ✅ |
 | E3-3 | Damage/health/death/respawn + cash penalty | P0 | M | 0.3 ✅ |
 | E3-4 | Cover system and cover AI | P1 | L | 0.3 ✅ |
-| E3-5 | Police heat model and patrols | P0 | L | 0.3 ✅ |
+| E3-5 | Police heat model, patrols, foot pursuit, and officer combat | P0 | L | 0.3 ✅ |
 | E3-6 | Pursuit director (first pass) | P1 | XL | 0.3 |
 | E3-7 | Combat audio and feedback | P1 | M | 0.3 |
 
@@ -91,7 +92,7 @@ plus smoke wiring checks. A physical-controller melee feel pass and a manual vis
 dummy's impact flash, punch arm extension, throw arc, carjacking, pedestrian reactions, and HUD
 target strip remain (ME1–ME20 in [the test plan](../07-qa-release/test-plan.md)).
 
-**E3-2 QA follow-up:** firearms are covered by 127 headless acceptance checks plus smoke wiring
+**E3-2 QA follow-up:** firearms are covered by 138 headless acceptance checks plus smoke wiring
 checks. A manual pass remains for physical-controller trigger/shoulder feel, reticle legibility at
 1080p, tracer lifetime at distance, muzzle-light flicker on nearby geometry, and the failed-mission
 reload/retry priority (FA1–FA18 in [the test plan](../07-qa-release/test-plan.md)). Ammo is
@@ -108,12 +109,13 @@ barriers, whether crouch reads clearly at 1080p, and whether a 6 s alert timeout
 (CO1–CO8 in [the test plan](../07-qa-release/test-plan.md)). Direct steering is intentional for
 this slice; navmesh pursuit moves to E3-6, and player cover snapping remains future work.
 
-**E3-5 QA follow-up:** heat and patrols are covered by 102 headless acceptance checks, 412 smoke
-checks, and the HUD/readout wiring. A manual pass remains for tier readability at 1080p, patrol
-silhouettes at distance, whether 7 s of searching feels long enough, and whether the
-safehouse clear is signposted clearly (PL1–PL8 in
-[the test plan](../07-qa-release/test-plan.md)). Pursuit, arrests, roadblocks, and officer
-shooting are intentionally deferred to E3-6.
+**E3-5 QA follow-up:** heat, foot pursuit, and officer combat are covered by 139 headless
+acceptance checks, 415 smoke checks, and the HUD/readout wiring. A manual pass remains for tier
+readability at 1080p, patrol silhouettes at distance, whether 8 s of searching feels long enough,
+officer accuracy and time-to-down at wanted/lockdown, health-strip legibility, and whether the
+safehouse clear is signposted clearly (PL1–PL12 in
+[the test plan](../07-qa-release/test-plan.md)). Vehicle pursuit, arrests, roadblocks, and squad
+tactics are intentionally deferred to E3-6.
 
 ## Epic E4 — Economy and city life (0.4)
 

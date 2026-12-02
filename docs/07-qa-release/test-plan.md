@@ -22,14 +22,14 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
 
 1. Caches or downloads Godot 4.7.2 headless for Linux.
 2. Imports `game/` with `--editor --quit`.
-3. Runs `res://tests/smoke_test.tscn` headlessly (412 checks); the test quits non-zero on any
+3. Runs `res://tests/smoke_test.tscn` headlessly (415 checks); the test quits non-zero on any
    failed check.
 4. Runs `res://tests/melee_test.tscn` headlessly; 144 acceptance checks cover the full E3-1 and
    E3-1a contract.
-5. Runs `res://tests/firearm_test.tscn` headlessly; 127 acceptance checks cover E3-2.
+5. Runs `res://tests/firearm_test.tscn` headlessly; 138 acceptance checks cover E3-2.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/police_test.tscn` headlessly; 102 acceptance checks cover E3-5.
+8. Runs `res://tests/police_test.tscn` headlessly; 139 acceptance checks cover E3-5.
 9. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
 10. Fails the job if any process exits non-zero.
 11. Uploads the import and test logs as the `test-logs` workflow artifact.
@@ -162,7 +162,7 @@ Run from the editor with F5.
 | PD4 | Park a car across the crosswalk ahead of a walker | The walker cannot pass through it; it stops or steps around |
 | PD5 | Watch several walkers for 30 s | Some pause at corners and destinations; idle walkers face slightly different directions |
 | PD6 | Walk into a building, then check a nearby pedestrian's route | No pedestrian enters a building footprint; routes stay on sidewalks and crossings |
-| PD7 | Run the smoke test | 412 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, park-car collision, idle, controller input, melee/firearm/police wiring, and streaming |
+| PD7 | Run the smoke test | 415 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, park-car collision, idle, controller input, melee/firearm/police wiring, and streaming |
 | PD8 | Launch `--screenshot=pedestrians` | Five walkers appear on a zebra crossing with the sidewalk graph and cyan routes visible |
 | PD9 | Load the game and look around the spawn and safehouse | At least six walkers start within 55 m; the opening street is not empty |
 
@@ -206,7 +206,7 @@ Run from the editor with F5.
 | CT9 | While a mission prompt is visible, press a key, then a controller button | The prompt and hint swap between `E` and `X` (or Square) immediately without restarting |
 | CT10 | Test on both an Xbox pad and a DualSense | Xbox shows A/X/Y/B letters; DualSense shows Cross/Square/Triangle/Circle |
 | CT11 | Launch `--screenshot=gamepad` | Pickup prompt shows the controller face button and the footer shows stick/trigger/d-pad glyphs |
-| CT12 | Run the smoke test | 412 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, and streaming |
+| CT12 | Run the smoke test | 415 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, and streaming |
 
 ### Melee (E3-1)
 
@@ -228,7 +228,7 @@ The training dummy stands on the east sidewalk of the south road at `(7, 36)`.
 | ME12 | Try to attack while driving | No swing; the vehicle controls stay responsive |
 | ME13 | Pause mid-swing, resume, then spam attack | The swing completes or cancels cleanly; the player returns to idle and can act |
 | ME14 | Run `melee_test.tscn` | 144 checks pass; strike query stays under 2 ms |
-| ME15 | Run the smoke test | 412 checks pass, including melee controller/HUD/input wiring and the hand rig |
+| ME15 | Run the smoke test | 415 checks pass, including melee controller/HUD/input wiring and the hand rig |
 | ME16 | Punch a walking pedestrian | They flash, lose 12 health, turn and flee; HUD reads `Civilian` |
 | ME17 | Grab, carry, then throw a pedestrian | They leave the ground, land, take impact damage, and flee when they recover |
 | ME18 | Punch a pedestrian until they are knocked out | Health reaches zero, collision turns off, they tip over, and respawn after 12 s |
@@ -256,7 +256,7 @@ The pistol starts holstered with a full 12-round magazine and 48 reserve rounds.
 | FA13 | Try to fire or reload while driving | No shot and no reload; exiting the car restores both |
 | FA14 | Die or retry a mission with the pistol drawn | The pistol stays drawn after respawn, but aim and reload are cleared; ammo persists for the session |
 | FA15 | Use a gamepad for FA1–FA14 | D-pad Right/Left draws/holsters, `RB`/`R1` fires, `LB`/`L1` aims, D-pad Up reloads; glyphs match the device |
-| FA16 | Run `firearm_test.tscn` | 127 checks pass; shot query stays under 3 ms |
+| FA16 | Run `firearm_test.tscn` | 138 checks pass; shot query stays under 3 ms |
 | FA17 | Run the smoke test | Firearm controller/HUD/input wiring, draw, aim, one damaging shot, and reload state pass |
 | FA18 | Wait for a failed mission, then press `R` / D-pad Up | The mission retries; the pistol does not start a reload while the failure prompt is active |
 
@@ -293,22 +293,27 @@ with the player or bullets.
 | CO7 | Trigger melee against the trainee | Nothing happens; it is not in the melee target mask and has no target contract |
 | CO8 | Run `cover_test.tscn` | 48 checks pass; skip frame errors; query averages well under the 4 ms gate |
 
-### Police heat and patrols (E3-5)
+### Police heat and response (E3-5)
 
 Six officers patrol the sidewalks around the centre. The HUD panel under the cash readout names
-the current district and tier. Pursuit vehicles, arrests, roadblocks, and officer shooting are not
-part of this pass.
+the current district and tier. Foot pursuit, baton and pistol attacks, officer health, and
+down/revive are part of this pass; pursuit vehicles, arrests, roadblocks, and wanted persistence
+are not.
 
 | ID | Steps | Expected |
 | --- | --- | --- |
 | PL1 | Launch the game and look at the top-left HUD | `DOWNTOWN · CALM`, an empty heat bar, and `0 / 100 HEAT`; six officers are visibly walking the nearby sidewalks |
-| PL2 | Fire the pistol once | Heat rises to 14 and the panel changes to `PATROL ALERT`; one officer turns and walks toward the shot |
-| PL3 | Follow the responding officer | It reaches the nearest sidewalk node, stands, sweeps its view for about 7 s, shows a `SEARCHING` label, then walks home and the label disappears |
-| PL4 | Fire repeatedly or knock out a pedestrian | Heat climbs through `WANTED` (45) and `LOCKDOWN` (75); two or three officers respond; the bar and tier colour update |
-| PL5 | Stop committing crimes and wait in the district | Heat holds for 6 s, then falls at about 2/s until the panel returns to `CALM` |
-| PL6 | Build heat, then step into the safehouse | Heat clears immediately, the HUD returns to `CALM`, and a `Heat cleared — safehouse` toast appears |
-| PL7 | Build heat, then die | Respawning at the safehouse clears heat before the next crime |
-| PL8 | Run `police_test.tscn` | 102 checks pass; tier math, decay, dispatch, officer states, HUD filtering, and main wiring are covered |
+| PL2 | Fire the pistol once | Heat rises to 20 and the panel changes to `DOWNTOWN · INVESTIGATING`; two officers turn and move toward the shot |
+| PL3 | Follow the responding officers with the pistol holstered | They reach the nearest sidewalk node, search for about 7 s with a `SEARCHING` label, then walk home and the label disappears |
+| PL4 | Fire again while an officer can see you | The officer switches to `POLICE`, chases you, and swings a baton at close range; your health drops and the screen edge flashes red |
+| PL5 | Fire until heat reaches 50, or down an officer | The panel changes to `WANTED`; three officers pursue with pistols drawn and return fire from up to 24 m |
+| PL6 | Keep firing until heat reaches 80 | The panel changes to `LOCKDOWN`; all six officers respond and the nearest ones chase |
+| PL7 | Aim at an officer and fire twice at the body | A health strip appears over the officer, the officer staggers, then falls; collision clears and district heat jumps by 60 |
+| PL8 | Wait near a downed officer for 25 s | The officer gets up at full health on its home corner and resumes patrol |
+| PL9 | Stop committing crimes and wait in the district | Heat holds for 8 s, then falls at about 3/s until the panel returns to `CALM` and officers recall |
+| PL10 | Build heat, then step into the safehouse | Heat clears immediately, the HUD returns to `CALM`, and a `Heat cleared — safehouse` toast appears |
+| PL11 | Build heat, then die | Respawning at the safehouse clears heat before the next crime |
+| PL12 | Run `police_test.tscn` | 139 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, baton/pistol damage, officer health/down/revive, HUD filtering, and main wiring are covered |
 
 ### Vehicles
 

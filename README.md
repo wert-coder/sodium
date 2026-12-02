@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.3 — Combat and consequences (in progress); district-scale city, melee, world reactions, firearms, cover, and police patrols playable
+**Status:** Milestone 0.3 — Combat and consequences (in progress); district-scale city, melee, world reactions, firearms, cover, and police response playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/nightfall-city/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
@@ -43,13 +43,13 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (412 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, streaming, melee/firearm/police wiring, carjacking, pedestrian targets, audio, settings, controller input and glyphs)
+# Headless integration test (415 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, streaming, melee/firearm/police wiring, carjacking, pedestrian targets, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Melee acceptance (144 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking, input spam, pause, driving lockout)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/melee_test.tscn
 
-# Firearm acceptance (127 checks: bindings, equip/aim, fire rate, body/headshot damage, reload, reactions, walls, vehicle lockout)
+# Firearm acceptance (138 checks: bindings, equip/aim, fire rate, body/headshot damage, reload, reactions, walls, vehicle lockout, police targets, recoil, casings)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/firearm_test.tscn
 
 # Death and respawn acceptance (76 checks: lethal damage, knockout hold, 10% capped medical bill, safehouse respawn, invulnerability, mission retry)
@@ -58,7 +58,7 @@ The first launch imports assets and may take a few seconds.
 # Cover acceptance (48 checks: low/high classification, sight lines, scoring, agent states, drill wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/cover_test.tscn
 
-# Police acceptance (102 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/return, HUD, main wiring)
+# Police acceptance (139 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, officer health/down/revive, HUD, main wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/police_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries
@@ -87,7 +87,8 @@ The first launch imports assets and may take a few seconds.
 ```
 
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
-`traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `downtown`, `skyline`, and `park`. Images are written to
+`traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `police`, `downtown`, `skyline`, and `park`.
+Images are written to
 `~/Library/Application Support/Godot/app_userdata/Nightfall City/`
 on macOS (`user://nightfall_screenshot_<scenario>.png` in Godot paths). On macOS,
 `tools/run_background.sh` launches windowed runs with `open -g`, so they do not take focus from
@@ -146,6 +147,10 @@ for deadzones, sensitivity, and the full binding table.
 | Melee punch animation | Pistol aim and fire |
 | --- | --- |
 | ![Player throwing a right straight at the training dummy, with the extended arm, hit flash, and target health strip](docs/media/screenshot-punch.png) | ![Player aiming a pistol at the training dummy with a tracer, muzzle flash, ammo panel, and target health strip](docs/media/screenshot-shoot.png) |
+
+| Police response |
+| --- |
+| ![Two officers holding a street with pistols drawn while the HUD shows WANTED heat; one officer has a depleted health strip](docs/media/screenshot-police.png) |
 
 | Downtown avenue | Long skyline |
 | --- | --- |

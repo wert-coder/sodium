@@ -17,6 +17,7 @@ var dummy: TrainingDummy = null
 var hud: HUD = null
 var animator: PunchAnimator = null
 var civilian: Pedestrian = null
+var police: PoliceDirector = null
 var max_shot_usec := 0
 var _last_shot_hit := true
 var _last_shot_headshot := false
@@ -39,10 +40,17 @@ func _ready() -> void:
 	hud = scene.get_node_or_null("HUD") as HUD
 	animator = player.get_node_or_null("PunchAnimator") as PunchAnimator
 	firearm = player.get_node_or_null("Firearm") as FirearmController
+	police = scene.get_node_or_null("Police") as PoliceDirector
 	if player == null or dummy == null or hud == null or animator == null or firearm == null:
 		_fail("main scene did not expose player, firearm, dummy, HUD, and animator")
 		_finish()
 		return
+	# The firearm probe is not a police test. Freeze the response so scripted
+	# shots at the dummy cannot turn into a live chase that damages the player.
+	if police != null:
+		police.set_process(false)
+		for officer in police.officers:
+			officer.set_physics_process(false)
 	firearm.shot_fired.connect(_on_shot_fired)
 	_park_civilians()
 	_warm_up_trace()
@@ -57,6 +65,7 @@ func _ready() -> void:
 	await _check_wall_and_vehicle()
 	await _check_animation()
 	await _check_weapon_switch()
+	await _check_police_targets()
 	_check_audio()
 	await _cleanup()
 	_finish()
@@ -140,6 +149,11 @@ func _check_fire_and_damage() -> void:
 	_check(hud.target_panel.visible, "HUD shows the struck target")
 	_check(hud.target_name_label.text == "Training Dummy", "HUD names the struck target")
 	_check(_gun_fx_count() > 0, "firing spawns tracer and impact feedback")
+	_check(_has_gun_fx("Shell"), "firing ejects a brass casing")
+	_check(
+		player.camera_rig.camera.rotation.x > 0.0,
+		"firing kicks the camera off the sight line"
+	)
 
 	var magazine_now := firearm.magazine
 	_check(not firearm.try_fire(), "trigger is gated by the fire interval")
@@ -331,6 +345,52 @@ func _check_weapon_switch() -> void:
 	_check(not player.melee.try_attack(), "melee is disabled again after drawing")
 
 
+func _check_police_targets() -> void:
+	if police == null or police.officers.is_empty():
+		_fail("main scene exposes police officers as firearm targets")
+		return
+	var officer := police.officers[0]
+	officer.revive()
+	officer.set_physics_process(false)
+	player.teleport_to(PlayerController.SPAWN_POSITION)
+	player.camera_rig.rotation.y = 0.0
+	player.visual.rotation.y = 0.0
+	player.restore_health()
+	firearm.set_armed(true)
+	firearm.debug_set_ammo(12, 48)
+	firearm.debug_clear_aim()
+	officer.global_position = PlayerController.SPAWN_POSITION + Vector3(0.0, 0.0, -6.0)
+	await _wait_physics(4)
+
+	_check(
+		FirearmController.HIT_MASK & PoliceOfficer.BODY_LAYER != 0,
+		"pistol hitscan includes the police layer"
+	)
+	_check(officer.is_in_group("melee_targets"), "police officers are melee targets")
+	var health_before := officer.health
+	_check(
+		_fire_at(officer.global_position + Vector3(0.0, 1.0, 0.0)),
+		"pistol fires at an officer"
+	)
+	_check(_last_shot_hit, "a shot at an officer lands")
+	_check(
+		is_equal_approx(officer.health, health_before - FirearmController.BODY_DAMAGE),
+		"an officer takes pistol body damage"
+	)
+	_check(hud.target_name_label.text == "Police Officer", "the HUD names a struck officer")
+	await _wait_physics(16)
+	_check(
+		_fire_at(officer.global_position + Vector3(0.0, 1.0, 0.0)),
+		"the second shot at an officer fires"
+	)
+	_check(officer.is_down(), "two body shots put an officer down")
+	_check(officer.collision_layer == 0, "a downed officer stops blocking shots")
+	officer.revive()
+	firearm.debug_clear_aim()
+	if police != null:
+		police.clear_heat()
+
+
 func _check_audio() -> void:
 	_check(Sfx.has_sound("pistol_shot"), "pistol shot sound is registered")
 	_check(Sfx.has_sound("pistol_reload"), "pistol reload sound is registered")
@@ -375,6 +435,13 @@ func _gun_node() -> Node3D:
 
 func _gun_fx_count() -> int:
 	return get_tree().get_nodes_in_group("gun_fx").size()
+
+
+func _has_gun_fx(fx_name: String) -> bool:
+	for node in get_tree().get_nodes_in_group("gun_fx"):
+		if node.name == fx_name:
+			return true
+	return false
 
 
 func _build_wall() -> void:
