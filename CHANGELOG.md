@@ -14,9 +14,9 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   eye, swaps the world pistol for a camera-mounted viewmodel with slide, hand, sleeve, and muzzle
   light, and hides the third-person body. Holstering, death, and driving return cleanly to third
   person; driving always forces the chase camera. `RMB`/`LB` aim zooms the first-person
-  FOV to 55°, tightens the reticle, and slows movement, while recoil and viewmodel kick scale with
-  the aim pose. The fire interval drops from 0.22 to 0.16 s with buffered trigger presses so rapid
-  clicks are not dropped. The firearm acceptance scene grows to 167 checks and the smoke suite to
+  FOV to 55°, tightens the reticle, slows movement, and blends the viewmodel toward the centre
+  with reduced bob. The fire interval drops from 0.22 to 0.16 s with buffered trigger presses so
+  rapid clicks are not dropped. The firearm acceptance scene grows to 167 checks and the smoke suite to
   420.
 - Police accuracy (E3-5 follow-up): officers now wind up for 0.35 s before firing, face the target
   while shooting, and roll a hit chance from distance, target speed, and a per-officer skill bias

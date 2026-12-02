@@ -102,7 +102,7 @@ torso. The viewmodel gets:
 
 - a small fill light so the greybox pistol reads against dark streets;
 - reduced muzzle-flash scale (0.35) and light energy (0.5) so the flash does not blind the view;
-- recoil kick, aim-position blend, walk bob, and a settle spring;
+- recoil kick, aim-position blend, walk bob, and linear recoil recovery;
 - a muzzle marker that the hitscan, tracer, and flash all share, so the visible barrel is the
   authoritative shot origin.
 
