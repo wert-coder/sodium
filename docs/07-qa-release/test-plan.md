@@ -29,7 +29,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
 5. Runs `res://tests/firearm_test.tscn` headlessly; 138 acceptance checks cover E3-2.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/police_test.tscn` headlessly; 139 acceptance checks cover E3-5.
+8. Runs `res://tests/police_test.tscn` headlessly; 142 acceptance checks cover E3-5.
 9. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
 10. Fails the job if any process exits non-zero.
 11. Uploads the import and test logs as the `test-logs` workflow artifact.
@@ -313,7 +313,7 @@ are not.
 | PL9 | Stop committing crimes and wait in the district | Heat holds for 8 s, then falls at about 3/s until the panel returns to `CALM` and officers recall |
 | PL10 | Build heat, then step into the safehouse | Heat clears immediately, the HUD returns to `CALM`, and a `Heat cleared — safehouse` toast appears |
 | PL11 | Build heat, then die | Respawning at the safehouse clears heat before the next crime |
-| PL12 | Run `police_test.tscn` | 139 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, baton/pistol damage, officer health/down/revive, HUD filtering, and main wiring are covered |
+| PL12 | Run `police_test.tscn` | 142 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, baton/pistol damage, officer health/down/revive, HUD filtering, and main wiring are covered |
 
 ### Vehicles
 

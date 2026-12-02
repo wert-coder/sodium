@@ -29,7 +29,9 @@ const MAX_HEALTH := 52.0
 const BATON_DAMAGE := 9.0
 const BATON_RANGE := 2.3
 const BATON_COOLDOWN := 1.25
+const BATON_KNOCKBACK := 0.85
 const POLICE_DAMAGE := 8.0
+const POLICE_KNOCKBACK := 0.6
 const SHOOT_RANGE := 24.0
 const SHOOT_COOLDOWN := 0.9
 const CHASE_GIVE_UP := 55.0
@@ -467,7 +469,9 @@ func _try_shoot(target: Node3D, distance: float) -> void:
 	if not target.has_method("take_firearm_hit"):
 		return
 	var direction := (point - from).normalized()
-	var applied := float(target.call("take_firearm_hit", POLICE_DAMAGE, direction * 1.5, point))
+	var applied := float(
+		target.call("take_firearm_hit", POLICE_DAMAGE, direction * POLICE_KNOCKBACK, point)
+	)
 	if applied > 0.0:
 		shots_hit += 1
 		damage_dealt += applied
@@ -483,7 +487,12 @@ func _try_baton(target: Node3D, direction: Vector3) -> void:
 		return
 	var point := target.global_position + Vector3.UP * 1.1
 	var before := float(target.get("health")) if target.get("health") != null else 0.0
-	target.call("take_melee_hit", BATON_DAMAGE, direction.normalized() * 2.0, point)
+	target.call(
+		"take_melee_hit",
+		BATON_DAMAGE,
+		direction.normalized() * BATON_KNOCKBACK,
+		point
+	)
 	var after := float(target.get("health")) if target.get("health") != null else 0.0
 	if after < before:
 		baton_hits += 1

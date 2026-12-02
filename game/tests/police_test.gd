@@ -559,7 +559,7 @@ func _check_main_wiring() -> void:
 	var health_before := main_player.health
 	var removed := main_player.take_firearm_hit(
 		PoliceOfficer.POLICE_DAMAGE,
-		Vector3.ZERO,
+		Vector3(0.0, 0.0, -12.0),
 		main_player.global_position
 	)
 	_check(is_equal_approx(removed, PoliceOfficer.POLICE_DAMAGE), "player accepts police bullet damage")
@@ -568,6 +568,21 @@ func _check_main_wiring() -> void:
 		"police fire lowers player health"
 	)
 	_check(main_hud.damage_overlay.color.a > 0.0, "taking a bullet flashes the HUD damage overlay")
+	_check(
+		is_equal_approx(main_player.velocity.length(), PlayerController.FIREARM_KNOCKBACK_SPEED),
+		"police fire applies a capped flinch instead of a launch"
+	)
+	main_player.restore_health()
+
+	var baton_officer := main_police.officers[1]
+	baton_officer._baton_timer = 0.0
+	var baton_health := main_player.health
+	baton_officer._try_baton(main_player, Vector3(0.0, 0.0, -12.0))
+	_check(main_player.health < baton_health, "a police baton damages the player")
+	_check(
+		is_equal_approx(main_player.velocity.length(), PlayerController.MELEE_KNOCKBACK_SPEED),
+		"a police baton applies a capped flinch instead of a launch"
+	)
 	main_player.restore_health()
 
 	main.queue_free()

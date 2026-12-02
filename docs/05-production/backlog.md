@@ -109,7 +109,7 @@ barriers, whether crouch reads clearly at 1080p, and whether a 6 s alert timeout
 (CO1–CO8 in [the test plan](../07-qa-release/test-plan.md)). Direct steering is intentional for
 this slice; navmesh pursuit moves to E3-6, and player cover snapping remains future work.
 
-**E3-5 QA follow-up:** heat, foot pursuit, and officer combat are covered by 139 headless
+**E3-5 QA follow-up:** heat, foot pursuit, and officer combat are covered by 142 headless
 acceptance checks, 415 smoke checks, and the HUD/readout wiring. A manual pass remains for tier
 readability at 1080p, patrol silhouettes at distance, whether 8 s of searching feels long enough,
 officer accuracy and time-to-down at wanted/lockdown, health-strip legibility, and whether the

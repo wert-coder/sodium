@@ -20,11 +20,12 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   at wanted and lockdown. Officers have 52 health, a billboard health strip, stagger and down
   reactions, and revive at their home corner after 25 s. The pistol hitscan now reaches the police
   collision layer, police bullets damage the player and flash a red HUD overlay, and death or
-  safehouse entry clears heat. Adds a 139-check police acceptance scene
+  safehouse entry clears heat. Adds a 142-check police acceptance scene
   (`game/tests/police_test.tscn`), raises the smoke suite to 415 checks, and documents the model
-  in `docs/03-technical/police-heat.md`. Pursuit driving, arrests, roadblocks, and squad tactics
-  remain out of scope. The controls hint also moves below the health/stamina bars to clear its
-  old overlap.
+  in `docs/03-technical/police-heat.md`. Police bullets and batons now apply a short capped flinch
+  instead of a launch, so a firefight cannot shove the player down the street. Pursuit driving,
+  arrests, roadblocks, and squad tactics remain out of scope. The controls hint also moves below
+  the health/stamina bars to clear its old overlap.
 - Firearm feedback follow-up (E3-5): tracers now start at the visible muzzle and run for 0.08 s,
   the muzzle flash and light are larger, the slide cycles on every shot, a brass casing spins
   out for 0.7 s, impacts throw four tweened sparks, and the camera gets an independent recoil

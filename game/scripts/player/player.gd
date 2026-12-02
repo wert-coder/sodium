@@ -27,6 +27,10 @@ const RESPAWN_POSITION := Vector3(3.0, 0.2, 36.0)
 const HIT_COOLDOWN := 0.55
 const KNOCKBACK_TIME := 0.5
 const KNOCKBACK_DRAG := 7.0
+const MELEE_HIT_STUN := 0.25
+const MELEE_KNOCKBACK_SPEED := 0.85
+const FIREARM_HIT_STUN := 0.12
+const FIREARM_KNOCKBACK_SPEED := 0.6
 const STEP_DISTANCE := 2.2
 ## World (1) + drivable cars (4) + traffic (8) + melee targets (32) + police (128).
 const ON_FOOT_MASK := 45 | 128
@@ -382,8 +386,8 @@ func take_melee_hit(damage: float, source_position: Vector3, impulse := Vector3.
 		final_damage = maxf(1.0, damage * MeleeController.BLOCK_DAMAGE_SCALE)
 		Sfx.play("melee_block", -4.0, 1.02)
 	else:
-		_knockback_time = minf(KNOCKBACK_TIME, 0.35)
-		velocity = impulse
+		_knockback_time = minf(KNOCKBACK_TIME, MELEE_HIT_STUN)
+		velocity = Vector3(impulse.x, 0.0, impulse.z).limit_length(MELEE_KNOCKBACK_SPEED)
 	health = maxf(0.0, health - final_damage)
 	if hud:
 		hud.set_health(health)
@@ -399,8 +403,8 @@ func take_melee_hit(damage: float, source_position: Vector3, impulse := Vector3.
 func take_firearm_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> float:
 	if in_vehicle or dead:
 		return 0.0
-	_knockback_time = minf(KNOCKBACK_TIME, 0.25)
-	velocity = impulse
+	_knockback_time = FIREARM_HIT_STUN
+	velocity = Vector3(impulse.x, 0.0, impulse.z).limit_length(FIREARM_KNOCKBACK_SPEED)
 	health = maxf(0.0, health - damage)
 	Sfx.play("impact", -4.0, 0.78)
 	if hud:

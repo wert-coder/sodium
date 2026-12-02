@@ -673,7 +673,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   protection, result cap, score ordering, dedupe, floor and body clearance, direction changes,
   the 2.5 m threat buffer, the 4 ms query budget, agent alert/movement/crouch/arrival/signals,
   pinned fallback with no cover, return home, and main-scene drill/barrier/trainee/shot wiring.
-- The dedicated police acceptance scene adds 139 checks: tier math and names, world-to-block
+- The dedicated police acceptance scene adds 142 checks: tier math and names, world-to-block
   clamping, six patrol spawns and shared graph, heat accumulation/cap/cross-district routing,
   quiet delay and decay, dispatch counts and signals, patrol/investigate/search/return states,
   chase movement, baton and pistol damage, officer health, down/revive, health strip, clear/

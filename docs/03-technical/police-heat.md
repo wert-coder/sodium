@@ -119,11 +119,13 @@ greybox meshes parented to the officer visual and are hidden while patrolling or
 
 ## Player damage
 
-`PlayerController.take_firearm_hit(damage, impulse, hit_point)` accepts police fire. It applies
-knockback, subtracts health, plays the impact sound, updates the health bar, and flashes a red
-full-screen overlay for 0.3 s. A lethal hit uses the existing knockout, medical-bill, and safehouse
-respawn flow. Police fire does not damage a player who is inside a vehicle; the car is treated as
-hard cover in this pass.
+`PlayerController.take_firearm_hit(damage, impulse, hit_point)` accepts police fire. It applies a
+short flinch capped at 0.6 m/s, subtracts health, plays the impact sound, updates the health bar,
+and flashes a red full-screen overlay for 0.3 s. The baton uses the same idea through
+`take_melee_hit`, capped at 0.85 m/s for 0.25 s. Repeated police hits therefore stagger the player
+without pushing them down the street. A lethal hit uses the existing knockout, medical-bill, and
+safehouse respawn flow. Police fire does not damage a player who is inside a vehicle; the car is
+treated as hard cover in this pass.
 
 ## Crime wiring
 
@@ -155,7 +157,7 @@ rest of the HUD so it tints the scene without hiding labels.
 
 ## Tests
 
-- `game/tests/police_test.tscn` adds 139 checks: tier math, district mapping and clamping, six
+- `game/tests/police_test.tscn` adds 142 checks: tier math, district mapping and clamping, six
   patrol spawns, heat accumulation/cap/cross-district routing, decay timing, dispatch counts,
   patrol/investigate/search/return states, chase movement, baton and pistol attacks, officer
   health/damage, down/revive, health strip, clear/recall, HUD district filtering, and main-scene
@@ -165,7 +167,7 @@ rest of the HUD so it tints the scene without hiding labels.
 - The firearm acceptance scene adds 138 checks, including pistol hitscan against police, two-shot
   officer downs, camera recoil, and ejected casings.
 - The full local gate is verify + smoke 415 + melee 144 + firearm 138 + death 76 + cover 48 +
-  streaming 16 + police 139 + the 60 s traffic soak.
+  streaming 16 + police 142 + the 60 s traffic soak.
 - `--screenshot=police` captures a wanted standoff with two officers, a drawn pistol, a wounded
   officer's health strip, and the HUD tier.
 
