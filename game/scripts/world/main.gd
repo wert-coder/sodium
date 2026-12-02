@@ -8,6 +8,7 @@ const TrainingDummyScript := preload("res://scripts/combat/training_dummy.gd")
 const CoverDrillScript := preload("res://scripts/combat/cover_drill.gd")
 const MissionManagerScript := preload("res://scripts/missions/mission_manager.gd")
 const DeathPenaltyScript := preload("res://scripts/core/death_penalty.gd")
+const PoliceDirectorScript := preload("res://scripts/ai/police_director.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
 const PauseMenuScript := preload("res://scripts/ui/pause_menu.gd")
 const MinimapScript := preload("res://scripts/ui/minimap.gd")
@@ -16,6 +17,10 @@ const MapScreenScript := preload("res://scripts/ui/map_screen.gd")
 const SAFEHOUSE_POSITION := Vector3(0.0, 0.13, 36.0)
 const TRAINING_DUMMY_POSITION := Vector3(7.0, 0.13, 36.0)
 const COVER_DRILL_POSITION := Vector3(12.0, 0.13, 42.0)
+
+var police: PoliceDirector = null
+var hud: HUD = null
+var player: PlayerController = null
 
 
 func _ready() -> void:
@@ -26,7 +31,7 @@ func _ready() -> void:
 	add_child(city)
 	city.generate()
 
-	var player: PlayerController = PlayerScene.instantiate() as PlayerController
+	player = PlayerScene.instantiate() as PlayerController
 	add_child(player)
 	player.global_position = PlayerController.SPAWN_POSITION
 	# Look east down the street so the first frame shows the city, not a wall.
@@ -56,11 +61,25 @@ func _ready() -> void:
 	add_child(cover_drill)
 	cover_drill.setup(player)
 
-	var hud: HUD = HudScript.new()
+	hud = HudScript.new()
 	hud.name = "HUD"
 	add_child(hud)
 	player.attach_hud(hud)
 	hud.set_health(player.health)
+
+	# Per-district heat and six foot patrols. The director only reacts to crimes;
+	# pursuit vehicles and arrests remain out of scope for this first pass.
+	police = PoliceDirectorScript.new()
+	police.name = "Police"
+	add_child(police)
+	police.setup(city, player)
+	_wire_police(safehouse, player)
+	hud.set_police_district(police.current_district)
+	hud.set_police_heat(
+		police.current_district,
+		police.get_heat(police.current_district),
+		police.tier_for(police.current_district)
+	)
 
 	var death_penalty: DeathPenalty = DeathPenaltyScript.new()
 	death_penalty.name = "DeathPenalty"
@@ -90,6 +109,72 @@ func _ready() -> void:
 
 	hud.toast("Welcome to Nightfall City")
 	print("[Main] Nightfall City ready")
+
+
+## Routes crimes and city state into the police director, and its state into
+## the HUD. Keeping the wiring here leaves both systems independently testable.
+func _wire_police(safehouse: Safehouse, player_controller: PlayerController) -> void:
+	if police == null or hud == null:
+		return
+	if not police.district_changed.is_connected(_on_police_district_changed):
+		police.district_changed.connect(_on_police_district_changed)
+	if not police.heat_changed.is_connected(hud.set_police_heat):
+		police.heat_changed.connect(hud.set_police_heat)
+	if not player_controller.firearm.shot_fired.is_connected(_on_police_gunshot):
+		player_controller.firearm.shot_fired.connect(_on_police_gunshot)
+	if not player_controller.firearm.hit_landed.is_connected(_on_police_firearm_hit):
+		player_controller.firearm.hit_landed.connect(_on_police_firearm_hit)
+	if not player_controller.melee.hit_landed.is_connected(_on_police_melee_hit):
+		player_controller.melee.hit_landed.connect(_on_police_melee_hit)
+	if not player_controller.respawned.is_connected(_on_player_respawned_clear_heat):
+		player_controller.respawned.connect(_on_player_respawned_clear_heat)
+	if safehouse != null and not safehouse.player_entered.is_connected(_on_safehouse_entered):
+		safehouse.player_entered.connect(_on_safehouse_entered)
+
+
+func _on_police_district_changed(district: int) -> void:
+	if hud == null or police == null:
+		return
+	hud.set_police_district(district)
+	hud.set_police_heat(district, police.get_heat(district), police.tier_for(district))
+
+
+func _on_police_gunshot(_hit: bool, _headshot: bool) -> void:
+	if police != null and player != null:
+		police.report_gunshot(player.global_position)
+
+
+func _on_police_firearm_hit(
+	target: Node3D,
+	_damage: float,
+	hit_point: Vector3,
+	_headshot: bool
+) -> void:
+	if police != null and target != null and target.is_in_group("pedestrians"):
+		police.report_assault(hit_point, _is_lethal_target(target))
+
+
+func _on_police_melee_hit(target: Node3D, _damage: float, hit_point: Vector3) -> void:
+	if police != null and target != null and target.is_in_group("pedestrians"):
+		police.report_assault(hit_point, _is_lethal_target(target))
+
+
+func _is_lethal_target(target: Node3D) -> bool:
+	if not target.has_method("melee_health"):
+		return false
+	return float(target.call("melee_health")) <= 0.0
+
+
+func _on_player_respawned_clear_heat() -> void:
+	if police != null:
+		police.clear_heat()
+
+
+func _on_safehouse_entered() -> void:
+	if police == null or police.total_heat() <= 0.0:
+		return
+	police.clear_heat()
+	GameState.show_toast("Heat cleared — safehouse")
 
 
 func _setup_environment() -> void:

@@ -1,7 +1,9 @@
 class_name Safehouse
 extends Area3D
-## A small safehouse marker on the south sidewalk. Entering it autosaves;
-## leaving resets the trigger so the next entry saves again.
+## A small safehouse marker on the south sidewalk. Entering it autosaves and
+## clears police heat; leaving resets the trigger so the next entry saves again.
+
+signal player_entered
 
 const RADIUS := 2.2
 const COLOR := Color("#45E0D0")
@@ -89,6 +91,7 @@ func _on_body_entered(body: Node3D) -> void:
 	if _inside or not body is PlayerController:
 		return
 	_inside = true
+	player_entered.emit()
 	SaveManager.autosave("safehouse")
 
 

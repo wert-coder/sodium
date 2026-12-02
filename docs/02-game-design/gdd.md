@@ -211,12 +211,14 @@ The complete specification is in [mission-design.md](mission-design.md). Summary
 package from a corner, deliver it across the neighbourhood, earn $500. It validates objective
 tracking, interaction, markers, money, and save/load.
 
-### 8.4 Wanted / police (post-slice)
+### 8.4 Wanted / police
 
 - Heat is a per-district meter, not a universal star count.
 - Police escalate from patrol → pursuit → roadblocks → tactical.
 - Escape by breaking line of sight, changing vehicle, or reaching a safehouse.
-- The slice has no police.
+- The 0.3 slice implements the heat meter, six foot patrols, an investigate/search response, and
+  safehouse/death clears. Pursuit, arrests, and roadblocks remain future work. See
+  [police-heat.md](../03-technical/police-heat.md).
 
 ## 9. Progression and economy
 
@@ -287,8 +289,8 @@ subtitles, and motion toggles are not yet present. See [controls.md](controls.md
 | Map | 31×31 greybox blocks, ~1.66 km across | 4 districts, ~4 km² |
 | Missions | 1 delivery | 20+ authored + systemic jobs |
 | Vehicles | 3 drivable + ambient traffic | 25+ models, 7 classes |
-| Combat | Melee + pistol + cover drill | Police, full weapon set, player cover |
-| Police | None | District heat and pursuit |
+| Combat | Melee + pistol + cover drill + police patrols | Full weapon set, player cover, pursuit |
+| Police | District heat, six foot patrols, investigate/search | Heat, pursuit, roadblocks, arrests |
 | Characters | None | 12+ speaking roles |
 | Audio | None | Full SFX, radio, score |
 | Art | Primitives | Stylised realistic, custom assets |

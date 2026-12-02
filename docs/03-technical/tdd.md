@@ -131,6 +131,7 @@ flowchart TD
     Main --> City[CityGenerator]
     Main --> Player[Player]
     Main --> Mission[MissionManager]
+    Main --> Police[PoliceDirector]
     Main --> HUD[HUD CanvasLayer]
 
     Mission --> Definition[MissionDefinition JSON]
@@ -141,6 +142,9 @@ flowchart TD
     City --> Cars[Drivable cars]
     City --> Traffic[Traffic cars]
     City --> Peds[Pedestrians]
+
+    Police --> Officers[PoliceOfficer × 6]
+    Player --> Police
 
     Player --> Camera[CameraRig]
     Player --> Car[Current vehicle]
@@ -164,8 +168,10 @@ flowchart TD
 3. Instantiates the player at a fixed spawn.
 4. Starts cell streaming around the player; the initial load ring (six cells at spawn) loads synchronously.
 5. Instantiates the HUD.
-6. Instantiates `MissionManager` and calls `setup(player, hud)`.
-7. Connects global signals.
+6. Instantiates `PoliceDirector`, spawns the patrols, and wires crime signals, the safehouse clear,
+   and the HUD heat readout.
+7. Instantiates `MissionManager` and calls `setup(player, hud)`.
+8. Connects global signals.
 
 No other script may reach across the tree to find a sibling. Dependencies are passed explicitly
 or discovered through groups at well-defined points.
@@ -391,6 +397,8 @@ Built in code as a `CanvasLayer` with a full-rect `Control`:
 
 - Cash label (top-left), objective panel (top-right), health bar (bottom-left),
   interaction prompt (bottom-centre), speed (bottom-right), toast (top-centre), controls hint.
+- Police panel under the cash label: current district and tier, a 0–100 heat bar, and numeric heat.
+  `set_police_heat()` ignores districts other than the one currently displayed.
 - Connects to `GameState.money_changed` and `GameState.toast`.
 - Objective, prompt, and hint text pass through `InputGlyphs`, so `{interact}` tokens and the
   hint line follow the active keyboard or controller; raw strings are retained for live swaps.
@@ -523,6 +531,25 @@ empty dictionary when no step is active. Both maps render from that single API.
 - The demo is direct steering, not navmesh pathfinding, and has no peeking, suppression, or squad
   coordination. Player cover snapping is not implemented.
 
+### 8.14 Police heat and patrols
+
+See [police-heat.md](police-heat.md) for the full model.
+
+- `PoliceDirector` owns four heat values, one per district. Gunshots add 14, non-lethal pedestrian
+  assaults add 10, and lethal assaults add 25, capped at 100. Heat holds for 6 s, then decays at
+  2/s.
+- Tier thresholds are 12 / 45 / 75. Tiers dispatch one / two / three officers, preferring officers
+  whose home district matches the crime, then the nearest officers in the pool.
+- Six `PoliceOfficer` bodies spawn on fixed centre sidewalk corners. They use the shared
+  `SidewalkGraph`, walk at 1.5 m/s on patrol and 3.1 m/s to a scene, search for 7 s, and return
+  home. They do not shoot, arrest, or pursue in vehicles.
+- `main.gd` reports player gunshots and pedestrian hits, clears heat on respawn, and clears heat
+  when the safehouse reports `player_entered`.
+- The HUD district/tier panel reads `heat_changed` and `district_changed`; it ignores heat events
+  for districts other than the player's current one.
+- Officers are on collision layer 128, add no cell content, and do not collide with the player or
+  pedestrians.
+
 ## 9. Collision layers
 
 | Bit | Layer | Used by | Mask |
@@ -534,6 +561,7 @@ empty dictionary when no step is active. Both maps render from that single API.
 | 5 (16) | Pedestrians | `pedestrian.gd` | drivable cars, traffic |
 | 6 (32) | Melee targets | `training_dummy.gd` | world |
 | 7 (64) | Cover agents | `cover_agent.gd` | world, drivable cars, traffic |
+| 8 (128) | Police | `police_officer.gd` | world, drivable cars, traffic |
 
 Camera mask: world only (1). Traffic bodies collide with each other, and `TrafficDirector`
 reserves each intersection for one car at a time so turns cannot deadlock. Pedestrians are solid
@@ -542,7 +570,9 @@ pedestrians, so walkers never block a vehicle or the player. The player masks 45
 cars, traffic, melee targets); melee still finds pedestrians through the `melee_targets` group
 and arc query even though they stay on layer 16. A grabbed target clears both layer and mask, and
 a defeated target clears them until it resets. A carjacked traffic car switches from layer 8 to
-layer 4 so the player can enter it again after exiting.
+layer 4 so the player can enter it again after exiting. Police officers use layer 128 with mask
+13 (world, drivable cars, traffic): they walk through the player and pedestrians, but stop at
+buildings and vehicles.
 
 ## 10. Data flow
 
@@ -565,6 +595,9 @@ layer 4 so the player can enter it again after exiting.
   and `hit_landed(target, damage, point, headshot)`. `player.gd` forwards the hit to the HUD and
   flashes gold or red. The controller never reads HUD state.
 - **GameState → HUD:** signals (`money_changed`, `toast`) for global events.
+- **Combat/police → director:** `main.gd` forwards `shot_fired` and pedestrian `hit_landed` into
+  `PoliceDirector`; the director emits `heat_changed` / `district_changed` to the HUD and
+  `officer_dispatched` to tests. `respawned` and `Safehouse.player_entered` clear heat.
 - **SaveManager → systems:** group lookup once per save/load, then public `get_save_data` /
   `load_save_data` methods.
 - **AudioManager → AudioServer:** one-way application of persisted volumes and mute.
@@ -586,6 +619,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 | Firearm | `tests/firearm_test.tscn` | Bindings, equip/aim, fire rate, damage, headshots, reload, reactions, walls, vehicle lockout |
 | Death | `tests/death_test.tscn` | Lethal/non-lethal damage, death hold, bill cap/floor, safehouse respawn, invulnerability, mission retry, save snapshot |
 | Cover | `tests/cover_test.tscn` | Low/high classification, sight lines, scoring, agent states, drill wiring |
+| Police | `tests/police_test.tscn` | Per-district heat, thresholds, decay, dispatch, patrol/investigate/search/return, HUD, main wiring |
 | Streaming | `tests/streaming_test.tscn` | Cell coverage, budgets, entity persistence |
 | Traffic soak | `tests/traffic_soak.tscn` | Traffic deadlock/stall soak |
 
@@ -593,8 +627,9 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 - CI: GitHub Actions caches the Godot 4.7.2 headless download, imports with `--editor --quit`,
   then runs `res://tests/smoke_test.tscn`, `res://tests/melee_test.tscn`,
   `res://tests/firearm_test.tscn`, `res://tests/death_test.tscn`,
-  `res://tests/cover_test.tscn`, and the 60-second `res://tests/streaming_test.tscn` sweep; any
-  failed check exits non-zero, and the logs are uploaded as a workflow artifact.
+  `res://tests/cover_test.tscn`, `res://tests/police_test.tscn`, and the 60-second
+  `res://tests/streaming_test.tscn` sweep; any failed check exits non-zero, and the logs are
+  uploaded as a workflow artifact.
 - The smoke test covers mission flow, cash, save v2 slots (metadata, backup recovery, interrupted
   writes, migration), autosave, the safehouse, vehicle enter/exit, traffic collision, the lane
   graph, intersection reservation grants and releases, signal phases and offsets, the red/yellow
@@ -608,8 +643,9 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   deadzones, glyph switching and token formatting, right-stick look, controller map navigation,
   world streaming (cell partition, cold load, hysteresis, unload/reload, entity identity,
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
-  contracts, traffic carjacking/ejection, delayed death respawn, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (404 checks).
+  contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/HUD
+  wiring, and three data-driven
+  mission fixtures, plus a simulated gamepad-only First Job run (412 checks).
 - The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   guard break and stagger recovery, grab/hold/throw/landing damage, dummy defeat and reset, input
@@ -629,6 +665,11 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   protection, result cap, score ordering, dedupe, floor and body clearance, direction changes,
   the 2.5 m threat buffer, the 4 ms query budget, agent alert/movement/crouch/arrival/signals,
   pinned fallback with no cover, return home, and main-scene drill/barrier/trainee/shot wiring.
+- The dedicated police acceptance scene adds 102 checks: tier math and names, world-to-block
+  clamping, six patrol spawns and shared graph, heat accumulation/cap/cross-district routing,
+  quiet delay and decay, dispatch counts and signals, patrol/investigate/search/return states,
+  clear/recall, HUD district filtering, and main-scene gunshot, pedestrian-assault, safehouse,
+  and HUD wiring.
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.
@@ -684,3 +725,4 @@ GitHub Releases. See the [release checklist](../07-qa-release/release-checklist.
 | --- | --- | --- |
 | 0.1 | 2026-11-14 | Initial TDD for the vertical slice. |
 | 0.2 | 2026-11-18 | Mission checkpoints/failure/retry; save v2 slots, atomic writes, migration, autosave, and safehouse. |
+| 0.3 | 2026-12-02 | District city and streaming, melee, firearms, death/respawn, cover, and police heat/patrols. |

@@ -91,9 +91,10 @@ Spawn on a road at dusk
   → Free roam / save / load
 ```
 
-The slice intentionally removes combat and police so that the **movement → vehicle → mission →
-save** spine can be judged on its own. If this loop is not pleasant, adding combat will not save
-the game.
+The original slice intentionally started without combat and police so that the **movement →
+vehicle → mission → save** spine could be judged on its own. Combat, cover, and a first-pass
+police response have since been layered on that spine. If the core loop is not pleasant, adding
+combat will not save the game.
 
 ## Loop health metrics (to instrument later)
 

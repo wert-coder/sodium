@@ -133,7 +133,7 @@ whole-graph connectivity, building clearance, deterministic graph and pathfindin
 between distant blocks, 64 active agents, twelve starting around the spawn and safehouse, movement
 over four seconds, bounds, a pedestrian blocked by a parked car, the idle transition, and the
 avoidance helper. The 60-second soak gate adds pedestrian movement windows, crossings, bounds, and
-a building-penetration check; it passes with 132 turns, 263 signal stops, 97 crossings, and zero
+a building-penetration check; it passes with 132 turns, 264 signal stops, 97 crossings, and zero
 stalled windows.
 
 **Known limitations:**
@@ -208,16 +208,18 @@ fades out; respawn reuses the pool.
 - Spawn/despawn off-camera; keep a pool of reusable agents.
 - Reduce simulation level with distance, never with a visible pop.
 
-### 5. Police (post-slice)
+### 5. Police
 
-Police are a separate director, not ambient traffic:
+Police are a separate director, not ambient traffic. The 0.3 slice implements the first pass:
 
-- Heat per district drives patrol density and response tier.
-- Pursuit: roadblocks, ramming, foot chase, search cones.
-- Escape: line-of-sight break, vehicle change, safehouse.
-- De-escalation over time when unseen.
+- Heat per district drives the response tier: patrol alert, wanted, or lockdown.
+- Six foot officers walk the shared sidewalk graph, investigate the nearest node to a crime,
+  search for 7 s, and return to their home corner.
+- Escape: heat decays after 6 s of quiet, and the safehouse or a respawn clears it.
+- Not implemented yet: pursuit vehicles, roadblocks, arrests, search cones, and officer shooting.
 
-See the GDD for the wanted-system design intent.
+See [police-heat.md](police-heat.md) for the implemented model and the GDD for the full wanted
+system.
 
 ## Performance budgets
 

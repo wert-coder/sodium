@@ -18,6 +18,10 @@ var target_bar: ProgressBar
 var crosshair: ColorRect
 var toast_label: Label
 var hint_label: Label
+var police_panel: PanelContainer
+var police_label: Label
+var police_detail_label: Label
+var police_bar: ProgressBar
 var death_overlay: Control
 var death_title_label: Label
 var death_detail_label: Label
@@ -30,6 +34,11 @@ var _hit_flash := 0.0
 var _stamina_flash := 0.0
 var _stamina_fill: StyleBoxFlat
 var _crosshair_color := Color(1, 1, 1, 0.55)
+var _police_district := 0
+var _police_heat := 0.0
+var _police_tier := 0
+var _police_fill: StyleBoxFlat
+var _police_style: StyleBoxFlat
 var _weapon_name := "Pistol"
 var _magazine := 12
 var _reserve := 48
@@ -39,6 +48,12 @@ var _reloading := false
 
 const STAMINA_COLOR := Color("#F5C451")
 const DANGER_COLOR := Color("#E5484D")
+const POLICE_COLORS := [
+	Color("#6FE3C1"),
+	Color("#F5C451"),
+	Color("#F08A3C"),
+	Color("#E5484D"),
+]
 const TARGET_HIDE_SECONDS := 3.0
 const HIT_FLASH_SECONDS := 0.12
 const STAMINA_FLASH_SECONDS := 0.35
@@ -79,6 +94,51 @@ func _build_ui() -> void:
 	money_label.add_theme_font_size_override("font_size", 30)
 	money_label.add_theme_color_override("font_color", Color("#F5C451"))
 	root.add_child(money_label)
+
+	police_panel = PanelContainer.new()
+	police_panel.name = "PolicePanel"
+	police_panel.position = Vector2(24, 84)
+	police_panel.size = Vector2(280, 80)
+	police_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_police_style = StyleBoxFlat.new()
+	_police_style.bg_color = Color(0.035, 0.045, 0.065, 0.82)
+	_police_style.border_color = Color(0.27, 0.85, 0.75, 0.45)
+	_police_style.set_border_width_all(1)
+	_police_style.set_corner_radius_all(6)
+	_police_style.set_content_margin_all(10)
+	police_panel.add_theme_stylebox_override("panel", _police_style)
+	root.add_child(police_panel)
+
+	var police_box := VBoxContainer.new()
+	police_box.add_theme_constant_override("separation", 2)
+	police_panel.add_child(police_box)
+
+	police_label = Label.new()
+	police_label.text = "DOWNTOWN · CALM"
+	police_label.add_theme_font_size_override("font_size", 14)
+	police_label.add_theme_color_override("font_color", Color("#6FE3C1"))
+	police_box.add_child(police_label)
+
+	police_bar = ProgressBar.new()
+	police_bar.custom_minimum_size = Vector2(244, 8)
+	police_bar.show_percentage = false
+	police_bar.max_value = 100.0
+	police_bar.value = 0.0
+	var police_background := StyleBoxFlat.new()
+	police_background.bg_color = Color(0.08, 0.09, 0.12, 0.9)
+	police_background.set_corner_radius_all(3)
+	police_bar.add_theme_stylebox_override("background", police_background)
+	_police_fill = StyleBoxFlat.new()
+	_police_fill.bg_color = Color("#6FE3C1")
+	_police_fill.set_corner_radius_all(3)
+	police_bar.add_theme_stylebox_override("fill", _police_fill)
+	police_box.add_child(police_bar)
+
+	police_detail_label = Label.new()
+	police_detail_label.text = "0 / 100 HEAT"
+	police_detail_label.add_theme_font_size_override("font_size", 11)
+	police_detail_label.add_theme_color_override("font_color", Color("#9AA3B2"))
+	police_box.add_child(police_detail_label)
 
 	var objective_panel := PanelContainer.new()
 	objective_panel.anchor_left = 1.0
@@ -392,6 +452,39 @@ func set_stamina(value: float, maximum := 100.0) -> void:
 		return
 	stamina_bar.max_value = maximum
 	stamina_bar.value = clampf(value, 0.0, maximum)
+
+
+## Switches the police readout to the district the player is standing in.
+func set_police_district(district: int) -> void:
+	_police_district = clampi(district, 0, 3)
+	_refresh_police()
+
+
+## Heat is per district, so updates for other districts are ignored until the
+## player crosses a boundary.
+func set_police_heat(district: int, value: float, tier: int) -> void:
+	if district != _police_district:
+		return
+	_police_heat = clampf(value, 0.0, 100.0)
+	_police_tier = clampi(tier, 0, 3)
+	_refresh_police()
+
+
+func _refresh_police() -> void:
+	if police_label == null:
+		return
+	var color: Color = POLICE_COLORS[_police_tier]
+	police_label.text = "%s · %s" % [
+		PoliceDirector.district_name(_police_district),
+		PoliceDirector.state_name(_police_tier),
+	]
+	police_label.add_theme_color_override("font_color", color)
+	police_detail_label.text = "%d / 100 HEAT" % roundi(_police_heat)
+	police_bar.value = _police_heat
+	if _police_fill != null:
+		_police_fill.bg_color = color
+	if _police_style != null:
+		_police_style.border_color = Color(color.r, color.g, color.b, 0.55)
 
 
 ## Briefly turns the stamina bar red when an action is refused or a guard breaks.

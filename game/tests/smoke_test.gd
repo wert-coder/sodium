@@ -90,6 +90,7 @@ func _run() -> void:
 	await _check_streaming(scene)
 	await _check_melee_smoke(scene)
 	await _check_firearm_smoke(scene)
+	await _check_police_smoke(scene)
 
 	# Mission: pick up.
 	player.global_position = mission.current_target_position() + Vector3(0, 0.2, 0)
@@ -983,6 +984,37 @@ func _check_firearm_smoke(scene: Node) -> void:
 	dummy.reset_dummy()
 	player.teleport_to(PlayerController.SPAWN_POSITION)
 	await _wait_physics(3)
+
+
+## Smoke-level police wiring. The full heat/patrol rules live in
+## `police_test.tscn`; this proves the main scene spawns patrols, feeds crimes
+## into the director, and keeps the HUD readout in sync.
+func _check_police_smoke(scene: Node) -> void:
+	var police := scene.get_node_or_null("Police") as PoliceDirector
+	var hud := scene.get_node_or_null("HUD") as HUD
+	_check(police != null, "police director exists in the city")
+	if police == null or hud == null:
+		return
+	_check(police.officers.size() == 6, "six police officers patrol the city")
+	var on_graph := true
+	for officer in police.officers:
+		if officer.graph == null:
+			on_graph = false
+	_check(on_graph, "police officers share the sidewalk graph")
+	_check(hud.police_panel != null, "HUD has a police panel")
+	_check(police.player == player, "police director tracks the player")
+
+	police.clear_heat()
+	player.firearm.shot_fired.emit(false, false)
+	await _wait_physics(2)
+	_check(
+		police.get_heat(police.current_district) == PoliceDirector.GUNSHOT_HEAT,
+		"smoke shot reports gunshot heat"
+	)
+	_check(hud.police_label.text.contains("PATROL ALERT"), "smoke shot raises the HUD police tier")
+	police.clear_heat()
+	await _wait_physics(2)
+	_check(hud.police_label.text.contains("CALM"), "clearing heat returns the HUD to calm")
 
 
 func _check_curb_step() -> void:

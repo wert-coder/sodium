@@ -17,8 +17,8 @@
 ┌──────────────────────────────────────────────────────────────┐
 │ NIGHTFALL CITY                                    OBJECTIVE  │
 │ $750                                     First Job — deliver  │
-│                                                the package    │
-│                                                 54 m          │
+│ DOWNTOWN · CALM                                the package    │
+│ ▰▰▰▱▱▱▱▱▱▱ 0 HEAT                                54 m         │
 │                                                              │
 │                                                              │
 │                                                              │
@@ -38,6 +38,7 @@ three seconds after each landed hit.
 | Region | Content | Anchors |
 | --- | --- | --- |
 | Top-left | Title (small), cash (large, gold) | Top-left |
+| Top-left, below cash | Police district/tier line, 0–100 heat bar, numeric heat | Top-left |
 | Top-right | Objective panel with title, instruction, distance | Top-right |
 | Bottom-left | Health bar with label | Bottom-left |
 | Bottom-left, below health | Stamina bar with label; flashes red when refused or guard-broken | Bottom-left |
@@ -64,6 +65,9 @@ a shared theme resource.
 - **Melee:** the crosshair flashes gold on a landed hit; the target strip names the target and
   shows its health for 3 s; a refused action or guard break flashes the stamina bar red and shows
   a short toast ("Out of stamina", "Guard broken", "Nothing to grab").
+- **Police:** the top-left panel names the current district and tier and fills a heat bar; tier
+  colour moves teal → amber → orange → red. A searching officer shows a world-space label. The
+  safehouse clear appears as a toast.
 - **Objectives:** distance updates continuously; the marker is visible through geometry in the
   slice (production will use occlusion-aware icons).
 

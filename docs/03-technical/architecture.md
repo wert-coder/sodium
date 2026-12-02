@@ -37,6 +37,8 @@ flowchart LR
         COVERQ[cover_query.gd]
         COVERA[cover_agent.gd]
         COVERD[cover_drill.gd]
+        POLICE[police_director.gd]
+        POFF[police_officer.gd]
         DUMMY[training_dummy.gd]
         MISSION[mission_manager.gd]
         MDEF[mission_definition.gd]
@@ -74,6 +76,9 @@ flowchart LR
     MAIN --> SAFE
     MAIN --> GS
     MAIN --> DEATH
+    MAIN --> POLICE
+    POLICE --> POFF
+    POLICE --> GRAPH
 
     HUD --> MINIMAP
     MINIMAP --> CITYMAP
@@ -153,6 +158,8 @@ from the gameplay dependency map above.
 | `cover_query.gd` | Ring sampling, floor/body clearance, sight-line classification, scoring, dedupe | Move actors or own AI state |
 | `cover_agent.gd` | Alert timeout, seek/cover/pinned/return state machine, crouch, re-checks | Shoot, pathfind, or own cover geometry |
 | `cover_drill.gd` | Training-bay layout, trainee, sign, player shot wiring | Contain cover rules |
+| `police_director.gd` | Per-district heat, decay, tier thresholds, officer dispatch, clear/recall | Own movement, combat, or HUD state |
+| `police_officer.gd` | Six-foot patrol routes, investigate/search/return state machine, search label | Shoot, arrest, or own heat |
 | `training_dummy.gd` | Melee/firearm-target health, stagger, grab/throw response, reset | Handle input or global combat rules |
 | `pedestrian.gd` | Sidewalk routing, avoidance, melee/firearm-target health/reactions | Handle input or global combat rules |
 | `camera_rig.gd` | Yaw/pitch, spring arm behaviour | Move the player |
@@ -162,7 +169,7 @@ from the gameplay dependency map above.
 | `city_cell_plan.gd` | Pure per-cell data (slabs, buildings, windows, storefronts, curbs, lights, neon, park props) | Create nodes or resources |
 | `city_cell.gd` | One cell's static geometry and collision | Own gameplay actors or global systems |
 | `city_streamer.gd` | Load/unload policy, worker planning, frame budget, streaming stats | Modify cells, actors, or mission state |
-| `safehouse.gd` | Entry trigger and autosave request | Own save data or write files |
+| `safehouse.gd` | Entry trigger, `player_entered` signal, and autosave request | Own save data, write files, or own heat |
 | `traffic_car.gd` | Lane-graph driving, turns, signal braking, carjack transition, impact response | Use player input while unoccupied |
 | `traffic_director.gd` | First-come-first-served reservations and fixed-time signal phases | Move cars |
 | `traffic_signals.gd` | Emissive signal masts and 10 Hz lamp colours | Change signal timing |
@@ -207,6 +214,7 @@ from the gameplay dependency map above.
 | `map_screen` | MapScreen | Pause/map input coordination |
 | `traffic` | Ambient TrafficCar | Soak counters, debug paths |
 | `pedestrians` | Pedestrian | Soak counters, debug paths |
+| `police` | PoliceOfficer | Tests and future dispatch queries |
 | `traffic_director` | TrafficDirector | Signal/debug lookup |
 | `traffic_debug` | TrafficDebug | Screenshot and manual debugging |
 | `melee_targets` | TrainingDummy and Pedestrian | Melee strike queries and target lookup |
@@ -223,6 +231,10 @@ from the gameplay dependency map above.
 | `armed_changed` / `ammo_changed` | `FirearmController` | Player, HUD | armed flag; magazine/reserve |
 | `hit_landed` | `MeleeController`, `FirearmController` | Player, HUD | target, damage, point (+ headshot for firearms) |
 | `cover_selected` / `cover_reached` / `cover_abandoned` / `home_reached` | `CoverAgent` | HUD, tests, future audio | none |
+| `heat_changed` / `district_changed` / `heat_cleared` | `PoliceDirector` | HUD, main, tests | district, value, tier; district; none |
+| `officer_dispatched` | `PoliceDirector` | Tests, future audio | district, officer |
+| `investigation_started` / `investigation_finished` / `patrol_resumed` | `PoliceOfficer` | Tests, future audio | none |
+| `player_entered` | `Safehouse` | Main (heat clear), tests | none |
 
 Signals are connected in `_ready` and disconnected automatically when nodes are freed. Do not
 connect the same signal twice; guard with `is_connected` if a system re-initialises.
@@ -238,6 +250,7 @@ connect the same signal twice; guard with `is_connected` if a system re-initiali
 | Pedestrians | 16 | Pedestrian | Drivable cars, traffic |
 | Melee targets | 32 | Training dummy (pedestrians use layer 16) | World |
 | Cover agents | 64 | Cover trainee | World, drivable cars, traffic |
+| Police | 128 | Police officers | World, drivable cars, traffic |
 Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4, layer 5 = value
 16. Set both `collision_layer` and `collision_mask` explicitly on every physics body.
 
@@ -249,9 +262,11 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
 - Mission markers are owned by `MissionManager`, one per step, and freed when a mission restarts.
   Markers hide while a mission is failed or complete.
 - `CityStreamer` owns static cells. Cells contain sidewalks, buildings, curbs, streetlights, and
-  neon only; cars, traffic, pedestrians, signals, and markers are global and survive cell
-  unload/reload.
+  neon only; cars, traffic, pedestrians, signals, police officers, and markers are global and
+  survive cell unload/reload.
 - HUD is a `CanvasLayer` owned by `main` and persists for the session; the minimap is its child.
+- `PoliceDirector` and its six `PoliceOfficer` children are global like traffic. They are created
+  after the city and player, never streamed, and cleared/reused only through director calls.
 - `MapScreen` is a separate `CanvasLayer` (layer 15) owned by `main`, below the pause menu
   (layer 20). It pauses the tree while open and refuses to open over the pause menu; the pause
   menu refuses to open over it.
@@ -294,7 +309,7 @@ the runner and the safehouse never touch the filesystem. See
 | Streaming | `WorldChunk` scenes + `StreamingManager` in `main` |
 | Combat | `melee_controller.gd` + `firearm_controller.gd` over the duck-typed `melee_targets` contract |
 | Cover | `CoverQuery` for point selection; `CoverAgent` for behaviour; extend with perception or squad roles |
-| Police | `HeatSystem` autoload + `PursuitDirector` |
+| Police | `PoliceDirector` heat/dispatch + `PoliceOfficer` states; extend with a pursuit director |
 | Remapping | Input map persisted in `user://settings.cfg` |
 | Localisation | `TranslationServer` + CSV keys |
 

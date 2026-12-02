@@ -217,6 +217,19 @@ func district_at(i: int, j: int) -> int:
 	return _district_for(i, j)
 
 
+## Block coordinates for a world XZ position, clamped to the city grid.
+func block_at_world(position: Vector3) -> Vector2i:
+	var i := clampi(roundi(position.x / PITCH) + CENTER_INDEX, 0, GRID_SIZE - 1)
+	var j := clampi(roundi(position.z / PITCH) + CENTER_INDEX, 0, GRID_SIZE - 1)
+	return Vector2i(i, j)
+
+
+## District containing a world XZ position.
+func district_at_world(position: Vector3) -> int:
+	var block := block_at_world(position)
+	return _district_for(block.x, block.y)
+
+
 func _block_seed(i: int, j: int, salt := 0) -> int:
 	return abs(hash(Vector3i(i, j, SEED + salt)))
 

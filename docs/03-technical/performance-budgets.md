@@ -17,7 +17,7 @@
 | --- | --- | --- |
 | Gameplay scripts | 3.0 ms | Player, vehicles, mission, input |
 | Melee strike query | 0.05 ms | One group walk plus a short LOS ray; test budget 2 ms |
-| AI | 3.5 ms | Traffic, pedestrians, future police |
+| AI | 3.5 ms | Traffic, pedestrians, police patrols |
 | Physics | 3.0 ms | Rigid/character bodies, queries |
 | Rendering (CPU) | 3.0 ms | Culling, draw submission |
 | Audio | 0.5 ms | Mixing, streaming |

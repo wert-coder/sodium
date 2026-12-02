@@ -10,6 +10,16 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Police heat and patrols (E3-5): crimes now add heat to the district where they happen. Gunshots
+  add 14, non-lethal pedestrian assaults add 10, and lethal assaults add 25, capped at 100. Heat
+  holds for 6 s, then decays at 2/s. Crossing 12/45/75 enters patrol alert, wanted, or lockdown
+  and dispatches one, two, or three officers. Six visible foot patrols spawn on downtown sidewalk
+  corners, walk the shared sidewalk graph, respond to the nearest node, scan for 7 s with a
+  `SEARCHING` label, and return home. Death and safehouse entry clear heat. The HUD adds a
+  district/tier readout and heat bar. Adds a 102-check police acceptance scene
+  (`game/tests/police_test.tscn`), raises the smoke suite to 412 checks, and documents the model in
+  `docs/03-technical/police-heat.md`. Pursuit driving, arrests, roadblocks, and officer shooting
+  remain out of scope.
 - Cover queries and simple cover AI (E3-4): `CoverQuery` samples two rings around an actor, rejects
   points without a floor or with a body in the way, and traces the threat's sight line at crouch
   and standing height. A blocked low ray with a clear high ray is low cover; both blocked is high

@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.3 — Combat and consequences (in progress); district-scale city, melee, world reactions, and firearms playable
+**Status:** Milestone 0.3 — Combat and consequences (in progress); district-scale city, melee, world reactions, firearms, cover, and police patrols playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/nightfall-city/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
@@ -43,7 +43,7 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (404 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, streaming, melee and firearm wiring, carjacking, pedestrian targets, audio, settings, controller input and glyphs)
+# Headless integration test (412 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, streaming, melee/firearm/police wiring, carjacking, pedestrian targets, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Melee acceptance (144 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking, input spam, pause, driving lockout)
@@ -57,6 +57,9 @@ The first launch imports assets and may take a few seconds.
 
 # Cover acceptance (48 checks: low/high classification, sight lines, scoring, agent states, drill wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/cover_test.tscn
+
+# Police acceptance (102 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/return, HUD, main wiring)
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/police_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/streaming_test.tscn
@@ -194,6 +197,11 @@ the issue tracker, pull requests, CI, and release assets.
   knockout screen, and wakes the player on the safehouse sidewalk after 2.2 s. The medical bill is
   10% of cash on hand, capped at $500; a two-second grace period prevents an immediate re-hit.
   Saves taken during the hold store the safehouse respawn, never a dead body
+- Per-district police heat: gunshots and pedestrian assaults raise a local meter that holds for
+  6 s, then decays. Six visible foot patrols walk the sidewalk graph; crossing patrol alert,
+  wanted, or lockdown sends up to three officers to search the scene before returning home.
+  The HUD shows the current district's tier and heat, and the safehouse or a respawn clears it.
+  Pursuit vehicles, arrests, and roadblocks are not part of this first pass
 - Procedurally generated 31 × 31-block city (~1.66 km) with four districts, tiered buildings,
   lit window grids, ground-floor storefronts, rooftop props, neon, parks, plazas, roads,
   sidewalks, and dusk lighting
@@ -222,7 +230,7 @@ the issue tracker, pull requests, CI, and release assets.
 
 ### What is intentionally not here yet
 
-Interiors, production art, LODs, police AI, shops, progression, radio, a story campaign, and
+Interiors, production art, LODs, police pursuit, shops, progression, radio, a story campaign, and
 everything else a full game needs. The city is still a greybox: primitives, flat facades, and
 procedural props rather than authored kits. See
 [`docs/05-production/roadmap.md`](docs/05-production/roadmap.md).
