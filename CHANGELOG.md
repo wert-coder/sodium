@@ -18,8 +18,9 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   `SEARCHING` label, and return home. Death and safehouse entry clear heat. The HUD adds a
   district/tier readout and heat bar. Adds a 102-check police acceptance scene
   (`game/tests/police_test.tscn`), raises the smoke suite to 412 checks, and documents the model in
-  `docs/03-technical/police-heat.md`. Pursuit driving, arrests, roadblocks, and officer shooting
-  remain out of scope.
+  `docs/03-technical/police-heat.md`. The controls hint also moves below the health/stamina bars to
+  clear its old overlap. Pursuit driving, arrests, roadblocks, and officer shooting remain out of
+  scope.
 - Cover queries and simple cover AI (E3-4): `CoverQuery` samples two rings around an actor, rejects
   points without a floor or with a body in the way, and traces the threat's sight line at crouch
   and standing height. A blocked low ray with a clear high ray is low cover; both blocked is high

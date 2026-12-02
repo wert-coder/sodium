@@ -25,8 +25,8 @@
 │  ┌──────────┐                 [ E ] Pick up package          │
 │  │ MINIMAP  │                                72 km/h         │
 │  └──────────┘                                                │
-│ HEALTH ██████████   W A S D move · Shift sprint · M map      │
-│ STAMINA ████████                                             │
+│ HEALTH ██████████                                            │
+│ STAMINA ████████    W A S D move · Shift sprint · M map     │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -48,7 +48,7 @@ three seconds after each landed hit.
 | Bottom-right | Vehicle speed (visible only while driving) | Bottom-right |
 | Top-centre | Toast notifications (fade in/out) | Top-centre |
 | Full screen | Knockout shade, title, medical bill, and safehouse line; display-only | Full screen |
-| Bottom-centre (below) | Controls hint, small and dim | Centre-bottom |
+| Bottom edge | Controls hint, small and dim, below the health and stamina bars | Bottom-centre |
 
 The slice HUD is built in code so it can be iterated quickly. Production will move to scenes and
 a shared theme resource.

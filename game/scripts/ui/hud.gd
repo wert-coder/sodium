@@ -290,9 +290,10 @@ func _build_ui() -> void:
 	hint_label.anchor_bottom = 1.0
 	hint_label.offset_left = -420.0
 	hint_label.offset_right = 420.0
-	hint_label.offset_top = -52.0
-	hint_label.offset_bottom = -24.0
+	hint_label.offset_top = -30.0
+	hint_label.offset_bottom = -4.0
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hint_label.add_theme_font_size_override("font_size", 12)
 	hint_label.add_theme_color_override("font_color", Color(0.6, 0.64, 0.70, 0.75))
 	root.add_child(hint_label)
