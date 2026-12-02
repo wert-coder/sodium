@@ -26,6 +26,23 @@ const CENTER_INDEX := 15
 const SEED := 20261114
 const TRAFFIC_COUNT := 48
 const PEDESTRIAN_COUNT := 64
+## Twelve walkers start on the centre block and its four neighbours so the
+## opening view and the safehouse keep visible street life. The remaining
+## pedestrians are distributed across the whole city.
+const SPAWN_PEDESTRIAN_NODES := [
+	[CENTER_INDEX, CENTER_INDEX, 0],
+	[CENTER_INDEX, CENTER_INDEX, 1],
+	[CENTER_INDEX, CENTER_INDEX, 2],
+	[CENTER_INDEX, CENTER_INDEX, 3],
+	[CENTER_INDEX + 1, CENTER_INDEX, 0],
+	[CENTER_INDEX + 1, CENTER_INDEX, 3],
+	[CENTER_INDEX - 1, CENTER_INDEX, 1],
+	[CENTER_INDEX - 1, CENTER_INDEX, 2],
+	[CENTER_INDEX, CENTER_INDEX + 1, 0],
+	[CENTER_INDEX, CENTER_INDEX + 1, 1],
+	[CENTER_INDEX, CENTER_INDEX - 1, 2],
+	[CENTER_INDEX, CENTER_INDEX - 1, 3],
+]
 
 ## Streaming grid. The city footprint is 14×14 cells.
 const CELL_SIZE := 128.0
@@ -1211,11 +1228,18 @@ func _spawn_traffic() -> void:
 
 
 func _spawn_pedestrians() -> void:
+	var foreground_count := SPAWN_PEDESTRIAN_NODES.size()
+	for index in foreground_count:
+		var entry: Array = SPAWN_PEDESTRIAN_NODES[index]
+		var start_node := sidewalk_graph.block_node(entry[0], entry[1], entry[2])
+		_add_pedestrian(start_node, index)
+
 	var used: Dictionary = {}
 	var central_radius := 8
-	for index in PEDESTRIAN_COUNT:
+	var random_count := PEDESTRIAN_COUNT - foreground_count
+	for random_index in random_count:
 		var cell := Vector2i(-1, -1)
-		var central := index < int(PEDESTRIAN_COUNT * 0.7)
+		var central := random_index < int(random_count * 0.7)
 		for _attempt in 24:
 			var i: int
 			var j: int
@@ -1234,13 +1258,17 @@ func _spawn_pedestrians() -> void:
 
 		var corner := rng.randi_range(0, 3)
 		var start_node := sidewalk_graph.block_node(cell.x, cell.y, corner)
-		var color: Color = JACKET_COLORS[rng.randi_range(0, JACKET_COLORS.size() - 1)]
-		var pedestrian: Pedestrian = PedestrianScript.new()
-		pedestrian.setup(
-			sidewalk_graph,
-			start_node,
-			rng.randf_range(1.2, 1.8),
-			color,
-			SEED + index * 7919 + start_node * 131
-		)
-		add_child(pedestrian)
+		_add_pedestrian(start_node, foreground_count + random_index)
+
+
+func _add_pedestrian(start_node: int, index: int) -> void:
+	var color: Color = JACKET_COLORS[rng.randi_range(0, JACKET_COLORS.size() - 1)]
+	var pedestrian: Pedestrian = PedestrianScript.new()
+	pedestrian.setup(
+		sidewalk_graph,
+		start_node,
+		rng.randf_range(1.2, 1.8),
+		color,
+		SEED + index * 7919 + start_node * 131
+	)
+	add_child(pedestrian)

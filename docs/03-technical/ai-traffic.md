@@ -130,10 +130,11 @@ keep to the slabs, cross where the city paints stripes, and stay out of building
 
 **Validation:** the smoke suite checks the 3,844 nodes, 7,444 edges, 3,600 crossings,
 whole-graph connectivity, building clearance, deterministic graph and pathfinding, crosswalk use
-between distant blocks, 64 active agents, movement over four seconds, bounds, a pedestrian
-blocked by a parked car, the idle transition, and the avoidance helper. The 60-second soak gate
-adds pedestrian movement windows, crossings, bounds, and a building-penetration check; it passes
-with 132 turns, 263 signal stops, 102 crossings, and zero stalled windows.
+between distant blocks, 64 active agents, twelve starting around the spawn and safehouse, movement
+over four seconds, bounds, a pedestrian blocked by a parked car, the idle transition, and the
+avoidance helper. The 60-second soak gate adds pedestrian movement windows, crossings, bounds, and
+a building-penetration check; it passes with 132 turns, 263 signal stops, 97 crossings, and zero
+stalled windows.
 
 **Known limitations:**
 

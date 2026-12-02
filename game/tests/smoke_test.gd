@@ -515,6 +515,11 @@ func _check_pedestrians(scene_ref: Node) -> void:
 		pedestrians.size() >= int(CityGenerator.PEDESTRIAN_COUNT * 0.75),
 		"a crowd of pedestrians is active"
 	)
+	var near_spawn := 0
+	for pedestrian in pedestrians:
+		if (pedestrian as Node3D).global_position.distance_to(PlayerController.SPAWN_POSITION) <= 55.0:
+			near_spawn += 1
+	_check(near_spawn >= 6, "pedestrians start in view of the spawn")
 	if city == null or city.sidewalk_graph == null or pedestrians.is_empty():
 		return
 

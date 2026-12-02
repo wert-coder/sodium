@@ -68,7 +68,7 @@ a physical Xbox/DualSense pass (glyph family, trigger feel, focus order) remains
 pop coverage, budgets, memory, and entity identity. A manual drive (ST1–ST5 in the test plan)
 remains for visual pop review on minimum-spec hardware.
 
-**E2-12 QA follow-up:** the expanded city is covered by 403 smoke checks, the 60-second streaming
+**E2-12 QA follow-up:** the expanded city is covered by 404 smoke checks, the 60-second streaming
 sweep, and 127/144 combat checks. Remaining work is visual rather than functional: industrial
 sawtooth roofs, silos, fences, loading bays, district-weighted traffic/pedestrian density, and a
 1080p frame-time pass across all four districts (WT1–WT8 in the test plan).

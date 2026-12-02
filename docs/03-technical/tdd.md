@@ -301,8 +301,10 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
   global and never streamed.
 - Streetlights as lightweight MeshInstance3D nodes plus a small OmniLight3D, owned by their cell.
 - Spawns eight drivable cars, 48 traffic cars, and 64 pedestrians. Pedestrians start on
-  sidewalk-graph corner nodes. Cars, traffic, pedestrians, signals, the sidewalk graph, mission
-  markers, and the ground stay outside cells and therefore survive unload/reload.
+  sidewalk-graph corner nodes; twelve start on the centre block and its four neighbours so the
+  opening view and safehouse have visible walkers, while the rest are distributed citywide. Cars,
+  traffic, pedestrians, signals, the sidewalk graph, mission markers, and the ground stay outside
+  cells and therefore survive unload/reload.
 
 Buildings, ground, and sidewalks share collision layer 1. All generated meshes use shared materials
 to keep material count low.
@@ -598,7 +600,8 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   graph, intersection reservation grants and releases, signal phases and offsets, the red/yellow
   stop rule, a probe car stopping on red and proceeding on green, signal masts and the debug
   overlay, traffic impacts on the player, the sidewalk graph (node/edge/crossing counts,
-  connectivity, clearance, determinism), pedestrian routing and movement, park-car collision,
+  connectivity, clearance, determinism), pedestrian routing, movement, and spawn-area density,
+  park-car collision,
   idle transitions, avoidance, physical sidewalks, curb step-up, audio
   buses/settings, the pause menu, camera settings and look behavior, map
   projection/icons/open-close/zoom/pan, pause/map input precedence, controller bindings and
@@ -606,7 +609,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   world streaming (cell partition, cold load, hysteresis, unload/reload, entity identity,
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, delayed death respawn, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (403 checks).
+  mission fixtures, plus a simulated gamepad-only First Job run (404 checks).
 - The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   guard break and stagger recovery, grab/hold/throw/landing damage, dummy defeat and reset, input

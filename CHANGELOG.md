@@ -204,6 +204,10 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Fixed
 
+- The opening safehouse view had no pedestrians because all 64 walkers were distributed across the
+  full 31 × 31-block city; the nearest could be about 90 m away. Twelve now start on the centre
+  block and its four neighbours, and the smoke suite checks that at least six remain within 55 m
+  of spawn (404 checks).
 - The dedicated streaming suite now gates on p95 with a one-frame ceiling, while the smoke suite
   checks the one-frame ceiling; a single scheduling spike on a shared CI runner no longer fails
   the 4 ms assertion.
