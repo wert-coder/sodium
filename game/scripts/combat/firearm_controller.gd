@@ -24,13 +24,13 @@ signal dry_fired
 
 const MAGAZINE_SIZE := 12
 const STARTING_RESERVE := 48
-const FIRE_INTERVAL := 0.22
+const FIRE_INTERVAL := 0.16
 const RELOAD_TIME := 1.35
 const BODY_DAMAGE := 26.0
 const HEADSHOT_MULTIPLIER := 2.0
 const RANGE := 120.0
 const HIP_SPREAD := 0.045
-const AIM_SPREAD := 0.008
+const AIM_SPREAD := 0.0025
 const AIM_MOVE_SCALE := 0.45
 const ARMED_MOVE_SCALE := 0.92
 const HIT_MASK := 1 | 4 | 8 | 16 | 32 | 128
@@ -41,6 +41,14 @@ const MUZZLE_TIME := 0.06
 const TRACER_TIME := 0.08
 const SLIDE_TIME := 0.055
 const SHELL_TIME := 0.7
+const VIEW_ENTER := 0.65
+const VIEW_EXIT := 0.35
+const VIEWMODEL_SCALE := 0.50
+const VIEW_BASE := Vector3(0.20, -0.21, -0.50)
+const VIEW_AIM := Vector3(0.045, -0.135, -0.42)
+const VIEW_FLASH_SCALE := 0.35
+const VIEW_MUZZLE_ENERGY := 0.5
+const VIEW_MUZZLE_RANGE := 3.0
 
 var player: Node3D = null
 var camera_rig: CameraRig = null
@@ -64,11 +72,20 @@ var _muzzle_time := 0.0
 var _slide_time := 0.0
 var _spread_rng := RandomNumberGenerator.new()
 var _gun: Node3D = null
+var _gun_parent: Node3D = null
+var _gun_rest_transform := Transform3D.IDENTITY
 var _slide: MeshInstance3D = null
 var _slide_rest := Vector3.ZERO
 var _muzzle: Node3D = null
 var _muzzle_flash: MeshInstance3D = null
 var _muzzle_light: OmniLight3D = null
+var _view_root: Node3D = null
+var _view_pivot: Node3D = null
+var _view_active := false
+var _visual_hidden := false
+var _bob_phase := 0.0
+var _view_aim := 0.0
+var _buffered_shot := false
 
 ## Test seam: when set, shots trace toward this world point instead of the
 ## camera centre. Production input never touches it.
@@ -83,8 +100,37 @@ func _ready() -> void:
 	camera_rig = player.get_node_or_null("CameraRig") as CameraRig
 	melee = player.get_node_or_null("Melee") as MeleeController
 	_spread_rng.seed = 0x5EED
+	if camera_rig != null:
+		camera_rig.set_aiming(false)
+		camera_rig.set_first_person(false)
 	_build_gun()
+	_build_viewmodel()
 	_set_gun_visible(false)
+
+
+## The camera and viewmodel work on frames, while aim and weapon state change
+## in physics. The pistol goes first person whenever it is drawn on foot.
+func _process(delta: float) -> void:
+	if player == null or _gun == null:
+		return
+	var dead := bool(player.get("dead"))
+	var driving := _player_driving()
+	if camera_rig != null:
+		camera_rig.set_first_person(armed and not dead)
+	var want_view := armed and not dead and not driving
+	if want_view:
+		if not _view_active and (
+			camera_rig == null or camera_rig.view_blend() >= VIEW_ENTER
+		):
+			_enter_viewmodel()
+		if _view_active:
+			_animate_viewmodel(delta)
+	elif _view_active:
+		_leave_viewmodel()
+	if _visual_hidden and not want_view and (
+		driving or camera_rig == null or camera_rig.view_blend() <= VIEW_EXIT
+	):
+		_restore_visual()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -105,6 +151,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("attack") and armed:
 		if try_fire():
 			get_viewport().set_input_as_handled()
+		elif not reloading:
+			# A click just before the interval ends still fires when it opens,
+			# so fast taps are not silently dropped by a 0.16 s gate.
+			_buffered_shot = true
 
 
 func _physics_process(delta: float) -> void:
@@ -122,20 +172,22 @@ func _physics_process(delta: float) -> void:
 		_muzzle_light.visible = _muzzle_time > 0.0
 
 	if _player_driving():
-		if aiming:
-			aiming = false
-			aim_changed.emit(false)
+		_set_aiming(false)
+		_buffered_shot = false
 		return
 
 	var wants_aim := armed and not reloading and Input.is_action_pressed("block")
-	if wants_aim != aiming:
-		aiming = wants_aim
-		aim_changed.emit(aiming)
+	_set_aiming(wants_aim)
 
 	if reloading:
 		_reload_time = maxf(0.0, _reload_time - delta)
 		if _reload_time <= 0.0:
 			_finish_reload()
+
+	if _buffered_shot:
+		_buffered_shot = false
+		if armed and not reloading and _cooldown <= 0.0:
+			try_fire()
 
 
 ## True when a pistol is drawn. Melee attack, grab, and block defer to it.
@@ -170,19 +222,37 @@ func blocks_jump() -> bool:
 	return armed and reloading
 
 
+## True while the pistol is rendered under the first-person camera.
+func is_viewmodel_active() -> bool:
+	return _view_active
+
+
+## Central aim transition. Aiming only tightens the view and spread; the
+## first-person blend is tied to the weapon being drawn.
+func _set_aiming(value: bool) -> void:
+	if aiming == value:
+		return
+	aiming = value
+	if camera_rig != null:
+		camera_rig.set_aiming(value)
+	aim_changed.emit(value)
+
+
 ## Draws or holsters the pistol. Switching cancels a reload without spending
 ## or duplicating ammo, and drops any melee hold so the poses cannot conflict.
 func set_armed(value: bool) -> void:
 	if armed == value:
 		return
 	armed = value
+	_buffered_shot = false
+	if camera_rig != null:
+		camera_rig.set_first_person(value)
 	if not armed:
-		aiming = false
+		_set_aiming(false)
 		if reloading:
 			reloading = false
 			_reload_time = 0.0
 			reload_state_changed.emit(false)
-		aim_changed.emit(false)
 	if armed and melee != null:
 		melee.cancel_action()
 	_set_gun_visible(armed)
@@ -231,10 +301,9 @@ func try_reload() -> bool:
 	if reloading or magazine >= MAGAZINE_SIZE or reserve <= 0:
 		return false
 	reloading = true
-	aiming = false
+	_set_aiming(false)
 	_reload_time = RELOAD_TIME
 	reload_state_changed.emit(true)
-	aim_changed.emit(false)
 	Sfx.play("pistol_reload", -7.0)
 	return true
 
@@ -262,9 +331,8 @@ func _finish_reload() -> void:
 ## Stops aiming and any reload. Ammo is never lost; a partial reload simply
 ## restarts from the same magazine/reserve split.
 func cancel_action() -> void:
-	if aiming:
-		aiming = false
-		aim_changed.emit(false)
+	_buffered_shot = false
+	_set_aiming(false)
 	if reloading:
 		reloading = false
 		_reload_time = 0.0
@@ -382,9 +450,11 @@ func _show_muzzle_flash() -> void:
 	if _muzzle_flash != null:
 		_muzzle_flash.visible = true
 		_muzzle_flash.rotation.z = _spread_rng.randf_range(0.0, TAU)
-		_muzzle_flash.scale = Vector3.ONE * _spread_rng.randf_range(0.8, 1.3)
+		var flash_scale := VIEW_FLASH_SCALE if _view_active else 1.0
+		_muzzle_flash.scale = Vector3.ONE * _spread_rng.randf_range(0.8, 1.3) * flash_scale
 	if _muzzle_light != null:
 		_muzzle_light.visible = true
+		_muzzle_light.light_energy = VIEW_MUZZLE_ENERGY if _view_active else 5.0
 
 
 ## Tracers start at the visible muzzle when the pistol is drawn. The hit scan
@@ -495,15 +565,17 @@ func _build_gun() -> void:
 	if hand == null:
 		return
 
+	_gun_parent = hand
 	_gun = Node3D.new()
 	_gun.name = "Gun"
 	_gun.scale = Vector3.ONE * 1.35
 	hand.add_child(_gun)
+	_gun_rest_transform = _gun.transform
 
 	var metal := StandardMaterial3D.new()
-	metal.albedo_color = Color(0.30, 0.33, 0.38, 1.0)
-	metal.metallic = 0.55
-	metal.roughness = 0.35
+	metal.albedo_color = Color(0.24, 0.26, 0.30, 1.0)
+	metal.metallic = 0.15
+	metal.roughness = 0.65
 
 	var grip_material := StandardMaterial3D.new()
 	grip_material.albedo_color = Color(0.11, 0.09, 0.08, 1.0)
@@ -575,6 +647,151 @@ func _build_gun() -> void:
 	_muzzle_light.position = Vector3(0.0, -0.34, 0.0)
 	_muzzle_light.visible = false
 	_gun.add_child(_muzzle_light)
+
+
+## Builds the first-person rig: a camera-mounted pivot that lets the pistol
+## point at the crosshair aim point, plus a simple hand and forearm.
+func _build_viewmodel() -> void:
+	var camera := _camera()
+	if camera == null:
+		return
+	_view_root = Node3D.new()
+	_view_root.name = "Viewmodel"
+	_view_root.position = VIEW_BASE
+	_view_root.visible = false
+	camera.add_child(_view_root)
+	_view_pivot = Node3D.new()
+	_view_pivot.name = "AimPivot"
+	_view_root.add_child(_view_pivot)
+
+	var fill := OmniLight3D.new()
+	fill.name = "ViewFill"
+	fill.position = Vector3(0.3, 0.45, 0.1)
+	fill.light_color = Color(0.86, 0.9, 1.0)
+	fill.light_energy = 0.25
+	fill.omni_range = 1.2
+	fill.shadow_enabled = false
+	_view_root.add_child(fill)
+
+	var hand_material := StandardMaterial3D.new()
+	hand_material.albedo_color = Color(0.72, 0.56, 0.45)
+	hand_material.roughness = 0.8
+	var hand := MeshInstance3D.new()
+	hand.name = "ViewHand"
+	var hand_mesh := SphereMesh.new()
+	hand_mesh.radius = 0.032
+	hand_mesh.height = 0.064
+	hand_mesh.material = hand_material
+	hand.mesh = hand_mesh
+	hand.position = Vector3(0.012, -0.065, 0.035)
+	_view_pivot.add_child(hand)
+
+	var sleeve_material := StandardMaterial3D.new()
+	sleeve_material.albedo_color = Color(0.18, 0.34, 0.38)
+	sleeve_material.roughness = 0.8
+	var arm := MeshInstance3D.new()
+	arm.name = "ViewArm"
+	var arm_mesh := CapsuleMesh.new()
+	arm_mesh.radius = 0.028
+	arm_mesh.height = 0.16
+	arm_mesh.material = sleeve_material
+	arm.mesh = arm_mesh
+	arm.rotation.x = PI * 0.5
+	arm.position = Vector3(0.05, -0.12, 0.02)
+	_view_pivot.add_child(arm)
+
+
+## Moves the pistol out of the hand and under the camera. The world gun keeps
+## its normal animation path; only the active view is reparented.
+func _enter_viewmodel() -> void:
+	if _view_active or _gun == null or _view_pivot == null:
+		return
+	_view_active = true
+	_gun.reparent(_view_pivot, false)
+	_gun.position = Vector3.ZERO
+	# A slight yaw exposes the slide profile instead of staring at the flat
+	# back of the box; the barrel still tracks the reticle.
+	_gun.rotation = Vector3(PI * 0.5, 0.18, 0.0)
+	_gun.scale = Vector3.ONE * VIEWMODEL_SCALE
+	_gun.visible = armed
+	if _muzzle_light != null:
+		_muzzle_light.omni_range = VIEW_MUZZLE_RANGE
+	_view_root.position = VIEW_BASE
+	_view_root.visible = true
+	_bob_phase = 0.0
+	_view_aim = 0.0
+	var visual := _visual()
+	if visual != null:
+		visual.visible = false
+		_visual_hidden = true
+	_aim_viewmodel()
+
+
+func _leave_viewmodel() -> void:
+	if not _view_active:
+		return
+	_view_active = false
+	_view_root.visible = false
+	if _gun != null and _gun_parent != null:
+		_gun.reparent(_gun_parent, false)
+		_gun.transform = _gun_rest_transform
+		_gun.visible = armed
+	if _muzzle_light != null:
+		_muzzle_light.omni_range = 6.0
+	if _player_driving() or (
+		camera_rig != null and camera_rig.view_blend() <= VIEW_EXIT
+	):
+		_restore_visual()
+
+
+## The body appears only once the camera has pulled back out of the head, so
+## holstering or dying never shows the inside of the player model.
+func _restore_visual() -> void:
+	if not _visual_hidden:
+		return
+	_visual_hidden = false
+	var visual := _visual()
+	if visual != null:
+		visual.visible = not _player_driving()
+
+
+func _visual() -> Node3D:
+	if player == null:
+		return null
+	return player.get_node_or_null("Visual") as Node3D
+
+
+## Light walk bob and recoil kick, then converge the barrel on the reticle.
+func _animate_viewmodel(delta: float) -> void:
+	var speed := 0.0
+	if player is CharacterBody3D:
+		speed = (player as CharacterBody3D).velocity.length()
+	var move_amount := clampf(speed / 8.0, 0.0, 1.0)
+	_bob_phase += delta * (3.0 + speed * 0.9)
+	var bob_scale := 0.35 if aiming else 1.0
+	var bob := Vector3(
+		sin(_bob_phase) * 0.006,
+		absf(cos(_bob_phase * 2.0)) * 0.004,
+		0.0
+	) * move_amount * bob_scale
+	var kick := Vector3(0.0, 0.0, 0.05 * _recoil)
+	_view_aim = move_toward(_view_aim, 1.0 if aiming else 0.0, delta * 10.0)
+	_view_root.position = VIEW_BASE.lerp(VIEW_AIM, _view_aim) + bob + kick
+	_aim_viewmodel()
+	if _view_pivot != null:
+		_view_pivot.rotate_object_local(Vector3.RIGHT, 0.10 * _recoil)
+
+
+## Points the viewmodel barrel at the camera's centre ray. This keeps the
+## muzzle, tracer, and crosshair visually converged in first person.
+func _aim_viewmodel() -> void:
+	if _view_pivot == null:
+		return
+	var camera := _camera()
+	if camera == null:
+		return
+	var target := camera.global_position - camera.global_transform.basis.z * 30.0
+	_view_pivot.look_at(target, camera.global_transform.basis.y)
 
 
 func _set_gun_visible(value: bool) -> void:

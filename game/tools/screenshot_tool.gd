@@ -66,6 +66,13 @@ func _run() -> void:
 	for frame in WARMUP_FRAMES:
 		await get_tree().process_frame
 
+	# Toasts are transient UI, not part of the scene being documented.
+	var hud := scene.get_node_or_null("HUD")
+	if hud != null:
+		var toast := hud.get("toast_label") as Label
+		if toast != null:
+			toast.modulate.a = 0.0
+
 	# Combat poses are short, so trigger the punch only a few frames before the
 	# capture instead of letting it finish during warm-up.
 	if _scenario == "punch":
@@ -91,12 +98,6 @@ func _run() -> void:
 			for frame in 1:
 				await get_tree().physics_frame
 			await get_tree().process_frame
-			if dummy != null:
-				# Turn the body toward the dummy for a readable gun profile while
-				# the camera keeps looking down the street. The shot still traces
-				# to the dummy through the debug aim point.
-				var to_target := dummy.global_position - controller.global_position
-				controller.visual.rotation.y = atan2(-to_target.x, -to_target.z)
 			controller.set_physics_process(false)
 
 	await RenderingServer.frame_post_draw
@@ -215,14 +216,15 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			if visual:
 				visual.rotation.y = 0.0
 		"shoot":
-			# Stand to the side of the range, pistol drawn and aimed, so the
-			# gun profile, tracer, HUD ammo, and reticle are all readable.
-			player.global_position = Vector3(5.6, 0.25, 38.2)
+			# Face the training dummy down the sights: the first-person pistol,
+			# muzzle flash, tracer, HUD ammo, and reticle are all readable.
+			player.global_position = Vector3(7.0, 0.25, 41.0)
 			if camera_rig:
 				camera_rig.rotation.y = 0.0
-			var visual := player.get_node_or_null("Visual") as Node3D
-			if visual:
-				visual.rotation.y = -0.57
+				camera_rig.set("pitch", -0.06)
+				var spring := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
+				if spring:
+					spring.rotation.x = -0.06
 			var controller := player as PlayerController
 			if controller != null and controller.firearm != null:
 				controller.firearm.set_armed(true)
@@ -231,8 +233,8 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			else:
 				push_warning("[Screenshot] Firearm controller not found")
 		"police":
-			# Face a wanted response: two officers hold the street with pistols
-			# drawn, one already wounded, and the HUD reads WANTED.
+			# Face a wanted response in the chase camera: two officers hold the
+			# street with pistols drawn, one already wounded, HUD on WANTED.
 			player.global_position = Vector3(0.0, 0.2, 27.0)
 			if camera_rig:
 				camera_rig.rotation.y = 0.0
@@ -242,21 +244,20 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			var controller := player as PlayerController
 			var police := player.get_parent().get_node_or_null("Police") as PoliceDirector
 			if controller != null and controller.firearm != null:
-				controller.firearm.set_armed(true)
-				controller.firearm.debug_set_ammo(12, 48)
-				controller.firearm.debug_aim_at(Vector3(0.0, 1.2, 10.0))
-				Input.action_press("block")
+				controller.firearm.set_armed(false)
 			if police != null and police.officers.size() >= 2:
 				police.clear_heat()
 				police.report_crime(player.global_position, 55.0)
 				for index in 2:
 					var officer := police.officers[index]
 					officer.global_position = player.global_position + Vector3(
-						-3.2 + index * 6.4,
+						-1.9 + index * 3.8,
 						0.0,
-						-8.0
+						-4.0
 					)
-					officer.rotation.y = PI
+					# Angle the muzzles inward so the drawn pistols read in
+					# profile instead of pointing straight at the camera.
+					officer.rotation.y = PI + (0.25 if index == 0 else -0.25)
 					officer.pursue(controller, 2)
 					officer.set_physics_process(false)
 				# One officer has taken a body shot: the health bar and hit

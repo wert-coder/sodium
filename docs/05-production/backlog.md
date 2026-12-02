@@ -69,8 +69,8 @@ a physical Xbox/DualSense pass (glyph family, trigger feel, focus order) remains
 pop coverage, budgets, memory, and entity identity. A manual drive (ST1–ST5 in the test plan)
 remains for visual pop review on minimum-spec hardware.
 
-**E2-12 QA follow-up:** the expanded city is covered by 415 smoke checks, the 60-second streaming
-sweep, and 138/144 combat checks. Remaining work is visual rather than functional: industrial
+**E2-12 QA follow-up:** the expanded city is covered by 420 smoke checks, the 60-second streaming
+sweep, and 167/144 combat checks. Remaining work is visual rather than functional: industrial
 sawtooth roofs, silos, fences, loading bays, district-weighted traffic/pedestrian density, and a
 1080p frame-time pass across all four districts (WT1–WT8 in the test plan).
 
@@ -92,11 +92,13 @@ plus smoke wiring checks. A physical-controller melee feel pass and a manual vis
 dummy's impact flash, punch arm extension, throw arc, carjacking, pedestrian reactions, and HUD
 target strip remain (ME1–ME20 in [the test plan](../07-qa-release/test-plan.md)).
 
-**E3-2 QA follow-up:** firearms are covered by 138 headless acceptance checks plus smoke wiring
-checks. A manual pass remains for physical-controller trigger/shoulder feel, reticle legibility at
-1080p, tracer lifetime at distance, muzzle-light flicker on nearby geometry, and the failed-mission
-reload/retry priority (FA1–FA18 in [the test plan](../07-qa-release/test-plan.md)). Ammo is
-session-only until the economy step defines persistence.
+**E3-2 QA follow-up:** firearms are covered by 167 headless acceptance checks plus smoke wiring
+checks, including the first-person viewmodel, camera blend, 55° aim zoom, and 0.16 s fire interval.
+A manual pass remains for physical-controller trigger/shoulder feel, first-person motion comfort,
+reticle legibility at 1080p, tracer lifetime at distance, muzzle-light flicker on nearby geometry,
+and the failed-mission reload/retry priority (FA1–FA20 in
+[the test plan](../07-qa-release/test-plan.md)). Ammo is session-only until the economy step
+defines persistence.
 
 **E3-3 QA follow-up:** death, respawn, and the medical bill are covered by 76 headless acceptance
 checks. A manual pass remains for knockout-screen legibility at 1080p, the 2.2 s hold's readability
@@ -109,13 +111,14 @@ barriers, whether crouch reads clearly at 1080p, and whether a 6 s alert timeout
 (CO1–CO8 in [the test plan](../07-qa-release/test-plan.md)). Direct steering is intentional for
 this slice; navmesh pursuit moves to E3-6, and player cover snapping remains future work.
 
-**E3-5 QA follow-up:** heat, foot pursuit, and officer combat are covered by 142 headless
-acceptance checks, 415 smoke checks, and the HUD/readout wiring. A manual pass remains for tier
-readability at 1080p, patrol silhouettes at distance, whether 8 s of searching feels long enough,
-officer accuracy and time-to-down at wanted/lockdown, health-strip legibility, and whether the
-safehouse clear is signposted clearly (PL1–PL12 in
-[the test plan](../07-qa-release/test-plan.md)). Vehicle pursuit, arrests, roadblocks, and squad
-tactics are intentionally deferred to E3-6.
+**E3-5 QA follow-up:** heat, foot pursuit, and officer combat are covered by 151 headless
+acceptance checks, 420 smoke checks, and the HUD/readout wiring. The accuracy model, 0.35 s aim
+wind-up, forced hit/miss branches, and muzzle-cover blocking are covered automatically. A manual
+pass remains for tier readability at 1080p, patrol silhouettes at distance, whether 8 s of
+searching feels long enough, whether the 30–85% accuracy curve and time-to-down feel fair at
+wanted/lockdown, health-strip legibility, and whether the safehouse clear is signposted clearly
+(PL1–PL14 in [the test plan](../07-qa-release/test-plan.md)). Vehicle pursuit, arrests, roadblocks,
+and squad tactics are intentionally deferred to E3-6.
 
 ## Epic E4 — Economy and city life (0.4)
 

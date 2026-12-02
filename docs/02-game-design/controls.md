@@ -1,7 +1,7 @@
 # Controls
 
 **Status:** Active
-**Last updated:** 2026-11-20
+**Last updated:** 2026-12-02
 
 ## Principles
 
@@ -24,9 +24,9 @@
 | Punch / throw | `LMB` | `RB` / `R1` | Three-hit combo; throws a held target; fists only |
 | Block | `RMB` (hold) | `LB` / `L1` (hold) | Front damage reduced by 85%; drains stamina; fists only |
 | Grab / drop | `G` | D-pad Down | Light targets within 2.2 m and in front |
-| Draw pistol / equip fists | `2` / `1` | D-pad Right / Left | Contextual attack and block become fire and aim |
-| Fire | `LMB` | `RB` / `R1` | Semi-automatic; one round per press with a pistol drawn |
-| Aim | `RMB` (hold) | `LB` / `L1` (hold) | Tightens spread, locks facing, slows movement |
+| Draw pistol / equip fists | `2` / `1` | D-pad Right / Left | Drawing blends into first person; holstering returns to the chase camera |
+| Fire | `LMB` | `RB` / `R1` | Semi-automatic; one round per press, 0.16 s minimum interval |
+| Aim | `RMB` (hold) | `LB` / `L1` (hold) | Zooms the first-person view, tightens spread, locks facing, slows movement |
 | Reload | `R` | D-pad Up | Retry keeps priority while a mission is failed |
 | Retry after mission failure | `R` | D-pad Up | Checkpoint retry; only active while failed |
 | Map | `M` | View / Create | Opens the full city map |
@@ -82,12 +82,14 @@ it is drawn. `RMB`/`LB` blocks with fists and aims with the pistol.
 | --- | --- | --- | --- |
 | Draw pistol | `2` | D-pad Right | Melee attack, grab, and block are locked out |
 | Equip fists | `1` | D-pad Left | Holsters the pistol and restores melee |
-| Fire | `LMB` | `RB` / `R1` | 26 body / 52 headshot; 0.22 s between shots |
-| Aim | `RMB` (hold) | `LB` / `L1` (hold) | 0.008 rad spread instead of 0.045; 45% movement |
+| Fire | `LMB` | `RB` / `R1` | 26 body / 52 headshot; 0.16 s between shots |
+| Aim | `RMB` (hold) | `LB` / `L1` (hold) | 55° FOV, 0.0025 rad spread instead of 0.045, 45% movement |
 | Reload | `R` | D-pad Up | 1.35 s; auto-starts when firing an empty magazine |
 
 - The pistol starts with a 12-round magazine and 48 reserve rounds. Switching to fists cancels a
   reload without losing ammo.
+- Drawing the pistol switches to a first-person camera and viewmodel; holstering, entering a
+  vehicle, dying, or teleporting returns to the third-person chase camera.
 - A headshot is classified by hit height and deals double damage: two headshots or three body
   shots defeat the training dummy; one headshot defeats a pedestrian.
 - Shots are hitscan from the camera crosshair and stop on the first world, vehicle, pedestrian, or
@@ -188,9 +190,12 @@ This makes remapping and additional controller families a data change, not a gam
 | Field of view | 70° | 50–100° |
 | Third-person distance | 5.5 m | fixed in the slice |
 | Driving distance | 7.5 m | fixed in the slice |
+| First-person view | Pistol drawn | blend in 0.65 s, out 0.35 s |
+| Aim zoom | 55° | fixed in the slice |
 
 Camera collision is enabled against world geometry only. The spring arm pulls in smoothly and
-recovers with a short delay.
+recovers with a short delay. Drawing the pistol closes the arm and moves the camera to the eye;
+holstering, driving, death, and teleport restore the chase camera.
 
 ## Accessibility commitments
 

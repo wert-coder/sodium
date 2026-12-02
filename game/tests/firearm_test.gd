@@ -1,9 +1,10 @@
 extends Node
 ## Firearm acceptance probe for E3-2.
 ##
-## Exercises weapon switching, aim, hitscan damage, headshots, fire-rate
-## gating, reload bookkeeping, muzzle/tracer feedback, pedestrian and dummy
-## hit reactions, wall blocking, vehicle lockout, and the arm animation. Run:
+## Exercises weapon switching, the first-person pistol view, aim, hitscan
+## damage, headshots, fire-rate gating, reload bookkeeping, muzzle/tracer
+## feedback, pedestrian and dummy hit reactions, wall blocking, vehicle
+## lockout, and the arm animation. Run:
 ##   Godot --headless --path game res://tests/firearm_test.tscn
 ## Exits non-zero on failure so CI can gate on it.
 
@@ -101,6 +102,9 @@ func _check_initial_state() -> void:
 	_check(not hud.weapon_panel.visible, "ammo panel is hidden while unarmed")
 	_check(hud.ammo_label.text == "12 / 48", "ammo panel tracks the starting load")
 	_check(firearm.movement_scale() == 1.0, "unarmed movement is not slowed")
+	_check(not player.camera_rig.is_first_person(), "the unarmed camera starts in third person")
+	_check(player.visual.visible, "the third-person body is visible with fists")
+	_check(not firearm.is_viewmodel_active(), "no pistol viewmodel is active with fists")
 
 
 func _check_equip_and_aim() -> void:
@@ -113,15 +117,43 @@ func _check_equip_and_aim() -> void:
 	_check(hud.ammo_label.text == "12 / 48", "HUD shows magazine and reserve")
 	_check(not player.melee.try_attack(), "melee punch is disabled while armed")
 	_check(not player.melee.try_grab(), "melee grab is disabled while armed")
+	_check(player.camera_rig.is_first_person(), "drawing the pistol requests first person")
+
+	await _wait_physics(12)
+	_check(player.camera_rig.view_blend() > 0.9, "the camera settles at the eye")
+	_check(
+		player.camera_rig.spring_arm.spring_length < 0.2,
+		"the first-person camera closes the spring arm"
+	)
+	_check(firearm.is_viewmodel_active(), "the drawn pistol becomes a first-person viewmodel")
+	_check(not player.visual.visible, "the third-person body hides in first person")
+	var view_gun := _gun_node()
+	_check(view_gun != null and view_gun.get_parent().name == "AimPivot",
+		"the viewmodel pistol sits under the camera")
+	var muzzle := firearm.get_muzzle_position()
+	_check(
+		muzzle.distance_to(player.camera_rig.camera.global_position) < 1.0,
+		"the viewmodel muzzle sits in front of the camera"
+	)
+	_check(
+		(muzzle - player.camera_rig.camera.global_position).normalized().dot(
+			-player.camera_rig.camera.global_basis.z
+		) > 0.8,
+		"the viewmodel points down the sight line"
+	)
 
 	var hip_scale := firearm.movement_scale()
 	var hip_rotation := animator.right_rotation().x
 	Input.action_press("block")
-	await _wait_physics(8)
+	await _wait_physics(12)
 	_check(firearm.is_aiming(), "holding block aims the pistol")
 	_check(firearm.locks_facing(), "aiming locks the body to the camera")
 	_check(firearm.movement_scale() < hip_scale, "aiming slows movement")
 	_check(hud.crosshair.offset_right <= 2.6, "aiming tightens the crosshair")
+	_check(
+		player.camera_rig.camera.fov <= CameraRig.AIM_FOV + 2.0,
+		"aiming zooms the first-person view"
+	)
 	_check(
 		animator.right_rotation().x > hip_rotation + 0.3,
 		"aiming raises the pistol arm"
@@ -134,6 +166,7 @@ func _check_equip_and_aim() -> void:
 
 func _check_fire_and_damage() -> void:
 	await _reset_range()
+	_check(firearm.is_viewmodel_active(), "range shots run in first person")
 	var health_before := dummy.health
 	var hits_before := firearm.hits_landed
 	var shots_before := firearm.shots_fired
@@ -159,9 +192,9 @@ func _check_fire_and_damage() -> void:
 	_check(not firearm.try_fire(), "trigger is gated by the fire interval")
 	_check(firearm.magazine == magazine_now, "refused shot does not consume ammo")
 	_check(not _last_shot_hit or firearm.shots_fired == shots_before + 1, "refused shot does not trace")
-	await _wait_physics(16)
-	_check(firearm.try_fire(), "pistol fires again after the interval")
-	await _wait_physics(16)
+	await _wait_physics(11)
+	_check(firearm.try_fire(), "pistol fires again after the faster interval")
+	await _wait_physics(11)
 	_check(firearm.try_fire(), "third body shot fires")
 	_check(dummy.is_defeated(), "three body shots defeat the training dummy")
 	_check(dummy.health == 0.0, "defeated dummy has zero health")
@@ -187,6 +220,7 @@ func _check_reload() -> void:
 	var reloads_before := firearm.reloads
 	_check(firearm.try_reload(), "empty magazine starts a reload")
 	_check(firearm.is_reloading(), "controller reports reloading")
+	_check(firearm.is_viewmodel_active(), "reloading keeps the first-person view")
 	_check(hud.ammo_label.text == "RELOADING", "HUD shows the reload state")
 	_check(not firearm.try_fire(), "pistol cannot fire during a reload")
 	await _wait_physics(90)
@@ -298,8 +332,17 @@ func _check_wall_and_vehicle() -> void:
 	_check(not firearm.try_fire(), "pistol cannot fire while driving")
 	_check(not firearm.try_reload(), "pistol cannot reload while driving")
 	_check(not firearm.is_aiming(), "driving cancels the aim pose")
+	_check(not firearm.is_viewmodel_active(), "driving swaps the pistol out of first person")
+	await _wait_physics(12)
+	_check(not player.camera_rig.is_first_person(), "driving keeps the chase camera")
+	_check(
+		player.camera_rig.spring_arm.spring_length > 5.0,
+		"driving restores the third-person camera distance"
+	)
 	player.exit_vehicle()
 	await _wait_physics(18)
+	_check(player.camera_rig.is_first_person(), "leaving the car returns to first person")
+	_check(firearm.is_viewmodel_active(), "the pistol viewmodel returns after driving")
 	_check(firearm.try_fire(), "pistol fires again after leaving the car")
 
 
@@ -309,6 +352,11 @@ func _check_animation() -> void:
 	await _wait_physics(16)
 	var aim_rotation := animator.right_rotation().x
 	_check(aim_rotation > 1.2, "aim pose raises the pistol arm")
+	_check(firearm.is_viewmodel_active(), "the aim animation keeps the viewmodel active")
+	_check(
+		player.camera_rig.camera.fov <= CameraRig.AIM_FOV + 2.0,
+		"aim zoom reaches the sight line"
+	)
 	_check(_fire_at(_body_point(dummy)), "recoil shot fires")
 	_check(firearm.recoil_amount() > 0.5, "firing starts a recoil envelope")
 	await _wait_physics(2)
@@ -335,6 +383,20 @@ func _check_weapon_switch() -> void:
 	_check(not _gun_node().visible, "pistol is hidden with fists out")
 	_check(not hud.weapon_panel.visible, "ammo panel hides with fists out")
 	_check(hud.crosshair.offset_right == 2.0, "crosshair returns to the unarmed dot")
+	_check(not player.camera_rig.is_first_person(), "holstering requests third person")
+	await _wait_physics(12)
+	_check(not firearm.is_viewmodel_active(), "holstering restores the world pistol")
+	_check(
+		player.camera_rig.view_blend() < 0.05,
+		"the camera pulls back out of the head"
+	)
+	_check(
+		player.camera_rig.spring_arm.spring_length > 5.0,
+		"the spring arm restores the third-person distance"
+	)
+	_check(player.visual.visible, "the third-person body returns with fists")
+	_check(_gun_node().get_parent().name == "FistR", "the pistol returns to the hand")
+
 	var health_before := dummy.health
 	_check(player.melee.try_attack(), "melee punch works after holstering")
 	await _wait_physics(26)
@@ -343,6 +405,9 @@ func _check_weapon_switch() -> void:
 	await _wait_physics(2)
 	_check(_gun_node().visible, "pistol can be drawn again")
 	_check(not player.melee.try_attack(), "melee is disabled again after drawing")
+	await _wait_physics(12)
+	_check(firearm.is_viewmodel_active(), "redrawing returns to the viewmodel")
+	_check(player.camera_rig.is_first_person(), "redrawing returns to first person")
 
 
 func _check_police_targets() -> void:
@@ -430,7 +495,7 @@ func _head_point(target: Node3D) -> Vector3:
 
 
 func _gun_node() -> Node3D:
-	return player.get_node_or_null("Visual/ArmPivotR/FistR/Gun") as Node3D
+	return player.find_child("Gun", true, false) as Node3D
 
 
 func _gun_fx_count() -> int:

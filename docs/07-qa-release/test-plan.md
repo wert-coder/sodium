@@ -22,14 +22,16 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
 
 1. Caches or downloads Godot 4.7.2 headless for Linux.
 2. Imports `game/` with `--editor --quit`.
-3. Runs `res://tests/smoke_test.tscn` headlessly (415 checks); the test quits non-zero on any
+3. Runs `res://tests/smoke_test.tscn` headlessly (420 checks); the test quits non-zero on any
    failed check.
 4. Runs `res://tests/melee_test.tscn` headlessly; 144 acceptance checks cover the full E3-1 and
    E3-1a contract.
-5. Runs `res://tests/firearm_test.tscn` headlessly; 138 acceptance checks cover E3-2.
+5. Runs `res://tests/firearm_test.tscn` headlessly; 167 acceptance checks cover E3-2, including the
+   first-person viewmodel and faster fire interval.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/police_test.tscn` headlessly; 142 acceptance checks cover E3-5.
+8. Runs `res://tests/police_test.tscn` headlessly; 151 acceptance checks cover E3-5, including the
+   aim wind-up and accuracy model.
 9. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
 10. Fails the job if any process exits non-zero.
 11. Uploads the import and test logs as the `test-logs` workflow artifact.
@@ -162,7 +164,7 @@ Run from the editor with F5.
 | PD4 | Park a car across the crosswalk ahead of a walker | The walker cannot pass through it; it stops or steps around |
 | PD5 | Watch several walkers for 30 s | Some pause at corners and destinations; idle walkers face slightly different directions |
 | PD6 | Walk into a building, then check a nearby pedestrian's route | No pedestrian enters a building footprint; routes stay on sidewalks and crossings |
-| PD7 | Run the smoke test | 415 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, park-car collision, idle, controller input, melee/firearm/police wiring, and streaming |
+| PD7 | Run the smoke test | 420 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, park-car collision, idle, controller input, melee/firearm/police wiring, and streaming |
 | PD8 | Launch `--screenshot=pedestrians` | Five walkers appear on a zebra crossing with the sidewalk graph and cyan routes visible |
 | PD9 | Load the game and look around the spawn and safehouse | At least six walkers start within 55 m; the opening street is not empty |
 
@@ -206,7 +208,7 @@ Run from the editor with F5.
 | CT9 | While a mission prompt is visible, press a key, then a controller button | The prompt and hint swap between `E` and `X` (or Square) immediately without restarting |
 | CT10 | Test on both an Xbox pad and a DualSense | Xbox shows A/X/Y/B letters; DualSense shows Cross/Square/Triangle/Circle |
 | CT11 | Launch `--screenshot=gamepad` | Pickup prompt shows the controller face button and the footer shows stick/trigger/d-pad glyphs |
-| CT12 | Run the smoke test | 415 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, and streaming |
+| CT12 | Run the smoke test | 420 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, and streaming |
 
 ### Melee (E3-1)
 
@@ -228,7 +230,7 @@ The training dummy stands on the east sidewalk of the south road at `(7, 36)`.
 | ME12 | Try to attack while driving | No swing; the vehicle controls stay responsive |
 | ME13 | Pause mid-swing, resume, then spam attack | The swing completes or cancels cleanly; the player returns to idle and can act |
 | ME14 | Run `melee_test.tscn` | 144 checks pass; strike query stays under 2 ms |
-| ME15 | Run the smoke test | 415 checks pass, including melee controller/HUD/input wiring and the hand rig |
+| ME15 | Run the smoke test | 420 checks pass, including melee controller/HUD/input wiring and the hand rig |
 | ME16 | Punch a walking pedestrian | They flash, lose 12 health, turn and flee; HUD reads `Civilian` |
 | ME17 | Grab, carry, then throw a pedestrian | They leave the ground, land, take impact damage, and flee when they recover |
 | ME18 | Punch a pedestrian until they are knocked out | Health reaches zero, collision turns off, they tip over, and respawn after 12 s |
@@ -241,10 +243,10 @@ The pistol starts holstered with a full 12-round magazine and 48 reserve rounds.
 
 | ID | Steps | Expected |
 | --- | --- | --- |
-| FA1 | Press `2` / D-pad Right | The pistol appears in the right hand at low ready; the ammo panel reads `PISTOL 12 / 48`; the reticle becomes a gun reticle |
-| FA2 | Press `LMB` / `RB` once | One shot, muzzle flash, tracer to the impact point, shot sound, recoil kick, and magazine drops to 11 |
-| FA3 | Hold `LMB` / `RB` | No automatic fire; each press after 0.22 s fires one round |
-| FA4 | Hold `RMB` / `LB` | Both arms raise to the aim pose, the reticle tightens, movement slows, and the body turns with the camera |
+| FA1 | Press `2` / D-pad Right | The camera blends into first person, the third-person body hides, the viewmodel pistol appears low-right, the ammo panel reads `PISTOL 12 / 48`, and the reticle becomes a gun reticle |
+| FA2 | Press `LMB` / `RB` once | One shot, viewmodel muzzle flash, tracer to the impact point, shot sound, recoil kick, and magazine drops to 11 |
+| FA3 | Hold `LMB` / `RB` | No automatic fire; each press after 0.16 s fires one round; fast clicks inside the interval are buffered, not dropped |
+| FA4 | Hold `RMB` / `LB` | The view zooms to 55°, the reticle tightens, movement slows, and the body turns with the camera |
 | FA5 | Shoot the dummy in the chest three times | 26 damage each; dummy flashes and rocks, HUD shows `Training Dummy` and its health, and it falls at zero |
 | FA6 | Shoot the dummy in the head twice | 52 damage each, red reticle flash, and it falls after the second hit |
 | FA7 | Shoot a wall next to a pedestrian | The tracer stops at the wall, an impact spark appears, and the pedestrian takes no damage |
@@ -253,12 +255,14 @@ The pistol starts holstered with a full 12-round magazine and 48 reserve rounds.
 | FA10 | Start a reload, then press `1` / D-pad Left | Reload cancels, the pistol holsters, and ammo is unchanged; drawing it again does not resume the reload |
 | FA11 | Press `1` / D-pad Left, then punch the dummy | Melee is restored; the third hit still deals 18 damage; drawing the pistol locks melee out again |
 | FA12 | Shoot a walking pedestrian in the body | They flash, fall for 0.55 s, get up, and flee; two body shots or one headshot defeat them; they respawn after 12 s |
-| FA13 | Try to fire or reload while driving | No shot and no reload; exiting the car restores both |
-| FA14 | Die or retry a mission with the pistol drawn | The pistol stays drawn after respawn, but aim and reload are cleared; ammo persists for the session |
+| FA13 | Enter a car with the pistol drawn | The viewmodel swaps out, the chase camera returns, and firing/reloading are refused; exiting restores first person and the viewmodel |
+| FA14 | Die or retry a mission with the pistol drawn | The pistol stays drawn after respawn, aim and reload are cleared, first person returns while armed, and ammo persists for the session |
 | FA15 | Use a gamepad for FA1–FA14 | D-pad Right/Left draws/holsters, `RB`/`R1` fires, `LB`/`L1` aims, D-pad Up reloads; glyphs match the device |
-| FA16 | Run `firearm_test.tscn` | 138 checks pass; shot query stays under 3 ms |
-| FA17 | Run the smoke test | Firearm controller/HUD/input wiring, draw, aim, one damaging shot, and reload state pass |
+| FA16 | Run `firearm_test.tscn` | 167 checks pass; shot query stays under 3 ms |
+| FA17 | Run the smoke test | Firearm controller/HUD/input wiring, first-person draw, viewmodel, one damaging shot, reload state, and the return to third person pass |
 | FA18 | Wait for a failed mission, then press `R` / D-pad Up | The mission retries; the pistol does not start a reload while the failure prompt is active |
+| FA19 | Draw the pistol, then press `1` / D-pad Left | The camera blends back to the chase rig, the spring arm restores its third-person distance, the body reappears, and the world pistol returns to the hand |
+| FA20 | Draw the pistol, holster, and redraw quickly | The viewmodel does not flicker at the blend thresholds; each state settles cleanly |
 
 ### Health and death (E3-3)
 
@@ -306,14 +310,16 @@ are not.
 | PL2 | Fire the pistol once | Heat rises to 20 and the panel changes to `DOWNTOWN · INVESTIGATING`; two officers turn and move toward the shot |
 | PL3 | Follow the responding officers with the pistol holstered | They reach the nearest sidewalk node, search for about 7 s with a `SEARCHING` label, then walk home and the label disappears |
 | PL4 | Fire again while an officer can see you | The officer switches to `POLICE`, chases you, and swings a baton at close range; your health drops and the screen edge flashes red |
-| PL5 | Fire until heat reaches 50, or down an officer | The panel changes to `WANTED`; three officers pursue with pistols drawn and return fire from up to 24 m |
+| PL5 | Fire until heat reaches 50, or down an officer | The panel changes to `WANTED`; three officers pursue with pistols drawn, pause about 0.35 s to aim, then return fire from up to 24 m; some rounds visibly miss |
 | PL6 | Keep firing until heat reaches 80 | The panel changes to `LOCKDOWN`; all six officers respond and the nearest ones chase |
 | PL7 | Aim at an officer and fire twice at the body | A health strip appears over the officer, the officer staggers, then falls; collision clears and district heat jumps by 60 |
 | PL8 | Wait near a downed officer for 25 s | The officer gets up at full health on its home corner and resumes patrol |
 | PL9 | Stop committing crimes and wait in the district | Heat holds for 8 s, then falls at about 3/s until the panel returns to `CALM` and officers recall |
 | PL10 | Build heat, then step into the safehouse | Heat clears immediately, the HUD returns to `CALM`, and a `Heat cleared — safehouse` toast appears |
 | PL11 | Build heat, then die | Respawning at the safehouse clears heat before the next crime |
-| PL12 | Run `police_test.tscn` | 142 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, baton/pistol damage, officer health/down/revive, HUD filtering, and main wiring are covered |
+| PL12 | Run `police_test.tscn` | 151 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, aim wind-up, accuracy falloff, forced misses/hits, cover blocking, baton/pistol damage, officer health/down/revive, HUD filtering, and main wiring are covered |
+| PL13 | Stand still at close range under police fire, then sprint at long range | Close, slow targets are hit most of the time; a sprinting target at range sees more misses, and every miss traces visibly past the player |
+| PL14 | Break line of sight for a second while an officer is winding up | The officer's aim decays and the shot is lost; staying behind cover prevents damage even when the officer had a clear chest-level check before the player moved |
 
 ### Vehicles
 

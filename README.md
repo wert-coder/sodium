@@ -2,11 +2,11 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.3 — Combat and consequences (in progress); district-scale city, melee, world reactions, firearms, cover, and police response playable
+**Status:** Milestone 0.3 — Combat and consequences (in progress); district-scale city, melee, world reactions, first-person firearms, cover, and police response playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/nightfall-city/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
-**Genre:** Third-person open-world action / crime sandbox
+**Genre:** Third-person open-world action / crime sandbox with a first-person pistol view
 
 Nightfall City is an independent open-world game inspired by the *structure* of classic crime
 sandboxes: a dense city, drivable vehicles, pedestrian life, missions, and the freedom to ignore
@@ -43,13 +43,13 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (415 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, streaming, melee/firearm/police wiring, carjacking, pedestrian targets, audio, settings, controller input and glyphs)
+# Headless integration test (420 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, streaming, melee/firearm/police wiring, carjacking, pedestrian targets, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Melee acceptance (144 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking, input spam, pause, driving lockout)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/melee_test.tscn
 
-# Firearm acceptance (138 checks: bindings, equip/aim, fire rate, body/headshot damage, reload, reactions, walls, vehicle lockout, police targets, recoil, casings)
+# Firearm acceptance (167 checks: bindings, first-person viewmodel, equip/aim, faster fire rate, body/headshot damage, reload, reactions, walls, vehicle lockout, police targets, recoil, casings)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/firearm_test.tscn
 
 # Death and respawn acceptance (76 checks: lethal damage, knockout hold, 10% capped medical bill, safehouse respawn, invulnerability, mission retry)
@@ -58,7 +58,7 @@ The first launch imports assets and may take a few seconds.
 # Cover acceptance (48 checks: low/high classification, sight lines, scoring, agent states, drill wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/cover_test.tscn
 
-# Police acceptance (142 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, officer health/down/revive, capped knockback, HUD, main wiring)
+# Police acceptance (151 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, capped knockback, HUD, main wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/police_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries
@@ -144,9 +144,9 @@ for deadzones, sensitivity, and the full binding table.
 | --- | --- |
 | ![Driving at dusk](docs/media/screenshot-car.png) | ![Player standing on the raised sidewalk](docs/media/screenshot-sidewalk.png) |
 
-| Melee punch animation | Pistol aim and fire |
+| Melee punch animation | First-person pistol fire |
 | --- | --- |
-| ![Player throwing a right straight at the training dummy, with the extended arm, hit flash, and target health strip](docs/media/screenshot-punch.png) | ![Player aiming a pistol at the training dummy with a tracer, muzzle flash, ammo panel, and target health strip](docs/media/screenshot-shoot.png) |
+| ![Player throwing a right straight at the training dummy, with the extended arm, hit flash, and target health strip](docs/media/screenshot-punch.png) | ![First-person view down the pistol sights at the training dummy with a tracer, muzzle flash, ammo panel, and target health strip](docs/media/screenshot-shoot.png) |
 
 | Police response |
 | --- |
@@ -183,17 +183,20 @@ the issue tracker, pull requests, CI, and release assets.
 
 ### What works today
 
-- Third-person character controller with mouse-look and right-stick camera
+- Third-person character controller with mouse-look and right-stick camera; drawing the pistol
+  blends into a first-person view with a procedural viewmodel, and holstering or driving returns
+  cleanly to the chase camera
 - Full controller parity for movement, camera, sprint, jump, interaction, vehicles, pause, and map,
   with deadzones and glyphs that switch between keyboard, Xbox, and PlayStation labels
 - Melee combat: a three-hit punch combo with a procedural shoulder/arm rig that visibly winds up,
   extends, and alternates hands; held block with stamina and guard breaks; grab/drop and throws;
   HUD stamina and target-health feedback; a training dummy at `(7, 36)` and every pedestrian on
   the street are valid targets
-- Firearms: a 12-round pistol with reserve ammo and hitscan shots; held aim tightens spread, locks
-  facing, and slows movement; 26 body / 52 headshot damage; manual and automatic reloads; muzzle
-  flash, tracers, impact sparks, and a gold/red hit marker. Shot pedestrians are knocked down, then
-  flee; every existing melee target accepts firearm damage
+- Firearms: a 12-round pistol with reserve ammo and hitscan shots; drawing it enters first person,
+  held aim zooms and tightens spread, locks facing, and slows movement; 0.16 s between shots; 26
+  body / 52 headshot damage; manual and automatic reloads; muzzle flash, tracers, impact sparks,
+  and a gold/red hit marker. Shot pedestrians are knocked down, then flee; every existing melee
+  target accepts firearm damage
 - Cover queries and simple cover AI: a reusable query samples nearby geometry, classifies low
   (crouch) and high (stand) cover against a threat's sight line, and scores the safest point. A
   cover drill southeast of the safehouse sends a trainee behind two concrete barriers whenever the

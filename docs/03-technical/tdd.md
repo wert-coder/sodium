@@ -488,16 +488,22 @@ empty dictionary when no step is active. Both maps render from that single API.
 ### 8.12 Firearms
 
 - `FirearmController` is a sibling of `MeleeController` under the player. It owns weapon selection,
-  the magazine and reserve, the fire interval, the reload timer, the hitscan, the procedural pistol
-  mesh, and tracer/impact feedback. See [firearms.md](firearms.md).
-- One pistol: 12-round magazine, 48 reserve, 0.22 s between shots, 1.35 s reload, 26 body damage,
+  the magazine and reserve, the fire interval, the reload timer, the hitscan, both pistol meshes,
+  and tracer/impact feedback. See [firearms.md](firearms.md).
+- One pistol: 12-round magazine, 48 reserve, 0.16 s between shots, 1.35 s reload, 26 body damage,
   and a 2.0 headshot multiplier. Empty triggers attempt an automatic reload when reserve exists.
-- Aim is contextual on the existing `block` action and only while armed. It tightens spread from
-  0.045 to 0.008 rad, scales movement to 45% (hip-ready is 92%), and locks `Visual` yaw to the
-  camera. Melee attack, grab, and block return `false` while the pistol is armed.
+  A press inside the interval is buffered and fires when it expires.
+- Drawing the pistol asks `CameraRig` for first person. The camera blends to the eye over 0.65 s,
+  the body hides, and a camera-mounted viewmodel replaces the world pistol. Holstering, driving,
+  and death return to third person over 0.35 s; a teleport keeps the draw. Driving always wins over
+  the request.
+- Aim is contextual on the existing `block` action and only while armed. It zooms the first-person
+  FOV to 55°, tightens spread from 0.045 to 0.0025 rad, scales movement to 45% (hip-ready is 92%),
+  and locks `Visual` yaw to the camera. Melee attack, grab, and block return `false` while the
+  pistol is armed.
 - A shot casts one `intersect_ray` from the camera centre with a seeded spread offset against
-  mask 61 (world, drivable cars, traffic, pedestrians, melee targets) and excludes the player
-  body. The first collider absorbs the shot; walls block completely.
+  mask 189 (world, drivable cars, traffic, pedestrians, melee targets, police) and excludes the
+  player body. The first collider absorbs the shot; walls block completely.
 - Targets may implement `take_firearm_hit(damage, impulse, hit_point)` and
   `firearm_head_height()`. Missing methods fall back to `take_melee_hit` and a 1.35 m head
   threshold, so the melee target contract stays valid on its own.
@@ -546,6 +552,10 @@ See [police-heat.md](police-heat.md) for the full model.
   `SidewalkGraph`, walk at 1.5 m/s on patrol and 3.1 m/s to a scene, search for 7 s, chase at
   4.4 m/s, and return home. Tier 1 uses a baton; tiers 2 and 3 use a pistol. Officers have 52
   health, down for 25 s, and revive at their home corner.
+- Police pistols wind up for 0.35 s before firing and roll accuracy from distance, target speed,
+  and a seeded per-officer bias, clamped to 30–85%. Misses trace past the target and increment
+  `shots_missed`; the muzzle ray lets cover block the round. `debug_accuracy_override` is a test
+  seam for deterministic hit/miss checks.
 - `main.gd` reports player gunshots, pedestrian hits, and officer hits, clears heat on respawn,
   and clears heat when the safehouse reports `player_entered`. Officer downs are reported by the
   director's own `downed` connection so a killing blow is not also counted as an assault.
@@ -652,19 +662,20 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (415 checks).
+  mission fixtures, plus a simulated gamepad-only First Job run (420 checks).
 - The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   guard break and stagger recovery, grab/hold/throw/landing damage, dummy defeat and reset, input
   spam, pause mid-swing, driving lockout, hand-animation pose/extension/alternation, pedestrian
   punch/grab/knockout/recovery, traffic theft and driver ejection, audio registration, and a 2 ms
   strike-query budget.
-- The dedicated firearm acceptance scene adds 138 checks: weapon/reload bindings, initial state,
-  draw and ammo HUD, melee lockout, aim pose/facing/movement/reticle, fire-interval gating, body
-  and headshot damage, tracers and impact FX, ejected casings, camera recoil, manual/automatic/
-  partial reloads, switch cancellation, pedestrian knockdown/flee/defeat/recovery, police target
-  damage and down/revive, wall blocking, driving lockout, arm animation and recoil, audio
-  registration, and a 3 ms shot-query budget.
+- The dedicated firearm acceptance scene adds 167 checks: weapon/reload bindings, initial state,
+  first-person blend and viewmodel, hidden body, muzzle alignment, aim FOV and pose, fire-interval
+  gating and buffering, body and headshot damage, tracers and impact FX, ejected casings, camera
+  recoil, manual/automatic/partial reloads, switch cancellation and third-person restore,
+  pedestrian knockdown/flee/defeat/recovery, police target damage and down/revive, wall blocking,
+  driving viewmodel/camera override, arm animation and recoil, audio registration, and a 3 ms
+  shot-query budget.
 - The dedicated death acceptance scene adds 76 checks: lethal and non-lethal melee/traffic
   damage, the death hold, one-shot `died`/`respawned` signals, HUD overlay fade, mission failure and
   retry blocking, the 10%/$500 medical bill with cap and empty-wallet floor, safehouse respawn,
@@ -673,12 +684,13 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   protection, result cap, score ordering, dedupe, floor and body clearance, direction changes,
   the 2.5 m threat buffer, the 4 ms query budget, agent alert/movement/crouch/arrival/signals,
   pinned fallback with no cover, return home, and main-scene drill/barrier/trainee/shot wiring.
-- The dedicated police acceptance scene adds 142 checks: tier math and names, world-to-block
+- The dedicated police acceptance scene adds 151 checks: tier math and names, world-to-block
   clamping, six patrol spawns and shared graph, heat accumulation/cap/cross-district routing,
   quiet delay and decay, dispatch counts and signals, patrol/investigate/search/return states,
-  chase movement, baton and pistol damage, officer health, down/revive, health strip, clear/
-  recall, HUD district filtering, and main-scene gunshot, pedestrian-assault, officer-assault,
-  officer-down, player-damage, safehouse, and HUD wiring.
+  chase movement, aim wind-up, distance/speed accuracy falloff, forced hit/miss branches, muzzle-
+  cover blocking, `shots_missed`, baton and pistol damage, officer health, down/revive, health
+  strip, clear/recall, HUD district filtering, and main-scene gunshot, pedestrian-assault,
+  officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.

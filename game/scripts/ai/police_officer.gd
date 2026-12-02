@@ -34,6 +34,15 @@ const POLICE_DAMAGE := 8.0
 const POLICE_KNOCKBACK := 0.6
 const SHOOT_RANGE := 24.0
 const SHOOT_COOLDOWN := 0.9
+const AIM_TIME := 0.35
+const BASE_ACCURACY := 0.65
+const CLOSE_RANGE := 8.0
+const LONG_RANGE := 16.0
+const CLOSE_ACCURACY_BONUS := 0.15
+const LONG_ACCURACY_PENALTY := 0.22
+const MOVING_ACCURACY_PENALTY := 0.18
+const MIN_ACCURACY := 0.30
+const MAX_ACCURACY := 0.85
 const CHASE_GIVE_UP := 55.0
 const CHASE_DIRECT_RANGE := 10.0
 const CHASE_REPATH := 0.8
@@ -57,10 +66,16 @@ var engagement_tier := 1
 var health := MAX_HEALTH
 var shots_fired := 0
 var shots_hit := 0
+var shots_missed := 0
 var baton_swings := 0
 var baton_hits := 0
 var damage_dealt := 0.0
 var down_count := 0
+
+## Test seam: -1 uses the distance/speed accuracy model, 0 forces a miss,
+## 1 forces a hit. Production input never touches it.
+var debug_accuracy_override := -1.0
+var accuracy_bias := 0.0
 
 var _search_timer := 0.0
 var _search_elapsed := 0.0
@@ -69,6 +84,7 @@ var _patrol_pause := 0.0
 var _stagger_timer := 0.0
 var _down_timer := 0.0
 var _shoot_timer := 0.0
+var _aim_timer := 0.0
 var _baton_timer := 0.0
 var _lost_sight := 0.0
 var _last_seen := Vector3.ZERO
@@ -107,6 +123,7 @@ func setup(
 	target_node = target_ref
 	player_ref = target_ref
 	_rng.seed = seed_value
+	accuracy_bias = _rng.randf_range(-0.06, 0.06)
 	if graph != null:
 		position = graph.point(start_node)
 
@@ -219,6 +236,8 @@ func pursue(target_ref: Node3D, tier: int) -> void:
 	_chase_index = 0
 	_chase_repath = 0.0
 	_lost_sight = 0.0
+	# Stagger the first shot so a squad does not fire in lockstep.
+	_aim_timer = _rng.randf_range(0.0, AIM_TIME * 0.5)
 	_last_seen = target_ref.global_position
 	_patrol_pause = 0.0
 	velocity = Vector3.ZERO
@@ -268,6 +287,7 @@ func take_firearm_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> b
 	_flash = 1.0
 	velocity = Vector3(impulse.x, 0.0, impulse.z) * 0.35
 	_update_health_bar()
+	_aim_timer = 0.0
 	if health <= 0.0:
 		_down()
 		return true
@@ -285,6 +305,7 @@ func take_melee_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> boo
 	_flash = 1.0
 	velocity = Vector3(impulse.x, 0.0, impulse.z) * 0.35
 	_update_health_bar()
+	_aim_timer = 0.0
 	if health <= 0.0:
 		_down()
 		return true
@@ -389,11 +410,17 @@ func _tick_chase(delta: float) -> void:
 		investigate(_last_seen)
 		return
 
-	if visible:
-		if engagement_tier >= 2 and distance <= SHOOT_RANGE:
+	var can_shoot := visible and engagement_tier >= 2 and distance <= SHOOT_RANGE
+	if can_shoot:
+		# A short wind-up gives the player a beat to break line of sight; the
+		# aim decays when the target is lost instead of snapping back instantly.
+		_aim_timer = minf(_aim_timer + delta, AIM_TIME)
+		if _aim_timer >= AIM_TIME:
 			_try_shoot(target_node, distance)
-		if distance <= BATON_RANGE:
-			_try_baton(target_node, to_target)
+	else:
+		_aim_timer = maxf(0.0, _aim_timer - delta * 2.0)
+	if visible and distance <= BATON_RANGE:
+		_try_baton(target_node, to_target)
 
 	var direction := Vector3.ZERO
 	var speed := CHASE_SPEED
@@ -408,22 +435,27 @@ func _tick_chase(delta: float) -> void:
 	else:
 		direction = to_target.normalized()
 
-	if visible and engagement_tier >= 2 and distance <= SHOOT_RANGE:
+	if can_shoot:
 		speed *= 0.55
-	if direction == Vector3.ZERO:
+	if direction != Vector3.ZERO:
+		velocity.x = direction.x * speed
+		velocity.z = direction.z * speed
+		velocity.y = 0.0
+		move_and_slide()
+		if graph != null:
+			global_position.y = move_toward(
+				global_position.y,
+				graph.sidewalk_height(global_position),
+				10.0 * delta
+			)
+	else:
 		velocity = Vector3.ZERO
-		return
-	velocity.x = direction.x * speed
-	velocity.z = direction.z * speed
-	velocity.y = 0.0
-	move_and_slide()
-	if graph != null:
-		global_position.y = move_toward(
-			global_position.y,
-			graph.sidewalk_height(global_position),
-			10.0 * delta
-		)
-	rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 12.0 * delta)
+
+	# Face the muzzle at the target while shooting, even when the chase path
+	# bends around a corner.
+	var face := to_target.normalized() if can_shoot else direction
+	if face != Vector3.ZERO:
+		rotation.y = lerp_angle(rotation.y, atan2(-face.x, -face.z), 12.0 * delta)
 
 
 func _rebuild_chase_path() -> void:
@@ -448,6 +480,47 @@ func _next_chase_direction() -> Vector3:
 	return Vector3.ZERO
 
 
+## Chance to land a shot. Distance raises the difficulty, a moving target is
+## harder to track, and each officer carries a small skill bias from setup.
+func _hit_chance(target: Node3D, distance: float) -> float:
+	if debug_accuracy_override >= 0.0:
+		return clampf(debug_accuracy_override, 0.0, 1.0)
+	var chance := BASE_ACCURACY + accuracy_bias
+	if distance <= CLOSE_RANGE:
+		chance += CLOSE_ACCURACY_BONUS
+	else:
+		var falloff := clampf(
+			(distance - CLOSE_RANGE) / (LONG_RANGE - CLOSE_RANGE), 0.0, 1.0
+		)
+		chance -= LONG_ACCURACY_PENALTY * falloff
+	var speed := 0.0
+	if target is CharacterBody3D:
+		speed = (target as CharacterBody3D).velocity.length()
+	else:
+		var target_velocity: Variant = target.get("velocity")
+		if target_velocity != null and typeof(target_velocity) == TYPE_VECTOR3:
+			speed = (target_velocity as Vector3).length()
+	if speed > 4.0:
+		chance -= MOVING_ACCURACY_PENALTY * clampf((speed - 4.0) / 6.0, 0.0, 1.0)
+	return clampf(chance, MIN_ACCURACY, MAX_ACCURACY)
+
+
+## A visible near-miss: offset the aim point sideways and slightly high or low
+## so the tracer reads as a real round passing the target.
+func _miss_point(from: Vector3, point: Vector3) -> Vector3:
+	var direction := (point - from).normalized()
+	var right := direction.cross(Vector3.UP)
+	if right.length_squared() < 0.0001:
+		right = Vector3.RIGHT
+	else:
+		right = right.normalized()
+	var side := _rng.randf_range(0.35, 0.85)
+	if _rng.randf() < 0.5:
+		side = -side
+	var lift := _rng.randf_range(-0.15, 0.35)
+	return point + right * side + Vector3.UP * lift
+
+
 func _try_shoot(target: Node3D, distance: float) -> void:
 	if _shoot_timer > 0.0 or distance > SHOOT_RANGE:
 		return
@@ -459,14 +532,28 @@ func _try_shoot(target: Node3D, distance: float) -> void:
 
 	var from := _muzzle.global_position if _muzzle != null else global_position + Vector3.UP * 1.2
 	var point := target.global_position + Vector3.UP * 1.1
-	var spread := Vector3(
+	point += Vector3(
 		_rng.randf_range(-0.035, 0.035),
 		_rng.randf_range(-0.02, 0.02),
 		_rng.randf_range(-0.035, 0.035)
 	)
-	point += spread
+	var will_hit := _rng.randf() < _hit_chance(target, distance)
+	if not will_hit:
+		point = _miss_point(from, point)
+
+	# The muzzle ray is authoritative: cover blocks the round even when the
+	# officer's line-of-sight check to the target's chest is clear.
+	var query := PhysicsRayQueryParameters3D.create(from, point, LOS_MASK)
+	query.collide_with_areas = false
+	var blocked := get_world_3d().direct_space_state.intersect_ray(query)
+	if not blocked.is_empty():
+		_spawn_tracer(from, blocked["position"])
+		shots_missed += 1
+		return
+
 	_spawn_tracer(from, point)
-	if not target.has_method("take_firearm_hit"):
+	if not will_hit or not target.has_method("take_firearm_hit"):
+		shots_missed += 1
 		return
 	var direction := (point - from).normalized()
 	var applied := float(
@@ -475,6 +562,8 @@ func _try_shoot(target: Node3D, distance: float) -> void:
 	if applied > 0.0:
 		shots_hit += 1
 		damage_dealt += applied
+	else:
+		shots_missed += 1
 
 
 func _try_baton(target: Node3D, direction: Vector3) -> void:
@@ -516,6 +605,7 @@ func _down() -> void:
 	state = State.DOWN
 	down_count += 1
 	health = 0.0
+	_aim_timer = 0.0
 	_down_timer = DOWN_SECONDS
 	velocity = Vector3.ZERO
 	collision_layer = 0
@@ -620,6 +710,7 @@ func _clear_engagement() -> void:
 	_chase_index = 0
 	_chase_repath = 0.0
 	_lost_sight = 0.0
+	_aim_timer = 0.0
 	if _status_label != null:
 		_status_label.visible = false
 	if _pistol != null:

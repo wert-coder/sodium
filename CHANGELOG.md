@@ -10,6 +10,20 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- First-person pistol combat (E3-5 follow-up): drawing the pistol blends the chase camera to the
+  eye, swaps the world pistol for a camera-mounted viewmodel with slide, hand, sleeve, and muzzle
+  light, and hides the third-person body. Holstering, death, and driving return cleanly to third
+  person; driving always forces the chase camera. `RMB`/`LB` aim zooms the first-person
+  FOV to 55°, tightens the reticle, and slows movement, while recoil and viewmodel kick scale with
+  the aim pose. The fire interval drops from 0.22 to 0.16 s with buffered trigger presses so rapid
+  clicks are not dropped. The firearm acceptance scene grows to 167 checks and the smoke suite to
+  420.
+- Police accuracy (E3-5 follow-up): officers now wind up for 0.35 s before firing, face the target
+  while shooting, and roll a hit chance from distance, target speed, and a per-officer skill bias
+  clamped to 30–85%. Misses trace visibly past the target, count in `shots_missed`, and the muzzle
+  ray lets walls and cover stop a round. A `debug_accuracy_override` seam keeps acceptance tests
+  deterministic. The police acceptance scene grows to 151 checks with the accuracy curve, forced
+  hit/miss branches, and cover blocking.
 - Police response (E3-5): crimes now add heat to the district where they happen. Gunshots add 20,
   non-lethal pedestrian assaults add 12, lethal assaults add 35, non-lethal officer hits add 30,
   and downing an officer adds 60, capped at 100. Heat holds for 8 s, then decays at 3/s. Crossing
@@ -20,17 +34,17 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   at wanted and lockdown. Officers have 52 health, a billboard health strip, stagger and down
   reactions, and revive at their home corner after 25 s. The pistol hitscan now reaches the police
   collision layer, police bullets damage the player and flash a red HUD overlay, and death or
-  safehouse entry clears heat. Adds a 142-check police acceptance scene
-  (`game/tests/police_test.tscn`), raises the smoke suite to 415 checks, and documents the model
-  in `docs/03-technical/police-heat.md`. Police bullets and batons now apply a short capped flinch
+  safehouse entry clears heat. Adds a police acceptance scene
+  (`game/tests/police_test.tscn`, now 151 checks), raises the smoke suite to 420 checks, and
+  documents the model in `docs/03-technical/police-heat.md`. Police bullets and batons now apply a short capped flinch
   instead of a launch, so a firefight cannot shove the player down the street. Pursuit driving,
   arrests, roadblocks, and squad tactics remain out of scope. The controls hint also moves below
   the health/stamina bars to clear its old overlap.
 - Firearm feedback follow-up (E3-5): tracers now start at the visible muzzle and run for 0.08 s,
   the muzzle flash and light are larger, the slide cycles on every shot, a brass casing spins
   out for 0.7 s, impacts throw four tweened sparks, and the camera gets an independent recoil
-  kick. The firearm acceptance scene grows to 138 checks with police-target damage, casing, and
-  camera-recoil coverage.
+  kick. The firearm acceptance scene grows to 167 checks with police-target damage, casing,
+  camera-recoil, and first-person coverage.
 - Cover queries and simple cover AI (E3-4): `CoverQuery` samples two rings around an actor, rejects
   points without a floor or with a body in the way, and traces the threat's sight line at crouch
   and standing height. A blocked low ray with a clear high ray is low cover; both blocked is high

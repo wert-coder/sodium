@@ -1,8 +1,9 @@
 # Police Heat and Response
 
-**Status:** Implemented (E3-5, 0.3; combat follow-up 2026-12-02)
+**Status:** Implemented (E3-5, 0.3; combat and accuracy follow-up 2026-12-02)
 **Scope:** per-district heat, six visible foot patrols, investigate/search, foot pursuit, baton and
-pistol attacks, officer health and down/revive, HUD readout.
+pistol attacks with aim wind-up and distance/speed accuracy, officer health and down/revive, HUD
+readout.
 Pursuit driving, arrests, roadblocks, squad formations, and wanted-level persistence are out of
 scope.
 
@@ -111,11 +112,40 @@ its home corner.
 
 Weapons are tier-driven: tier 1 carries a baton, tiers 2 and 3 draw a pistol. A surviving hit
 escalates that officer's personal engagement to tier 2 and turns it onto the attacker, even if the
-district is still at investigating. A baton swing deals
-9 damage at 2.3 m with a 1.25 s cooldown. A pistol shot deals 8 damage at up to 24 m with a 0.9 s
-cooldown, a small spread cone, muzzle flash, an `OmniLight3D`, and a tracer from the muzzle to the
-target. Officers slow to 55% while firing. Shots fire only with line of sight. Both weapons have
-greybox meshes parented to the officer visual and are hidden while patrolling or down.
+district is still at investigating. A baton swing deals 9 damage at 2.3 m with a 1.25 s cooldown.
+
+A pistol shot deals 8 damage at up to 24 m with a 0.9 s cooldown, muzzle flash, an `OmniLight3D`,
+and a tracer from the muzzle to the target or miss point. Officers slow to 55% while firing and
+face the target while shooting, even if the chase path bends around a corner. Shots fire only with
+line of sight. Both weapons have greybox meshes parented to the officer visual and are hidden while
+patrolling or down.
+
+### Aim and accuracy
+
+Police fire is intentionally not a guaranteed hit. Every officer has a 0.35 s aim wind-up before
+the first shot after acquiring a target; losing sight drains the aim timer at twice the fill rate,
+so ducking behind cover costs the officer the shot. The first timer after `pursue()` is randomized
+up to half the wind-up so a squad does not fire in lockstep.
+
+The hit chance starts at 65%, plus a per-officer skill bias of ±6% seeded at spawn:
+
+| Modifier | Effect |
+| --- | --- |
+| Target within 8 m | +15% |
+| Target 8–16 m | Linear falloff up to −22% |
+| Target beyond 16 m | Full −22% penalty |
+| Target moving faster than 4 m/s | Up to −18% at 10 m/s |
+| Clamp | 30–85% |
+
+A hit deals the normal 8 damage. A miss offsets the aim point sideways by 0.35–0.85 m and slightly
+high or low, then traces the round past the target so the player sees it go by and can read the
+danger. Misses increment `shots_missed`; hits increment `shots_hit`. A hit or miss also fires an
+authoritative muzzle ray against the sight mask, so a wall or car between the muzzle and the aim
+point blocks the round even if the officer's chest-level line-of-sight check was clear.
+
+`debug_accuracy_override` is a test seam: `-1` uses the model, `0` forces a miss, and `1` forces a
+hit. Production input never touches it. The acceptance suite uses it to test both branches
+deterministically and separately exercises the real distance/speed curve.
 
 ## Player damage
 
@@ -157,18 +187,20 @@ rest of the HUD so it tints the scene without hiding labels.
 
 ## Tests
 
-- `game/tests/police_test.tscn` adds 142 checks: tier math, district mapping and clamping, six
+- `game/tests/police_test.tscn` adds 151 checks: tier math, district mapping and clamping, six
   patrol spawns, heat accumulation/cap/cross-district routing, decay timing, dispatch counts,
-  patrol/investigate/search/return states, chase movement, baton and pistol attacks, officer
-  health/damage, down/revive, health strip, clear/recall, HUD district filtering, and main-scene
-  gunshot, officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
-- The smoke suite grows to 415 checks with police director, patrol, graph, combat health, melee
-  contract, police collision layer, HUD, gunshot-heat, and clear-heat wiring checks.
-- The firearm acceptance scene adds 138 checks, including pistol hitscan against police, two-shot
-  officer downs, camera recoil, and ejected casings.
-- The full local gate is verify + smoke 415 + melee 144 + firearm 138 + death 76 + cover 48 +
-  streaming 16 + police 142 + the 60 s traffic soak.
-- `--screenshot=police` captures a wanted standoff with two officers, a drawn pistol, a wounded
+  patrol/investigate/search/return states, chase movement, aim wind-up, distance/speed accuracy
+  falloff, forced hit/miss branches, muzzle-cover blocking, `shots_missed`, baton and pistol
+  attacks, officer health/damage, down/revive, health strip, clear/recall, HUD district filtering,
+  and main-scene gunshot, officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
+- The smoke suite grows to 420 checks with police director, patrol, graph, combat health, melee
+  contract, police collision layer, HUD, gunshot-heat, clear-heat, and firearm first-person wiring
+  checks.
+- The firearm acceptance scene adds 167 checks, including pistol hitscan against police, two-shot
+  officer downs, camera recoil, ejected casings, and the first-person viewmodel.
+- The full local gate is verify + smoke 420 + melee 144 + firearm 167 + death 76 + cover 48 +
+  streaming 16 + police 151 + the 60 s traffic soak.
+- `--screenshot=police` captures a wanted standoff with two officers, drawn pistols, a wounded
   officer's health strip, and the HUD tier.
 
 ## Tuning notes
@@ -180,5 +212,9 @@ rest of the HUD so it tints the scene without hiding labels.
 - Decay is deliberately slow enough to leave time to leave the district, and fast enough that a
   quiet street returns to calm in about half a minute.
 - Six officers keep the response visible around the centre without adding meaningful frame cost.
+- Police accuracy is deliberately imperfect: close, slow targets are the most dangerous, while a
+  sprinting player at range sees roughly one round in three land. The 0.35 s wind-up gives a
+  visible beat to break line of sight, and the miss tracer makes near-misses readable instead of
+  silent.
 - The next step, E3-6, is a pursuit director. It should build on this heat and officer API rather
   than adding a second crime tracker or a parallel combat health system.

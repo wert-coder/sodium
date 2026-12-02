@@ -1,19 +1,21 @@
 # Firearms
 
-**Status:** Implemented (E3-2 first slice; police targets and feedback follow-up 2026-12-02)
+**Status:** Implemented (E3-2 first slice; first-person and feedback follow-up 2026-12-02)
 **Last updated:** 2026-12-02
 **Code:** `game/scripts/combat/firearm_controller.gd`,
-`game/scripts/player/punch_animator.gd`, `game/scripts/combat/training_dummy.gd`,
-`game/scripts/ai/pedestrian.gd`, `game/scripts/ai/police_officer.gd`
-**Acceptance:** `game/tests/firearm_test.tscn` (138 checks) and the firearm block in
+`game/scripts/player/camera_rig.gd`, `game/scripts/player/punch_animator.gd`,
+`game/scripts/combat/training_dummy.gd`, `game/scripts/ai/pedestrian.gd`,
+`game/scripts/ai/police_officer.gd`
+**Acceptance:** `game/tests/firearm_test.tscn` (167 checks) and the firearm block in
 `smoke_test.tscn`
 
 ## Scope
 
 E3-2 adds the first ranged verb: a semi-automatic pistol with a 12-round magazine, reserve ammo,
 hip fire, aim, manual and automatic reload, hitscan damage, body/headshot multipliers, and hit
-reactions on every existing melee target. Firearms deliberately reuse the melee target contract
-instead of introducing a second health system.
+reactions on every existing melee target. The follow-up adds a first-person camera and viewmodel
+whenever the pistol is drawn, plus a faster 0.16 s fire interval. Firearms deliberately reuse the
+melee target contract instead of introducing a second health system.
 
 Not in this slice: multiple guns, weapon pickups, ammunition economy, reload cancellation into
 another action beyond weapon switching, cover, and save persistence for ammo. Hostile police
@@ -31,7 +33,8 @@ future work.
 
 `block` is contextual: with fists it is the melee guard, and with the pistol drawn it is aim.
 Melee attack, grab, and block are disabled while a firearm is drawn, so one button cannot start
-two combat actions. Pressing `1` / D-pad Left holsters the pistol and restores melee immediately.
+two combat actions. Pressing `1` / D-pad Left holsters the pistol, restores melee immediately, and
+blends back to the third-person camera.
 
 Reload intentionally shares `R` / D-pad Up with mission retry. `FirearmController` ignores the
 input while the mission manager reports a failed mission, so retry keeps priority; during normal
@@ -60,21 +63,52 @@ FISTS ──2──▶ PISTOL READY ──fire──▶ COOLDOWN ──▶ PISTO
 ```
 
 - Semi-automatic: one `attack` press fires at most one round. Holding the button does not
-  auto-fire, and the 0.22 s fire interval rejects presses that arrive too early.
+  auto-fire. A press that arrives inside the 0.16 s interval is buffered and fires as soon as the
+  interval expires, so fast clicking is not silently dropped; a press with no ammo still plays the
+  empty click.
 - Empty magazine: the trigger plays `pistol_empty`, refuses the shot, and starts a reload when
   reserve ammo exists.
 - Reload transfers `min(missing, reserve)` after 1.35 s. Switching to fists cancels the timer
   without moving ammo; switching back does not resume it.
-- Entering a vehicle cancels aim and reload, and firing/reloading are refused while driving.
+- Entering a vehicle cancels aim and reload, swaps the viewmodel out, and forces the chase camera;
+  firing and reloading are refused while driving.
 - The pistol stays drawn across respawn/teleport but transient aim/reload state is cleared.
+  Death drops back to third person for the knockout and respawn; a teleport keeps the drawn pistol
+  and first-person view.
 
 ## Aim and movement
 
 - Holding aim raises the pistol arm, tightens the crosshair, locks the visual body to the camera
-  yaw, and scales movement to 45%. Hip-ready movement is 92%.
-- Spread is 0.045 rad at the hip and 0.008 rad while aiming. Shots still travel from the camera
+  yaw, scales movement to 45%, and zooms the first-person FOV to 55°. Hip-ready movement is 92%.
+- Spread is 0.045 rad at the hip and 0.0025 rad while aiming. Shots still travel from the camera
   centre through the crosshair, so cover and target geometry are respected.
 - Reload drops the arms to a workspace pose; jumping is refused during the reload.
+
+## First-person view
+
+Drawing the pistol is the view switch. `CameraRig` blends a 0.65 s enter and 0.35 s exit between
+the chase spring arm and an eye at the player's head; the spring arm closes to zero while the blend
+is high, and the pitch range widens to ±1.35 rad so the player can look up and down without the
+third-person clamps. Unarmed play stays third person, and entering any vehicle overrides the request
+so the chase camera always returns while driving. Death clears the request for the knockout and
+respawn; a teleport keeps the draw.
+
+`FirearmController` builds a second, camera-mounted viewmodel under `CameraRig/Camera/AimPivot`.
+It reuses the pistol mesh builder at 0.50 scale, adds a simple hand and sleeve, and positions the
+whole rig low-right at `(0.20, -0.21, -0.50)`; aiming blends it toward `(0.045, -0.135, -0.42)`.
+The world pistol under `Visual/ArmPivotR/FistR/Gun` is hidden while the viewmodel is active; the
+third-person body (`Visual`) is hidden at the same time so the player does not see their own
+torso. The viewmodel gets:
+
+- a small fill light so the greybox pistol reads against dark streets;
+- reduced muzzle-flash scale (0.35) and light energy (0.5) so the flash does not blind the view;
+- recoil kick, aim-position blend, walk bob, and a settle spring;
+- a muzzle marker that the hitscan, tracer, and flash all share, so the visible barrel is the
+  authoritative shot origin.
+
+The viewmodel only becomes active once the camera blend passes 0.65, and deactivates below 0.35.
+That hysteresis prevents flicker when the player taps the weapon key. While active, the shot ray
+still comes from the camera centre through the crosshair, matching where the reticle points.
 
 ## Hitscan
 
@@ -118,10 +152,10 @@ The melee health strip is reused: shooting shows the target's name and remaining
   shoulders, with the gun arm moving further, and settles in about 0.17 s.
 - `CameraRig.add_recoil()` adds a small independent camera pitch/yaw kick, clamped and decayed
   without changing the player's look pitch, so the reticle settles back onto the sight line.
-- The pistol is a procedural greybox mesh parented to `Visual/ArmPivotR/FistR`. Its barrel points
-  along the arm, so the aim pose naturally points the muzzle forward. The script builds the slide,
-  grip, sight, muzzle marker, emissive flash, and a short-range `OmniLight3D`. The slide cycles
-  backward for 0.055 s on every shot.
+- The pistol is a procedural greybox mesh. In third person it is parented to
+  `Visual/ArmPivotR/FistR`; in first person the camera-mounted copy is used instead. Both barrels
+  point along the sight line. The script builds the slide, grip, sight, muzzle marker, emissive
+  flash, and a short-range `OmniLight3D`. The slide cycles backward for 0.055 s on every shot.
 - Firing spawns a thin emissive tracer from the muzzle to the impact point for 0.08 s, four
   tweened impact sparks, and a brass casing that spins out for 0.7 s. All live in the world under
   `gun_fx` and free themselves.
@@ -136,12 +170,16 @@ The melee health strip is reused: shooting shows the target's name and remaining
 | Constant | Value | Meaning |
 | --- | --- | --- |
 | `MAGAZINE_SIZE` / `STARTING_RESERVE` | 12 / 48 | Starting ammo |
-| `FIRE_INTERVAL` | 0.22 s | Minimum time between shots |
+| `FIRE_INTERVAL` | 0.16 s | Minimum time between shots |
+| `VIEW_ENTER` / `VIEW_EXIT` | 0.65 / 0.35 | First-person blend thresholds |
+| `VIEW_BASE` / `VIEW_AIM` | `(0.20, -0.21, -0.50)` / `(0.045, -0.135, -0.42)` | Viewmodel hip / aim position under the camera |
+| `VIEWMODEL_SCALE` | 0.50 | Camera pistol scale |
+| `AIM_FOV` | 55° | First-person aim zoom (`CameraRig`) |
 | `RELOAD_TIME` | 1.35 s | Magazine swap |
 | `BODY_DAMAGE` | 26 | Damage per body shot |
 | `HEADSHOT_MULTIPLIER` | 2.0 | Headshot damage multiplier |
 | `RANGE` | 120 m | Maximum hitscan distance |
-| `HIP_SPREAD` / `AIM_SPREAD` | 0.045 / 0.008 rad | Accuracy cone |
+| `HIP_SPREAD` / `AIM_SPREAD` | 0.045 / 0.0025 rad | Accuracy cone |
 | `AIM_MOVE_SCALE` / `ARMED_MOVE_SCALE` | 0.45 / 0.92 | Movement while aiming / armed |
 | `HIT_MASK` | 189 | World, cars, traffic, pedestrians, targets, police |
 | `IMPULSE` / `HEADSHOT_IMPULSE` | 4.5 / 7.0 | Target knockback |
@@ -162,15 +200,17 @@ implement both.
 
 ## Tests
 
-`game/tests/firearm_test.tscn` boots the real main scene and runs 138 checks:
+`game/tests/firearm_test.tscn` boots the real main scene and runs 167 checks:
 
 - Bindings: pistol/fists/reload on keyboard and gamepad; attack/block remain on mouse and
   shoulder buttons.
-- Initial state: fists equipped, full magazine/reserve, hidden gun and ammo panel, normal speed.
-- Equip/aim: visible gun and HUD, melee lockout, aim state, camera facing lock, slower movement,
-  tight reticle, raised arm, release.
-- Fire/damage: one round per press, fire-interval rejection without ammo loss, 26 body damage,
-  HUD strip, tracer/impact FX, ejected casing, camera recoil, three-shot dummy defeat.
+- Initial state: fists equipped, third-person camera, visible body, full magazine/reserve, hidden
+  gun and ammo panel, normal speed.
+- Equip/aim: visible gun and HUD, melee lockout, first-person blend, camera-mounted viewmodel,
+  hidden body, muzzle in front of the camera and down the sight line, aim state, camera facing lock,
+  slower movement, tight reticle, 55° aim FOV, raised arm, release.
+- Fire/damage: one round per press, faster fire-interval gating with buffered presses, 26 body
+  damage, HUD strip, tracer/impact FX, ejected casing, camera recoil, three-shot dummy defeat.
 - Headshots: classification, double damage, two-shot defeat, counter.
 - Reload: manual, automatic on empty, full-magazine refusal, partial transfer, cancel on switch,
   unarmed refusal, fire lockout, HUD text.
@@ -179,12 +219,16 @@ implement both.
 - Police: hitscan includes layer 128, officer takes body damage, HUD names the target, two body
   shots put the officer down, downed officer stops blocking, revive restores the target.
 - Wall blocking and vehicle lockout.
+- Driving: viewmodel swap, forced chase camera, restored third-person distance, and first-person
+  return after leaving the car.
 - Animation: aim pose, recoil kick and settle, reload pose.
-- Switch back to fists and restore 12-damage melee.
+- Switch back to fists: third-person blend, restored body and spring arm, world pistol back in the
+  hand, 12-damage melee, then redraw into first person.
 - Audio registration and a 3 ms shot-query budget.
 
-The smoke suite adds 14 wiring checks: controller/HUD attachment, draw, ammo, melee lockout, aim
-reticle, one damaging shot, target strip, and reload state.
+The smoke suite adds 19 firearm wiring checks: controller/HUD attachment, draw into first person,
+viewmodel visibility, hidden body, ammo, melee lockout, aim reticle, one damaging shot, target
+strip, reload state, and the return to third person with the body restored.
 
 ## Known limitations
 

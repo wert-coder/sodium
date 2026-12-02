@@ -11,8 +11,9 @@
 
 ## High concept
 
-Nightfall City is a third-person open-world crime sandbox. The player walks, drives, and takes
-jobs in a dense modern city ruled by money, favours, and quiet violence. The game is built around
+Nightfall City is a third-person open-world crime sandbox with a first-person pistol view. The
+player walks, drives, and takes jobs in a dense modern city ruled by money, favours, and quiet
+violence. The game is built around
 the fantasy of **climbing from nobody to somebody** using whatever the city gives you: a beat-up
 sedan, a phone full of contacts, and the ability to improvise.
 

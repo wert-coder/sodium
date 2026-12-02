@@ -37,6 +37,7 @@ func _ready() -> void:
 	await _check_officer_states()
 	await _check_combat()
 	await _check_pursuit()
+	await _check_accuracy()
 	_check_clear()
 	await _check_hud()
 	await _check_main_wiring()
@@ -386,18 +387,23 @@ func _check_pursuit() -> void:
 	target.global_position = PlayerController.SPAWN_POSITION
 	await _wait_physics(2)
 
+	officer.debug_accuracy_override = 1.0
+	var shots_before := officer.shots_fired
 	officer.pursue(target, 2)
 	_check(officer.state == PoliceOfficer.State.CHASE, "pursue enters the chase state")
 	_check(officer._pistol != null and officer._pistol.visible, "wanted officers show a drawn pistol")
 	var start_distance := officer.global_position.distance_to(target.global_position)
-	await _wait_physics(15)
+	await _wait_physics(6)
+	_check(officer.shots_fired == shots_before, "officers aim before the first shot")
+	await _wait_physics(30)
 	_check(
 		officer.global_position.distance_to(target.global_position) < start_distance,
 		"a chasing officer closes the distance"
 	)
-	_check(officer.shots_fired >= 1, "a wanted officer fires at the target")
+	_check(officer.shots_fired > shots_before, "a wanted officer fires at the target")
 	_check(officer.shots_hit >= 1, "a police shot lands on the target")
 	_check(target.health < 100.0, "police fire removes target health")
+	officer.debug_accuracy_override = -1.0
 
 	officer.recall()
 	await _wait_physics(1)
@@ -417,10 +423,89 @@ func _check_pursuit() -> void:
 	await _wait_physics(2)
 
 
+## Police fire is not a guaranteed hit. This block checks the distance/speed
+## accuracy curve, deterministic miss and hit branches, and muzzle-cover
+## blocking without involving the director's live chase.
+func _check_accuracy() -> void:
+	director.set_process(false)
+	director.clear_heat()
+	var officer := director.officers[2]
+	officer.revive()
+	officer.set_physics_process(false)
+	officer.global_position = PlayerController.SPAWN_POSITION
+	officer.rotation.y = 0.0
+	var target := CombatTarget.new()
+	target.name = "AccuracyTarget"
+	add_child(target)
+	target.global_position = PlayerController.SPAWN_POSITION + Vector3(0.0, 0.0, -6.0)
+	await _wait_physics(2)
+
+	officer.debug_accuracy_override = -1.0
+	var close := officer._hit_chance(target, 4.0)
+	var far := officer._hit_chance(target, 20.0)
+	_check(close > far, "police accuracy falls off with distance")
+	target.velocity = Vector3(8.0, 0.0, 0.0)
+	var moving := officer._hit_chance(target, 12.0)
+	target.velocity = Vector3.ZERO
+	var still := officer._hit_chance(target, 12.0)
+	_check(moving < still, "a moving target is harder for police to hit")
+	_check(
+		close >= PoliceOfficer.MIN_ACCURACY and close <= PoliceOfficer.MAX_ACCURACY,
+		"police accuracy stays inside its bounds"
+	)
+
+	var health_before := target.health
+	var missed_before := officer.shots_missed
+	officer.debug_accuracy_override = 0.0
+	officer._shoot_timer = 0.0
+	officer._try_shoot(target, 6.0)
+	_check(target.health == health_before, "a police miss deals no damage")
+	_check(officer.shots_missed == missed_before + 1, "police misses are counted")
+
+	var health_after := target.health
+	officer.debug_accuracy_override = 1.0
+	officer._shoot_timer = 0.0
+	officer._try_shoot(target, 6.0)
+	_check(target.health < health_after, "a police hit removes target health")
+
+	var wall := StaticBody3D.new()
+	wall.name = "PoliceCover"
+	wall.collision_layer = 1
+	wall.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(3.0, 3.0, 0.4)
+	shape.shape = box
+	wall.add_child(shape)
+	add_child(wall)
+	var from := officer._muzzle.global_position
+	var to := target.global_position + Vector3.UP * 1.1
+	wall.global_position = (from + to) * 0.5
+	await _wait_physics(2)
+	var cover_health := target.health
+	officer._shoot_timer = 0.0
+	officer._try_shoot(target, 6.0)
+	_check(target.health == cover_health, "cover blocks a police shot")
+	_check(
+		officer.shots_missed == missed_before + 2,
+		"a blocked police shot counts as a miss"
+	)
+	wall.queue_free()
+	await _wait_physics(2)
+
+	officer.debug_accuracy_override = -1.0
+	target.queue_free()
+	officer.recall()
+	director.clear_heat()
+	director.set_process(true)
+	await _wait_physics(2)
+
+
 class CombatTarget:
 	extends Node3D
 	var health := 100.0
 	var hit_count := 0
+	var velocity := Vector3.ZERO
 
 	func take_firearm_hit(damage: float, _impulse: Vector3, _hit_point: Vector3) -> float:
 		health = maxf(0.0, health - damage)

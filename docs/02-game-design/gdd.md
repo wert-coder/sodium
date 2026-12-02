@@ -15,7 +15,7 @@ Where the slice differs, it is called out explicitly. Technical implementation l
 
 | Item | Value |
 | --- | --- |
-| Genre | Third-person open-world crime sandbox |
+| Genre | Third-person open-world crime sandbox with a first-person pistol view |
 | Fantasy | Rise from nobody to somebody in a corrupt harbour city |
 | Tone | Neon-noir; grounded, tense, occasionally warm |
 | Perspective | Third person, over-the-shoulder on foot; chase camera in vehicles |
@@ -113,10 +113,12 @@ superhero. They get tired, bleed, and can be talked out of a job.
   shoulder/arm rig through wind-up, active, and recovery so the hands visibly strike.
 - Ambient traffic can be carjacked: the driver leaves through the near door as a fleeing
   pedestrian, and the stolen car stays drivable after the player exits.
-- Firearms (slice): a 12-round pistol with 48 reserve, 0.22 s between shots, and a 1.35 s reload.
-  Body shots deal 26, headshots 52. Aiming is held, tightens spread, slows movement, and locks the
-  body to the camera. Shots are hitscan from the crosshair and walls stop them completely.
-  Pedestrians shot but not killed are knocked down, then get up and flee.
+- Firearms (slice): a 12-round pistol with 48 reserve, 0.16 s between shots, and a 1.35 s reload.
+  Body shots deal 26, headshots 52. Drawing the pistol switches to a first-person viewmodel;
+  holstering or driving returns to the chase camera. Aiming is held, zooms the view, tightens
+  spread, slows movement, and locks the body to the camera. Shots are hitscan from the crosshair
+  and walls stop them completely. Pedestrians shot but not killed are knocked down, then get up and
+  flee.
 - Cover (slice): a cover query samples nearby barriers and cars, preferring points that break an
   attacker's sight line. A trainee in the safehouse drill bay demonstrates it: firing alerts the
   trainee, who runs to a low or high barrier, crouches when needed, and returns home after 6 s.
