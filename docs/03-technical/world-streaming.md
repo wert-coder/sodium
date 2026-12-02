@@ -79,14 +79,16 @@ Measured on the target machine (Apple silicon, Godot 4.7.2 headless):
 
 | Metric | Result |
 | --- | --- |
-| Cold load, 6 cells | ~33 ms |
-| Cell build p95 / max | 2.5 ms / 2.9 ms |
-| Plan max | 21.3 ms |
-| Streaming main-thread p95 / max | 2.7 ms / 3.1 ms |
+| Cold load, 6 cells | 40.9 ms |
+| Cell build p95 / max | 1.8 ms / 2.3 ms |
+| Plan max | 13.2 ms |
+| Streaming main-thread p95 / max | 1.9 ms / 2.4 ms |
 | Resident cells, peak | 9 during the boundary sweep, 6 at spawn |
 | Missing visible cells | 0 frames |
-| Node count, 60 s sweep | 2,850 → 3,010 (peak 3,363) |
-| Static memory, 60 s sweep | 106.5 → 108.1 MB (peak 110.0 MB) |
+| Node count, 60 s sweep | 2,867 → 3,027 (peak 3,380) |
+| Static memory, 60 s sweep | 107.8 → 109.4 MB (peak 111.3 MB) |
+
+Measured after E3-4 added the cover drill to the main scene.
 
 ### Known limits
 

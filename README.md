@@ -55,6 +55,9 @@ The first launch imports assets and may take a few seconds.
 # Death and respawn acceptance (76 checks: lethal damage, knockout hold, 10% capped medical bill, safehouse respawn, invulnerability, mission retry)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/death_test.tscn
 
+# Cover acceptance (48 checks: low/high classification, sight lines, scoring, agent states, drill wiring)
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/cover_test.tscn
+
 # 60-second streaming acceptance sweep across cell boundaries
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/streaming_test.tscn
 
@@ -183,6 +186,10 @@ the issue tracker, pull requests, CI, and release assets.
   facing, and slows movement; 26 body / 52 headshot damage; manual and automatic reloads; muzzle
   flash, tracers, impact sparks, and a gold/red hit marker. Shot pedestrians are knocked down, then
   flee; every existing melee target accepts firearm damage
+- Cover queries and simple cover AI: a reusable query samples nearby geometry, classifies low
+  (crouch) and high (stand) cover against a threat's sight line, and scores the safest point. A
+  cover drill southeast of the safehouse sends a trainee behind two concrete barriers whenever the
+  player fires, then returns them home after 6 s
 - Health, death, and respawn: lethal melee or traffic damage fails the active mission, fades in a
   knockout screen, and wakes the player on the safehouse sidewalk after 2.2 s. The medical bill is
   10% of cash on hand, capped at $500; a two-second grace period prevents an immediate re-hit.

@@ -5,6 +5,7 @@ const PlayerScene := preload("res://scenes/player/player.tscn")
 const CityGeneratorScript := preload("res://scripts/world/city_generator.gd")
 const SafehouseScript := preload("res://scripts/world/safehouse.gd")
 const TrainingDummyScript := preload("res://scripts/combat/training_dummy.gd")
+const CoverDrillScript := preload("res://scripts/combat/cover_drill.gd")
 const MissionManagerScript := preload("res://scripts/missions/mission_manager.gd")
 const DeathPenaltyScript := preload("res://scripts/core/death_penalty.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
@@ -14,6 +15,7 @@ const MapScreenScript := preload("res://scripts/ui/map_screen.gd")
 
 const SAFEHOUSE_POSITION := Vector3(0.0, 0.13, 36.0)
 const TRAINING_DUMMY_POSITION := Vector3(7.0, 0.13, 36.0)
+const COVER_DRILL_POSITION := Vector3(12.0, 0.13, 42.0)
 
 
 func _ready() -> void:
@@ -46,6 +48,13 @@ func _ready() -> void:
 	dummy.position = TRAINING_DUMMY_POSITION
 	dummy.rotation.y = PI
 	add_child(dummy)
+
+	# A nearby cover bay: shoot and the trainee runs behind the barriers.
+	var cover_drill: CoverDrill = CoverDrillScript.new()
+	cover_drill.name = "CoverDrill"
+	cover_drill.position = COVER_DRILL_POSITION
+	add_child(cover_drill)
+	cover_drill.setup(player)
 
 	var hud: HUD = HudScript.new()
 	hud.name = "HUD"

@@ -34,6 +34,9 @@ flowchart LR
         CAR[car.gd]
         MELEE[melee_controller.gd]
         FIREARM[firearm_controller.gd]
+        COVERQ[cover_query.gd]
+        COVERA[cover_agent.gd]
+        COVERD[cover_drill.gd]
         DUMMY[training_dummy.gd]
         MISSION[mission_manager.gd]
         MDEF[mission_definition.gd]
@@ -94,6 +97,9 @@ flowchart LR
     DEATH --> SM
     MELEE --> SX
     FIREARM --> SX
+    MAIN --> COVERD
+    COVERD --> COVERA
+    COVERA --> COVERQ
     MAIN --> DUMMY
     CAR --> SX
     CAM --> CS
@@ -144,6 +150,9 @@ from the gameplay dependency map above.
 | `punch_animator.gd` | Procedural shoulder/fist poses driven by melee phases | Own combat state or input |
 | `melee_controller.gd` | Stamina, combo/block/grab/throw state, hit arc, strike query | Own target health or UI |
 | `firearm_controller.gd` | Weapon selection, aim/fire/reload, ammo, hitscan, gun visual and shot FX | Own target health or UI |
+| `cover_query.gd` | Ring sampling, floor/body clearance, sight-line classification, scoring, dedupe | Move actors or own AI state |
+| `cover_agent.gd` | Alert timeout, seek/cover/pinned/return state machine, crouch, re-checks | Shoot, pathfind, or own cover geometry |
+| `cover_drill.gd` | Training-bay layout, trainee, sign, player shot wiring | Contain cover rules |
 | `training_dummy.gd` | Melee/firearm-target health, stagger, grab/throw response, reset | Handle input or global combat rules |
 | `pedestrian.gd` | Sidewalk routing, avoidance, melee/firearm-target health/reactions | Handle input or global combat rules |
 | `camera_rig.gd` | Yaw/pitch, spring arm behaviour | Move the player |
@@ -213,6 +222,7 @@ from the gameplay dependency map above.
 | `died` | `PlayerController` | `MissionManager` | none |
 | `armed_changed` / `ammo_changed` | `FirearmController` | Player, HUD | armed flag; magazine/reserve |
 | `hit_landed` | `MeleeController`, `FirearmController` | Player, HUD | target, damage, point (+ headshot for firearms) |
+| `cover_selected` / `cover_reached` / `cover_abandoned` / `home_reached` | `CoverAgent` | HUD, tests, future audio | none |
 
 Signals are connected in `_ready` and disconnected automatically when nodes are freed. Do not
 connect the same signal twice; guard with `is_connected` if a system re-initialises.
@@ -227,6 +237,7 @@ connect the same signal twice; guard with `is_connected` if a system re-initiali
 | Traffic | 8 | Ambient traffic | World, player, drivable cars, traffic |
 | Pedestrians | 16 | Pedestrian | Drivable cars, traffic |
 | Melee targets | 32 | Training dummy (pedestrians use layer 16) | World |
+| Cover agents | 64 | Cover trainee | World, drivable cars, traffic |
 Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4, layer 5 = value
 16. Set both `collision_layer` and `collision_mask` explicitly on every physics body.
 
@@ -282,6 +293,7 @@ the runner and the safehouse never touch the filesystem. See
 | New vehicle class | `VehicleSpec` Resource (mass, speed, grip, model) |
 | Streaming | `WorldChunk` scenes + `StreamingManager` in `main` |
 | Combat | `melee_controller.gd` + `firearm_controller.gd` over the duck-typed `melee_targets` contract |
+| Cover | `CoverQuery` for point selection; `CoverAgent` for behaviour; extend with perception or squad roles |
 | Police | `HeatSystem` autoload + `PursuitDirector` |
 | Remapping | Input map persisted in `user://settings.cfg` |
 | Localisation | `TranslationServer` + CSV keys |

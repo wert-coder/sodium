@@ -81,6 +81,14 @@ game/
 │   │   ├── player.gd          # Movement, vehicle enter/exit
 │   │   └── camera_rig.gd      # Mouse orbit + spring arm
 │   ├── vehicles/car.gd        # Arcade driving
+│   ├── combat/
+│   │   ├── melee_controller.gd   # Combo/block/grab/throw state
+│   │   ├── firearm_controller.gd # Pistol aim/fire/reload and hitscan
+│   │   ├── training_dummy.gd     # Melee/firearm target with reset
+│   │   ├── cover_query.gd        # Cover sampling and sight-line classification
+│   │   ├── cover_agent.gd        # Seek/cover/pinned/return state machine
+│   │   ├── cover_barrier.gd      # Low/high concrete cover prop
+│   │   └── cover_drill.gd        # Safehouse training bay
 │   ├── core/
 │   │   └── death_penalty.gd   # Medical bill, knockout overlay, respawn autosave
 │   ├── world/
@@ -106,6 +114,7 @@ game/
 ├── tests/
 │   ├── smoke_test.gd          # Headless integration checks
 │   ├── death_test.gd          # Death, respawn, and medical-bill acceptance
+│   ├── cover_test.gd          # Cover query, agent, and drill acceptance
 │   ├── streaming_test.gd      # 60 s cell-boundary acceptance sweep
 │   └── traffic_soak.gd        # Traffic and pedestrian soak
 ├── tools/screenshot_tool.gd   # Dev-only PNG capture autoload
@@ -485,6 +494,33 @@ empty dictionary when no step is active. Both maps render from that single API.
   0.55 s knockdown before fleeing on a survivable hit, and the normal defeat/recovery path on a
   lethal one; head height is 1.08 m. Ammo is session-only and is not saved yet.
 
+### 8.13 Cover
+
+- `CoverQuery` is a static helper, not a node. Callers pass the physics space, the actor's ground
+  position, and the threat's eye position. See [cover.md](cover.md).
+- Sampling uses two rings (2.0 m and 3.5 m, 16 steps each). A downward ray must find floor on
+  mask 1, and a 0.38 m overlap test on mask 13 must be empty, so points inside walls, barriers,
+  cars, or traffic are rejected.
+- The threat eye traces to crouch height (0.85 m) and standing height (1.65 m) on mask 13. Low ray
+  blocked plus high ray clear is low cover; both blocked is high cover; a clear low ray is not
+  cover. Threats closer than 2.5 m are ignored.
+- Score rewards proximity to the actor and distance from the threat, with a small high-cover
+  bonus. Results sort by score, drop points within 1.0 m of a better point, and cap at six.
+- `is_protected()` re-traces the crouch ray for an existing point, letting an agent cheaply detect
+  a threat that has moved around cover.
+- `CoverAgent` is a `CharacterBody3D` state machine: `IDLE`, `SEEK`, `COVER`, `PINNED`, `RETURN`.
+  It queries every 0.55 s, moves at 4.5 m/s, re-checks cover every 0.75 s, re-queries when the
+  threat eye moves more than 2.5 m, crouches via visual scale for low cover, and emits
+  `cover_selected`, `cover_reached`, `cover_abandoned`, and `home_reached`.
+- `alert(target, duration)` starts or refreshes a threat with a timeout; `clear_threat()` returns
+  the agent home. `PINNED` crouches in place when no cover exists.
+- `CoverBarrier` builds a low (1.05 m) or high (2.2 m) static concrete box on layer 1.
+  `CoverDrill` assembles two barriers, a trainee, a billboard, and a `shot_fired` connection at
+  `(12, 0.13, 42)`; `main.gd` only instantiates the drill and binds the player.
+- Agents are on layer 64, mask 13, so they do not collide with the player or firearm hits.
+- The demo is direct steering, not navmesh pathfinding, and has no peeking, suppression, or squad
+  coordination. Player cover snapping is not implemented.
+
 ## 9. Collision layers
 
 | Bit | Layer | Used by | Mask |
@@ -495,6 +531,7 @@ empty dictionary when no step is active. Both maps render from that single API.
 | 4 (8) | Traffic | Ambient `traffic_car.gd` | world, player, drivable cars, traffic |
 | 5 (16) | Pedestrians | `pedestrian.gd` | drivable cars, traffic |
 | 6 (32) | Melee targets | `training_dummy.gd` | world |
+| 7 (64) | Cover agents | `cover_agent.gd` | world, drivable cars, traffic |
 
 Camera mask: world only (1). Traffic bodies collide with each other, and `TrafficDirector`
 reserves each intersection for one car at a time so turns cannot deadlock. Pedestrians are solid
@@ -546,15 +583,16 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 | Melee | `tests/melee_test.tscn` | Combo, block, grab/throw, stamina, target reactions, audio |
 | Firearm | `tests/firearm_test.tscn` | Bindings, equip/aim, fire rate, damage, headshots, reload, reactions, walls, vehicle lockout |
 | Death | `tests/death_test.tscn` | Lethal/non-lethal damage, death hold, bill cap/floor, safehouse respawn, invulnerability, mission retry, save snapshot |
+| Cover | `tests/cover_test.tscn` | Low/high classification, sight lines, scoring, agent states, drill wiring |
 | Streaming | `tests/streaming_test.tscn` | Cell coverage, budgets, entity persistence |
 | Traffic soak | `tests/traffic_soak.tscn` | Traffic deadlock/stall soak |
 
 - Local smoke test: [test plan](../07-qa-release/test-plan.md).
 - CI: GitHub Actions caches the Godot 4.7.2 headless download, imports with `--editor --quit`,
   then runs `res://tests/smoke_test.tscn`, `res://tests/melee_test.tscn`,
-  `res://tests/firearm_test.tscn`, `res://tests/death_test.tscn`, and the 60-second
-  `res://tests/streaming_test.tscn` sweep; any failed check exits non-zero, and the logs are
-  uploaded as a workflow artifact.
+  `res://tests/firearm_test.tscn`, `res://tests/death_test.tscn`,
+  `res://tests/cover_test.tscn`, and the 60-second `res://tests/streaming_test.tscn` sweep; any
+  failed check exits non-zero, and the logs are uploaded as a workflow artifact.
 - The smoke test covers mission flow, cash, save v2 slots (metadata, backup recovery, interrupted
   writes, migration), autosave, the safehouse, vehicle enter/exit, traffic collision, the lane
   graph, intersection reservation grants and releases, signal phases and offsets, the red/yellow
@@ -584,6 +622,10 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   damage, the death hold, one-shot `died`/`respawned` signals, HUD overlay fade, mission failure and
   retry blocking, the 10%/$500 medical bill with cap and empty-wallet floor, safehouse respawn,
   2 s invulnerability, collision restoration, save snapshots during the hold, and overlay cleanup.
+- The dedicated cover acceptance scene adds 48 checks: low/high classification, sight-line
+  protection, result cap, score ordering, dedupe, floor and body clearance, direction changes,
+  the 2.5 m threat buffer, the 4 ms query budget, agent alert/movement/crouch/arrival/signals,
+  pinned fallback with no cover, return home, and main-scene drill/barrier/trainee/shot wiring.
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.

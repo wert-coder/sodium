@@ -1,7 +1,7 @@
 # Roadmap
 
 **Status:** Active
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-02
 **Planning assumption:** one developer working 10–15 hours/week with AI assistance. Calendar
 estimates are ranges, not promises. Content scope may shrink; quality gates may not.
 
@@ -100,7 +100,7 @@ running out of things to do.
 - ✅ World reactions: visible hand animation, carjackable traffic with an ejected driver, and
   every pedestrian as a melee target
 - ✅ Firearms: pistol aim, fire, reload, hit reactions, and the body/headshot damage model
-- Cover queries and simple cover AI
+- ✅ Cover queries and simple cover AI, with a visible safehouse drill
 - ✅ Health, death, respawn, and a 10% capped cash medical bill
 - Police heat model and patrol response (no full pursuit yet)
 

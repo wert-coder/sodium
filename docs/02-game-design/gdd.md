@@ -95,7 +95,7 @@ superhero. They get tired, bleed, and can be talked out of a job.
 | Interact (pick up, talk, use) | ✅ basic | Context actions |
 | Melee attack | ✅ punch combo, animated arms | Punch, grab, throw, counters |
 | Block | ✅ hold | Directional guard, parry |
-| Firearms | ✅ pistol aim/fire/reload | Multiple guns, cover, enemy fire |
+| Firearms | ✅ pistol aim/fire/reload; cover drill | Multiple guns, enemy fire, player cover snapping |
 | Stealth | — | Crouch, takedown, visibility meter |
 | Phone | — | Contacts, jobs, map, camera |
 | Inventory | — | Small, diegetic (pockets, trunk) |
@@ -117,6 +117,10 @@ superhero. They get tired, bleed, and can be talked out of a job.
   Body shots deal 26, headshots 52. Aiming is held, tightens spread, slows movement, and locks the
   body to the camera. Shots are hitscan from the crosshair and walls stop them completely.
   Pedestrians shot but not killed are knocked down, then get up and flee.
+- Cover (slice): a cover query samples nearby barriers and cars, preferring points that break an
+  attacker's sight line. A trainee in the safehouse drill bay demonstrates it: firing alerts the
+  trainee, who runs to a low or high barrier, crouches when needed, and returns home after 6 s.
+  Player cover snapping, blind fire, and squad tactics are full-game work.
 - Death: the active mission fails; the player respawns on the south street and can retry from the
   last mission checkpoint.
 - Full game: respawn at the nearest safehouse or hospital and lose a percentage of carried cash.
@@ -283,7 +287,7 @@ subtitles, and motion toggles are not yet present. See [controls.md](controls.md
 | Map | 31×31 greybox blocks, ~1.66 km across | 4 districts, ~4 km² |
 | Missions | 1 delivery | 20+ authored + systemic jobs |
 | Vehicles | 3 drivable + ambient traffic | 25+ models, 7 classes |
-| Combat | Melee + pistol | Cover, police, full weapon set |
+| Combat | Melee + pistol + cover drill | Police, full weapon set, player cover |
 | Police | None | District heat and pursuit |
 | Characters | None | 12+ speaking roles |
 | Audio | None | Full SFX, radio, score |

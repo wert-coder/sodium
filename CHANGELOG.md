@@ -10,6 +10,15 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Cover queries and simple cover AI (E3-4): `CoverQuery` samples two rings around an actor, rejects
+  points without a floor or with a body in the way, and traces the threat's sight line at crouch
+  and standing height. A blocked low ray with a clear high ray is low cover; both blocked is high
+  cover. Points are scored by distance to the actor and threat, sorted, and deduplicated.
+  `CoverAgent` runs a small `IDLE`/`SEEK`/`COVER`/`PINNED`/`RETURN` state machine, re-checks its
+  point as the threat moves, and crouches when pinned without cover. A non-hostile trainee drills
+  behind two concrete barriers southeast of the safehouse and takes cover whenever the player fires,
+  relaxing after 6 s. Adds a 48-check cover acceptance scene (`game/tests/cover_test.tscn`) and
+  documentation in `docs/03-technical/cover.md`.
 - Health, death, and respawn (E3-3): health already drove melee and traffic damage; a lethal hit
   now starts a 2.2 s knockout hold instead of teleporting instantly. The HUD fades in a
   `KNOCKED OUT` screen, the active mission fails, and the player wakes on the safehouse sidewalk

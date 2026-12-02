@@ -112,11 +112,11 @@ in a loaded run. Re-measure before raising quality settings.
 Update this table whenever the slice changes significantly. Numbers are evidence; estimates are
 not.
 
-E2-12 streaming measured through `res://tests/streaming_test.tscn` (60 s, 122 m square at 20 m/s)
-after the city grew to 31 × 31 blocks and 196 cells: cold load of six cells ~33 ms, cell build
-p95/max 2.5/2.9 ms, planning max 21.3 ms, main-thread streaming p95/max 2.7/3.1 ms, zero frames
-with a visible cell missing, node count 2,850 → 3,010 (peak 3,363), and static memory 106.5 →
-108.1 MB (peak 110.0 MB). The ceiling of one cell per frame keeps streaming work bounded; a frame
+E3-4 streaming measured through `res://tests/streaming_test.tscn` (60 s, 122 m square at 20 m/s)
+after the cover drill joined the main scene: cold load of six cells 40.9 ms, cell build p95/max
+1.8/2.3 ms, planning max 13.2 ms, main-thread streaming p95/max 1.9/2.4 ms, zero frames with a
+visible cell missing, node count 2,867 → 3,027 (peak 3,380), and static memory 107.8 → 109.4 MB
+(peak 111.3 MB). The ceiling of one cell per frame keeps streaming work bounded; a frame
 that streams a cell still fits the 16.7 ms budget. The 4 ms gate is applied at p95 because a
 single cell attach can overrun it on a shared host.
 
@@ -142,6 +142,13 @@ process. Earlier probes that timed tracer/impact mesh creation as part of the sh
 `intersect_ray`. Aiming adds one state read and one lerp per physics frame; firing allocates one
 tracer and one spark mesh that free themselves after 0.07 s and 0.09 s. The 1080p GPU probe still
 needs a manual pass on the dev machine.
+
+E3-4 cover measured through `res://tests/cover_test.tscn`: a full two-ring query averaged about
+**0.15 ms** across four runs in one process, against a 4 ms test guard. One query is 32 candidates with a
+floor ray, a body overlap, and two sight-line rays each; agents query every 0.55 s and re-check a
+chosen point every 0.75 s. The drill adds two static barriers and one `CharacterBody3D` to the
+main scene, which moved the streaming node baseline by 17 nodes and memory by about 1.3 MB. The
+agent does not allocate per frame and has no navmesh, animation tree, or weapon logic.
 
 ## Future considerations
 

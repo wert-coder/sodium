@@ -41,8 +41,9 @@ milestone grooming. Later epics stay in this view rather than being opened early
 **In progress:** none. E2-1 audio, E2-2 sounds, E2-3 pause/settings, E2-4 data-driven missions,
 E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7 minimap/map screen, E2-8 lane-graph traffic with
 fixed-time signals, E2-9 pedestrian navigation, E2-10 controller support and glyphs, E2-11
-streaming, E2-12 district-scale world expansion, E3-1 melee, E3-2 firearms, and E3-3 death and
-respawn are complete. The next planned step is E3-4 cover queries and simple cover AI.
+streaming, E2-12 district-scale world expansion, E3-1 melee, E3-2 firearms, E3-3 death and
+respawn, and E3-4 cover queries and cover AI are complete. The next planned step is E3-5 police
+heat and patrols.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -80,7 +81,7 @@ sawtooth roofs, silos, fences, loading bays, district-weighted traffic/pedestria
 | E3-1a | World reactions: hand animation, carjacking, pedestrian targets | P0 | L | 0.3 ✅ |
 | E3-2 | Firearms: aim, fire, reload, hit reactions | P0 | XL | 0.3 ✅ |
 | E3-3 | Damage/health/death/respawn + cash penalty | P0 | M | 0.3 ✅ |
-| E3-4 | Cover system and cover AI | P1 | L | 0.3 |
+| E3-4 | Cover system and cover AI | P1 | L | 0.3 ✅ |
 | E3-5 | Police heat model and patrols | P0 | L | 0.3 |
 | E3-6 | Pursuit director (first pass) | P1 | XL | 0.3 |
 | E3-7 | Combat audio and feedback | P1 | M | 0.3 |
@@ -100,6 +101,12 @@ session-only until the economy step defines persistence.
 checks. A manual pass remains for knockout-screen legibility at 1080p, the 2.2 s hold's readability
 with the pause menu, and bill/toast timing on a physical controller (DE1–DE10 in
 [the test plan](../07-qa-release/test-plan.md)).
+
+**E3-4 QA follow-up:** cover queries and the simple agent are covered by 48 headless acceptance
+checks plus manual drill scenarios. Remaining work is visual and feel: legibility of the low/high
+barriers, whether crouch reads clearly at 1080p, and whether a 6 s alert timeout feels right
+(CO1–CO8 in [the test plan](../07-qa-release/test-plan.md)). Direct steering is intentional for
+this slice; navmesh pursuit and player cover snapping come with the police step.
 
 ## Epic E4 — Economy and city life (0.4)
 

@@ -28,9 +28,10 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    E3-1a contract.
 5. Runs `res://tests/firearm_test.tscn` headlessly; 127 acceptance checks cover E3-2.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
-7. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
-8. Fails the job if any process exits non-zero.
-9. Uploads the import and test logs as the `test-logs` workflow artifact.
+7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
+8. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
+9. Fails the job if any process exits non-zero.
+10. Uploads the import and test logs as the `test-logs` workflow artifact.
 
 This catches syntax errors, missing resources, broken scene references, import failures, and
 regressions in the mission/economy/save/vehicle spine. It does **not** replace visual and feel
@@ -273,6 +274,22 @@ The player has 100 health. Melee and traffic are the damage sources until enemie
 | DE8 | Die during First Job, then press `R` | The mission fails during the hold; after respawn, retry restores the checkpoint, step, and full health; the bill is never charged twice |
 | DE9 | Press `F5` during the death hold | The save records the safehouse respawn and full health, never a dead body |
 | DE10 | Run `death_test.tscn` | 76 checks pass; lethal/non-lethal damage, bill cap/floor, overlay fade, respawn, invulnerability, mission retry, and save snapshot are covered |
+
+### Cover (E3-4)
+
+The drill is southeast of the safehouse at `(12, 42)`. The trainee is non-hostile and does not collide
+with the player or bullets.
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| CO1 | Walk to the training bay and read the sign | Two concrete barriers (one low, one high) and an idle trainee are visible; no red errors |
+| CO2 | Fire the pistol once near the drill | The trainee alerts and runs to the low barrier, then crouches behind it |
+| CO3 | Circle around the low barrier while the trainee is in cover | The trainee re-queries and shifts to a point that still breaks the sight line |
+| CO4 | Fire several times while moving | Each shot refreshes the 6 s alert; the trainee stays in cover rather than resetting |
+| CO5 | Wait 6 s without firing | The trainee stands, walks home, and returns to its original yaw |
+| CO6 | Alert the trainee with no usable cover (open arena debug scene) | It crouches in place as `PINNED` instead of running through geometry |
+| CO7 | Trigger melee against the trainee | Nothing happens; it is not in the melee target mask and has no target contract |
+| CO8 | Run `cover_test.tscn` | 48 checks pass; skip frame errors; query averages well under the 4 ms gate |
 
 ### Vehicles
 
