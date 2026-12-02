@@ -22,7 +22,7 @@ extends Node
 ##   Godot --path game -- --screenshot=skyline
 ##   Godot --path game -- --screenshot=park
 ##
-## Output: user://nightfall_screenshot_<scenario>.png
+## Output: user://sodium_screenshot_<scenario>.png
 
 const WARMUP_FRAMES := 150
 const PUNCH_CAPTURE_FRAMES := 9
@@ -102,7 +102,7 @@ func _run() -> void:
 
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
-	var output := OS.get_user_data_dir().path_join("nightfall_screenshot_%s.png" % _scenario)
+	var output := OS.get_user_data_dir().path_join("sodium_screenshot_%s.png" % _scenario)
 	var error := image.save_png(output)
 	if error != OK:
 		push_error("[Screenshot] Save failed: %s" % error)

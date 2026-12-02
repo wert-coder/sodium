@@ -9,7 +9,7 @@ estimates are ranges, not promises. Content scope may shrink; quality gates may 
 
 ```mermaid
 timeline
-    title Nightfall City — production phases
+    title Sodium — production phases
     Phase 0 : Foundation : repo, docs, toolchain, CI
     Phase 1 : Vertical slice 0.1 : greybox city, drive, mission, save
     Phase 2 : Core sandbox 0.2–0.4 : streaming, combat, police, shops, audio

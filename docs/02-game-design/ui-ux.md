@@ -15,7 +15,7 @@
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│ NIGHTFALL CITY                                    OBJECTIVE  │
+│ SODIUM                                            OBJECTIVE  │
 │ $750                                     First Job — deliver  │
 │ DOWNTOWN · CALM                                the package    │
 │ ▰▰▰▱▱▱▱▱▱▱ 0 HEAT                                54 m         │

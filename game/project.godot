@@ -1,11 +1,11 @@
-; Nightfall City — Godot project configuration.
+; Sodium — Godot project configuration.
 ; Engine: Godot 4.7.2 (standard build).
 config_version=5
 
 [application]
 
-config/name="Nightfall City"
-config/description="A moody open-world crime sandbox. Vertical slice."
+config/name="Sodium"
+config/description="Sodium — a moody open-world crime sandbox. Vertical slice."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"

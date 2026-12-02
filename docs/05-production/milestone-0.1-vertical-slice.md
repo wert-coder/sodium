@@ -6,8 +6,9 @@
 **Owner:** Project lead
 **Pillar focus:** A city with a pulse; every trip is a story
 
-> **Repository note (2026-11-30):** this milestone shipped on an earlier GitHub account. The
-> project now lives at `wert-coder/nightfall-city`; links to the original account are historical.
+> **Repository note (2026-11-30, updated 2026-12-02):** this milestone shipped on an earlier
+> GitHub account. The project now lives at `wert-coder/sodium`; links to the original account are
+> historical.
 
 ## Goal
 

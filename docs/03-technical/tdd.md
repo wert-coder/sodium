@@ -1,4 +1,4 @@
-# Technical Design Document — Nightfall City
+# Technical Design Document — Sodium
 
 **Status:** Active
 **Version:** 0.1

@@ -1,4 +1,4 @@
-# Vision — Nightfall City
+# Vision — Sodium
 
 **Status:** Active
 **Owner:** Project lead
@@ -11,11 +11,11 @@
 
 ## High concept
 
-Nightfall City is a third-person open-world crime sandbox with a first-person pistol view. The
-player walks, drives, and takes jobs in a dense modern city ruled by money, favours, and quiet
-violence. The game is built around
-the fantasy of **climbing from nobody to somebody** using whatever the city gives you: a beat-up
-sedan, a phone full of contacts, and the ability to improvise.
+Sodium is a third-person open-world crime sandbox set in Nightfall City, with a first-person
+pistol view. The player walks, drives, and takes jobs in a dense modern city ruled by money,
+favours, and quiet violence. The game is built around the fantasy of **climbing from nobody to
+somebody** using whatever the city gives you: a beat-up sedan, a phone full of contacts, and the
+ability to improvise.
 
 The tone is neon-noir, not parody. Rain-slick streets, sodium streetlights, late-night radio,
 conversations that never quite say what they mean. Crime is glamorous from a distance and grimy
@@ -111,7 +111,7 @@ playable, documented, and fun enough to show.
 
 ## Elevator pitch (external)
 
-> *Nightfall City* is a single-player crime sandbox set in a rain-soaked harbour metropolis at the
+> *Sodium* is a single-player crime sandbox set in a rain-soaked harbour metropolis at the
 > edge of dawn. You arrive with no money and one contact. Walk, drive, and take work across a
 > dense city where every district has its own economy and every job can go loud, quiet, or
 > sideways. No chosen one. No superpowers. Just a city that remembers what you did.

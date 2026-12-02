@@ -3,8 +3,8 @@
 # Enable once per clone with: git config core.hooksPath .githooks
 set -euo pipefail
 
-BACKUP_ROOT="${NIGHTFALL_BACKUP_ROOT:-$HOME/Projects/nightfall-city-backups}"
-MIRROR="$BACKUP_ROOT/nightfall-city.git"
+BACKUP_ROOT="${SODIUM_BACKUP_ROOT:-$HOME/Projects/sodium-backups}"
+MIRROR="$BACKUP_ROOT/sodium.git"
 
 if [[ ! -d "$MIRROR" ]]; then
 	mkdir -p "$(dirname "$MIRROR")"

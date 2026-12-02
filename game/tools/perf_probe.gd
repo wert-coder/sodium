@@ -9,7 +9,7 @@ extends Node
 ##   Godot --path game --disable-vsync --resolution 1920x1080 -- --perf
 ##   Godot --path game --disable-vsync --resolution 1920x1080 -- --perf-map
 ##
-## The result is also written to `user://nightfall_perf.txt`, so a background
+## The result is also written to `user://sodium_perf.txt`, so a background
 ## launch (`open -g`) can be read without capturing stdout.
 
 const WARMUP_FRAMES := 180
@@ -72,7 +72,7 @@ func _process(_delta: float) -> void:
 	)
 	print(line)
 	var file := FileAccess.open(
-		OS.get_user_data_dir().path_join("nightfall_perf.txt"),
+		OS.get_user_data_dir().path_join("sodium_perf.txt"),
 		FileAccess.WRITE
 	)
 	if file != null:

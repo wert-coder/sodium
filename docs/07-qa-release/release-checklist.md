@@ -66,7 +66,7 @@ build, changelog, tag, and release notes.
 ## Release notes template
 
 ```markdown
-## Nightfall City vX.Y.Z — <name>
+## Sodium vX.Y.Z — <name>
 
 <One paragraph describing the release.>
 
@@ -99,6 +99,6 @@ build, changelog, tag, and release notes.
 | Type | Source-only vertical slice preview |
 | CI | Import + 24-check headless smoke test: passing |
 | Manual verification | Spawn, pickup prompt, driving, and save/load smoke test: passing |
-| Capture | `docs/media/screenshot-spawn.png`, `screenshot-pickup.png`, `screenshot-car.png`; `nightfall-v0.1.0-demo.mp4` (release asset) |
+| Capture | `docs/media/screenshot-spawn.png`, `screenshot-pickup.png`, `screenshot-car.png`; `sodium-v0.1.0-demo.mp4` (release asset) |
 | Known limitations | See [milestone 0.1](../05-production/milestone-0.1-vertical-slice.md) |
 | Playtests | Pending — tracked as E1-10 |

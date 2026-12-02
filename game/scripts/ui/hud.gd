@@ -93,7 +93,7 @@ func _build_ui() -> void:
 	root.add_child(damage_overlay)
 
 	var title := Label.new()
-	title.text = "NIGHTFALL CITY"
+	title.text = "SODIUM"
 	title.position = Vector2(24, 18)
 	title.add_theme_font_size_override("font_size", 14)
 	title.add_theme_color_override("font_color", Color("#9AA3B2"))

@@ -5,7 +5,7 @@ explains what exists, what the words mean, and how to see the game running.
 
 ## The 60-second version
 
-Nightfall City is a game where you walk and drive around a city, take a job, and get paid. The
+Sodium is a game where you walk and drive around a city, take a job, and get paid. The
 current version is a **prototype** made of simple coloured boxes. That is intentional: the goal is
 to prove the *gameplay* works before spending months on art.
 
@@ -32,7 +32,7 @@ node runs code. The `Main` scene builds the city, spawns the player, and starts 
 
 1. Install Godot **4.7.2** (standard version). If it is already installed on this machine, it is at
    `~/Applications/Godot.app`.
-2. Open Godot → **Import** → `Projects/nightfall-city/game/project.godot` → **Import & Edit**.
+2. Open Godot → **Import** → `Projects/sodium/game/project.godot` → **Import & Edit**.
 3. Press **F5**.
 4. Click the game window if the mouse is not captured.
 

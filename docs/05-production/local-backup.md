@@ -13,12 +13,12 @@ suspended, or the working tree is damaged.
 
 | Path | Contents |
 | --- | --- |
-| `~/Projects/nightfall-city-backups/nightfall-city.git` | Bare mirror of every branch, tag, and remote-tracking ref |
-| `~/Projects/nightfall-city-backups/bundles/*.bundle` | Timestamped full-history bundles |
-| `~/Projects/nightfall-city-backups/logs/<timestamp>/` | Test logs and a manifest for one step |
+| `~/Projects/sodium-backups/sodium.git` | Bare mirror of every branch, tag, and remote-tracking ref |
+| `~/Projects/sodium-backups/bundles/*.bundle` | Timestamped full-history bundles |
+| `~/Projects/sodium-backups/logs/<timestamp>/` | Test logs and a manifest for one step |
 
 The backup root is outside the repository, so logs and bundles are never committed. Override it
-with `NIGHTFALL_BACKUP_ROOT` if the projects folder moves.
+with `SODIUM_BACKUP_ROOT` if the projects folder moves.
 
 ## Commands
 
@@ -41,10 +41,10 @@ the bundle and logs.
 
 ```bash
 # Full working copy from the local mirror
-git clone ~/Projects/nightfall-city-backups/nightfall-city.git nightfall-city-restored
+git clone ~/Projects/sodium-backups/sodium.git sodium-restored
 
 # Or from one bundle, without the mirror
-git clone nightfall-city-YYYYMMDD-HHMMSS.bundle nightfall-city-restored
+git clone sodium-YYYYMMDD-HHMMSS.bundle sodium-restored
 ```
 
 Verify a bundle with `git bundle verify <file>`. The mirror is a normal Git repository, so

@@ -1,4 +1,4 @@
-# Game Design Document — Nightfall City
+# Game Design Document — Sodium
 
 **Status:** Active (living document)
 **Version:** 0.1

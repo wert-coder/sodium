@@ -1,4 +1,4 @@
-# Contributing to Nightfall City
+# Contributing to Sodium
 
 Thanks for helping build the city. This project is a small, documentation-first production. The
 rules below exist so a solo developer and an AI agent can work on it months apart without losing
@@ -14,13 +14,13 @@ context.
 ## Setup
 
 ```bash
-git clone https://github.com/wert-coder/nightfall-city.git
-cd nightfall-city
+git clone https://github.com/wert-coder/sodium.git
+cd sodium
 # Open game/project.godot in Godot 4.7.2 and press F5.
 ```
 
-The repository is private during pre-1.0 development; collaborators need access to the
-`wert-coder/nightfall-city` repository.
+The repository is public during pre-1.0 development. Anyone can clone it, file issues, and open
+pull requests; maintainers review contributions.
 
 Recommended editor: Godot's built-in editor. Optional: `gdformat` / `gdlint` if you have
 `gdtoolkit` installed.

@@ -28,9 +28,9 @@ user://savegame.json.migrated  # Archived legacy file
 
 | Platform | User-data directory |
 | --- | --- |
-| macOS | `~/Library/Application Support/Godot/app_userdata/Nightfall City/` |
-| Windows | `%APPDATA%\Godot\app_userdata\Nightfall City\` |
-| Linux | `~/.local/share/godot/app_userdata/Nightfall City/` |
+| macOS | `~/Library/Application Support/Godot/app_userdata/Sodium/` |
+| Windows | `%APPDATA%\Godot\app_userdata\Sodium\` |
+| Linux | `~/.local/share/godot/app_userdata/Sodium/` |
 
 Use `ProjectSettings.globalize_path("user://")` when debugging. Audio settings live in
 `user://settings.json`, and camera preferences live in `user://camera_settings.json`, so deleting

@@ -1,12 +1,18 @@
 # Changelog
 
-All notable changes to Nightfall City are documented here.
+All notable changes to Sodium are documented here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/). While the game is pre-1.0, minor versions may break
 save compatibility; migrations are documented in `docs/03-technical/save-system.md`.
 
 ## [Unreleased]
+
+### Changed
+
+- Renamed the project to **Sodium**; **Nightfall City** remains the in-game setting. The GitHub
+  repository is now `wert-coder/sodium`, and the app name, docs, capture paths, backup mirror,
+  and local repository folder use Sodium.
 
 ### Added
 
@@ -181,16 +187,16 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 - A `traffic` screenshot scenario showing signal masts and the F3 overlay, plus the capture in
   `docs/media/screenshot-traffic.png`.
 - `tools/run_background.sh` for macOS: launches windowed runs with `open -g` so tests do not take
-  focus from the current app. The perf probe also writes `user://nightfall_perf.txt`.
+  focus from the current app. The perf probe also writes `user://sodium_perf.txt`.
 - A `failed` screenshot scenario documenting the failure and retry HUD.
 - A dormant `--perf` / `--perf-map` frame-time probe for 1080p measurements.
 
 ### Changed
 
-- The canonical remote is now GitHub (`wert-coder/nightfall-city`), a private repository during
-  pre-1.0 development. GitHub Actions runs the acceptance suite, and releases carry the source
-  snapshot, test evidence, and demo. The local bare mirror, bundles, and archived logs continue to
-  provide an independent copy. See `docs/06-adr/0007-github-remote.md`.
+- The canonical remote is now GitHub (`wert-coder/sodium`), public during pre-1.0 development.
+  GitHub Actions runs the acceptance suite, and releases carry the source snapshot, test evidence,
+  and demo. The local bare mirror, bundles, and archived logs continue to provide an independent
+  copy. See `docs/06-adr/0007-github-remote.md`.
 - Removed the retired alternate-host CI configuration and documentation, and consolidated the
   repository, issue tracking, and release process on GitHub.
 - The procedural city now precomputes immutable block specs and clips them into streamed cells.
@@ -262,7 +268,7 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 - Professional production documentation set: vision, GDD, TDD, art/audio direction, roadmap,
   risk register, QA plan, and architecture decision records.
-- Playable greybox vertical slice of Nightfall City.
+- Playable greybox vertical slice of Sodium.
 - Procedural 5×5-block city with roads, sidewalks, buildings, neon signs, and dusk lighting.
 - Third-person character controller with mouse-look, sprint, and jump.
 - Arcade vehicle with enter/exit (`F`).

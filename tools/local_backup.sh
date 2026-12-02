@@ -8,13 +8,13 @@
 # Usage:
 #   tools/local_backup.sh [log files...]
 #
-# Override the destination with NIGHTFALL_BACKUP_ROOT. Default:
-#   ~/Projects/nightfall-city-backups
+# Override the destination with SODIUM_BACKUP_ROOT. Default:
+#   ~/Projects/sodium-backups
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BACKUP_ROOT="${NIGHTFALL_BACKUP_ROOT:-$HOME/Projects/nightfall-city-backups}"
-MIRROR="$BACKUP_ROOT/nightfall-city.git"
+BACKUP_ROOT="${SODIUM_BACKUP_ROOT:-$HOME/Projects/sodium-backups}"
+MIRROR="$BACKUP_ROOT/sodium.git"
 STAMP="$(date -u +%Y%m%d-%H%M%S)"
 BUNDLE_DIR="$BACKUP_ROOT/bundles"
 LOG_DIR="$BACKUP_ROOT/logs/$STAMP"
@@ -35,7 +35,7 @@ fi
 git push --quiet --mirror "$MIRROR"
 echo "Mirrored all refs to: $MIRROR"
 
-BUNDLE="$BUNDLE_DIR/nightfall-city-$STAMP.bundle"
+BUNDLE="$BUNDLE_DIR/sodium-$STAMP.bundle"
 git bundle create --quiet "$BUNDLE" --all
 git bundle verify "$BUNDLE" >/dev/null
 echo "Wrote bundle: $BUNDLE"

@@ -1,4 +1,4 @@
-# Art Bible — Nightfall City
+# Art Bible — Sodium
 
 **Status:** Active
 **Last updated:** 2026-11-14
@@ -7,7 +7,7 @@
 
 **One line:** rain-soaked neon noir at dusk — warm sodium light against cold blue shadows.
 
-Nightfall City should look like a memory of a city rather than a photograph: confident shapes,
+The city should look like a memory of a city rather than a photograph: confident shapes,
 limited palette, strong light sources, deep shadows, and a constant sense of wet air. We aim for a
 stylised-realistic look that a small team can sustain, not photorealism.
 

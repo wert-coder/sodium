@@ -2,7 +2,7 @@
 
 ## Our pledge
 
-We want Nightfall City to be a place where anyone can learn game development without being
+We want Sodium to be a place where anyone can learn game development without being
 mocked for what they do not know. We pledge to make participation harassment-free for everyone,
 regardless of age, body size, disability, ethnicity, gender identity and expression, level of
 experience, nationality, personal appearance, race, religion, or sexual identity and orientation.

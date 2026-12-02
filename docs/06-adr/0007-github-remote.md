@@ -2,17 +2,18 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-30
+- **Updated:** 2026-12-02 — renamed to Sodium and made public.
 - **Deciders:** Project lead
 - **Related:** [local backup](../05-production/local-backup.md), [workflow](../05-production/workflow.md), [release checklist](../07-qa-release/release-checklist.md)
 
 ## Context
 
-Nightfall City needs one canonical, off-machine home for history, tags, releases, issues, pull
+Sodium needs one canonical, off-machine home for history, tags, releases, issues, pull
 requests, and CI. The project previously used a temporary hosting arrangement while its original
 GitHub account was unavailable. That arrangement is retired: it added a second workflow, a second
 CI configuration, and links that did not match the repository the project actually uses.
 
-The GitHub repository `wert-coder/nightfall-city` is available, private, and under the project
+The GitHub repository `wert-coder/sodium` is available, public, and under the project
 lead's control. It contains the full history, both release tags, the v0.1.0 demo, and the current
 source-only pre-release.
 
@@ -20,7 +21,7 @@ source-only pre-release.
 
 Use GitHub as the single canonical remote and collaboration surface:
 
-- `origin` is `https://github.com/wert-coder/nightfall-city.git`.
+- `origin` is `https://github.com/wert-coder/sodium.git`.
 - `main` tracks `origin/main`.
 - CI runs through GitHub Actions in `.github/workflows/ci.yml`.
 - Issues, pull requests, milestones, and releases live on GitHub.
@@ -28,8 +29,8 @@ Use GitHub as the single canonical remote and collaboration surface:
 - The local bare mirror, bundles, and archived logs remain mandatory; GitHub does not replace
   them.
 
-The repository is private while the project is pre-1.0. Visibility can be revisited when the
-project is ready for public playtesting.
+The repository is public during pre-1.0 development. Anyone can clone it, file issues, and open
+pull requests; maintainers review contributions.
 
 ## Options considered
 
@@ -37,7 +38,7 @@ project is ready for public playtesting.
 | --- | --- | --- | --- |
 | Local-only | No hosted dependency | No off-machine backup, no PR/CI/release hosting | Rejected |
 | Keep the earlier host | Already configured | Split workflow, unused CI, stale links, public exposure | Rejected |
-| GitHub | Full history already present, Actions, Releases, private repo, familiar workflow | Tied to one provider | **Chosen** |
+| GitHub | Full history already present, Actions, Releases, public repo, familiar workflow | Tied to one provider | **Chosen** |
 | Self-hosted Git | Full control | Operational burden and no managed CI | Rejected |
 
 ## Consequences
@@ -52,14 +53,14 @@ project is ready for public playtesting.
 ### Negative / accepted costs
 
 - The project depends on GitHub availability and account access.
-- Private-repository Actions minutes are metered.
+- Public-repository Actions minutes are free, but CI still depends on GitHub.
 - Old links to the suspended account remain historical and are not recoverable.
 
 ### Follow-ups
 
 - Keep `main` green in GitHub Actions.
 - Publish future tags as GitHub Releases with checksums.
-- Review repository visibility at the public-playtest milestone.
+- Keep the repository public and review branding before the public-playtest milestone.
 
 ## Review date
 

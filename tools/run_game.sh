@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Launch Nightfall City from a clean terminal.
+# Launch Sodium from a clean terminal.
 # Usage: tools/run_game.sh [godot-binary]
 set -euo pipefail
 

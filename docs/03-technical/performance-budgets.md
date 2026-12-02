@@ -78,7 +78,7 @@ The slice is intentionally far below budget. Do not use the headroom to add unme
    ```
 
    `--perf` measures gameplay at spawn; `--perf-map` opens the full map after warmup. Both also
-   write `user://nightfall_perf.txt`. On macOS, run them through `tools/run_background.sh` so the
+   write `user://sodium_perf.txt`. On macOS, run them through `tools/run_background.sh` so the
    window does not take focus; measurements are still affected by other CPU load.
 
 ## Regression policy

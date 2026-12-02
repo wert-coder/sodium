@@ -1,6 +1,6 @@
 # Documentation Index
 
-This folder is the single source of truth for Nightfall City. Every decision that affects the
+This folder is the single source of truth for Sodium. Every decision that affects the
 game or the codebase belongs here. If a document and the code disagree, the document is wrong
 until proven otherwise — fix it in the same change.
 

@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Read the project docs first
-    url: https://github.com/wert-coder/nightfall-city/blob/main/docs/README.md
+    url: https://github.com/wert-coder/sodium/blob/main/docs/README.md
     about: Vision, design, technical decisions, and the roadmap.
   - name: Report a security issue
-    url: https://github.com/wert-coder/nightfall-city/security/policy
+    url: https://github.com/wert-coder/sodium/security/policy
     about: Please do not open a public issue for vulnerabilities.

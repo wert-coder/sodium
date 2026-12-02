@@ -108,7 +108,7 @@ func _ready() -> void:
 	mission.setup(player, hud)
 
 	hud.toast("Welcome to Nightfall City")
-	print("[Main] Nightfall City ready")
+	print("[Main] Sodium ready")
 
 
 ## Routes crimes and city state into the police director, and its state into

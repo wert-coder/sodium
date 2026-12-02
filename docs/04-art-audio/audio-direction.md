@@ -5,7 +5,7 @@
 
 ## Identity
 
-Nightfall City sounds like a city that never quite sleeps: distant traffic, rain on metal, a bass
+The city sounds like a city that never quite sleeps: distant traffic, rain on metal, a bass
 line through a wall, a radio fading as you drive under a bridge. The mix is **diegetic-first**.
 Music is sparse, source-driven, and used to mark places and people, not to fill silence.
 

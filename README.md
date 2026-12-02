@@ -1,18 +1,19 @@
-# Nightfall City
+# Sodium
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
 **Status:** Milestone 0.3 — Combat and consequences (in progress); district-scale city, melee, world reactions, first-person firearms, cover, and police response playable
-**Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/nightfall-city/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
+**Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/sodium/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
 **Genre:** Third-person open-world action / crime sandbox with a first-person pistol view
+**Setting:** Nightfall City
 
-Nightfall City is an independent open-world game inspired by the *structure* of classic crime
-sandboxes: a dense city, drivable vehicles, pedestrian life, missions, and the freedom to ignore
-all of it. The current build is a **district-scale greybox city** — 31 × 31 blocks across about
-1.66 km, with downtown, commercial, residential, and industrial neighbourhoods — that proves the
-core loop end-to-end before production art and content are made.
+Sodium is an independent open-world game set in Nightfall City, inspired by the *structure* of
+classic crime sandboxes: a dense city, drivable vehicles, pedestrian life, missions, and the
+freedom to ignore all of it. The current build is a **district-scale greybox city** — 31 × 31
+blocks across about 1.66 km, with downtown, commercial, residential, and industrial
+neighbourhoods — that proves the core loop end-to-end before production art and content are made.
 
 ---
 
@@ -89,15 +90,15 @@ The first launch imports assets and may take a few seconds.
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
 `traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `police`, `downtown`, `skyline`, and `park`.
 Images are written to
-`~/Library/Application Support/Godot/app_userdata/Nightfall City/`
-on macOS (`user://nightfall_screenshot_<scenario>.png` in Godot paths). On macOS,
+`~/Library/Application Support/Godot/app_userdata/Sodium/`
+on macOS (`user://sodium_screenshot_<scenario>.png` in Godot paths). On macOS,
 `tools/run_background.sh` launches windowed runs with `open -g`, so they do not take focus from
 the current app.
 
 ### Local backup
 
 GitHub is the canonical remote, not the only copy. Every commit is mirrored to
-`~/Projects/nightfall-city-backups/nightfall-city.git` by the tracked post-commit hook (enable it
+`~/Projects/sodium-backups/sodium.git` by the tracked post-commit hook (enable it
 once with `git config core.hooksPath .githooks`). After a finished step, write a full-history
 bundle and archive the test logs:
 
@@ -177,7 +178,7 @@ Captured from the current build with the in-project screenshot harness.
 ### Demo
 
 The v0.1.0 capture is attached to the
-[current GitHub pre-release](https://github.com/wert-coder/nightfall-city/releases/tag/v0.3.0-dev.20261130)
+[current GitHub pre-release](https://github.com/wert-coder/sodium/releases/tag/v0.3.0-dev.20261130)
 together with the current source snapshot and the acceptance-test logs. The repository also hosts
 the issue tracker, pull requests, CI, and release assets.
 
@@ -248,7 +249,7 @@ procedural props rather than authored kits. See
 ## Repository map
 
 ```
-nightfall-city/
+sodium/
 ├── docs/               # The production bible (start with docs/00-start-here.md)
 ├── game/               # Godot project (open this folder in Godot)
 │   ├── scenes/         # Reusable scenes: player, vehicles, main
@@ -295,5 +296,5 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) and
 - **Original art, audio, and writing:** CC BY 4.0
 - **Name and branding:** all rights reserved
 
-Nightfall City is an original work. It is not affiliated with, endorsed by, or derived from
+Sodium is an original work. It is not affiliated with, endorsed by, or derived from
 Rockstar Games or the *Grand Theft Auto* series.
