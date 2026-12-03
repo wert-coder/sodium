@@ -42,9 +42,9 @@ milestone grooming. Later epics stay in this view rather than being opened early
 E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7 minimap/map screen, E2-8 lane-graph traffic with
 fixed-time signals, E2-9 pedestrian navigation, E2-10 controller support and glyphs, E2-11
 streaming, E2-12 district-scale world expansion, E3-1 melee, E3-2 firearms, E3-3 death and
-respawn, E3-4 cover queries and cover AI, and E3-5 police heat, patrols, foot pursuit, and officer
-combat are complete. The next planned step is E3-6 pursuit director (vehicle pursuit and
-roadblocks).
+respawn, E3-4 cover queries and cover AI, E3-5 police heat, patrols, foot pursuit, and officer
+combat, and E3-6 pursuit cruisers and lockdown roadblocks are complete. The next planned step is
+E3-7 combat audio and feedback.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -86,7 +86,7 @@ test plan).
 | E3-3 | Damage/health/death/respawn + cash penalty | P0 | M | 0.3 ✅ |
 | E3-4 | Cover system and cover AI | P1 | L | 0.3 ✅ |
 | E3-5 | Police heat model, patrols, foot pursuit, and officer combat | P0 | L | 0.3 ✅ |
-| E3-6 | Pursuit director (first pass) | P1 | XL | 0.3 |
+| E3-6 | Pursuit director (first pass) | P1 | XL | 0.3 ✅ |
 | E3-7 | Combat audio and feedback | P1 | M | 0.3 |
 
 **E3-1 QA follow-up:** melee and world reactions are covered by 144 headless acceptance checks
@@ -113,14 +113,21 @@ barriers, whether crouch reads clearly at 1080p, and whether a 6 s alert timeout
 (CO1–CO8 in [the test plan](../07-qa-release/test-plan.md)). Direct steering is intentional for
 this slice; navmesh pursuit moves to E3-6, and player cover snapping remains future work.
 
-**E3-5 QA follow-up:** heat, foot pursuit, officer combat, and loot drops are covered by 157
-headless acceptance checks, 451 smoke checks, and the HUD/readout wiring. The accuracy model, 0.35 s aim
+**E3-5 QA follow-up:** heat, foot pursuit, officer combat, and loot drops remain covered by the
+police acceptance suite (179 checks including E3-6), 451 smoke checks, and the HUD/readout wiring. The accuracy model, 0.35 s aim
 wind-up, forced hit/miss branches, and muzzle-cover blocking are covered automatically. A manual
 pass remains for tier readability at 1080p, patrol silhouettes at distance, whether 8 s of
 searching feels long enough, whether the 30–85% accuracy curve and time-to-down feel fair at
 wanted/lockdown, health-strip legibility, and whether the safehouse clear is signposted clearly
-(PL1–PL14 in [the test plan](../07-qa-release/test-plan.md)). Vehicle pursuit, arrests, roadblocks,
-and squad tactics are intentionally deferred to E3-6.
+(PL1–PL14 in [the test plan](../07-qa-release/test-plan.md)). Vehicle pursuit and the lockdown
+roadblock are implemented in E3-6; arrests, PIT manoeuvres, and squad tactics remain future work.
+
+**E3-6 QA follow-up:** wanted and lockdown pursuit cruisers and the roadblock are covered by 179
+headless police checks, including fleet composition, lane spawning, signal bypass, light-bar
+state, parked physics, cross-lane yaw, and retirement. Remaining work is feel and readability: a
+siren loop (E3-7), a minimap cruiser marker, officer disembark/arrest behaviour, and a manual
+1080p pass on whether a roadblock is visible in time to avoid it (PL15–PL18 in
+[the test plan](../07-qa-release/test-plan.md)).
 
 ## Epic E4 — Economy and city life (0.4)
 

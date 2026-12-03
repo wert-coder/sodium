@@ -248,8 +248,11 @@ Police are a separate director, not ambient traffic. The 0.3 slice implements th
 - Heat per district drives the response tier: patrol alert, wanted, or lockdown.
 - Six foot officers walk the shared sidewalk graph, investigate the nearest node to a crime,
   search for 7 s, and return to their home corner.
-- Escape: heat decays after 6 s of quiet, and the safehouse or a respawn clears it.
-- Not implemented yet: pursuit vehicles, roadblocks, arrests, search cones, and officer shooting.
+- Wanted adds one `PoliceCruiser` that follows the same lane graph but ignores signals and scores
+  turns toward the player. Lockdown adds a second pursuit car and one parked roadblock across the
+  approach lane. Officers still fight on foot; cars provide pursuit pressure and a physical block.
+- Escape: heat decays after 8 s of quiet, and the safehouse or a respawn clears it.
+- Not implemented yet: arrests, PIT manoeuvres, tactical squads, and wanted-level persistence.
 
 See [police-heat.md](police-heat.md) for the implemented model and the GDD for the full wanted
 system.

@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.3 — Combat and consequences (in progress); district-scale city, melee, world reactions, first-person firearms, cover, and police response playable
+**Status:** Milestone 0.3 — Combat and consequences (in progress); district-scale city, melee, world reactions, first-person firearms, cover, police response, and wanted-level pursuit cruisers playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/sodium/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
@@ -59,7 +59,7 @@ The first launch imports assets and may take a few seconds.
 # Cover acceptance (48 checks: low/high classification, sight lines, scoring, agent states, drill wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/cover_test.tscn
 
-# Police acceptance (157 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, capped knockback, HUD, main wiring)
+# Police acceptance (179 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers, lockdown roadblock, capped knockback, HUD, main wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/police_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries
@@ -88,7 +88,7 @@ The first launch imports assets and may take a few seconds.
 ```
 
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
-`traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `police`, `loot`, `downtown`, `skyline`, and `park`.
+`traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `police`, `pursuit`, `loot`, `downtown`, `skyline`, and `park`.
 Images are written to
 `~/Library/Application Support/Godot/app_userdata/Sodium/`
 on macOS (`user://sodium_screenshot_<scenario>.png` in Godot paths). On macOS,
@@ -149,9 +149,9 @@ for deadzones, sensitivity, and the full binding table.
 | --- | --- |
 | ![Player throwing a right straight at the training dummy, with the extended arm, hit flash, and target health strip](docs/media/screenshot-punch.png) | ![First-person view down the pistol sights at the training dummy with a tracer, muzzle flash, ammo panel, and target health strip](docs/media/screenshot-shoot.png) |
 
-| Police response | Police loot drop |
-| --- | --- |
-| ![Two officers holding a street with pistols drawn while the HUD shows WANTED heat; one officer has a depleted health strip](docs/media/screenshot-police.png) | ![A downed officer leaves a glowing pistol pickup on the road while the HUD shows WANTED heat](docs/media/screenshot-loot.png) |
+| Police response | Police pursuit and roadblock | Police loot drop |
+| --- | --- | --- |
+| ![Two officers holding a street with pistols drawn while the HUD shows WANTED heat; one officer has a depleted health strip](docs/media/screenshot-police.png) | ![A police cruiser parked across the lane with a red and blue light bar while a second cruiser closes and the HUD shows LOCKDOWN heat](docs/media/screenshot-pursuit.png) | ![A downed officer leaves a glowing pistol pickup on the road while the HUD shows WANTED heat](docs/media/screenshot-loot.png) |
 
 | Downtown avenue | Long skyline |
 | --- | --- |
@@ -211,9 +211,11 @@ the issue tracker, pull requests, CI, and release assets.
 - Per-district police heat: gunshots and pedestrian assaults raise a local meter that holds for
   8 s, then decays at 3/s. Six visible foot patrols walk the sidewalk graph with articulated rigs
   and low-ready pistols; crossing patrol alert, wanted, or lockdown sends up to six officers to
-  search the scene before returning home. The HUD shows the current district's tier and heat, and
-  the safehouse or a respawn clears it. Pursuit vehicles, arrests, and roadblocks are not part of
-  this first pass
+  search the scene before returning home. Wanted adds a black-and-white pursuit cruiser that
+  ignores signals and takes turns toward the player; lockdown adds a second cruiser and parks one
+  across the approach lane with its light bar running. The HUD shows the current district's tier
+  and heat, and the safehouse or a respawn clears the response. Arrests and PIT manoeuvres are not
+  part of this pass
 - Procedurally generated 31 × 31-block city (~1.66 km) with four districts, tiered buildings,
   lit window grids, ground-floor storefronts, rooftop props, neon, parks, plazas, roads,
   sidewalks, and dusk lighting
@@ -248,7 +250,7 @@ the issue tracker, pull requests, CI, and release assets.
 
 ### What is intentionally not here yet
 
-Interiors, production art, LODs, police pursuit, shops, progression, radio, a story campaign, and
+Interiors, production art, LODs, arrests, shops, progression, radio, a story campaign, and
 everything else a full game needs. The city is still a greybox: primitives, flat facades, and
 procedural props rather than authored kits. See
 [`docs/05-production/roadmap.md`](docs/05-production/roadmap.md).

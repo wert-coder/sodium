@@ -30,8 +30,8 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel and faster fire interval.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/police_test.tscn` headlessly; 157 acceptance checks cover E3-5, including the
-   aim wind-up and accuracy model.
+8. Runs `res://tests/police_test.tscn` headlessly; 179 acceptance checks cover E3-5 and E3-6,
+   including the aim wind-up, accuracy model, pursuit cruisers, and roadblock.
 9. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
 10. Fails the job if any process exits non-zero.
 11. Uploads the import and test logs as the `test-logs` workflow artifact.
@@ -299,12 +299,12 @@ with the player or bullets.
 | CO7 | Trigger melee against the trainee | Nothing happens; it is not in the melee target mask and has no target contract |
 | CO8 | Run `cover_test.tscn` | 48 checks pass; skip frame errors; query averages well under the 4 ms gate |
 
-### Police heat and response (E3-5)
+### Police heat and response (E3-5/E3-6)
 
 Six officers patrol the sidewalks around the centre. The HUD panel under the cash readout names
-the current district and tier. Foot pursuit, baton and pistol attacks, officer health, and
-down/revive are part of this pass; pursuit vehicles, arrests, roadblocks, and wanted persistence
-are not.
+the current district and tier. Foot pursuit, baton and pistol attacks, officer health, down/revive,
+wanted-level pursuit cruisers, and a lockdown roadblock are part of this pass; arrests, PIT
+manoeuvres, tactical squads, and wanted persistence are not.
 
 | ID | Steps | Expected |
 | --- | --- | --- |
@@ -319,9 +319,13 @@ are not.
 | PL9 | Stop committing crimes and wait in the district | Heat holds for 8 s, then falls at about 3/s until the panel returns to `CALM` and officers recall |
 | PL10 | Build heat, then step into the safehouse | Heat clears immediately, the HUD returns to `CALM`, and a `Heat cleared — safehouse` toast appears |
 | PL11 | Build heat, then die | Respawning at the safehouse clears heat before the next crime |
-| PL12 | Run `police_test.tscn` | 157 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, aim wind-up, accuracy falloff, forced misses/hits, cover blocking, baton/pistol damage, officer health/down/revive, loot drops, HUD filtering, and main wiring are covered |
+| PL12 | Run `police_test.tscn` | 179 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, aim wind-up, accuracy falloff, forced misses/hits, cover blocking, baton/pistol damage, officer health/down/revive, loot drops, cruiser composition, lane spawning, signal bypass, roadblock physics and yaw, fleet retirement, HUD filtering, and main wiring are covered |
 | PL13 | Stand still at close range under police fire, then sprint at long range | Close, slow targets are hit most of the time; a sprinting target at range sees more misses, and every miss traces visibly past the player |
 | PL14 | Break line of sight for a second while an officer is winding up | The officer's aim decays and the shot is lost; staying behind cover prevents damage even when the officer had a clear chest-level check before the player moved |
+| PL15 | Commit crimes until heat reaches 50, then look down the street | A black-and-white cruiser with a flashing roof bar enters the lane within a few seconds and closes on the player instead of stopping at red lights |
+| PL16 | Drive away from the cruiser at speed | The cruiser follows the lane graph, takes turns toward the player, and a replacement enters from a nearby lane if the first is left more than 260 m behind |
+| PL17 | Raise heat to 80, ideally while driving or facing a clear avenue | A second cruiser joins the chase and one cruiser parks across the lane ahead with its light bar still flashing; it does not move when bumped |
+| PL18 | Clear heat at the safehouse or by dying | Every cruiser leaves the scene immediately and no police car remains parked on the road |
 
 ### Vehicles
 

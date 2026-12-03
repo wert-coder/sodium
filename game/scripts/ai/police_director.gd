@@ -4,17 +4,20 @@ extends Node3D
 ##
 ## Crimes add heat to the district where they happen. Heat decays after a quiet
 ## period. Crossing the alert line sends officers to investigate; wanted and
-## lockdown send armed officers after the player. Officers have health, chase,
-## use a baton at close range, and return fire at higher tiers.
+## lockdown send armed officers and pursuit cruisers after the player, and a
+## lockdown seals one approach with a roadblock.
 
 signal heat_changed(district: int, value: float, tier: int)
 signal district_changed(district: int)
 signal officer_dispatched(district: int, officer: PoliceOfficer)
 signal officer_engaged(district: int, officer: PoliceOfficer)
 signal officer_down(district: int, officer: PoliceOfficer)
+signal cruiser_dispatched(district: int, cruiser: PoliceCruiser)
+signal roadblock_deployed(district: int, cruiser: PoliceCruiser)
 signal heat_cleared
 
 const PoliceOfficerScript := preload("res://scripts/ai/police_officer.gd")
+const PoliceCruiserScript := preload("res://scripts/ai/police_cruiser.gd")
 
 const MAX_HEAT := 100.0
 const GUNSHOT_HEAT := 20.0
@@ -35,6 +38,14 @@ const MAX_PATROL_NODES := 10
 const DISTRICT_NAMES := ["DOWNTOWN", "COMMERCIAL", "RESIDENTIAL", "INDUSTRIAL"]
 const STATE_NAMES := ["CALM", "INVESTIGATING", "WANTED", "LOCKDOWN"]
 const RESPONDER_COUNTS := [0, 2, 3, 6]
+## No pursuit cars at alert; one at wanted; two pursuits plus one roadblock at
+## lockdown.
+const CRUISER_COUNTS := [0, 0, 1, 3]
+const CRUISER_LANE_OFFSET := 3.0
+const CRUISER_SPAWN_DISTANCES := [48.0, 66.0]
+const CRUISER_SPAWN_SEPARATION := 18.0
+const CRUISER_MAX_RANGE := 260.0
+const CRUISER_REFRESH := 0.5
 ## Six officers cover the centre plus the east, west, and north approaches.
 const START_NODES := [
 	[CityGenerator.CENTER_INDEX, CityGenerator.CENTER_INDEX, 0],
@@ -48,6 +59,7 @@ const START_NODES := [
 var city: CityGenerator = null
 var player: Node3D = null
 var officers: Array[PoliceOfficer] = []
+var cruisers: Array[PoliceCruiser] = []
 var heat: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var current_district := 0
 var crimes_reported := 0
@@ -56,7 +68,9 @@ var dispatched_count := 0
 var _cooldown: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _district_timer := 0.0
 var _perception_timer := 0.0
+var _cruiser_timer := 0.0
 var _last_crime_msec := 0
+var _cruiser_serial := 0
 
 
 func setup(city_ref: CityGenerator, player_ref: Node3D) -> void:
@@ -98,6 +112,11 @@ func _process(delta: float) -> void:
 		_perception_timer = PERCEPTION_INTERVAL
 		_update_perception()
 
+	_cruiser_timer = maxf(0.0, _cruiser_timer - delta)
+	if _cruiser_timer <= 0.0:
+		_cruiser_timer = CRUISER_REFRESH
+		_refresh_cruisers()
+
 
 func report_gunshot(world_position: Vector3) -> void:
 	_report(world_position, GUNSHOT_HEAT)
@@ -125,6 +144,7 @@ func clear_heat() -> void:
 		heat_changed.emit(district, 0.0, 0)
 	for officer in officers:
 		officer.recall()
+	_clear_cruisers()
 	_last_crime_msec = 0
 	heat_cleared.emit()
 
@@ -225,6 +245,223 @@ func _dispatch(district: int, world_position: Vector3) -> void:
 			pool[index].investigate(world_position)
 		dispatched_count += 1
 		officer_dispatched.emit(district, pool[index])
+	_sync_cruisers(district, tier)
+
+
+## Keeps the pursuit fleet matched to the current heat. Cruisers are only
+## removed in the field when they fall far behind; a new one enters from the
+## nearest clear lane so the pressure never depends on one car surviving.
+func _refresh_cruisers() -> void:
+	_prune_cruisers()
+	if player == null:
+		return
+	var best_tier := 0
+	var best_district := current_district
+	for district in heat.size():
+		var tier := tier_for(district)
+		if tier > best_tier:
+			best_tier = tier
+			best_district = district
+	for index in range(cruisers.size() - 1, -1, -1):
+		var cruiser := cruisers[index]
+		if not is_instance_valid(cruiser):
+			cruisers.remove_at(index)
+			continue
+		if cruiser.global_position.distance_to(player.global_position) > CRUISER_MAX_RANGE:
+			_retire_cruiser(index)
+	_sync_cruisers(best_district, best_tier)
+
+
+func _sync_cruisers(district: int, tier: int) -> void:
+	if player == null or city == null:
+		return
+	if tier < 3:
+		_remove_roadblocks()
+	var target: int = CRUISER_COUNTS[clampi(tier, 0, CRUISER_COUNTS.size() - 1)]
+	while cruisers.size() > target:
+		var farthest := _farthest_cruiser_index()
+		if farthest < 0:
+			break
+		_retire_cruiser(farthest)
+	if tier < 2:
+		return
+	while cruisers.size() < target:
+		var want_roadblock := tier >= 3 and not _has_roadblock()
+		var cruiser := _spawn_cruiser(district, want_roadblock)
+		if cruiser == null and want_roadblock:
+			cruiser = _spawn_cruiser(district, false)
+		if cruiser == null:
+			break
+
+
+func _spawn_cruiser(district: int, roadblock: bool) -> PoliceCruiser:
+	var spot := _cruiser_spot(roadblock)
+	if spot.is_empty():
+		return null
+	var start: Vector3 = spot["position"]
+	var direction: Vector3 = spot["direction"]
+	var cruiser: PoliceCruiser = PoliceCruiserScript.new()
+	_cruiser_serial += 1
+	cruiser.name = "Cruiser%d" % _cruiser_serial
+	if roadblock:
+		var block_direction := direction.rotated(Vector3.UP, PI * 0.5)
+		cruiser.setup_roadblock(
+			city.road_centers,
+			city.sidewalk_graph,
+			start,
+			direction,
+			PoliceCruiser.yaw_for(block_direction),
+			CityGenerator.CITY_EXTENT
+		)
+	else:
+		cruiser.setup_pursuit(
+			player,
+			city.road_centers,
+			city.sidewalk_graph,
+			start,
+			direction,
+			CityGenerator.CITY_EXTENT
+		)
+	add_child(cruiser)
+	cruisers.append(cruiser)
+	if roadblock:
+		roadblock_deployed.emit(district, cruiser)
+	else:
+		cruiser_dispatched.emit(district, cruiser)
+	return cruiser
+
+
+## A lane point 48-66 m from the player, aimed back toward them. Pursuit cars
+## prefer entering from behind; a roadblock prefers the direction the player is
+## facing. Every candidate is tested against world and vehicle geometry.
+func _cruiser_spot(roadblock: bool) -> Dictionary:
+	var origin := player.global_position
+	var forward := -player.global_transform.basis.z
+	forward.y = 0.0
+	if forward.length_squared() < 0.001:
+		forward = Vector3(0.0, 0.0, -1.0)
+	forward = forward.normalized()
+	var best: Dictionary = {}
+	var best_score := INF
+	for axis in 2:
+		var line := origin.x if axis == 0 else origin.z
+		var road := _nearest_road_center(line)
+		for sign_value in [1.0, -1.0]:
+			var direction := (
+				Vector3(0.0, 0.0, sign_value)
+				if axis == 0
+				else Vector3(sign_value, 0.0, 0.0)
+			)
+			for distance in CRUISER_SPAWN_DISTANCES:
+				var point := Vector3.ZERO
+				# A roadblock sits in the lane the player would use to reach
+				# it, so its lane side is opposite the oncoming direction that
+				# a pursuit car uses.
+				var lane_sign: float = -sign_value if roadblock else sign_value
+				if axis == 0:
+					point = Vector3(
+						road - CRUISER_LANE_OFFSET * lane_sign,
+						0.05,
+						origin.z - direction.z * distance
+					)
+				else:
+					point = Vector3(
+						origin.x - direction.x * distance,
+						0.05,
+						road + CRUISER_LANE_OFFSET * lane_sign
+					)
+				if (
+					absf(point.x) > CityGenerator.CITY_EXTENT - 14.0
+					or absf(point.z) > CityGenerator.CITY_EXTENT - 14.0
+				):
+					continue
+				if not _cruiser_spot_free(point):
+					continue
+				var ahead := (point - origin).dot(forward)
+				var score := absf(distance - 55.0)
+				if roadblock:
+					if ahead < 8.0:
+						score += 50.0
+				elif ahead > 8.0:
+					score += 35.0
+				for existing in cruisers:
+					if (
+						is_instance_valid(existing)
+						and existing.global_position.distance_squared_to(point)
+						< CRUISER_SPAWN_SEPARATION * CRUISER_SPAWN_SEPARATION
+					):
+						score += 100.0
+				if score < best_score:
+					best_score = score
+					best = {"position": point, "direction": direction}
+	return best
+
+
+func _cruiser_spot_free(point: Vector3) -> bool:
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.2, 1.2, 4.8)
+	var params := PhysicsShapeQueryParameters3D.new()
+	params.shape = shape
+	params.collision_mask = 1 | 4 | 8 | 32 | 128
+	params.transform = Transform3D(Basis.IDENTITY, point + Vector3.UP * 0.95)
+	return get_world_3d().direct_space_state.intersect_shape(params, 1).is_empty()
+
+
+func _nearest_road_center(value: float) -> float:
+	var best := city.road_centers[0]
+	for road in city.road_centers:
+		if absf(road - value) < absf(best - value):
+			best = road
+	return best
+
+
+func _has_roadblock() -> bool:
+	for cruiser in cruisers:
+		if is_instance_valid(cruiser) and cruiser.roadblock_mode:
+			return true
+	return false
+
+
+func _remove_roadblocks() -> void:
+	for index in range(cruisers.size() - 1, -1, -1):
+		var cruiser := cruisers[index]
+		if is_instance_valid(cruiser) and cruiser.roadblock_mode:
+			_retire_cruiser(index)
+
+
+func _farthest_cruiser_index() -> int:
+	var best := -1
+	var best_distance := -1.0
+	for index in cruisers.size():
+		var cruiser := cruisers[index]
+		if not is_instance_valid(cruiser):
+			continue
+		var distance := cruiser.global_position.distance_squared_to(player.global_position)
+		if distance > best_distance:
+			best_distance = distance
+			best = index
+	return best
+
+
+func _retire_cruiser(index: int) -> void:
+	var cruiser := cruisers[index]
+	cruisers.remove_at(index)
+	if is_instance_valid(cruiser):
+		cruiser.queue_free()
+
+
+func _clear_cruisers() -> void:
+	for cruiser in cruisers:
+		if is_instance_valid(cruiser):
+			cruiser.queue_free()
+	cruisers.clear()
+
+
+func _prune_cruisers() -> void:
+	for index in range(cruisers.size() - 1, -1, -1):
+		var cruiser := cruisers[index]
+		if not is_instance_valid(cruiser) or cruiser.is_queued_for_deletion():
+			cruisers.remove_at(index)
 
 
 func _update_perception() -> void:

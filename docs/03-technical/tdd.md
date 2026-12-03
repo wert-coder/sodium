@@ -698,14 +698,15 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   protection, result cap, score ordering, dedupe, floor and body clearance, direction changes,
   the 2.5 m threat buffer, the 4 ms query budget, agent alert/movement/crouch/arrival/signals,
   pinned fallback with no cover, return home, and main-scene drill/barrier/trainee/shot wiring.
-- The dedicated police acceptance scene adds 157 checks: tier math and names, world-to-block
+- The dedicated police acceptance scene adds 179 checks: tier math and names, world-to-block
   clamping, six patrol spawns and shared graph, heat accumulation/cap/cross-district routing,
   quiet delay and decay, dispatch counts and signals, patrol/investigate/search/return states,
   chase movement, aim wind-up, distance/speed accuracy falloff, forced hit/miss branches, muzzle-
   cover blocking, `shots_missed`, baton and pistol damage, officer health, down/revive, one loot
-  drop per down and its placement, health strip, clear/recall, HUD district filtering, and
-  main-scene gunshot, pedestrian-assault, officer-assault, officer-down, player-damage, safehouse,
-  and HUD wiring.
+  drop per down and its placement, health strip, wanted and lockdown cruiser dispatch, lane
+  spawning, signal bypass, light bar, roadblock parking and cross-lane yaw, fleet retirement,
+  clear/recall, HUD district filtering, and main-scene gunshot, pedestrian-assault,
+  officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.
@@ -750,7 +751,8 @@ GitHub Releases. See the [release checklist](../07-qa-release/release-checklist.
 2. **Data-driven missions:** resource-based mission definitions and a runner.
 3. **AI:** lane graph, NavigationAgent3D, traffic lights, crowd simulation.
 4. **Combat:** weapon resources, hit reactions, cover queries, damage events.
-5. **Police:** heat model per district, pursuit director, roadblocks.
+5. **Police:** arrests, tactical squads, and wanted-level persistence; the heat model, foot
+   patrols, pursuit cruisers, and roadblocks are implemented.
 6. **Save hardening:** checksum, optional compression, and encrypted payloads for release builds.
 7. **Localisation:** CSV translation keys from the start of production dialogue.
 8. **Modding:** exported data packs after 1.0, never a launch requirement.

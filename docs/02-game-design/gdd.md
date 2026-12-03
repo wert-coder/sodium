@@ -220,8 +220,9 @@ tracking, interaction, markers, money, and save/load.
 - Heat is a per-district meter, not a universal star count.
 - Police escalate from patrol → pursuit → roadblocks → tactical.
 - Escape by breaking line of sight, changing vehicle, or reaching a safehouse.
-- The 0.3 slice implements the heat meter, six foot patrols, an investigate/search response, and
-  safehouse/death clears. Pursuit, arrests, and roadblocks remain future work. See
+- The 0.3 slice implements the heat meter, six foot patrols, an investigate/search response,
+  wanted-level pursuit cruisers, a lockdown roadblock, and safehouse/death clears. Arrests, PIT
+  manoeuvres, tactical squads, and wanted-level persistence remain future work. See
   [police-heat.md](../03-technical/police-heat.md).
 
 ## 9. Progression and economy
@@ -294,7 +295,7 @@ subtitles, and motion toggles are not yet present. See [controls.md](controls.md
 | Missions | 1 delivery | 20+ authored + systemic jobs |
 | Vehicles | 3 drivable + ambient traffic | 25+ models, 7 classes |
 | Combat | Melee + pistol + cover drill + police patrols | Full weapon set, player cover, pursuit |
-| Police | District heat, six foot patrols, investigate/search | Heat, pursuit, roadblocks, arrests |
+| Police | District heat, foot patrols, investigate/search, pursuit cruisers, roadblock | Heat, PIT, arrests, tactical squads |
 | Characters | None | 12+ speaking roles |
 | Audio | None | Full SFX, radio, score |
 | Art | Primitives | Stylised realistic, custom assets |

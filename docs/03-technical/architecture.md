@@ -39,6 +39,7 @@ flowchart LR
         COVERD[cover_drill.gd]
         POLICE[police_director.gd]
         POFF[police_officer.gd]
+        PCRUISER[police_cruiser.gd]
         DUMMY[training_dummy.gd]
         MISSION[mission_manager.gd]
         MDEF[mission_definition.gd]
@@ -78,6 +79,7 @@ flowchart LR
     MAIN --> DEATH
     MAIN --> POLICE
     POLICE --> POFF
+    POLICE --> PCRUISER
     POLICE --> GRAPH
 
     HUD --> MINIMAP
@@ -160,6 +162,7 @@ from the gameplay dependency map above.
 | `cover_drill.gd` | Training-bay layout, trainee, sign, player shot wiring | Contain cover rules |
 | `police_director.gd` | Per-district heat, decay, tier thresholds, officer dispatch, clear/recall | Own movement, combat, or HUD state |
 | `police_officer.gd` | Six-foot patrol routes, investigate/search/return state machine, search label | Shoot, arrest, or own heat |
+| `police_cruiser.gd` | Cruiser visuals/light bar/siren, lane pursuit steering, signal and reservation bypass, roadblock pose | Spawn itself, own heat, or dispatch the fleet |
 | `training_dummy.gd` | Melee/firearm-target health, stagger, grab/throw response, reset | Handle input or global combat rules |
 | `pedestrian.gd` | Sidewalk routing, avoidance, melee/firearm-target health/reactions | Handle input or global combat rules |
 | `camera_rig.gd` | Yaw/pitch, spring arm behaviour | Move the player |
@@ -233,6 +236,7 @@ from the gameplay dependency map above.
 | `cover_selected` / `cover_reached` / `cover_abandoned` / `home_reached` | `CoverAgent` | HUD, tests, future audio | none |
 | `heat_changed` / `district_changed` / `heat_cleared` | `PoliceDirector` | HUD, main, tests | district, value, tier; district; none |
 | `officer_dispatched` | `PoliceDirector` | Tests, future audio | district, officer |
+| `cruiser_dispatched` / `roadblock_deployed` | `PoliceDirector` | Tests, future audio | district, cruiser |
 | `investigation_started` / `investigation_finished` / `patrol_resumed` | `PoliceOfficer` | Tests, future audio | none |
 | `player_entered` | `Safehouse` | Main (heat clear), tests | none |
 
@@ -267,6 +271,8 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
 - HUD is a `CanvasLayer` owned by `main` and persists for the session; the minimap is its child.
 - `PoliceDirector` and its six `PoliceOfficer` children are global like traffic. They are created
   after the city and player, never streamed, and cleared/reused only through director calls.
+  Pursuit cruisers are children of the same director in group `police_cruisers`; they are pooled
+  and retired rather than streamed, and never join `traffic` or `cars`.
 - `MapScreen` is a separate `CanvasLayer` (layer 15) owned by `main`, below the pause menu
   (layer 20). It pauses the tree while open and refuses to open over the pause menu; the pause
   menu refuses to open over it.
@@ -309,7 +315,7 @@ the runner and the safehouse never touch the filesystem. See
 | Streaming | `WorldChunk` scenes + `StreamingManager` in `main` |
 | Combat | `melee_controller.gd` + `firearm_controller.gd` over the duck-typed `melee_targets` contract |
 | Cover | `CoverQuery` for point selection; `CoverAgent` for behaviour; extend with perception or squad roles |
-| Police | `PoliceDirector` heat/dispatch + `PoliceOfficer` states; extend with a pursuit director |
+| Police | `PoliceDirector` heat/dispatch + `PoliceOfficer`/`PoliceCruiser` states; extend with SWAT or aerial support |
 | Remapping | Input map persisted in `user://settings.cfg` |
 | Localisation | `TranslationServer` + CSV keys |
 

@@ -17,6 +17,15 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Police pursuit and roadblocks (E3-6): wanted heat now dispatches a black-and-white `PoliceCruiser`
+  built on the ambient-traffic lane follower. Pursuit cars run at 17.5 m/s, ignore signals and
+  intersection reservations, score each forward turn by the exit nearest the player, and flash a
+  red/blue roof bar. Lockdown fields two pursuit cars and parks a third across the approach lane
+  with physics disabled. Cruisers spawn 48–66 m away on a clear lane, avoid stacking within 18 m,
+  and are replaced from a nearby lane if left more than 260 m behind; dropping below wanted or
+  clearing heat retires the fleet. The police acceptance scene grows from 157 to 179 checks with
+  fleet composition, lane spawning, signal bypass, light-bar state, roadblock parking and yaw, and
+  retirement coverage.
 - Traffic detours: ambient cars now confirm a stationary car-sized obstruction ahead, probe the
   centre-line and curb sides of the lane, and swing 2.6 m around it at a reduced 6 m/s before
   rejoining. A car stopped too close to turn out checks behind and reverses once for room. Cars

@@ -1,11 +1,10 @@
 # Police Heat and Response
 
-**Status:** Implemented (E3-5, 0.3; combat, accuracy, and loot follow-up 2026-12-03)
+**Status:** Implemented (E3-5 and E3-6, 0.3; pursuit pass 2026-12-03)
 **Scope:** per-district heat, six visible foot patrols, investigate/search, foot pursuit, baton and
 pistol attacks with aim wind-up and distance/speed accuracy, officer health and down/revive, one
-loot drop per down, HUD readout.
-Pursuit driving, arrests, roadblocks, squad formations, and wanted-level persistence are out of
-scope.
+loot drop per down, wanted-level pursuit cruisers, a lockdown roadblock, and the HUD readout.
+Arrests, PIT manoeuvres, squad formations, and wanted-level persistence are out of scope.
 
 ## Heat model
 
@@ -33,8 +32,8 @@ street; dispatch re-tasks the nearest available officers.
 | --- | --- | --- |
 | 0 | `CALM` | Patrols keep walking their home routes |
 | 1 | `INVESTIGATING` | Two officers search the scene; they chase an armed or recently offending player on sight |
-| 2 | `WANTED` | Three officers pursue with pistols drawn and return fire |
-| 3 | `LOCKDOWN` | Six officers respond; every available officer joins the pursuit |
+| 2 | `WANTED` | Three officers pursue with pistols drawn; one cruiser joins the road pursuit |
+| 3 | `LOCKDOWN` | Six officers respond, two cruisers pursue, and one cruiser parks across the approach lane |
 
 One gunshot reaches tier 1. Two shots reach 40 heat, three reach 60 and tier 2, and four reach 80
 and tier 3. A non-lethal hit on an officer adds 30, so it escalates a quiet district straight to
@@ -59,6 +58,7 @@ happened without adding a parallel map.
 
 - the four heat values and decay timers;
 - six `PoliceOfficer` nodes spawned at fixed sidewalk corners around the centre;
+- the wanted-level `PoliceCruiser` fleet, including one static roadblock;
 - crime counters, dispatch selection, perception, and the current player district.
 
 Public API:
@@ -66,16 +66,19 @@ Public API:
 - `setup(city, player)` spawns the patrols and seeds the current district.
 - `report_gunshot(position)`, `report_assault(position, lethal)`,
   `report_officer_attacked(position)`, and `report_crime(position, amount)` add heat and dispatch.
-- `clear_heat()` resets every district, recalls every officer, and emits `heat_cleared`.
+- `clear_heat()` resets every district, recalls every officer, retires every cruiser, and emits
+  `heat_cleared`.
 - `get_heat(district)`, `total_heat()`, `tier_for(district)`, `active_investigations()`,
   `engaged_officers()`.
 - Signals: `heat_changed(district, value, tier)`, `district_changed(district)`,
   `officer_dispatched(district, officer)`, `officer_engaged(district, officer)`,
-  `officer_down(district, officer)`, `heat_cleared`.
+  `officer_down(district, officer)`, `cruiser_dispatched(district, cruiser)`,
+  `roadblock_deployed(district, cruiser)`, `heat_cleared`.
 
 Dispatch prefers officers whose home district matches the crime district, then falls back to the
 whole pool. Responders are sorted by distance to the scene. Tier 1 sends two officers to
-investigate; tiers 2 and 3 send three or six officers directly after the player.
+investigate; tiers 2 and 3 send three or six officers directly after the player, then top the
+cruiser fleet up to the tier count.
 
 `_update_perception()` runs every 0.2 s. A tier-1 officer notices the player within 26 m when the
 player is visibly armed or committed a crime in the last 12 s, and pursues with a baton. At tier 2
@@ -152,6 +155,34 @@ point blocks the round even if the officer's chest-level line-of-sight check was
 hit. Production input never touches it. The acceptance suite uses it to test both branches
 deterministically and separately exercises the real distance/speed curve.
 
+## Pursuit cruisers and roadblocks
+
+`PoliceCruiser` extends the ambient `TrafficCar`, so it reuses the lane graph, lane offsets,
+turning, sensors, collision response, and player-impact handling. It is removed from the `traffic`
+group and added to `police_cruisers`, which keeps civilian carjacking from accidentally stealing a
+responder. It keeps the same 1.8 × 4.3 m body and collision layer as traffic.
+
+A cruiser spawns on the lane nearest the player, 48–66 m away, facing back toward them. The
+director tests each of eight lane candidates with a body-sized shape query against the world,
+parked cars, traffic, and officers, and spaces multiple cruisers at least 18 m apart. Pursuit
+spawns prefer entering from behind the player; the roadblock prefers a point ahead of the
+player's facing.
+
+| Mode | Behaviour |
+| --- | --- |
+| Pursuit | 17.5 m/s, ignores signals and intersection reservations, scores the three forward turns by the exit point nearest the player, and flashes the roof light bar |
+| Roadblock | Parked across the approach lane with physics disabled, speed zero, and the light bar still running |
+
+At wanted the director keeps one pursuit cruiser alive. Lockdown keeps two pursuits and one
+roadblock; the first lockdown dispatch spawns the block, and a later lockup does not stack another
+one. A 0.5 s refresh retires cars beyond 260 m and tops the fleet back up from a nearby lane, so a
+pursuit does not stall because one car was left behind. When the highest district tier falls below
+wanted, every cruiser is retired. `clear_heat()` retires the fleet immediately.
+
+Cruisers cost one lane-following body each, no pathfinding threads, and no new draw batches beyond
+the shared car meshes and light bar. The light bar toggles two emissive materials and one
+`OmniLight3D`; it has no shadow.
+
 ## Player damage
 
 `PlayerController.take_firearm_hit(damage, impulse, hit_point)` accepts police fire. It applies a
@@ -192,13 +223,14 @@ rest of the HUD so it tints the scene without hiding labels.
 
 ## Tests
 
-- `game/tests/police_test.tscn` adds 157 checks: tier math, district mapping and clamping, six
+- `game/tests/police_test.tscn` adds 179 checks: tier math, district mapping and clamping, six
   patrol spawns, heat accumulation/cap/cross-district routing, decay timing, dispatch counts,
   patrol/investigate/search/return states, chase movement, aim wind-up, distance/speed accuracy
   falloff, forced hit/miss branches, muzzle-cover blocking, `shots_missed`, baton and pistol
   attacks, officer health/damage, down/revive, health strip, one loot drop per down, pickup kind
-  and placement, clear/recall, HUD district filtering, and main-scene gunshot, officer-assault,
-  officer-down, player-damage, safehouse, and HUD wiring.
+  and placement, wanted and lockdown cruiser dispatch, lane spawning, signal bypass, light bar,
+  roadblock parking and cross-lane yaw, fleet retirement, clear/recall, HUD district filtering,
+  and main-scene gunshot, officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
 - The smoke suite grows to 451 checks with police director, patrol, graph, combat health, melee
   contract, police collision layer, HUD, gunshot-heat, clear-heat, and firearm first-person wiring
   checks; the police acceptance scene covers loot drops.
@@ -206,9 +238,11 @@ rest of the HUD so it tints the scene without hiding labels.
   officer downs, camera recoil, ejected casings, police loot, aimed-pistol panic, and the
   first-person viewmodel.
 - The full local gate is verify + smoke 451 + melee 144 + firearm 175 + death 76 + cover 48 +
-  streaming 16 + police 157 + the 60 s traffic soak.
+  streaming 16 + police 179 + the 60 s traffic soak.
 - `--screenshot=police` captures a wanted standoff with two officers, drawn pistols, a wounded
   officer's health strip, and the HUD tier.
+- `--screenshot=pursuit` captures a lockdown roadblock across the lane with two pursuit cruisers
+  closing and the HUD at 100 heat.
 
 ## Tuning notes
 
@@ -223,5 +257,6 @@ rest of the HUD so it tints the scene without hiding labels.
   sprinting player at range sees roughly one round in three land. The 0.35 s wind-up gives a
   visible beat to break line of sight, and the miss tracer makes near-misses readable instead of
   silent.
-- The next step, E3-6, is a pursuit director. It should build on this heat and officer API rather
-  than adding a second crime tracker or a parallel combat health system.
+- E3-6 builds the road response on this heat and officer API rather than adding a second crime
+  tracker or a parallel combat health system. The next combat slice, E3-7, is audio and feedback:
+  siren loop, tyre and impact mix, and clearer roadblock readability at 1080p.

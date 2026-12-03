@@ -18,6 +18,7 @@ extends Node
 ##   Godot --path game -- --screenshot=punch
 ##   Godot --path game -- --screenshot=shoot
 ##   Godot --path game -- --screenshot=police
+##   Godot --path game -- --screenshot=pursuit
 ##   Godot --path game -- --screenshot=loot
 ##   Godot --path game -- --screenshot=downtown
 ##   Godot --path game -- --screenshot=skyline
@@ -71,6 +72,9 @@ func _run() -> void:
 	var hud := scene.get_node_or_null("HUD")
 	if hud != null:
 		var toast := hud.get("toast_label") as Label
+		var toast_tween := hud.get("toast_tween") as Tween
+		if toast_tween != null and toast_tween.is_valid():
+			toast_tween.kill()
 		if toast != null:
 			toast.modulate.a = 0.0
 
@@ -281,6 +285,48 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				police.set_process(false)
 				for officer in police.officers:
 					officer.set_physics_process(false)
+			else:
+				push_warning("[Screenshot] Police director not found")
+		"pursuit":
+			# Stand on the northbound lane facing a lockdown roadblock with two
+			# pursuit cars closing behind it, light bars running, HUD on
+			# LOCKDOWN. The director is frozen so the cars hold the pose.
+			player.global_position = Vector3(30.0, 0.2, 18.0)
+			if camera_rig:
+				camera_rig.rotation.y = 0.0
+			var visual := player.get_node_or_null("Visual") as Node3D
+			if visual:
+				visual.rotation.y = 0.0
+			var controller := player as PlayerController
+			if controller != null and controller.firearm != null:
+				controller.firearm.set_armed(false)
+			var police := player.get_parent().get_node_or_null("Police") as PoliceDirector
+			if police != null:
+				police.clear_heat()
+				police.report_crime(player.global_position, 100.0)
+				var block: PoliceCruiser = null
+				var pursuits: Array[PoliceCruiser] = []
+				for cruiser in police.cruisers:
+					if cruiser.roadblock_mode:
+						block = cruiser
+					else:
+						pursuits.append(cruiser)
+				if block != null:
+					block.global_position = Vector3(30.0, 0.05, 10.0)
+					block.rotation.y = PI * 0.5
+					block.set_physics_process(false)
+				var spots := [
+					Vector3(23.5, 0.05, 4.0),
+					Vector3(30.0, 0.05, -8.0),
+				]
+				for index in mini(pursuits.size(), spots.size()):
+					var cruiser := pursuits[index]
+					cruiser.global_position = spots[index]
+					cruiser.rotation.y = PI + (0.15 if index == 0 else -0.1)
+					cruiser.set_physics_process(false)
+				for officer in police.officers:
+					officer.set_physics_process(false)
+				police.set_process(false)
 			else:
 				push_warning("[Screenshot] Police director not found")
 		"loot":

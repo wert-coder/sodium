@@ -1,9 +1,10 @@
 extends Node3D
-## Police heat and patrol acceptance probe for E3-5.
+## Police heat, patrol, and pursuit acceptance probe for E3-5/E3-6.
 ##
 ## Builds the real city and sidewalk graph, checks the per-district heat math,
-## spawns and drives the six foot patrols, then boots the main scene to verify
-## crime wiring, the safehouse clear, and the HUD readout. Run:
+## spawns and drives the six foot patrols, dispatches pursuit cruisers and a
+## lockdown roadblock, then boots the main scene to verify crime wiring, the
+## safehouse clear, and the HUD readout. Run:
 ##   Godot --headless --path game res://tests/police_test.tscn
 ## Exits non-zero on failure so CI can gate on it.
 
@@ -21,6 +22,8 @@ var finished_events := 0
 var resumed_events := 0
 var engaged_events := 0
 var downed_events := 0
+var cruiser_events := 0
+var roadblock_events := 0
 
 
 func _ready() -> void:
@@ -34,6 +37,7 @@ func _ready() -> void:
 	await _check_heat_reporting()
 	await _check_decay()
 	await _check_dispatch()
+	await _check_cruisers()
 	await _check_officer_states()
 	await _check_combat()
 	await _check_pursuit()
@@ -65,6 +69,8 @@ func _build_world() -> void:
 	director.officer_dispatched.connect(_on_officer_dispatched)
 	director.officer_engaged.connect(_on_officer_engaged)
 	director.officer_down.connect(_on_officer_down)
+	director.cruiser_dispatched.connect(_on_cruiser_dispatched)
+	director.roadblock_deployed.connect(_on_roadblock_deployed)
 	for officer in director.officers:
 		officer.investigation_started.connect(_on_investigation_started)
 		officer.investigation_finished.connect(_on_investigation_finished)
@@ -233,6 +239,88 @@ func _check_dispatch() -> void:
 	_check(director.engaged_officers() >= 2, "wanted officers pursue instead of searching")
 	director.clear_heat()
 	await _wait_physics(1)
+
+
+func _check_cruisers() -> void:
+	director.set_process(false)
+	director.clear_heat()
+	cruiser_events = 0
+	roadblock_events = 0
+	await _wait_physics(2)
+
+	director.report_crime(actor.global_position, PoliceDirector.WANTED_THRESHOLD)
+	await _wait_physics(3)
+	_check(director.cruisers.size() == 1, "wanted dispatches one pursuit cruiser")
+	_check(cruiser_events == 1, "a pursuit cruiser dispatch is announced")
+	if director.cruisers.is_empty():
+		director.set_process(true)
+		return
+	var cruiser := director.cruisers[0]
+	_check(cruiser.pursuing, "the wanted cruiser enters pursuit mode")
+	_check(cruiser.pursuit_target == actor, "the cruiser targets the player")
+	_check(cruiser.is_in_group("police_cruisers"), "cruisers join the police cruiser group")
+	_check(not cruiser.is_in_group("traffic"), "cruisers leave the civilian traffic group")
+	_check(
+		cruiser.global_position.distance_to(actor.global_position) >= 30.0,
+		"a cruiser spawns outside the immediate fight"
+	)
+	_check(_near_road(cruiser.global_position), "a cruiser spawns on a marked lane")
+	_check(cruiser.cruise_speed == PoliceCruiser.PURSUIT_SPEED, "cruisers run faster than traffic")
+	_check(
+		cruiser._signal_state_for_approach() == TrafficDirector.LIGHT_GREEN,
+		"a pursuit cruiser ignores red lights"
+	)
+	_check(
+		cruiser._light_red != null and cruiser._light_blue != null,
+		"cruisers carry a red and blue light bar"
+	)
+	if cruiser._light_red != null and cruiser._light_blue != null:
+		_check(
+			maxf(
+				cruiser._light_red.emission_energy_multiplier,
+				cruiser._light_blue.emission_energy_multiplier
+			) > 1.0,
+			"the cruiser light bar is lit"
+		)
+
+	director.report_crime(actor.global_position, PoliceDirector.LOCKDOWN_THRESHOLD)
+	await _wait_physics(3)
+	_check(director.cruisers.size() == 3, "lockdown fields two pursuits and one roadblock")
+	var pursuits := 0
+	var roadblocks := 0
+	var block: PoliceCruiser = null
+	for entry in director.cruisers:
+		if entry.roadblock_mode:
+			roadblocks += 1
+			block = entry
+		elif entry.pursuing:
+			pursuits += 1
+	_check(pursuits == 2, "two cruisers keep chasing at lockdown")
+	_check(roadblocks == 1, "lockdown adds exactly one roadblock")
+	_check(roadblock_events == 1, "the roadblock deployment is announced")
+	if block != null:
+		_check(not block.is_physics_processing(), "a roadblock stops its physics")
+		_check(block.speed == 0.0 and block.velocity.length() < 0.01, "a roadblock is parked")
+		var forward_yaw := PoliceCruiser.yaw_for(block.direction)
+		var delta := wrapf(block.rotation.y - forward_yaw, -PI, PI)
+		_check(absf(absf(delta) - PI * 0.5) < 0.2, "a roadblock parks across the lane")
+		_check(_near_road(block.global_position), "a roadblock sits on the lane it seals")
+
+	director.clear_heat()
+	await _wait_physics(2)
+	_check(director.cruisers.is_empty(), "clearing heat retires every cruiser")
+	_check(
+		get_tree().get_nodes_in_group("police_cruisers").is_empty(),
+		"retired cruisers leave the scene"
+	)
+	director.set_process(true)
+
+
+func _near_road(world_position: Vector3) -> bool:
+	for road in city.road_centers:
+		if absf(world_position.x - road) <= 4.5 or absf(world_position.z - road) <= 4.5:
+			return true
+	return false
 
 
 func _check_officer_states() -> void:
@@ -725,6 +813,14 @@ func _on_officer_engaged(_district: int, _officer: PoliceOfficer) -> void:
 
 func _on_officer_down(_district: int, _officer: PoliceOfficer) -> void:
 	downed_events += 1
+
+
+func _on_cruiser_dispatched(_district: int, _cruiser: PoliceCruiser) -> void:
+	cruiser_events += 1
+
+
+func _on_roadblock_deployed(_district: int, _cruiser: PoliceCruiser) -> void:
+	roadblock_events += 1
 
 
 func _on_district_changed(_district: int) -> void:

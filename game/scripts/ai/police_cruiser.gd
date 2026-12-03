@@ -1,0 +1,248 @@
+class_name PoliceCruiser
+extends TrafficCar
+## A police cruiser built on the ambient-traffic road follower.
+##
+## In pursuit mode it ignores signals and intersection reservations, chooses the
+## turn that closes on the target, and runs faster than civilian traffic. In
+## roadblock mode it parks across the approach lane with its light bar flashing
+## and physics disabled.
+
+signal pursuit_started
+signal roadblock_deployed
+
+const BODY_COLOR := Color("#11151c")
+const DOOR_COLOR := Color("#e8e5dc")
+const DRIVER_COLOR := Color("#1b2d4d")
+const PURSUIT_SPEED := 17.5
+const SIREN_PERIOD := 0.45
+const SIREN_RED := Color(1.0, 0.08, 0.06)
+const SIREN_BLUE := Color(0.08, 0.28, 1.0)
+
+var pursuit_target: Node3D = null
+var pursuing := false
+var roadblock_mode := false
+var siren_on := true
+var pursuit_turns := 0
+
+var _light_red: StandardMaterial3D = null
+var _light_blue: StandardMaterial3D = null
+var _beacon: OmniLight3D = null
+var _siren_phase := 0.0
+var _roadblock_yaw := 0.0
+
+
+## Spawns a cruiser already aimed at a target. Set this up before add_child so
+## the first planned leg can use the pursuit turn rule.
+func setup_pursuit(
+	target_ref: Node3D,
+	centers: Array[float],
+	graph_ref: SidewalkGraph,
+	start_position: Vector3,
+	start_direction: Vector3,
+	bounds_value: float
+) -> void:
+	pursuit_target = target_ref
+	pursuing = target_ref != null
+	roadblock_mode = false
+	road_centers = centers
+	sidewalk_graph = graph_ref
+	director = null
+	driver_color = DRIVER_COLOR
+	setup(
+		start_direction,
+		start_position,
+		PURSUIT_SPEED,
+		BODY_COLOR,
+		bounds_value
+	)
+
+
+## Spawns a stationary car parked across the lane. The yaw is the direction the
+## car body should face, normally the travel direction turned 90 degrees.
+func setup_roadblock(
+	centers: Array[float],
+	graph_ref: SidewalkGraph,
+	start_position: Vector3,
+	start_direction: Vector3,
+	block_yaw: float,
+	bounds_value: float
+) -> void:
+	pursuit_target = null
+	pursuing = false
+	roadblock_mode = true
+	_roadblock_yaw = block_yaw
+	road_centers = centers
+	sidewalk_graph = graph_ref
+	director = null
+	driver_color = DRIVER_COLOR
+	setup(
+		start_direction,
+		start_position,
+		PURSUIT_SPEED,
+		BODY_COLOR,
+		bounds_value
+	)
+
+
+## Freezes the car across the approach and leaves the light bar running.
+func deploy_roadblock(yaw: float) -> void:
+	roadblock_mode = true
+	pursuing = false
+	pursuit_target = null
+	cruise_speed = 0.0
+	speed = 0.0
+	velocity = Vector3.ZERO
+	rotation.y = yaw
+	set_physics_process(false)
+	roadblock_deployed.emit()
+
+
+func set_pursuit_target(target_ref: Node3D) -> void:
+	pursuit_target = target_ref
+	pursuing = target_ref != null
+
+
+static func yaw_for(value: Vector3) -> float:
+	return atan2(-value.x, -value.z)
+
+
+func _ready() -> void:
+	super._ready()
+	remove_from_group("traffic")
+	add_to_group("police_cruisers")
+	if roadblock_mode:
+		rotation.y = _roadblock_yaw
+		cruise_speed = 0.0
+		speed = 0.0
+		velocity = Vector3.ZERO
+		set_physics_process(false)
+		roadblock_deployed.emit()
+	elif pursuing:
+		pursuit_started.emit()
+
+
+## Police livery and roof light bar layered over the shared traffic body.
+func _build_visual() -> void:
+	super._build_visual()
+
+	for side in [-1.0, 1.0]:
+		_add_box(
+			"PoliceDoor",
+			Vector3(0.04, 0.34, 1.55),
+			Vector3(0.91 * side, 0.66, 0.05),
+			_police_material(DOOR_COLOR)
+		)
+	_add_box(
+		"PushBar",
+		Vector3(1.9, 0.18, 0.18),
+		Vector3(0, 0.45, -2.26),
+		_police_material(Color("#2d323b"))
+	)
+
+	_light_red = _beacon_material(SIREN_RED)
+	_light_blue = _beacon_material(SIREN_BLUE)
+	_add_box("SirenRed", Vector3(0.52, 0.13, 0.32), Vector3(-0.33, 1.46, 0.02), _light_red)
+	_add_box("SirenBlue", Vector3(0.52, 0.13, 0.32), Vector3(0.33, 1.46, 0.02), _light_blue)
+	_add_box(
+		"LightBarBase",
+		Vector3(1.3, 0.07, 0.4),
+		Vector3(0, 1.38, 0.02),
+		_police_material(Color("#1b1f26"))
+	)
+
+	_beacon = OmniLight3D.new()
+	_beacon.name = "Beacon"
+	_beacon.position = Vector3(0, 1.52, 0.02)
+	_beacon.omni_range = 9.0
+	_beacon.light_energy = 1.8
+	_beacon.shadow_enabled = false
+	add_child(_beacon)
+
+
+func _police_material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.metallic = 0.25
+	material.roughness = 0.45
+	return material
+
+
+func _beacon_material(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.emission_enabled = true
+	material.emission = color
+	material.emission_energy_multiplier = 6.0
+	return material
+
+
+func _process(delta: float) -> void:
+	if not siren_on or _light_red == null or _light_blue == null:
+		return
+	_siren_phase = fmod(_siren_phase + delta, SIREN_PERIOD * 2.0)
+	var red_on := _siren_phase < SIREN_PERIOD
+	_light_red.emission_energy_multiplier = 6.0 if red_on else 0.15
+	_light_blue.emission_energy_multiplier = 0.15 if red_on else 6.0
+	if _beacon != null:
+		_beacon.light_color = SIREN_RED if red_on else SIREN_BLUE
+		_beacon.light_energy = 1.8
+
+
+## Pursuit cars run the lights. They still use the shared lane geometry but do
+## not queue for a light or an intersection reservation.
+func _signal_state_for_approach() -> int:
+	if pursuing:
+		return TrafficDirector.LIGHT_GREEN
+	return super._signal_state_for_approach()
+
+
+func _update_reservation(_along: float, _hold_for_light: bool) -> void:
+	if pursuing or roadblock_mode:
+		_release_reservation()
+		_waiting = false
+		return
+	super._update_reservation(_along, _hold_for_light)
+
+
+## Aim every planned leg at the target. The three legal forward turns are
+## scored by the distance from their exit point to the target, with a small
+## straight-ahead bonus so a cruiser does not weave without reason.
+func _choose_turn() -> Vector3:
+	if not pursuing or pursuit_target == null or not is_instance_valid(pursuit_target):
+		return super._choose_turn()
+	var target_position := pursuit_target.global_position
+	var options: Array[Vector3] = [
+		direction,
+		direction.rotated(Vector3.UP, -PI * 0.5),
+		direction.rotated(Vector3.UP, PI * 0.5),
+	]
+	var best := direction
+	var best_score := INF
+	for option in options:
+		var exit := _intersection_center + option * EXIT_DISTANCE + _lane_offset(option)
+		var score := exit.distance_squared_to(target_position)
+		if option == direction:
+			score *= 0.92
+		if score < best_score:
+			best_score = score
+			best = option
+	if best != direction:
+		pursuit_turns += 1
+	return best
+
+
+## A carjacked cruiser becomes an ordinary player car: the siren stops and the
+## director no longer treats it as a responder.
+func set_driver(value: bool) -> void:
+	if value:
+		pursuing = false
+		roadblock_mode = false
+		siren_on = false
+		remove_from_group("police_cruisers")
+		if _light_red != null:
+			_light_red.emission_energy_multiplier = 0.0
+		if _light_blue != null:
+			_light_blue.emission_energy_multiplier = 0.0
+		if _beacon != null:
+			_beacon.visible = false
+	super.set_driver(value)

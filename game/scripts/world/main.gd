@@ -69,8 +69,8 @@ func _ready() -> void:
 	player.attach_hud(hud)
 	hud.set_health(player.health)
 
-	# Per-district heat and six foot patrols. The director only reacts to crimes;
-	# pursuit vehicles and arrests remain out of scope for this first pass.
+	# Per-district heat, six foot patrols, and the wanted-level pursuit fleet.
+	# The director only reacts to crimes; arrests remain out of scope.
 	police = PoliceDirectorScript.new()
 	police.name = "Police"
 	add_child(police)

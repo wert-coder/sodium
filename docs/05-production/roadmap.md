@@ -103,8 +103,8 @@ running out of things to do.
 - ✅ Firearms: pistol aim, fire, reload, hit reactions, and the body/headshot damage model
 - ✅ Cover queries and simple cover AI, with a visible safehouse drill
 - ✅ Health, death, respawn, and a 10% capped cash medical bill
-- ✅ Police heat model, foot patrols, pursuit, baton/pistol response, and a district HUD readout
-  (vehicle pursuit and roadblocks still out of scope)
+- ✅ Police heat model, foot patrols, foot pursuit, baton/pistol response, wanted-level pursuit
+  cruisers, a lockdown roadblock, and a district HUD readout
 
 ### 0.4 — Economy and city life (2–4 weeks)
 
@@ -140,7 +140,7 @@ first good trailer moment.
 | --- | --- |
 | 0.6 | Second district, 6 more missions, 2 contacts, vehicle classes |
 | 0.7 | Third district, 8 missions, story act 1 complete, radio stations 1–2 |
-| 0.8 | Fourth district, 10 missions, story act 2, police pursuit, boats |
+| 0.8 | Fourth district, 10 missions, story act 2, police tactical response, boats |
 | 0.9 | Story act 3, endings, 20+ missions, full radio, collectibles, activities |
 
 **Exit:** campaign playable start to finish (8–12 hours), all districts art-passed, no placeholder
@@ -183,6 +183,7 @@ compliance.
 **Phase 2 — Core sandbox (0.3).** The vertical slice shipped as `v0.1.0`. E2-1 audio, E2-2 sounds,
 E2-3 pause/settings, E2-4 data-driven missions, E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7
 minimap/map screen, E2-8 lane-graph traffic with signals, E2-9 pedestrian navigation, E2-10
-controller support and glyphs, E2-11 streaming, and E3-1 melee (with E3-1a world reactions) are
-complete. E3-2 firearms are complete. The next step is E3-3 damage, death, respawn, and the cash
-penalty.
+controller support and glyphs, E2-11 streaming, E2-12 district-scale city, E3-1 melee (with
+E3-1a world reactions), E3-2 firearms, E3-3 death and respawn, E3-4 cover, E3-5 police heat and
+foot response, and E3-6 pursuit cruisers and roadblocks are complete. The next step is E3-7
+combat audio and feedback.
