@@ -230,7 +230,8 @@ the issue tracker, pull requests, CI, and release assets.
 - A streamed crowd of 160 pedestrians (24 starting near spawn, 48 simulated near the player) that
   navigates a 3,844-node sidewalk graph, crosses only at painted crosswalks, avoids the player and
   cars, waits briefly at destinations, and cannot walk through buildings or parked cars. Distant
-  walkers sleep, hide beyond 165 m, and recycle into the local street, so the crowd stays busy
+  walkers sleep beyond the 135 m simulation ring, stop drawing beyond 220 m, and recycle into the
+  local street, so the crowd stays busy
   without paying for every actor at once. Articulated limbs, clothing variants, hats, bags,
   head-look, walk/flee poses, and aimed-pistol panic make the crowd read at street level; all of
   them can be punched, grabbed, thrown, shot, and knocked out

@@ -27,9 +27,9 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   run windows, and the 60 s gate records 137 turns, 275 signal stops, 27 pedestrian crossings, and
   zero stalled windows.
 - Crowd streaming and LOD: the city now keeps a 160-walker pool instead of a fixed 96-walker
-  population. Walkers within 135 m simulate, 135–165 m stay drawn but sleep, and walkers beyond
-  165 m hide; 48 active walkers are kept around the player by recycling hidden walkers onto
-  sidewalks 105–135 m away, six per 0.5 s. Twenty-four walkers still start around the spawn, 45%
+  population. Walkers within 135 m simulate, the 135–165 m band stays drawn but sleeps, and
+  walkers beyond 220 m hide; 48 active walkers are kept around the player by recycling hidden
+  walkers onto sidewalks 105–135 m away, six per 0.5 s. Twenty-four walkers still start around the spawn, 45%
   of the remainder spawn within nine blocks of the centre, and the rest fill the citywide grid, so
   the opening street stays busy without paying for every actor at once. A back-to-back A/B
   measured 12.9/7.6 ms average versus 13.4/7.3 ms for the previous fixed crowd, and p95 16.9/16.2

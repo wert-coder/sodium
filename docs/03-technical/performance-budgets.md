@@ -112,8 +112,8 @@ in a loaded run. Re-measure before raising quality settings.
 The 160-walker crowd LOD pass was checked with a same-session A/B against commit `a16611b`
 (fixed 96-walker crowd). Two pairs measured 12.9/7.6 ms average for the streamed crowd versus
 13.4/7.3 ms for the fixed crowd, with p95 16.9/16.2 ms versus 17.7/15.7 ms. The streamed build
-keeps 48 walkers active near the player, sleeps the 135–165 m band, and hides walkers beyond
-165 m, so the larger pool does not add measurable frame cost. Three standalone 600-frame runs
+keeps 48 walkers active near the player, sleeps walkers beyond 165 m, and hides them beyond 220 m,
+so the larger pool does not add measurable frame cost. Three standalone 600-frame runs
 held 13.1–13.9 ms average and 17.0–17.9 ms p95; a single 63.8 ms max appeared during launch and
 did not repeat in the A/B pairs (21.7 ms and 25.5 ms max).
 

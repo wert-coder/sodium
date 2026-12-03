@@ -118,9 +118,9 @@ records one detour and a clean pass.
   opening view and safehouse stay busy; 45% of the remaining spawns land within nine blocks of
   the centre and the rest fill the citywide grid.
 - The pool is bounded by a local working set instead of simulating every walker. Walkers within
-  135 m of the player simulate and animate; walkers between 135 m and 165 m stay drawn but sleep;
-  walkers beyond 165 m are hidden. The visibility ring extends to 220 m, so the draw edge sits
-  inside fog and the 30 m of overlap between simulation and sleep removes pop.
+  135 m of the player simulate and animate; walkers beyond 165 m sleep; walkers beyond 220 m are
+  hidden. The 30 m gap between the simulation and sleep thresholds is hysteresis, and the 55 m gap
+  between sleep and the draw edge hides the state change inside fog.
 - When fewer than 48 walkers are active, hidden dormant walkers recycle onto sidewalk nodes
   105–135 m from the player, six per 0.5 s. A recycled walker gets a full-health reset and a fresh
   route, while walkers that are held by melee, knocked down, or debug-placed are never recycled.
@@ -175,8 +175,8 @@ zero stalled windows.
 - Avoidance is a local steering nudge, not a full crowd simulation; a blocked walker can be
   pushed onto the road edge.
 - The crowd uses distance rings and pooling, not district-aware schedules or multimesh impostors.
-  Walkers beyond 165 m are dormant and hidden, and there is no per-district density weighting
-  beyond the 45% central spawn split.
+  Walkers beyond 165 m are dormant and walkers beyond 220 m are hidden, and there is no
+  per-district density weighting beyond the 45% central spawn split.
 
 ## Target design (core sandbox)
 
@@ -264,8 +264,9 @@ system.
 | Police director | 0.5 ms |
 | **Total AI** | **≤ 3.5 ms/frame** |
 
-Walkers beyond 165 m are dormant and cost effectively nothing; mid-distance walkers keep drawn
-poses but skip physics and perception. The local working set is capped at 48 active walkers.
+Walkers beyond 165 m are dormant and cost effectively nothing, and walkers beyond 220 m are not
+drawn; mid-distance walkers keep drawn poses but skip physics and perception. The local working
+set is capped at 48 active walkers.
 
 ## Testing
 

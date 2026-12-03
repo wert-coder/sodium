@@ -163,8 +163,8 @@ speed. A sedan is not a sports car; a sports car is not a tank. Surface and weat
 - Current: a 160-walker pool on a 3,844-node sidewalk graph with 3,600 painted crossings, seeded
   destinations and idle pauses, local avoidance around the player and cars, aimed-weapon panic,
   and solid collision against cars. Twenty-four start around the spawn and safehouse. Walkers
-  within 135 m simulate, the 135–165 m band sleeps while staying drawn, walkers beyond 165 m hide,
-  and hidden walkers recycle into the local ring to hold a 48-active target.
+  within 135 m simulate, walkers beyond 165 m sleep, walkers beyond 220 m hide, and hidden walkers
+  recycle into the local ring to hold a 48-active target.
 - Full game: schedule-based destinations, small group conversations, phone use, umbrellas in rain,
   and signal-aware crossing queues.
 
