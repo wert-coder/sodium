@@ -12,6 +12,7 @@ enum State { WALK, IDLE, FLEE, GRABBED, THROWN, DOWN, DEFEATED }
 
 const PLAYER_AVOID_RADIUS := 2.2
 const CAR_AVOID_RADIUS := 3.0
+const FAST_CAR_AVOID_RADIUS := 14.0
 const PEOPLE_AVOID_RADIUS := 1.25
 const MAX_AVOID_OFFSET := 0.8
 const IDLE_CHANCE := 0.16
@@ -753,6 +754,33 @@ func take_firearm_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> b
 	return true
 
 
+## Vehicle impact contract. A hard bumper hit knocks the walker down and can
+## be lethal; a low-speed touch is left to the car's own impact threshold.
+func take_vehicle_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> bool:
+	if state == State.DEFEATED or state == State.GRABBED:
+		return false
+	health = maxf(0.0, health - damage)
+	hit_count += 1
+	_flash = 1.0
+	_threat_position = global_position - impulse.normalized() * 2.0
+	_flee_time = FLEE_TIME
+	path.clear()
+	path_index = 0
+	collision_mask = SOLID_MASK
+	if health <= 0.0:
+		_defeat()
+		Sfx.play("impact", -2.0, 0.82)
+		return true
+	state = State.DOWN
+	_down_time = clampf(0.9 + damage * 0.035, 1.0, 2.8)
+	velocity = Vector3(impulse.x, 0.0, impulse.z).limit_length(5.0)
+	if _visual != null:
+		_visual.rotation.z = PI * 0.5
+	_set_panic_mark(false)
+	Sfx.play("impact", -3.0, 0.88)
+	return true
+
+
 func firearm_head_height() -> float:
 	return 1.08
 
@@ -871,7 +899,10 @@ func _compute_avoidance(desired: Vector3, delta: float) -> Vector3:
 					continue
 				var dx := car.global_position.x - global_position.x
 				var dz := car.global_position.z - global_position.z
-				if dx * dx + dz * dz < CAR_AVOID_RADIUS * CAR_AVOID_RADIUS:
+				var radius := CAR_AVOID_RADIUS
+				if car is Vehicle and absf((car as Vehicle).speed) > 2.0:
+					radius = FAST_CAR_AVOID_RADIUS
+				if dx * dx + dz * dz < radius * radius:
 					_nearby_cars.append(car)
 		_nearby_people.clear()
 		for node in get_tree().get_nodes_in_group("pedestrians"):
@@ -898,12 +929,30 @@ func _compute_avoidance(desired: Vector3, delta: float) -> Vector3:
 	for car in _nearby_cars:
 		if not is_instance_valid(car):
 			continue
+		var avoid_radius := CAR_AVOID_RADIUS
+		if car is Vehicle:
+			var vehicle := car as Vehicle
+			var car_speed := absf(vehicle.speed)
+			if car_speed > 2.0:
+				avoid_radius = 5.0
+				var car_forward := -vehicle.global_transform.basis.z * signf(vehicle.speed)
+				var to_ped := global_position - vehicle.global_position
+				to_ped.y = 0.0
+				var forward_distance := to_ped.dot(car_forward)
+				var lateral_distance := (to_ped - car_forward * forward_distance).length()
+				if forward_distance > 0.0 \
+					and forward_distance < 12.0 + car_speed * 0.5 \
+					and lateral_distance < 2.4:
+					avoid_radius = 6.5
+					if car_speed > 6.0 and forward_distance < 9.0 \
+						and state == State.WALK:
+						panic_from(vehicle.global_position, 1.8)
 		push += obstacle_push(
 			global_position,
 			desired,
 			car.global_position,
-			CAR_AVOID_RADIUS,
-			1.6
+			avoid_radius,
+			2.0 if car is Vehicle and absf((car as Vehicle).speed) > 2.0 else 1.6
 		)
 	for person in _nearby_people:
 		if not is_instance_valid(person):

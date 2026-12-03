@@ -283,6 +283,26 @@ func _check_cruisers() -> void:
 			"the cruiser light bar is lit"
 		)
 
+	# Targeting is only real if the car actually closes in. The probe starts
+	# 48-66 m out; give it enough time to navigate one or two intersections.
+	var gap_before := cruiser.global_position.distance_to(actor.global_position)
+	await _wait_physics(540)
+	var gap_after := cruiser.global_position.distance_to(actor.global_position)
+	_check(
+		gap_after < gap_before - 20.0,
+		"a pursuit cruiser closes the distance to the player"
+	)
+	_check(gap_after < 16.0, "a pursuit cruiser pulls up instead of circling")
+	_check(cruiser.pursuit_holds >= 1, "a close cruiser sets up a hold")
+	_check(cruiser.holding, "a reachable cruiser holds the player")
+	var to_actor := actor.global_position - cruiser.global_position
+	to_actor.y = 0.0
+	if to_actor.length_squared() > 0.01:
+		_check(
+			(-cruiser.global_transform.basis.z).dot(to_actor.normalized()) > 0.6,
+			"the holding cruiser keeps its nose on the player"
+		)
+
 	director.report_crime(actor.global_position, PoliceDirector.LOCKDOWN_THRESHOLD)
 	await _wait_physics(3)
 	_check(director.cruisers.size() == 3, "lockdown fields two pursuits and one roadblock")

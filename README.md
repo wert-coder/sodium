@@ -44,13 +44,13 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (451 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic detours, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, carjacking, pedestrian targets, audio, settings, controller input and glyphs)
+# Headless integration test (460 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, carjacking, pedestrian targets, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Melee acceptance (144 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking, input spam, pause, driving lockout)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/melee_test.tscn
 
-# Firearm acceptance (175 checks: bindings, first-person viewmodel, equip/aim, faster fire rate, body/headshot damage, reload, police loot, aimed-pistol panic, reactions, walls, vehicle lockout, police targets, recoil, casings)
+# Firearm acceptance (185 checks: bindings, first-person viewmodel, equip/aim, sight alignment, spread bloom, faster fire rate, body/headshot damage, reload, police loot, aimed-pistol panic, reactions, walls, vehicle lockout, police targets, recoil, casings)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/firearm_test.tscn
 
 # Death and respawn acceptance (76 checks: lethal damage, knockout hold, 10% capped medical bill, safehouse respawn, invulnerability, mission retry)
@@ -59,7 +59,7 @@ The first launch imports assets and may take a few seconds.
 # Cover acceptance (48 checks: low/high classification, sight lines, scoring, agent states, drill wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/cover_test.tscn
 
-# Police acceptance (179 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers, lockdown roadblock, capped knockback, HUD, main wiring)
+# Police acceptance (184 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, lockdown roadblock, capped knockback, HUD, main wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/police_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries

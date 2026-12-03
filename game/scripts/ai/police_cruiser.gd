@@ -14,6 +14,8 @@ const BODY_COLOR := Color("#11151c")
 const DOOR_COLOR := Color("#e8e5dc")
 const DRIVER_COLOR := Color("#1b2d4d")
 const PURSUIT_SPEED := 17.5
+const PURSUIT_APPROACH_DISTANCE := 13.0
+const PURSUIT_HOLD_DISTANCE := 6.0
 const SIREN_PERIOD := 0.45
 const SIREN_RED := Color(1.0, 0.08, 0.06)
 const SIREN_BLUE := Color(0.08, 0.28, 1.0)
@@ -23,6 +25,8 @@ var pursuing := false
 var roadblock_mode := false
 var siren_on := true
 var pursuit_turns := 0
+var pursuit_holds := 0
+var holding := false
 
 var _light_red: StandardMaterial3D = null
 var _light_blue: StandardMaterial3D = null
@@ -44,6 +48,8 @@ func setup_pursuit(
 	pursuit_target = target_ref
 	pursuing = target_ref != null
 	roadblock_mode = false
+	pursuit_holds = 0
+	holding = false
 	road_centers = centers
 	sidewalk_graph = graph_ref
 	director = null
@@ -174,6 +180,55 @@ func _beacon_material(color: Color) -> StandardMaterial3D:
 	material.emission = color
 	material.emission_energy_multiplier = 6.0
 	return material
+
+
+## The lane follower still does the driving, but a nearby stationary suspect
+## makes the cruiser pull up and hold instead of cruising past and circling the
+## block. When the suspect runs, the cap releases and the chase resumes.
+func _pursuit_speed_cap() -> float:
+	if not pursuing or pursuit_target == null or not is_instance_valid(pursuit_target):
+		return INF
+	var distance := global_position.distance_to(pursuit_target.global_position)
+	if distance > PURSUIT_APPROACH_DISTANCE:
+		return INF
+	if _target_speed() > 1.5:
+		return INF
+	return maxf(0.0, (distance - PURSUIT_HOLD_DISTANCE) * 1.7)
+
+
+func _target_speed() -> float:
+	if pursuit_target == null or not is_instance_valid(pursuit_target):
+		return 0.0
+	if pursuit_target.get("in_vehicle"):
+		var car: Variant = pursuit_target.get("current_car")
+		if car is Vehicle:
+			return absf((car as Vehicle).speed)
+	if pursuit_target is CharacterBody3D:
+		return (pursuit_target as CharacterBody3D).velocity.length()
+	return 0.0
+
+
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	if not pursuing or pursuit_target == null or not is_instance_valid(pursuit_target):
+		holding = false
+		return
+	var distance := global_position.distance_to(pursuit_target.global_position)
+	if absf(speed) > 1.2 or distance > 22.0:
+		holding = false
+		return
+	var to_target := pursuit_target.global_position - global_position
+	to_target.y = 0.0
+	if to_target.length_squared() < 0.01:
+		return
+	rotation.y = lerp_angle(
+		rotation.y,
+		atan2(-to_target.x, -to_target.z),
+		minf(1.0, 5.0 * delta)
+	)
+	if not holding:
+		holding = true
+		pursuit_holds += 1
 
 
 func _process(delta: float) -> void:

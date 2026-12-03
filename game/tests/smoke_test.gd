@@ -192,6 +192,9 @@ func _run() -> void:
 		await _check_traffic_detour()
 		await _check_signal_stop()
 		await _check_player_impact()
+		await _check_stopped_car_harmless()
+		await _check_traffic_pedestrian_awareness()
+		await _check_traffic_pedestrian_impact()
 
 		# With mutual collision, cross traffic must still make progress.
 		var start_positions: Array[Vector3] = []
@@ -478,6 +481,98 @@ func _check_player_impact() -> void:
 
 	probe.queue_free()
 	victim.queue_free()
+	await _wait_physics(2)
+
+
+## The impact probes run beyond the streamed city, so give them a flat patch
+## of world collision instead of letting gravity pull them off the test line.
+func _add_traffic_test_ground() -> StaticBody3D:
+	var ground := StaticBody3D.new()
+	ground.position = Vector3(10.0, -0.15, 360.0)
+	ground.collision_layer = 1
+	ground.collision_mask = 0
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(60.0, 0.2, 100.0)
+	collision.shape = shape
+	ground.add_child(collision)
+	add_child(ground)
+	return ground
+
+
+## A car that is already stopped must never hurt a player who walks into it.
+## The old impact path treated every contact as a 6 m/s hit, even at rest.
+func _check_stopped_car_harmless() -> void:
+	var ground := _add_traffic_test_ground()
+	var probe := TrafficCar.new()
+	probe.setup(Vector3.RIGHT, Vector3(0, 0.05, 340), 0.0, Color.WHITE)
+	add_child(probe)
+
+	var victim := preload("res://scenes/player/player.tscn").instantiate() as PlayerController
+	victim.position = Vector3(2.55, 0.2, 340)
+	add_child(victim)
+	await _wait_physics(6)
+	var health_before := victim.health
+	var start := victim.global_position
+	await _wait_physics(90)
+	_check(victim.health == health_before, "a stopped traffic car cannot hurt the player")
+	_check(
+		victim.global_position.distance_to(start) < 3.0,
+		"a stopped car only nudges the player aside"
+	)
+
+	probe.queue_free()
+	victim.queue_free()
+	ground.queue_free()
+	await _wait_physics(2)
+
+
+## Aware traffic brakes for a walker it can stop for instead of driving through.
+func _check_traffic_pedestrian_awareness() -> void:
+	var ground := _add_traffic_test_ground()
+	var probe := TrafficCar.new()
+	probe.setup(Vector3.RIGHT, Vector3(0, 0.05, 360), 10.0, Color.WHITE)
+	add_child(probe)
+
+	var walker := Pedestrian.new()
+	add_child(walker)
+	walker.global_position = Vector3(12.0, 0.2, 360)
+	walker.set_physics_process(false)
+	await _wait_physics(150)
+	_check(probe.speed < 2.0, "traffic brakes for a walker in its lane")
+	_check(probe.pedestrians_hit == 0, "traffic avoids a walker it saw in time")
+	_check(walker.health == Pedestrian.MAX_HEALTH, "an avoided walker takes no damage")
+
+	probe.queue_free()
+	walker.queue_free()
+	ground.queue_free()
+	await _wait_physics(2)
+
+
+## When there is no room to stop, the bumper must still knock the walker down.
+func _check_traffic_pedestrian_impact() -> void:
+	var ground := _add_traffic_test_ground()
+	var probe := TrafficCar.new()
+	probe.setup(Vector3.RIGHT, Vector3(0, 0.05, 380), 14.0, Color.WHITE)
+	add_child(probe)
+
+	var walker := Pedestrian.new()
+	add_child(walker)
+	walker.global_position = Vector3(4.2, 0.2, 380)
+	walker.set_physics_process(false)
+	var health_before := walker.health
+	await _wait_physics(12)
+	_check(probe.pedestrians_hit >= 1, "a fast car hits a walker it cannot avoid")
+	_check(walker.health < health_before, "a car impact injures a pedestrian")
+	_check(
+		walker.state == Pedestrian.State.DOWN or walker.state == Pedestrian.State.DEFEATED,
+		"a car impact knocks the pedestrian down"
+	)
+	_check(probe.speed < 10.0, "hitting a pedestrian scrubs the car's speed")
+
+	probe.queue_free()
+	walker.queue_free()
+	ground.queue_free()
 	await _wait_physics(2)
 
 

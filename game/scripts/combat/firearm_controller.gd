@@ -20,6 +20,7 @@ signal aim_changed(aiming: bool)
 signal reload_state_changed(reloading: bool)
 signal shot_fired(hit: bool, headshot: bool)
 signal hit_landed(target: Node3D, damage: float, hit_point: Vector3, headshot: bool)
+signal spread_changed(spread: float)
 signal dry_fired
 
 const MAGAZINE_SIZE := 12
@@ -29,10 +30,20 @@ const RELOAD_TIME := 1.35
 const BODY_DAMAGE := 26.0
 const HEADSHOT_MULTIPLIER := 2.0
 const RANGE := 120.0
-const HIP_SPREAD := 0.045
-const AIM_SPREAD := 0.0025
+## Accuracy opens up with movement and closes when the player stops and aims.
+## The numbers are radians of random cone offset at the muzzle.
+const HIP_STILL_SPREAD := 0.028
+const HIP_MOVE_SPREAD := 0.060
+const AIM_STILL_SPREAD := 0.0015
+const AIM_MOVE_SPREAD := 0.008
 const AIM_MOVE_SCALE := 0.45
 const ARMED_MOVE_SCALE := 0.92
+## Each shot blooms the cone for a short moment. Paced fire stays accurate;
+## mashing the trigger at the 0.16 s interval visibly opens the reticle.
+const SHOT_BLOOM := 0.009
+const MAX_BLOOM := 0.027
+const BLOOM_HOLD := 0.10
+const BLOOM_RECOVERY := 0.085
 const HIT_MASK := 1 | 4 | 8 | 16 | 32 | 128
 const IMPULSE := 4.5
 const HEADSHOT_IMPULSE := 7.0
@@ -43,9 +54,11 @@ const SLIDE_TIME := 0.055
 const SHELL_TIME := 0.7
 const VIEW_ENTER := 0.65
 const VIEW_EXIT := 0.35
-const VIEWMODEL_SCALE := 0.50
-const VIEW_BASE := Vector3(0.20, -0.21, -0.50)
-const VIEW_AIM := Vector3(0.045, -0.135, -0.42)
+const VIEWMODEL_SCALE := 0.44
+## Hip pose sits low-right; the aim pose centres the sights on the camera ray.
+const VIEW_BASE := Vector3(0.215, -0.20, -0.46)
+const VIEW_AIM := Vector3(0.0, -0.030, -0.50)
+const VIEWMODEL_YAW := 0.16
 const VIEW_FLASH_SCALE := 0.35
 const VIEW_MUZZLE_ENERGY := 0.5
 const VIEW_MUZZLE_RANGE := 3.0
@@ -77,7 +90,7 @@ var _gun_rest_transform := Transform3D.IDENTITY
 var _slide: MeshInstance3D = null
 var _slide_rest := Vector3.ZERO
 var _muzzle: Node3D = null
-var _muzzle_flash: MeshInstance3D = null
+var _muzzle_flash: Node3D = null
 var _muzzle_light: OmniLight3D = null
 var _view_root: Node3D = null
 var _view_pivot: Node3D = null
@@ -86,6 +99,9 @@ var _visual_hidden := false
 var _bob_phase := 0.0
 var _view_aim := 0.0
 var _buffered_shot := false
+var _bloom := 0.0
+var _bloom_hold := 0.0
+var _last_spread_sent := -1.0
 
 ## Test seam: when set, shots trace toward this world point instead of the
 ## camera centre. Production input never touches it.
@@ -162,6 +178,10 @@ func _physics_process(delta: float) -> void:
 		return
 	_cooldown = maxf(0.0, _cooldown - delta)
 	_recoil = maxf(0.0, _recoil - delta * 6.0)
+	_bloom_hold = maxf(0.0, _bloom_hold - delta)
+	if _bloom_hold <= 0.0:
+		_bloom = maxf(0.0, _bloom - BLOOM_RECOVERY * delta)
+	_emit_spread()
 	_muzzle_time = maxf(0.0, _muzzle_time - delta)
 	_slide_time = maxf(0.0, _slide_time - delta)
 	if _slide != null:
@@ -216,6 +236,26 @@ func movement_scale() -> float:
 
 func locks_facing() -> bool:
 	return armed and aiming
+
+
+## Current random cone radius in radians. Read by tests and available to the
+## HUD if it wants to draw a dynamic reticle later.
+func current_spread() -> float:
+	var speed := 0.0
+	if player is CharacterBody3D:
+		speed = (player as CharacterBody3D).velocity.length()
+	var motion := clampf((speed - 1.0) / 7.0, 0.0, 1.0)
+	var still := AIM_STILL_SPREAD if aiming else HIP_STILL_SPREAD
+	var moving := AIM_MOVE_SPREAD if aiming else HIP_MOVE_SPREAD
+	return lerpf(still, moving, motion) + _bloom
+
+
+func _emit_spread() -> void:
+	var spread := current_spread()
+	if absf(spread - _last_spread_sent) < 0.0004:
+		return
+	_last_spread_sent = spread
+	spread_changed.emit(spread)
 
 
 func blocks_jump() -> bool:
@@ -279,11 +319,16 @@ func try_fire() -> bool:
 	_cooldown = FIRE_INTERVAL
 	_recoil = 1.0
 	_slide_time = SLIDE_TIME
+	_bloom = minf(_bloom + SHOT_BLOOM, MAX_BLOOM)
+	_bloom_hold = BLOOM_HOLD
+	_emit_spread()
 	_show_muzzle_flash()
 	if camera_rig != null:
+		# Aiming braces the pistol: the sight picture jumps less than from hip.
+		var kick := 0.72 if aiming else 1.0
 		camera_rig.add_recoil(
-			_spread_rng.randf_range(0.014, 0.022),
-			_spread_rng.randf_range(-0.008, 0.008)
+			_spread_rng.randf_range(0.014, 0.022) * kick,
+			_spread_rng.randf_range(-0.008, 0.008) * kick
 		)
 	_eject_shell()
 	Sfx.play("pistol_shot", -3.0, _spread_rng.randf_range(0.95, 1.05))
@@ -419,7 +464,7 @@ func _trace_shot() -> Dictionary:
 
 
 func _apply_spread(direction: Vector3, camera: Camera3D) -> Vector3:
-	var spread := AIM_SPREAD if aiming else HIP_SPREAD
+	var spread := current_spread()
 	var right := camera.global_transform.basis.x
 	var up := camera.global_transform.basis.y
 	var angle := _spread_rng.randf_range(0.0, TAU)
@@ -583,69 +628,307 @@ func _build_gun() -> void:
 	hand.add_child(_gun)
 	_gun_rest_transform = _gun.transform
 
-	var metal := StandardMaterial3D.new()
-	metal.albedo_color = Color(0.24, 0.26, 0.30, 1.0)
-	metal.metallic = 0.15
-	metal.roughness = 0.65
+	var slide_metal := _gun_material(Color(0.27, 0.29, 0.33, 1.0), 0.62, 0.34)
+	var slide_face := _gun_material(Color.WHITE, 0.62, 0.34)
+	slide_face.albedo_texture = _slide_face_texture()
+	var frame_poly := _gun_material(Color(0.14, 0.15, 0.16, 1.0), 0.18, 0.68)
+	var steel := _gun_material(Color(0.62, 0.64, 0.68, 1.0), 0.86, 0.24)
+	var dark := _gun_material(Color(0.03, 0.032, 0.038, 1.0), 0.35, 0.55)
+	var accent := _gun_material(Color(0.20, 0.36, 0.38, 1.0), 0.35, 0.50)
+	var dot := _gun_material(
+		Color(1.0, 0.78, 0.32, 1.0),
+		0.2,
+		0.3,
+		Color(1.0, 0.70, 0.22, 1.0),
+		1.6
+	)
 
-	var grip_material := StandardMaterial3D.new()
-	grip_material.albedo_color = Color(0.11, 0.09, 0.08, 1.0)
-	grip_material.roughness = 0.85
-
-	var slide := MeshInstance3D.new()
-	slide.name = "Slide"
-	var slide_mesh := BoxMesh.new()
-	slide_mesh.size = Vector3(0.08, 0.26, 0.10)
-	slide.mesh = slide_mesh
-	slide.material_override = metal
-	slide.position = Vector3(0.0, -0.11, 0.0)
-	_gun.add_child(slide)
+	var slide := _add_gun_box(
+		_gun,
+		"Slide",
+		Vector3(0.076, 0.27, 0.092),
+		Vector3(0.0, -0.10, -0.004),
+		slide_face
+	)
 	_slide = slide
 	_slide_rest = slide.position
+	_add_gun_box(
+		_gun,
+		"SlideCrown",
+		Vector3(0.058, 0.255, 0.018),
+		Vector3(0.0, -0.10, -0.057),
+		slide_metal
+	)
+	_add_gun_box(
+		_gun,
+		"SlideRailLeft",
+		Vector3(0.012, 0.245, 0.065),
+		Vector3(-0.042, -0.10, -0.002),
+		dark
+	)
+	_add_gun_box(
+		_gun,
+		"SlideRailRight",
+		Vector3(0.012, 0.245, 0.065),
+		Vector3(0.042, -0.10, -0.002),
+		dark
+	)
 
-	var grip := MeshInstance3D.new()
-	grip.name = "Grip"
-	var grip_mesh := BoxMesh.new()
-	grip_mesh.size = Vector3(0.065, 0.11, 0.075)
-	grip.mesh = grip_mesh
-	grip.material_override = grip_material
-	grip.position = Vector3(0.0, 0.02, 0.055)
-	grip.rotation.x = 0.25
-	_gun.add_child(grip)
+	# The rear face is what the player stares at down the sights, so give it a
+	# separate plate and firing-pin hatch instead of one flat slab.
+	_add_gun_box(
+		_gun,
+		"RearPlate",
+		Vector3(0.050, 0.010, 0.064),
+		Vector3(0.0, 0.040, -0.002),
+		dark
+	)
+	_add_gun_box(
+		_gun,
+		"FiringPinPlate",
+		Vector3(0.014, 0.008, 0.014),
+		Vector3(0.0, 0.046, -0.004),
+		steel
+	)
 
-	var sight := MeshInstance3D.new()
-	sight.name = "Sight"
-	var sight_mesh := BoxMesh.new()
-	sight_mesh.size = Vector3(0.018, 0.018, 0.028)
-	sight.mesh = sight_mesh
-	var sight_material := StandardMaterial3D.new()
-	sight_material.albedo_color = Color(0.9, 0.65, 0.2, 1.0)
-	sight_material.emission_enabled = true
-	sight_material.emission = Color(1.0, 0.72, 0.25, 1.0)
-	sight_material.emission_energy_multiplier = 1.2
-	sight.material_override = sight_material
-	sight.position = Vector3(0.0, -0.205, -0.055)
-	_gun.add_child(sight)
+	# Ejection port, rear serrations, and small controls break up the slab sides.
+	_add_gun_box(
+		_gun,
+		"EjectionPort",
+		Vector3(0.006, 0.082, 0.044),
+		Vector3(0.040, -0.085, -0.006),
+		dark
+	)
+	for side in [-1.0, 1.0]:
+		for index in 3:
+			_add_gun_box(
+				_gun,
+				"Serration",
+				Vector3(0.006, 0.008, 0.062),
+				Vector3(0.040 * side, 0.018 + index * 0.017, -0.002),
+				dark
+			)
+	_add_gun_box(
+		_gun,
+		"SlideStop",
+		Vector3(0.009, 0.048, 0.012),
+		Vector3(0.040, -0.015, 0.026),
+		steel
+	)
+	_add_gun_box(
+		_gun,
+		"TakedownPin",
+		Vector3(0.008, 0.012, 0.012),
+		Vector3(-0.040, -0.018, 0.012),
+		steel
+	)
+
+	var barrel := _add_gun_cylinder(_gun, "Barrel", 0.017, 0.19, Vector3(0.0, -0.215, -0.002), steel)
+	barrel.name = "Barrel"
+	_add_gun_cylinder(_gun, "MuzzleRing", 0.023, 0.025, Vector3(0.0, -0.302, -0.002), dark)
+	_add_gun_cylinder(_gun, "GuideRod", 0.009, 0.14, Vector3(0.0, -0.20, 0.030), steel)
+
+	_add_gun_box(
+		_gun,
+		"Frame",
+		Vector3(0.068, 0.205, 0.054),
+		Vector3(0.0, -0.052, 0.058),
+		frame_poly
+	)
+	_add_gun_box(
+		_gun,
+		"DustCover",
+		Vector3(0.062, 0.13, 0.026),
+		Vector3(0.0, -0.115, 0.078),
+		frame_poly
+	)
+	_add_gun_box(
+		_gun,
+		"AccessoryRail",
+		Vector3(0.046, 0.11, 0.014),
+		Vector3(0.0, -0.12, 0.094),
+		dark
+	)
+	for index in 3:
+		_add_gun_box(
+			_gun,
+			"RailSlot",
+			Vector3(0.05, 0.008, 0.006),
+			Vector3(0.0, -0.155 + index * 0.026, 0.102),
+			frame_poly
+		)
+
+	var grip_root := Node3D.new()
+	grip_root.name = "GripRoot"
+	grip_root.position = Vector3(0.0, 0.085, 0.078)
+	grip_root.rotation.x = 0.24
+	_gun.add_child(grip_root)
+	_add_gun_box(
+		grip_root,
+		"Grip",
+		Vector3(0.060, 0.12, 0.080),
+		Vector3.ZERO,
+		frame_poly
+	)
+	for side in [-1.0, 1.0]:
+		_add_gun_box(
+			grip_root,
+			"GripPanel",
+			Vector3(0.012, 0.094, 0.060),
+			Vector3(0.031 * side, 0.0, 0.004),
+			accent
+		)
+		for index in 3:
+			_add_gun_box(
+				grip_root,
+				"GripRib",
+				Vector3(0.004, 0.006, 0.056),
+				Vector3(0.038 * side, -0.026 + index * 0.022, 0.006),
+				dark
+			)
+	_add_gun_box(
+		grip_root,
+		"MagazineBase",
+		Vector3(0.066, 0.018, 0.086),
+		Vector3(0.0, 0.062, 0.0),
+		dark
+	)
+
+	# Trigger guard: three thin bars make the open loop under the frame.
+	_add_gun_box(
+		_gun,
+		"GuardFront",
+		Vector3(0.024, 0.014, 0.060),
+		Vector3(0.0, -0.095, 0.096),
+		frame_poly
+	)
+	_add_gun_box(
+		_gun,
+		"GuardBottom",
+		Vector3(0.024, 0.086, 0.014),
+		Vector3(0.0, -0.050, 0.126),
+		frame_poly
+	)
+	_add_gun_box(
+		_gun,
+		"GuardRear",
+		Vector3(0.024, 0.014, 0.044),
+		Vector3(0.0, -0.006, 0.112),
+		frame_poly
+	)
+	_add_gun_box(
+		_gun,
+		"Trigger",
+		Vector3(0.014, 0.016, 0.044),
+		Vector3(0.0, -0.036, 0.094),
+		steel,
+		Vector3(0.18, 0.0, 0.0)
+	)
+
+	_add_gun_box(
+		_gun,
+		"Hammer",
+		Vector3(0.020, 0.022, 0.034),
+		Vector3(0.0, 0.052, -0.030),
+		dark,
+		Vector3(-0.42, 0.0, 0.0)
+	)
+	_add_gun_box(
+		_gun,
+		"Beavertail",
+		Vector3(0.056, 0.035, 0.020),
+		Vector3(0.0, 0.045, 0.050),
+		frame_poly,
+		Vector3(-0.20, 0.0, 0.0)
+	)
+	_add_gun_box(
+		_gun,
+		"MagRelease",
+		Vector3(0.012, 0.014, 0.018),
+		Vector3(0.040, 0.026, 0.078),
+		dark
+	)
+
+	# Three-dot sights: a front post between two rear posts, with the amber
+	# lamps on the faces the shooter actually sees.
+	_add_gun_box(
+		_gun,
+		"FrontSight",
+		Vector3(0.014, 0.014, 0.030),
+		Vector3(0.0, -0.232, -0.073),
+		dark
+	)
+	_add_gun_box(
+		_gun,
+		"FrontDot",
+		Vector3(0.007, 0.006, 0.007),
+		Vector3(0.0, -0.224, -0.073),
+		dot
+	)
+	for side in [-1.0, 1.0]:
+		var suffix := "L" if side < 0.0 else "R"
+		_add_gun_box(
+			_gun,
+			"RearSight" + suffix,
+			Vector3(0.018, 0.018, 0.018),
+			Vector3(0.021 * side, 0.014, -0.073),
+			dark
+		)
+		_add_gun_box(
+			_gun,
+			"RearDot" + suffix,
+			Vector3(0.008, 0.006, 0.008),
+			Vector3(0.021 * side, 0.024, -0.073),
+			dot
+		)
 
 	_muzzle = Node3D.new()
 	_muzzle.name = "Muzzle"
-	_muzzle.position = Vector3(0.0, -0.27, 0.0)
+	_muzzle.position = Vector3(0.0, -0.315, -0.002)
 	_gun.add_child(_muzzle)
 
-	_muzzle_flash = MeshInstance3D.new()
+	_muzzle_flash = Node3D.new()
 	_muzzle_flash.name = "MuzzleFlash"
-	var flash_mesh := SphereMesh.new()
-	flash_mesh.radius = 0.14
-	flash_mesh.height = 0.30
-	_muzzle_flash.mesh = flash_mesh
 	var flash_material := StandardMaterial3D.new()
-	flash_material.albedo_color = Color(1.0, 0.82, 0.35, 1.0)
+	flash_material.albedo_color = Color(1.0, 0.86, 0.44, 1.0)
 	flash_material.emission_enabled = true
 	flash_material.emission = Color(1.0, 0.62, 0.18, 1.0)
-	flash_material.emission_energy_multiplier = 7.0
+	flash_material.emission_energy_multiplier = 4.0
 	flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_muzzle_flash.material_override = flash_material
-	_muzzle_flash.position = Vector3(0.0, -0.32, 0.0)
+
+	var core := MeshInstance3D.new()
+	core.name = "FlashCore"
+	var core_mesh := SphereMesh.new()
+	core_mesh.radius = 0.038
+	core_mesh.height = 0.076
+	core.mesh = core_mesh
+	core.material_override = flash_material
+	_muzzle_flash.add_child(core)
+
+	# A short forward cone plus four radial spikes reads as a muzzle blast
+	# instead of a glowing ball, especially from the first-person camera.
+	var cone := MeshInstance3D.new()
+	cone.name = "FlashCone"
+	var cone_mesh := CylinderMesh.new()
+	cone_mesh.top_radius = 0.002
+	cone_mesh.bottom_radius = 0.040
+	cone_mesh.height = 0.16
+	cone_mesh.radial_segments = 8
+	cone.mesh = cone_mesh
+	cone.material_override = flash_material
+	cone.position = Vector3(0.0, -0.08, 0.0)
+	_muzzle_flash.add_child(cone)
+	for index in 4:
+		var angle := index * PI * 0.5 + PI * 0.25
+		_add_gun_box(
+			_muzzle_flash,
+			"FlashSpike",
+			Vector3(0.115, 0.011, 0.011),
+			Vector3(cos(angle) * 0.055, -0.012, sin(angle) * 0.055),
+			flash_material,
+			Vector3(0.0, angle, 0.0)
+		)
+	_muzzle_flash.position = Vector3(0.0, -0.335, -0.002)
 	_muzzle_flash.visible = false
 	_gun.add_child(_muzzle_flash)
 
@@ -655,9 +938,93 @@ func _build_gun() -> void:
 	_muzzle_light.light_energy = 5.0
 	_muzzle_light.omni_range = 6.0
 	_muzzle_light.shadow_enabled = false
-	_muzzle_light.position = Vector3(0.0, -0.34, 0.0)
+	_muzzle_light.position = Vector3(0.0, -0.36, -0.002)
 	_muzzle_light.visible = false
 	_gun.add_child(_muzzle_light)
+
+
+## A small procedural slide plate: brushed steel, a dark breech panel, and
+## rear serrations. BoxMesh maps the same 0-1 UVs onto each face, so this
+## design shows on the rear plate the player aims down and the slide sides.
+func _slide_face_texture() -> ImageTexture:
+	var size := 128
+	var image := Image.create(size, size, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 0x5A17
+	for y in size:
+		var brushed := 1.0 + rng.randf_range(-0.045, 0.045)
+		for x in size:
+			var shade := brushed
+			if x < 7 or x >= size - 7 or y < 7 or y >= size - 7:
+				shade *= 1.04
+			elif (x >= 10 and x < 24) or (x >= size - 24 and x < size - 10):
+				# Vertical cocking serrations near each edge.
+				shade *= 0.82 if (x % 5) < 2 else 1.08
+			elif x >= 34 and x < size - 34 and y >= 28 and y < size - 22:
+				# Recessed breech face in the centre.
+				shade *= 0.88
+			image.set_pixel(x, y, Color(0.52, 0.54, 0.58) * shade)
+	return ImageTexture.create_from_image(image)
+
+
+func _gun_material(
+	color: Color,
+	metallic: float,
+	roughness: float,
+	emission := Color(0, 0, 0, 0),
+	emission_energy := 0.0
+) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.metallic = metallic
+	material.roughness = roughness
+	if emission_energy > 0.0:
+		material.emission_enabled = true
+		material.emission = emission
+		material.emission_energy_multiplier = emission_energy
+	return material
+
+
+func _add_gun_box(
+	parent: Node3D,
+	node_name: String,
+	size: Vector3,
+	box_position: Vector3,
+	material: Material,
+	box_rotation := Vector3.ZERO
+) -> MeshInstance3D:
+	var mesh := MeshInstance3D.new()
+	mesh.name = node_name
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	mesh.material_override = material
+	mesh.position = box_position
+	mesh.rotation = box_rotation
+	parent.add_child(mesh)
+	return mesh
+
+
+func _add_gun_cylinder(
+	parent: Node3D,
+	node_name: String,
+	radius: float,
+	height: float,
+	cylinder_position: Vector3,
+	material: Material
+) -> MeshInstance3D:
+	var mesh := MeshInstance3D.new()
+	mesh.name = node_name
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = radius
+	cylinder.bottom_radius = radius
+	cylinder.height = height
+	cylinder.radial_segments = 16
+	mesh.mesh = cylinder
+	mesh.material_override = material
+	mesh.position = cylinder_position
+	parent.add_child(mesh)
+	return mesh
 
 
 ## Builds the first-person rig: a camera-mounted pivot that lets the pistol
@@ -677,39 +1044,116 @@ func _build_viewmodel() -> void:
 
 	var fill := OmniLight3D.new()
 	fill.name = "ViewFill"
-	fill.position = Vector3(0.3, 0.45, 0.1)
-	fill.light_color = Color(0.86, 0.9, 1.0)
-	fill.light_energy = 0.25
-	fill.omni_range = 1.2
+	fill.position = Vector3(0.26, 0.32, 0.16)
+	fill.light_color = Color(1.0, 0.92, 0.82)
+	fill.light_energy = 0.75
+	fill.omni_range = 1.6
 	fill.shadow_enabled = false
 	_view_root.add_child(fill)
 
-	var hand_material := StandardMaterial3D.new()
-	hand_material.albedo_color = Color(0.72, 0.56, 0.45)
-	hand_material.roughness = 0.8
-	var hand := MeshInstance3D.new()
-	hand.name = "ViewHand"
-	var hand_mesh := SphereMesh.new()
-	hand_mesh.radius = 0.032
-	hand_mesh.height = 0.064
-	hand_mesh.material = hand_material
-	hand.mesh = hand_mesh
-	hand.position = Vector3(0.012, -0.065, 0.035)
-	_view_pivot.add_child(hand)
+	var rim := OmniLight3D.new()
+	rim.name = "ViewRim"
+	rim.position = Vector3(-0.38, 0.10, 0.04)
+	rim.light_color = Color(0.52, 0.70, 1.0)
+	rim.light_energy = 0.32
+	rim.omni_range = 1.4
+	rim.shadow_enabled = false
+	_view_root.add_child(rim)
 
+	# Hands are built in the pistol's own model space and share its view scale
+	# and rotation, so the grip, fingers, and sights cannot drift apart.
+	var hands := Node3D.new()
+	hands.name = "ViewHands"
+	hands.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+	hands.scale = Vector3.ONE * VIEWMODEL_SCALE
+	_view_pivot.add_child(hands)
+
+	var hand_material := StandardMaterial3D.new()
+	hand_material.albedo_color = Color(0.55, 0.40, 0.31)
+	hand_material.roughness = 0.85
+	var knuckle_material := StandardMaterial3D.new()
+	knuckle_material.albedo_color = Color(0.44, 0.31, 0.24)
+	knuckle_material.roughness = 0.9
+
+	var hand_root := Node3D.new()
+	hand_root.name = "ViewHand"
+	hand_root.position = Vector3.ZERO
+	hands.add_child(hand_root)
+
+	var palm := MeshInstance3D.new()
+	palm.name = "Palm"
+	var palm_mesh := SphereMesh.new()
+	palm_mesh.radius = 0.034
+	palm_mesh.height = 0.068
+	palm.mesh = palm_mesh
+	palm.material_override = hand_material
+	palm.position = Vector3(0.052, 0.130, 0.105)
+	palm.scale = Vector3(0.82, 1.18, 0.92)
+	hand_root.add_child(palm)
+
+	var back := MeshInstance3D.new()
+	back.name = "BackOfHand"
+	var back_mesh := SphereMesh.new()
+	back_mesh.radius = 0.026
+	back_mesh.height = 0.052
+	back.mesh = back_mesh
+	back.material_override = knuckle_material
+	back.position = Vector3(0.052, 0.140, 0.075)
+	back.scale = Vector3(0.55, 1.25, 0.8)
+	hand_root.add_child(back)
+
+	# Fingers wrap across the front strap; three shortened blocks avoid the
+	# over-inflated mitten look while keeping the mesh cheap.
+	for index in 3:
+		_add_gun_box(
+			hand_root,
+			"Finger",
+			Vector3(0.044 - index * 0.004, 0.024, 0.022),
+			Vector3(0.030, 0.034, 0.044 + index * 0.024),
+			knuckle_material,
+			Vector3(0.0, 0.0, -0.05)
+		)
+	var thumb := MeshInstance3D.new()
+	thumb.name = "Thumb"
+	var thumb_mesh := CapsuleMesh.new()
+	thumb_mesh.radius = 0.012
+	thumb_mesh.height = 0.058
+	thumb.mesh = thumb_mesh
+	thumb.material_override = hand_material
+	thumb.position = Vector3(-0.034, 0.078, 0.095)
+	thumb.rotation = Vector3(0.10, 0.0, -0.48)
+	hand_root.add_child(thumb)
+
+	# The sleeve is deliberately dark and short: a bright tube this close to
+	# the camera reads as a pipe, so it should fall away into the frame edge.
 	var sleeve_material := StandardMaterial3D.new()
-	sleeve_material.albedo_color = Color(0.18, 0.34, 0.38)
-	sleeve_material.roughness = 0.8
+	sleeve_material.albedo_color = Color(0.025, 0.045, 0.05)
+	sleeve_material.roughness = 1.0
+	var cuff_material := StandardMaterial3D.new()
+	cuff_material.albedo_color = Color(0.015, 0.025, 0.03)
+	cuff_material.roughness = 1.0
+
 	var arm := MeshInstance3D.new()
 	arm.name = "ViewArm"
 	var arm_mesh := CapsuleMesh.new()
-	arm_mesh.radius = 0.028
-	arm_mesh.height = 0.16
-	arm_mesh.material = sleeve_material
+	arm_mesh.radius = 0.021
+	arm_mesh.height = 0.15
 	arm.mesh = arm_mesh
-	arm.rotation.x = PI * 0.5
-	arm.position = Vector3(0.05, -0.12, 0.02)
-	_view_pivot.add_child(arm)
+	arm.material_override = sleeve_material
+	arm.rotation = Vector3(1.15, 0.0, 0.22)
+	arm.position = Vector3(0.085, 0.140, 0.155)
+	hand_root.add_child(arm)
+	var cuff := MeshInstance3D.new()
+	cuff.name = "ViewCuff"
+	var cuff_mesh := CylinderMesh.new()
+	cuff_mesh.top_radius = 0.024
+	cuff_mesh.bottom_radius = 0.024
+	cuff_mesh.height = 0.022
+	cuff.mesh = cuff_mesh
+	cuff.material_override = cuff_material
+	cuff.rotation = Vector3(1.15, 0.0, 0.22)
+	cuff.position = Vector3(0.070, 0.120, 0.115)
+	hand_root.add_child(cuff)
 
 
 ## Moves the pistol out of the hand and under the camera. The world gun keeps
@@ -721,9 +1165,10 @@ func _enter_viewmodel() -> void:
 	_gun.reparent(_view_pivot, false)
 	_gun.position = Vector3.ZERO
 	# A slight yaw exposes the slide profile instead of staring at the flat
-	# back of the box; the barrel still tracks the reticle.
-	_gun.rotation = Vector3(PI * 0.5, 0.18, 0.0)
+	# back of the box; it eases to zero so the sights line up when aiming.
+	_gun.rotation = Vector3(PI * 0.5, VIEWMODEL_YAW, 0.0)
 	_gun.scale = Vector3.ONE * VIEWMODEL_SCALE
+	_gun.position = Vector3.ZERO
 	_gun.visible = armed
 	if _muzzle_light != null:
 		_muzzle_light.omni_range = VIEW_MUZZLE_RANGE
@@ -788,6 +1233,12 @@ func _animate_viewmodel(delta: float) -> void:
 	var kick := Vector3(0.0, 0.0, 0.05 * _recoil)
 	_view_aim = move_toward(_view_aim, 1.0 if aiming else 0.0, delta * 10.0)
 	_view_root.position = VIEW_BASE.lerp(VIEW_AIM, _view_aim) + bob + kick
+	if _gun != null:
+		_gun.rotation = Vector3(
+			PI * 0.5,
+			lerpf(VIEWMODEL_YAW, 0.0, _view_aim),
+			0.0
+		)
 	_aim_viewmodel()
 	if _view_pivot != null:
 		_view_pivot.rotate_object_local(Vector3.RIGHT, 0.10 * _recoil)

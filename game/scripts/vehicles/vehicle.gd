@@ -11,10 +11,22 @@ const TOP_SPEED := 22.0
 const ACCELERATION := 12.0
 const BRAKE_FORCE := 25.0
 const TURN_SPEED := 1.8
+## Below this closing speed a bumper touch is a nudge, not a crash. This is
+## what keeps a parked or stopped car from hurting someone who walks into it.
+const PEDESTRIAN_IMPACT_SPEED := 3.2
+const VEHICLE_CRASH_SPEED := 5.0
+const PEDESTRIAN_LAYER := 16
+const PEDESTRIAN_HIT_COOLDOWN_MS := 1400
 
 var driver := false
 var speed := 0.0
+var pedestrians_hit := 0
+var crashes := 0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+var _pedestrian_hits: Dictionary = {}
+var _crash_cooldown := 0.0
+var _ped_shape: BoxShape3D = null
+var _ped_query: PhysicsShapeQueryParameters3D = null
 
 
 ## Called by the player controller after it has moved the camera into the car.
@@ -57,7 +69,127 @@ func _drive(delta: float) -> void:
 	velocity.z = forward.z * speed
 	velocity.y -= gravity * delta
 	move_and_slide()
+	_after_move(delta)
 	Sfx.update_engine(clampf(absf(speed) / TOP_SPEED, 0.0, 1.0))
+
+
+## Shared post-move checks for every vehicle: pedestrian impacts, crash
+## feedback, and a small cooldown so one bumper cannot drain a walker.
+func _after_move(delta: float) -> void:
+	_crash_cooldown = maxf(0.0, _crash_cooldown - delta)
+	_prune_pedestrian_hits()
+	if absf(speed) < PEDESTRIAN_IMPACT_SPEED:
+		return
+	_check_pedestrian_impact()
+	_check_vehicle_crash()
+
+
+func _prune_pedestrian_hits() -> void:
+	if _pedestrian_hits.is_empty():
+		return
+	var now := Time.get_ticks_msec()
+	for id in _pedestrian_hits.keys():
+		if now >= int(_pedestrian_hits[id]):
+			_pedestrian_hits.erase(id)
+
+
+## A short body-sized probe at the front bumper. Pedestrians are deliberately
+## not in the car's collision mask (they should never stop a vehicle), so this
+## is what turns a fast bumper into a knockdown.
+func _check_pedestrian_impact() -> void:
+	var forward := -global_transform.basis.z * signf(speed)
+	var center := global_position + forward * 2.35 + Vector3.UP * 0.8
+	if _ped_query == null:
+		_ped_shape = BoxShape3D.new()
+		_ped_shape.size = Vector3(2.0, 1.5, 2.2)
+		_ped_query = PhysicsShapeQueryParameters3D.new()
+		_ped_query.shape = _ped_shape
+		_ped_query.collision_mask = PEDESTRIAN_LAYER
+		_ped_query.exclude = [get_rid()]
+	_ped_query.transform = Transform3D(Basis(Vector3.UP, rotation.y), center)
+	var hits := get_world_3d().direct_space_state.intersect_shape(_ped_query, 8)
+	var now := Time.get_ticks_msec()
+	for hit in hits:
+		var pedestrian := hit.get("collider") as Node3D
+		if pedestrian == null or not pedestrian.has_method("take_vehicle_hit"):
+			continue
+		if _pedestrian_hits.get(pedestrian.get_instance_id(), 0) > now:
+			continue
+		var to_ped := pedestrian.global_position - global_position
+		to_ped.y = 0.0
+		if to_ped.dot(forward) < 0.8:
+			continue
+		_pedestrian_hits[pedestrian.get_instance_id()] = now + PEDESTRIAN_HIT_COOLDOWN_MS
+		var impact_speed := absf(speed)
+		var damage := clampf(impact_speed * 1.9, 8.0, 42.0)
+		var impulse := forward.normalized() * (3.5 + impact_speed * 0.55)
+		impulse.y = 0.0
+		if bool(pedestrian.call("take_vehicle_hit", damage, impulse, pedestrian.global_position)):
+			pedestrians_hit += 1
+			speed = move_toward(speed, 0.0, 9.0)
+			_spawn_crash_fx(pedestrian.global_position, impact_speed)
+			Sfx.play("impact", -3.0, 0.9)
+			break
+
+
+## Player-driven collisions with another car are visual and audible events;
+## the simulation itself stays arcade-simple and keeps both bodies on the road.
+func _check_vehicle_crash() -> void:
+	if _crash_cooldown > 0.0:
+		return
+	for index in get_slide_collision_count():
+		var collision := get_slide_collision(index)
+		var other := collision.get_collider() as Vehicle
+		if other == null or other == self:
+			continue
+		if not driver and not other.driver:
+			continue
+		if absf(speed) < VEHICLE_CRASH_SPEED and absf(other.speed) < VEHICLE_CRASH_SPEED:
+			continue
+		_crash_cooldown = 0.7
+		crashes += 1
+		if absf(speed) > absf(other.speed):
+			other.speed = minf(other.speed, 3.0)
+		speed = minf(speed, 3.5)
+		var point := collision.get_position()
+		_spawn_crash_fx(point, maxf(absf(speed), VEHICLE_CRASH_SPEED))
+		Sfx.play("impact", -2.0, 0.82)
+		break
+
+
+## Small, short-lived spark burst. It is intentionally cheaper than the firearm
+## impact FX because city traffic can generate several of these in a minute.
+func _spawn_crash_fx(point: Vector3, strength: float) -> void:
+	var root: Node = get_parent()
+	if root == null:
+		return
+	for index in 3:
+		var spark := MeshInstance3D.new()
+		spark.name = "CrashSpark"
+		spark.add_to_group("vehicle_fx")
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.045
+		mesh.height = 0.09
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(1.0, 0.68, 0.28, 1.0)
+		material.emission_enabled = true
+		material.emission = Color(1.0, 0.48, 0.12, 1.0)
+		material.emission_energy_multiplier = 3.0
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mesh.material = material
+		spark.mesh = mesh
+		root.add_child(spark)
+		spark.global_position = point
+		var scatter := Vector3(
+			randf_range(-0.5, 0.5),
+			randf_range(0.15, 0.55),
+			randf_range(-0.5, 0.5)
+		) * clampf(strength / 10.0, 0.6, 1.6)
+		var tween := spark.create_tween()
+		tween.set_parallel(true)
+		tween.tween_property(spark, "global_position", point + scatter, 0.2 + index * 0.02)
+		tween.tween_property(spark, "scale", Vector3.ONE * 0.05, 0.22 + index * 0.02)
+		tween.chain().tween_callback(spark.queue_free)
 
 
 func _exit_tree() -> void:

@@ -37,6 +37,10 @@ const DETOUR_TIMEOUT := 5.0
 const REVERSE_SPEED := 2.2
 const REVERSE_TIME := 1.3
 const REVERSE_COOLDOWN := 0.25
+## A moving car only hurts someone when it is actually closing on them. A
+## parked car touched by the player stays harmless.
+const PLAYER_IMPACT_SPEED := 3.2
+const PLAYER_IMPACT_COOLDOWN := 0.85
 
 var direction := Vector3.RIGHT
 var body_color := Color(0.55, 0.55, 0.58)
@@ -76,6 +80,9 @@ var _detour_anchor := Vector3.ZERO
 var _detour_elapsed := 0.0
 var _detour_cooldown := 0.0
 var _reverse_time := 0.0
+var _player_hit_cooldown := 0.0
+var _walk_shape: BoxShape3D = null
+var _walk_query: PhysicsShapeQueryParameters3D = null
 
 
 func setup(
@@ -260,6 +267,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if _abandoned:
 		return
+	_player_hit_cooldown = maxf(0.0, _player_hit_cooldown - delta)
 	if _path.is_empty():
 		_plan_next_leg()
 	if _path.is_empty():
@@ -275,6 +283,7 @@ func _physics_process(delta: float) -> void:
 	if _sensor != null and _sensor.is_colliding():
 		blocker = _sensor.get_collider()
 		blocker_gap = global_position.distance_to(_sensor.get_collision_point())
+	var pedestrian_gap := _pedestrian_gap_ahead()
 	_update_detour(delta, along, hold_for_light, blocker, blocker_gap)
 
 	var target_speed := cruise_speed
@@ -295,6 +304,16 @@ func _physics_process(delta: float) -> void:
 	if _reverse_time <= 0.0 and _is_turning() \
 		and global_position.distance_to(_intersection_center) < TURN_SPEED_DISTANCE:
 		target_speed = minf(target_speed, TURN_LIMIT)
+	if _reverse_time <= 0.0:
+		target_speed = minf(target_speed, _pedestrian_speed_cap(pedestrian_gap))
+	target_speed = minf(target_speed, _pursuit_speed_cap())
+	if _reverse_time <= 0.0 and not _detour_active and not _path.is_empty():
+		var to_waypoint := _path[0] - global_position
+		to_waypoint.y = 0.0
+		if to_waypoint.length_squared() > 0.01:
+			var desired_yaw := atan2(-to_waypoint.x, -to_waypoint.z)
+			var heading_error := absf(angle_difference(rotation.y, desired_yaw))
+			target_speed *= lerpf(1.0, 0.55, clampf(heading_error / PI, 0.0, 1.0))
 
 	_braking = target_speed < speed - 0.1
 	var rate := BRAKE_DECELERATION if target_speed < speed else CRUISE_ACCELERATION
@@ -343,6 +362,7 @@ func _physics_process(delta: float) -> void:
 
 	velocity.y -= gravity * delta
 	move_and_slide()
+	_after_move(delta)
 	_handle_player_impact()
 	if _wrap_at_bounds():
 		_plan_next_leg()
@@ -558,6 +578,11 @@ func _update_detour(
 	if _blocked_for < DETOUR_CONFIRM_TIME:
 		return
 	if not _detour_has_room(along, blocker):
+		if _blocked_for > 2.4:
+			_try_reverse()
+		return
+	if _blocked_for > 2.4 and gap >= DETOUR_MIN_GAP:
+		_try_reverse()
 		return
 	if gap < DETOUR_MIN_GAP:
 		_try_reverse()
@@ -825,6 +850,8 @@ func _exit_tree() -> void:
 ###### Impacts and bounds ######
 
 func _handle_player_impact() -> void:
+	if _player_hit_cooldown > 0.0:
+		return
 	for index in get_slide_collision_count():
 		var collider := get_slide_collision(index).get_collider()
 		if collider is not PlayerController:
@@ -834,11 +861,63 @@ func _handle_player_impact() -> void:
 		push.y = 0.0
 		if push.length_squared() < 0.01:
 			push = -global_transform.basis.z
+		var impact := absf(speed)
+		if impact < PLAYER_IMPACT_SPEED:
+			return
+		var travel := -global_transform.basis.z * signf(speed)
+		if travel.dot(push.normalized()) < 0.25:
+			return
+		_player_hit_cooldown = PLAYER_IMPACT_COOLDOWN
 		push = (push.normalized() + global_transform.basis.x * _rng.randf_range(-0.35, 0.35)).normalized()
-		var impact := maxf(speed, 6.0)
-		player.hit_by_vehicle(push * (5.0 + impact * 0.7) + Vector3.UP * 2.2, 8.0 + impact * 1.1)
-		speed = minf(speed, 3.5)
+		player.hit_by_vehicle(
+			push * (2.0 + impact * 0.65) + Vector3.UP * 1.8,
+			3.0 + impact * 1.2
+		)
+		speed = minf(speed, 1.5)
 		break
+
+
+## Long, narrow probe used to brake for a walker in the lane. It starts at the
+## bumper and keeps the body width, so a pedestrian on the pavement is ignored.
+func _pedestrian_gap_ahead() -> float:
+	if _walk_query == null:
+		_walk_shape = BoxShape3D.new()
+		_walk_shape.size = Vector3(2.0, 1.5, 9.0)
+		_walk_query = PhysicsShapeQueryParameters3D.new()
+		_walk_query.shape = _walk_shape
+		_walk_query.collision_mask = 16
+		_walk_query.exclude = [get_rid()]
+	var forward := direction if direction.length_squared() > 0.01 else -global_transform.basis.z
+	forward = forward.normalized()
+	var center := global_position + forward * 5.7 + Vector3.UP * 0.8
+	# The lane can run along X or Z, so the long axis of the probe must follow
+	# the car. An axis-aligned box would scan the pavement beside the car.
+	var basis := Basis(Vector3.UP, atan2(-forward.x, -forward.z))
+	_walk_query.transform = Transform3D(basis, center)
+	var hits := get_world_3d().direct_space_state.intersect_shape(_walk_query, 8)
+	var best := INF
+	for hit in hits:
+		var pedestrian := hit.get("collider") as Node3D
+		if pedestrian == null or not pedestrian.has_method("take_vehicle_hit"):
+			continue
+		var to_ped := pedestrian.global_position - global_position
+		to_ped.y = 0.0
+		if to_ped.dot(forward.normalized()) < 0.5:
+			continue
+		best = minf(best, maxf(0.0, to_ped.length() - 2.2))
+	return best
+
+
+func _pedestrian_speed_cap(gap: float) -> float:
+	if gap == INF:
+		return INF
+	return minf(cruise_speed, maxf(0.0, (gap - 2.0) * 1.8))
+
+
+## Police cruisers override this to slow beside a nearby suspect instead of
+## driving past. Civilian traffic always runs at its normal cap.
+func _pursuit_speed_cap() -> float:
+	return INF
 
 
 func _set_brake_lights(active: bool) -> void:

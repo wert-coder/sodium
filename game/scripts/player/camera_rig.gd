@@ -11,6 +11,7 @@ const FP_MAX_PITCH := 1.35
 const FOOT_DISTANCE := 5.5
 const DRIVE_DISTANCE := 7.5
 const BASE_SENSITIVITY := 0.0025
+const AIM_SENSITIVITY_SCALE := 0.62
 const STICK_YAW_SPEED := 2.8
 const STICK_PITCH_SPEED := 2.0
 const VIEW_BLEND_TIME := 0.13
@@ -95,6 +96,11 @@ func is_aiming() -> bool:
 	return _aiming
 
 
+## Precision multiplier applied to look input while the pistol is aimed.
+func aim_sensitivity_scale() -> float:
+	return AIM_SENSITIVITY_SCALE if _aiming else 1.0
+
+
 func set_first_person(value: bool) -> void:
 	_first_person = value
 
@@ -116,6 +122,8 @@ func add_recoil(pitch_kick: float, yaw_kick: float) -> void:
 ## Called by the player while the mouse is captured.
 func apply_look(relative: Vector2) -> void:
 	var sensitivity := BASE_SENSITIVITY * CameraSettings.get_mouse_sensitivity()
+	if _aiming:
+		sensitivity *= AIM_SENSITIVITY_SCALE
 	rotate_y(-relative.x * sensitivity)
 	var pitch_delta := relative.y * sensitivity
 	if CameraSettings.is_inverted_y():
@@ -129,6 +137,8 @@ func apply_look(relative: Vector2) -> void:
 ## angular speed is scaled by delta and by the shared sensitivity setting.
 func apply_stick_look(relative: Vector2, delta: float) -> void:
 	var sensitivity := CameraSettings.get_mouse_sensitivity()
+	if _aiming:
+		sensitivity *= AIM_SENSITIVITY_SCALE
 	rotate_y(-relative.x * STICK_YAW_SPEED * sensitivity * delta)
 	var pitch_delta := relative.y * STICK_PITCH_SPEED * sensitivity * delta
 	if CameraSettings.is_inverted_y():

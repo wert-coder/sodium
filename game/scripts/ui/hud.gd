@@ -47,6 +47,7 @@ var _reserve := 48
 var _weapon_visible := false
 var _aiming := false
 var _reloading := false
+var _firearm_spread := -1.0
 
 const STAMINA_COLOR := Color("#F5C451")
 const DANGER_COLOR := Color("#E5484D")
@@ -565,6 +566,15 @@ func set_aiming(aiming: bool) -> void:
 	_sync_crosshair()
 
 
+## Live cone radius from the firearm (radians). The reticle grows as the
+## player moves or fires quickly and tightens when they stop and aim.
+func set_firearm_spread(spread: float) -> void:
+	if absf(spread - _firearm_spread) < 0.0004:
+		return
+	_firearm_spread = spread
+	_sync_crosshair()
+
+
 func set_reloading(reloading: bool) -> void:
 	_reloading = reloading
 	_refresh_ammo_text()
@@ -583,6 +593,8 @@ func _sync_crosshair() -> void:
 	if _weapon_visible:
 		_crosshair_color = Color(0.45, 0.95, 0.85, 0.9) if _aiming else Color(1, 1, 1, 0.7)
 		var spread := 2.5 if _aiming else 5.0
+		if _firearm_spread >= 0.0:
+			spread = clampf(2.0 + _firearm_spread / 0.06 * 6.0, 2.0, 9.0)
 		if crosshair:
 			crosshair.offset_left = -spread
 			crosshair.offset_right = spread

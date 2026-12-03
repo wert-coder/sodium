@@ -223,22 +223,23 @@ rest of the HUD so it tints the scene without hiding labels.
 
 ## Tests
 
-- `game/tests/police_test.tscn` adds 179 checks: tier math, district mapping and clamping, six
+- `game/tests/police_test.tscn` adds 184 checks: tier math, district mapping and clamping, six
   patrol spawns, heat accumulation/cap/cross-district routing, decay timing, dispatch counts,
   patrol/investigate/search/return states, chase movement, aim wind-up, distance/speed accuracy
   falloff, forced hit/miss branches, muzzle-cover blocking, `shots_missed`, baton and pistol
   attacks, officer health/damage, down/revive, health strip, one loot drop per down, pickup kind
-  and placement, wanted and lockdown cruiser dispatch, lane spawning, signal bypass, light bar,
-  roadblock parking and cross-lane yaw, fleet retirement, clear/recall, HUD district filtering,
-  and main-scene gunshot, officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
-- The smoke suite grows to 451 checks with police director, patrol, graph, combat health, melee
+  and placement, wanted and lockdown cruiser dispatch, pursuit closing distance, close-range
+  holding and facing, lane spawning, signal bypass, light bar, roadblock parking and cross-lane
+  yaw, fleet retirement, clear/recall, HUD district filtering, and main-scene gunshot,
+  officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
+- The smoke suite grows to 460 checks with police director, patrol, graph, combat health, melee
   contract, police collision layer, HUD, gunshot-heat, clear-heat, and firearm first-person wiring
   checks; the police acceptance scene covers loot drops.
-- The firearm acceptance scene adds 175 checks, including pistol hitscan against police, two-shot
+- The firearm acceptance scene adds 185 checks, including pistol hitscan against police, two-shot
   officer downs, camera recoil, ejected casings, police loot, aimed-pistol panic, and the
   first-person viewmodel.
-- The full local gate is verify + smoke 451 + melee 144 + firearm 175 + death 76 + cover 48 +
-  streaming 16 + police 179 + the 60 s traffic soak.
+- The full local gate is verify + smoke 460 + melee 144 + firearm 185 + death 76 + cover 48 +
+  streaming 16 + police 184 + the 60 s traffic soak.
 - `--screenshot=police` captures a wanted standoff with two officers, drawn pistols, a wounded
   officer's health strip, and the HUD tier.
 - `--screenshot=pursuit` captures a lockdown roadblock across the lane with two pursuit cruisers

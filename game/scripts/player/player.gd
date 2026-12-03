@@ -92,6 +92,7 @@ func attach_hud(hud_ref: HUD) -> void:
 	hud.set_ammo(firearm.magazine, firearm.reserve)
 	hud.set_aiming(firearm.aiming)
 	hud.set_reloading(firearm.reloading)
+	hud.set_firearm_spread(firearm.current_spread())
 	if not firearm.armed_changed.is_connected(hud.set_weapon_visible):
 		firearm.armed_changed.connect(hud.set_weapon_visible)
 	if not firearm.ammo_changed.is_connected(hud.set_ammo):
@@ -102,6 +103,8 @@ func attach_hud(hud_ref: HUD) -> void:
 		firearm.reload_state_changed.connect(hud.set_reloading)
 	if not firearm.hit_landed.is_connected(_on_firearm_hit_landed):
 		firearm.hit_landed.connect(_on_firearm_hit_landed)
+	if not firearm.spread_changed.is_connected(hud.set_firearm_spread):
+		firearm.spread_changed.connect(hud.set_firearm_spread)
 
 
 func _on_melee_hit_landed(_target: Node3D, _damage: float, _hit_point: Vector3) -> void:

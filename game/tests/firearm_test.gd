@@ -157,6 +157,33 @@ func _check_equip_and_aim() -> void:
 		"aiming zooms the first-person view"
 	)
 	_check(
+		is_equal_approx(
+			player.camera_rig.aim_sensitivity_scale(),
+			CameraRig.AIM_SENSITIVITY_SCALE
+		),
+		"aiming scales look input for precision"
+	)
+	var center := get_viewport().get_visible_rect().size * 0.5
+	var front_dot := view_gun.find_child("FrontDot", true, false) as Node3D
+	var rear_dots := view_gun.find_children("RearDot*", "", true, false)
+	_check(front_dot != null, "the pistol has a front sight lamp")
+	_check(rear_dots.size() == 2, "the pistol has a two-lamp rear notch")
+	if front_dot != null:
+		var front_px := player.camera_rig.camera.unproject_position(front_dot.global_position)
+		_check(
+			front_px.distance_to(center) < 20.0,
+			"the front sight settles on the reticle when aiming"
+		)
+	for node in rear_dots:
+		var dot := node as Node3D
+		if dot == null:
+			continue
+		var dot_px := player.camera_rig.camera.unproject_position(dot.global_position)
+		_check(
+			dot_px.distance_to(center) < 28.0,
+			"a rear sight lamp lines up around the reticle"
+		)
+	_check(
 		animator.right_rotation().x > hip_rotation + 0.3,
 		"aiming raises the pistol arm"
 	)
@@ -164,6 +191,10 @@ func _check_equip_and_aim() -> void:
 	await _wait_physics(8)
 	_check(not firearm.is_aiming(), "releasing block lowers the aim")
 	_check(firearm.movement_scale() == hip_scale, "hip-ready movement returns")
+	_check(
+		is_equal_approx(player.camera_rig.aim_sensitivity_scale(), 1.0),
+		"releasing aim restores full look speed"
+	)
 
 
 func _check_fire_and_damage() -> void:
@@ -172,8 +203,18 @@ func _check_fire_and_damage() -> void:
 	var health_before := dummy.health
 	var hits_before := firearm.hits_landed
 	var shots_before := firearm.shots_fired
+	var spread_before := firearm.current_spread()
+	var reticle_before := hud.crosshair.offset_right
 	_check(_fire_at(_body_point(dummy)), "trigger fires while armed")
 	_track_shot_time()
+	_check(
+		firearm.current_spread() > spread_before + 0.005,
+		"firing blooms the accuracy cone"
+	)
+	_check(
+		hud.crosshair.offset_right > reticle_before,
+		"the reticle blooms with the shot"
+	)
 	_check(firearm.magazine == 11, "firing consumes one round")
 	_check(firearm.shots_fired == shots_before + 1, "shot counter increments once")
 	_check(dummy.health == health_before - FirearmController.BODY_DAMAGE, "body shot deals 26 damage")
@@ -200,6 +241,11 @@ func _check_fire_and_damage() -> void:
 	_check(firearm.try_fire(), "third body shot fires")
 	_check(dummy.is_defeated(), "three body shots defeat the training dummy")
 	_check(dummy.health == 0.0, "defeated dummy has zero health")
+	await _wait_physics(45)
+	_check(
+		firearm.current_spread() <= spread_before + 0.001,
+		"accuracy recovers after the burst"
+	)
 
 
 func _check_headshots() -> void:

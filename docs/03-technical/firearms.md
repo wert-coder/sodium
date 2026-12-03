@@ -1,12 +1,12 @@
 # Firearms
 
 **Status:** Implemented (E3-2 first slice; first-person and feedback follow-up 2026-12-02)
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-04
 **Code:** `game/scripts/combat/firearm_controller.gd`,
 `game/scripts/player/camera_rig.gd`, `game/scripts/player/punch_animator.gd`,
 `game/scripts/combat/training_dummy.gd`, `game/scripts/ai/pedestrian.gd`,
 `game/scripts/ai/police_officer.gd`
-**Acceptance:** `game/tests/firearm_test.tscn` (175 checks) and the firearm block in
+**Acceptance:** `game/tests/firearm_test.tscn` (185 checks) and the firearm block in
 `smoke_test.tscn`
 
 ## Scope
@@ -82,9 +82,15 @@ FISTS ──2──▶ PISTOL READY ──fire──▶ COOLDOWN ──▶ PISTO
 ## Aim and movement
 
 - Holding aim raises the pistol arm, tightens the crosshair, locks the visual body to the camera
-  yaw, scales movement to 45%, and zooms the first-person FOV to 55°. Hip-ready movement is 92%.
-- Spread is 0.045 rad at the hip and 0.0025 rad while aiming. Shots still travel from the camera
-  centre through the crosshair, so cover and target geometry are respected.
+  yaw, scales movement to 45%, zooms the first-person FOV to 55°, and scales look input to 62% so
+  the sights can settle on a distant target. Hip-ready movement is 92%.
+- Spread is a moving cone: 0.028 rad at a still hip and 0.060 rad at a run; aiming tightens that to
+  0.0015 rad at rest and 0.008 rad while moving. Each shot adds 0.009 rad of bloom for 0.10 s,
+  capped at 0.027 rad and recovering at 0.085 rad/s, so paced fire stays accurate while a fast
+  burst opens up. The HUD reticle reads the same value through `spread_changed`.
+- The three-dot iron sights sit on the camera ray while aiming: the front lamp and both rear lamps
+  frame the reticle. Shots still travel from the camera centre through the crosshair, so cover and
+  target geometry are respected.
 - Reload drops the arms to a workspace pose; jumping is refused during the reload.
 
 ## First-person view
@@ -97,15 +103,22 @@ so the chase camera always returns while driving. Death clears the request for t
 respawn; a teleport keeps the draw.
 
 `FirearmController` builds a second, camera-mounted viewmodel under `CameraRig/Camera/AimPivot`.
-It reuses the pistol mesh builder at 0.50 scale, adds a simple hand and sleeve, and positions the
-whole rig low-right at `(0.20, -0.21, -0.50)`; aiming blends it toward `(0.045, -0.135, -0.42)`.
-The world pistol under `Visual/ArmPivotR/FistR/Gun` is hidden while the viewmodel is active; the
-third-person body (`Visual`) is hidden at the same time so the player does not see their own
-torso. The viewmodel gets:
+It reuses the pistol mesh builder at 0.44 scale and positions the rig low-right at
+`(0.215, -0.20, -0.46)`; aiming blends it to `(0.0, -0.030, -0.50)` so the iron sights centre on
+the camera ray. The procedural pistol has a slide with a crown, rails, rear plate, ejection port,
+serrations, sights, a textured frame with grip panels, trigger and guard, and a two-tone steel
+finish. A 128px procedural slide texture adds brushed-steel noise, edge wear, cocking serrations,
+and a recessed breech panel, so the rear face reads as a slide rather than a flat block. The hand has separate palm, finger, knuckle, and thumb pieces, with a dark short sleeve and
+cuff that fall away at the frame edge instead of reading as a bright tube. The world pistol under
+`Visual/ArmPivotR/FistR/Gun` is hidden while the viewmodel is active; the third-person body
+(`Visual`) is hidden at the same time so the player does not see their own torso. The viewmodel
+gets:
 
-- a small fill light so the greybox pistol reads against dark streets;
-- reduced muzzle-flash scale (0.35) and light energy (0.5) so the flash does not blind the view;
-- recoil kick, aim-position blend, walk bob, and linear recoil recovery;
+- camera fill and rim lights so the pistol reads against dark streets without washing out;
+- reduced muzzle-flash scale (0.35) and light energy (0.5), with a cone-and-spike flash rather
+  than a glowing ball, so the flash does not blind the view;
+- recoil kick, aim-position blend, walk bob, and linear recoil recovery; the barrel yaws toward
+  the camera centre as the aim blend rises;
 - a muzzle marker that the hitscan, tracer, and flash all share, so the visible barrel is the
   authoritative shot origin.
 
@@ -175,8 +188,8 @@ The melee health strip is reused: shooting shows the target's name and remaining
 | `MAGAZINE_SIZE` / `STARTING_RESERVE` | 12 / 48 | Starting ammo |
 | `FIRE_INTERVAL` | 0.16 s | Minimum time between shots |
 | `VIEW_ENTER` / `VIEW_EXIT` | 0.65 / 0.35 | First-person blend thresholds |
-| `VIEW_BASE` / `VIEW_AIM` | `(0.20, -0.21, -0.50)` / `(0.045, -0.135, -0.42)` | Viewmodel hip / aim position under the camera |
-| `VIEWMODEL_SCALE` | 0.50 | Camera pistol scale |
+| `VIEW_BASE` / `VIEW_AIM` | `(0.215, -0.20, -0.46)` / `(0.0, -0.030, -0.50)` | Viewmodel hip / aim position under the camera |
+| `VIEWMODEL_SCALE` | 0.44 | Camera pistol scale |
 | `AIM_FOV` | 55° | First-person aim zoom (`CameraRig`) |
 | `RELOAD_TIME` | 1.35 s | Magazine swap |
 | `BODY_DAMAGE` | 26 | Damage per body shot |
@@ -203,7 +216,7 @@ implement both.
 
 ## Tests
 
-`game/tests/firearm_test.tscn` boots the real main scene and runs 175 checks:
+`game/tests/firearm_test.tscn` boots the real main scene and runs 185 checks:
 
 - Bindings: pistol/fists/reload on keyboard and gamepad; attack/block remain on mouse and
   shoulder buttons.
@@ -212,8 +225,11 @@ implement both.
 - Equip/aim: visible gun and HUD, melee lockout, first-person blend, camera-mounted viewmodel,
   hidden body, muzzle in front of the camera and down the sight line, aim state, camera facing lock,
   slower movement, tight reticle, 55° aim FOV, raised arm, release.
+- Sight alignment: front and two rear lamps sit under the reticle when aiming, and aim scales look
+  input for precision without leaking into hip fire.
 - Fire/damage: one round per press, faster fire-interval gating with buffered presses, 26 body
-  damage, HUD strip, tracer/impact FX, ejected casing, camera recoil, three-shot dummy defeat.
+  damage, HUD strip, tracer/impact FX, ejected casing, camera recoil, three-shot dummy defeat,
+  shot bloom with a matching reticle bloom, and recovery after the burst.
 - Headshots: classification, double damage, two-shot defeat, counter.
 - Reload: manual, automatic on empty, full-magazine refusal, partial transfer, cancel on switch,
   unarmed refusal, fire lockout, HUD text.

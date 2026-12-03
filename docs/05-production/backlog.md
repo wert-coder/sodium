@@ -69,8 +69,8 @@ a physical Xbox/DualSense pass (glyph family, trigger feel, focus order) remains
 pop coverage, budgets, memory, and entity identity. A manual drive (ST1–ST5 in the test plan)
 remains for visual pop review on minimum-spec hardware.
 
-**E2-12 QA follow-up:** the expanded city is covered by 451 smoke checks, the 60-second streaming
-sweep, and 175/144 combat checks. The 160-walker crowd is distance-tiered with a 48-active local
+**E2-12 QA follow-up:** the expanded city is covered by 460 smoke checks, the 60-second streaming
+sweep, and 185/144 combat checks. The 160-walker crowd is distance-tiered with a 48-active local
 target, and hidden walkers recycle across districts. Remaining work is visual rather than
 functional: industrial sawtooth roofs, silos, fences, loading bays, district-weighted
 traffic/pedestrian density, and a 1080p frame-time pass across all four districts (WT1–WT8 in the
@@ -114,7 +114,7 @@ barriers, whether crouch reads clearly at 1080p, and whether a 6 s alert timeout
 this slice; navmesh pursuit moves to E3-6, and player cover snapping remains future work.
 
 **E3-5 QA follow-up:** heat, foot pursuit, officer combat, and loot drops remain covered by the
-police acceptance suite (179 checks including E3-6), 451 smoke checks, and the HUD/readout wiring. The accuracy model, 0.35 s aim
+police acceptance suite (184 checks including E3-6), 460 smoke checks, and the HUD/readout wiring. The accuracy model, 0.35 s aim
 wind-up, forced hit/miss branches, and muzzle-cover blocking are covered automatically. A manual
 pass remains for tier readability at 1080p, patrol silhouettes at distance, whether 8 s of
 searching feels long enough, whether the 30–85% accuracy curve and time-to-down feel fair at

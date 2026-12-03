@@ -241,6 +241,10 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				controller.firearm.set_armed(true)
 				controller.firearm.debug_set_ammo(12, 48)
 				Input.action_press("block")
+				# The aim blend takes about 0.13 s. Wait for it to settle so the
+				# capture shows the sights on the reticle instead of mid-transition.
+				for frame in 12:
+					await get_tree().physics_frame
 			else:
 				push_warning("[Screenshot] Firearm controller not found")
 		"police":

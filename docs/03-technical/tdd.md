@@ -676,20 +676,22 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (451 checks).
+  mission fixtures, plus a simulated gamepad-only First Job run (460 checks).
 - The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   guard break and stagger recovery, grab/hold/throw/landing damage, dummy defeat and reset, input
   spam, pause mid-swing, driving lockout, hand-animation pose/extension/alternation, pedestrian
   punch/grab/knockout/recovery, traffic theft and driver ejection, audio registration, and a 2 ms
   strike-query budget.
-- The dedicated firearm acceptance scene adds 175 checks: weapon/reload bindings, initial state,
-  first-person blend and viewmodel, hidden body, muzzle alignment, aim FOV and pose, fire-interval
-  gating and buffering, body and headshot damage, tracers and impact FX, ejected casings, camera
-  recoil, manual/automatic/partial reloads, switch cancellation and third-person restore,
-  pedestrian knockdown/flee/defeat/recovery, aimed-pistol panic, police loot pickup amounts and
-  auto-arm, police target damage and down/revive, wall blocking, driving viewmodel/camera
-  override, arm animation and recoil, audio registration, and a 3 ms shot-query budget.
+- The dedicated firearm acceptance scene adds 185 checks: weapon/reload bindings, initial state,
+  first-person blend and viewmodel, hidden body, muzzle alignment, aim FOV and pose, iron-sight
+  alignment with the reticle, aimed look-speed scaling, fire-interval gating and buffering, body
+  and headshot damage, shot bloom and recovery, reticle bloom, tracers and impact FX, ejected
+  casings, camera recoil, manual/automatic/partial reloads, switch cancellation and third-person
+  restore, pedestrian knockdown/flee/defeat/recovery, aimed-pistol panic, police loot pickup
+  amounts and auto-arm, police target damage and down/revive, wall blocking, driving
+  viewmodel/camera override, arm animation and recoil, audio registration, and a 3 ms shot-query
+  budget.
 - The dedicated death acceptance scene adds 76 checks: lethal and non-lethal melee/traffic
   damage, the death hold, one-shot `died`/`respawned` signals, HUD overlay fade, mission failure and
   retry blocking, the 10%/$500 medical bill with cap and empty-wallet floor, safehouse respawn,
@@ -698,15 +700,16 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   protection, result cap, score ordering, dedupe, floor and body clearance, direction changes,
   the 2.5 m threat buffer, the 4 ms query budget, agent alert/movement/crouch/arrival/signals,
   pinned fallback with no cover, return home, and main-scene drill/barrier/trainee/shot wiring.
-- The dedicated police acceptance scene adds 179 checks: tier math and names, world-to-block
+- The dedicated police acceptance scene adds 184 checks: tier math and names, world-to-block
   clamping, six patrol spawns and shared graph, heat accumulation/cap/cross-district routing,
   quiet delay and decay, dispatch counts and signals, patrol/investigate/search/return states,
   chase movement, aim wind-up, distance/speed accuracy falloff, forced hit/miss branches, muzzle-
   cover blocking, `shots_missed`, baton and pistol damage, officer health, down/revive, one loot
-  drop per down and its placement, health strip, wanted and lockdown cruiser dispatch, lane
-  spawning, signal bypass, light bar, roadblock parking and cross-lane yaw, fleet retirement,
-  clear/recall, HUD district filtering, and main-scene gunshot, pedestrian-assault,
-  officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
+  drop per down and its placement, health strip, wanted and lockdown cruiser dispatch, pursuit
+  closing distance, close-range holding and facing, lane spawning, signal bypass, light bar,
+  roadblock parking and cross-lane yaw, fleet retirement, clear/recall, HUD district filtering,
+  and main-scene gunshot, pedestrian-assault, officer-assault, officer-down, player-damage,
+  safehouse, and HUD wiring.
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.
