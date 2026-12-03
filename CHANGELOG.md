@@ -23,22 +23,30 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   holding a signal or intersection reservation are recognised as a queue and never overtaken, and
   a detour only starts when it can finish before the stop line. `detours_taken` and
   `stuck_recoveries` counters feed the soak, and the `F3` overlay paints an active detour
-  magenta. The smoke suite grows to 445 checks, the traffic soak forces an obstruction before its
-  run windows, and the 60 s gate records 137 turns, 275 signal stops, 46 pedestrian crossings, and
+  magenta. The smoke suite grows to 451 checks, the traffic soak forces an obstruction before its
+  run windows, and the 60 s gate records 137 turns, 275 signal stops, 27 pedestrian crossings, and
   zero stalled windows.
+- Crowd streaming and LOD: the city now keeps a 160-walker pool instead of a fixed 96-walker
+  population. Walkers within 135 m simulate, 135–165 m stay drawn but sleep, and walkers beyond
+  165 m hide; 48 active walkers are kept around the player by recycling hidden walkers onto
+  sidewalks 105–135 m away, six per 0.5 s. Twenty-four walkers still start around the spawn, 45%
+  of the remainder spawn within nine blocks of the centre, and the rest fill the citywide grid, so
+  the opening street stays busy without paying for every actor at once. A back-to-back A/B
+  measured 12.9/7.6 ms average versus 13.4/7.3 ms for the previous fixed crowd, and p95 16.9/16.2
+  ms versus 17.7/15.7 ms. The 60 s soak holds 160 walkers with 27 crossings and zero stalls.
 - Street-life and police-loot pass: the player, pedestrians, and officers now use articulated
   greybox rigs with knee, shoulder, and head pivots. The player gets a distance-driven walk/run
   cycle, body bob, lean, arm swing, jump tuck, landing dip, idle sway, coyote time, jump buffering,
   an early-release jump cut, ground deceleration, and sprint FOV blending. Pedestrians gain
   clothing variants, hats and bags, head-look, walk and flee poses, and panic when a pistol is
-  aimed nearby, a shot lands, or an officer goes down; the crowd rises from 64 to 96 walkers with
+  aimed nearby, a shot lands, or an officer goes down; the crowd rises from 64 to 160 walkers with
   24 starting around spawn. Officers gain vests, belts, radios, badges, caps, walk/strafe
   animation, and a low-ready pistol pose. Downed officers drop one `LootPickup` (65% ammo, 35%
   pistol); walking over it adds 12 reserve rounds or a pistol with 24 rounds and draws the weapon.
   Pickups bob, spin, glow, and expire after 45 s. Buildings now occupy collision bit `64` so
   pedestrians collide with walls without catching on curbs, and a walker found inside a building
   when a streamed cell reloads is placed back on the nearest sidewalk node. The firearm scene
-  grows to 175 checks, police to 157, and smoke to 445.
+  grows to 175 checks, police to 157, and smoke to 451.
 - First-person pistol combat (E3-5 follow-up): drawing the pistol blends the chase camera to the
   eye, swaps the world pistol for a camera-mounted viewmodel with slide, hand, sleeve, and muzzle
   light, and hides the third-person body. Holstering, death, and driving return cleanly to third

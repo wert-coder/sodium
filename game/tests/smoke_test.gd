@@ -85,6 +85,13 @@ func _run() -> void:
 	)
 
 	_check_player_rig()
+	# Capture the opening street before any test moves the player or the
+	# streamed crowd follows them.
+	var spawn_crowd := 0
+	for node in get_tree().get_nodes_in_group("pedestrians"):
+		if (node as Node3D).global_position.distance_to(PlayerController.SPAWN_POSITION) <= 55.0:
+			spawn_crowd += 1
+	_check(spawn_crowd >= 8, "pedestrians start in view of the spawn")
 	if hud != null:
 		await _check_map(hud, mission, scene)
 		await _check_input(hud, scene)
@@ -200,6 +207,7 @@ func _run() -> void:
 	_check_sidewalk_graph(scene)
 	await _check_pedestrians(scene)
 	await _check_crowd_ai()
+	await _check_crowd_lod(scene)
 	_check_world_targets()
 	await _check_world_reactions()
 
@@ -559,13 +567,19 @@ func _check_pedestrians(scene_ref: Node) -> void:
 		pedestrians.size() >= int(CityGenerator.PEDESTRIAN_COUNT * 0.9),
 		"a crowd of pedestrians is active"
 	)
-	var near_spawn := 0
+	var near_player := 0
 	for pedestrian in pedestrians:
-		if (pedestrian as Node3D).global_position.distance_to(PlayerController.SPAWN_POSITION) <= 55.0:
-			near_spawn += 1
-	_check(near_spawn >= 8, "pedestrians start in view of the spawn")
+		if (pedestrian as Node3D).global_position.distance_to(player.global_position) \
+			<= CityGenerator.PEDESTRIAN_SIM_RADIUS + 15.0:
+			near_player += 1
+	_check(near_player >= 24, "the local crowd streams around the player")
 	if city == null or city.sidewalk_graph == null or pedestrians.is_empty():
 		return
+	var stats := city.crowd_stats()
+	_check(
+		int(stats["active"]) >= 24 and int(stats["active"]) < pedestrians.size(),
+		"only the local working set of pedestrians simulates"
+	)
 
 	var first := pedestrians[0] as Pedestrian
 	_check(first != null and first.graph == city.sidewalk_graph, "pedestrians share the sidewalk graph")
@@ -758,6 +772,43 @@ func _check_crowd_ai() -> void:
 	watcher.debug_reset_at(watcher_spot)
 	player.teleport_to(PlayerController.SPAWN_POSITION)
 	await _wait_physics(3)
+
+
+## The crowd pool keeps a bounded number of walkers alive and recycles hidden
+## ones across the map, so a long move refills the local street instead of
+## leaving the player in an empty district.
+func _check_crowd_lod(scene_ref: Node) -> void:
+	var city := scene_ref.get_node_or_null("City") as CityGenerator
+	if city == null or city.pedestrians.is_empty():
+		_check(false, "crowd LOD probe has a city")
+		return
+	var stats := city.crowd_stats()
+	_check(
+		int(stats["active"]) < int(stats["total"]),
+		"distant pedestrians sleep outside the simulation ring"
+	)
+	var hidden_dormant := false
+	for pedestrian in city.pedestrians:
+		if not pedestrian.is_population_active() and not pedestrian.is_population_visible():
+			hidden_dormant = true
+			break
+	_check(hidden_dormant, "hidden pedestrians skip simulation and drawing")
+
+	var relocations_before := int(stats["relocations"])
+	var home := player.global_position
+	player.teleport_to(Vector3(500.0, 0.2, 500.0))
+	await _wait_physics(90)
+	var far_stats := city.crowd_stats()
+	_check(
+		int(far_stats["relocations"]) > relocations_before,
+		"hidden pedestrians recycle toward a distant player"
+	)
+	_check(
+		int(far_stats["active"]) >= 12,
+		"the local crowd refills after a long move"
+	)
+	player.teleport_to(home)
+	await _wait_physics(90)
 
 
 ## Contract-level smoke check: every walker on the street is a melee target,

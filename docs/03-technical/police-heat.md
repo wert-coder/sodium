@@ -199,13 +199,13 @@ rest of the HUD so it tints the scene without hiding labels.
   attacks, officer health/damage, down/revive, health strip, one loot drop per down, pickup kind
   and placement, clear/recall, HUD district filtering, and main-scene gunshot, officer-assault,
   officer-down, player-damage, safehouse, and HUD wiring.
-- The smoke suite grows to 445 checks with police director, patrol, graph, combat health, melee
+- The smoke suite grows to 451 checks with police director, patrol, graph, combat health, melee
   contract, police collision layer, HUD, gunshot-heat, clear-heat, and firearm first-person wiring
   checks; the police acceptance scene covers loot drops.
 - The firearm acceptance scene adds 175 checks, including pistol hitscan against police, two-shot
   officer downs, camera recoil, ejected casings, police loot, aimed-pistol panic, and the
   first-person viewmodel.
-- The full local gate is verify + smoke 445 + melee 144 + firearm 175 + death 76 + cover 48 +
+- The full local gate is verify + smoke 451 + melee 144 + firearm 175 + death 76 + cover 48 +
   streaming 16 + police 157 + the 60 s traffic soak.
 - `--screenshot=police` captures a wanted standoff with two officers, drawn pistols, a wounded
   officer's health strip, and the HUD tier.

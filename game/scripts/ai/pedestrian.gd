@@ -102,6 +102,11 @@ var _anim_amount := 0.0
 var _anim_clock := 0.0
 var _reaction_timer := 0.0
 var _last_destination := -1
+var _population_active := true
+var _population_visible := true
+## Test seam: a pedestrian placed by the debug helpers stays simulated even if
+## the crowd manager would otherwise sleep or recycle it.
+var _lod_debug_hold := false
 
 
 func setup(
@@ -580,11 +585,99 @@ func rescue_to_sidewalk(node: int) -> void:
 	_flee_time = 0.0
 	_down_time = 0.0
 	_respawn_time = 0.0
-	_collision.disabled = false
+	_collision.disabled = not _population_active
 	collision_layer = 16
 	collision_mask = WALK_MASK
 	if _visual != null:
 		_visual.rotation = Vector3.ZERO
+	_set_panic_mark(false)
+	global_position = graph.point(node)
+	_choose_destination()
+
+
+## True while the crowd manager runs movement, animation, reactions, and
+## collision for this walker. Dormant walkers keep their route and node so
+## they resume in place when the player returns.
+func is_population_active() -> bool:
+	return _population_active
+
+
+func is_population_visible() -> bool:
+	return _population_visible
+
+
+## Debug-placed walkers stay simulated regardless of the distance rings.
+func is_population_held() -> bool:
+	return _lod_debug_hold
+
+
+## Dormant walkers beyond the visual ring are skipped entirely. Mid-distance
+## walkers stay drawn but stop simulating, which removes their physics cost
+## without a visible pop at the edge of the fog.
+func set_population_active(active: bool) -> void:
+	if _population_active == active:
+		return
+	_population_active = active
+	set_physics_process(active)
+	if _collision != null:
+		_collision.disabled = not active
+	if not active:
+		velocity = Vector3.ZERO
+		avoidance_offset = Vector3.ZERO
+		_nearby_cars.clear()
+		_nearby_people.clear()
+		if state == State.WALK or state == State.IDLE or state == State.FLEE:
+			state = State.WALK
+		_set_panic_mark(false)
+	elif state == State.WALK and (path.is_empty() or path_index >= path.size()):
+		_choose_destination()
+
+
+func set_population_visible(visible_now: bool) -> void:
+	if _population_visible == visible_now:
+		return
+	_population_visible = visible_now
+	if _visual != null:
+		_visual.visible = visible_now
+	if not visible_now:
+		_set_panic_mark(false)
+
+
+## A walker can be moved into the local pool only when it is not held by a
+## player action, knocked down, or being debugged.
+func can_recycle() -> bool:
+	if _lod_debug_hold:
+		return false
+	return state == State.WALK or state == State.IDLE or state == State.FLEE
+
+
+## Teleports a dormant walker onto a new sidewalk node and wakes it with a
+## fresh route. Used to keep a bounded crowd alive around the player instead
+## of paying for every pedestrian in the 1.66 km city at once.
+func relocate_to_node(node: int) -> void:
+	if graph == null or node < 0:
+		return
+	health = MAX_HEALTH
+	state = State.WALK
+	path.clear()
+	path_index = 0
+	current_node = node
+	velocity = Vector3.ZERO
+	avoidance_offset = Vector3.ZERO
+	_flash = 0.0
+	_flee_time = 0.0
+	_down_time = 0.0
+	_respawn_time = 0.0
+	_anim_amount = 0.0
+	_population_active = true
+	_population_visible = true
+	set_physics_process(true)
+	if _collision != null:
+		_collision.disabled = false
+	if _visual != null:
+		_visual.visible = true
+	collision_layer = 16
+	collision_mask = WALK_MASK
 	_set_panic_mark(false)
 	global_position = graph.point(node)
 	_choose_destination()
@@ -940,12 +1033,17 @@ func debug_path() -> Array[Vector3]:
 func debug_place(start_node: int, destination_node: int) -> void:
 	if graph == null:
 		return
+	_lod_debug_hold = true
+	_population_active = true
+	_population_visible = true
+	set_physics_process(true)
 	health = MAX_HEALTH
 	state = State.WALK
 	_collision.disabled = false
 	collision_layer = 16
 	collision_mask = WALK_MASK
 	if _visual != null:
+		_visual.visible = true
 		_visual.rotation = Vector3.ZERO
 	current_node = start_node
 	path = graph.find_path(start_node, destination_node)
@@ -958,6 +1056,9 @@ func debug_place(start_node: int, destination_node: int) -> void:
 ## Test helper: stand a civilian at an exact spot with full health and no route,
 ## then let the caller decide whether physics should run.
 func debug_reset_at(target: Vector3) -> void:
+	_lod_debug_hold = true
+	_population_active = true
+	_population_visible = true
 	health = MAX_HEALTH
 	hit_count = 0
 	defeats = 0
@@ -976,6 +1077,7 @@ func debug_reset_at(target: Vector3) -> void:
 	collision_layer = 16
 	collision_mask = WALK_MASK
 	if _visual != null:
+		_visual.visible = true
 		_visual.rotation = Vector3.ZERO
 	for material in _flash_materials:
 		material.emission_energy_multiplier = 0.0

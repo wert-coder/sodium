@@ -17,8 +17,10 @@ so the opening view and mission coordinates are unchanged.
 | `CityGenerator` (global) | Ground, lane paint, signals, sidewalk graph, business managers |
 | Gameplay (global) | Drivable cars, ambient traffic, pedestrians, mission markers, player |
 
-Cells never own gameplay actors. A mission marker or car whose position falls inside an unloaded
-cell remains alive and keeps its identity; only static geometry disappears.
+Cells never own gameplay actors. A mission marker, car, or pedestrian whose position falls inside
+an unloaded cell remains alive and keeps its identity; only static geometry disappears. The
+pedestrian pool adds its own distance LOD on top: 135 m simulate, 135–165 m sleep while still
+drawn, 165 m hide, and 220 m draw cut, with hidden walkers recycling into the local ring.
 
 ### Data flow
 
@@ -137,6 +139,9 @@ for tests and the slice.
 | > 400 m | Culled / skyline card | Culled | Culled | None |
 
 - LODs are generated in Blender or via Godot's mesh simplification where acceptable.
+- The current pedestrian pool is distance-tiered rather than mesh-LODed: full simulation within
+  135 m, a drawn but dormant 135–165 m band, hidden beyond 165 m, and a 220 m draw cut. Up to 48
+  walkers stay active near the player.
 - Impostors are baked billboards with lighting matched to time of day.
 - Fade distances are tuned per asset class, not globally.
 

@@ -306,11 +306,12 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
   Centre and edge paint stops at every intersection; crosswalks occupy the gap. Lane paint is
   global and never streamed.
 - Streetlights as lightweight MeshInstance3D nodes plus a small OmniLight3D, owned by their cell.
-- Spawns eight drivable cars, 48 traffic cars, and 96 pedestrians. Pedestrians start on
-  sidewalk-graph corner nodes; twenty-four start on the centre block and its four neighbours so
-  the opening view and safehouse have visible walkers, while the rest are distributed citywide. Cars,
-  traffic, pedestrians, signals, the sidewalk graph, mission markers, and the ground stay outside
-  cells and therefore survive unload/reload.
+- Spawns eight drivable cars, 48 traffic cars, and a 160-walker pedestrian pool. Pedestrians start
+  on sidewalk-graph corner nodes; twenty-four start on the centre block and its four neighbours so
+  the opening view and safehouse have visible walkers, 45% of the remainder spawn within nine
+  blocks of the centre, and the rest fill the citywide grid. Cars, traffic, pedestrians, signals,
+  the sidewalk graph, mission markers, and the ground stay outside cells and therefore survive
+  unload/reload.
 
 Buildings, ground, and sidewalks share collision layer 1. All generated meshes use shared materials
 to keep material count low.
@@ -367,6 +368,12 @@ to keep material count low.
   seeded RNG. Layer 16, mask 4 + 8, so cars are solid but walkers never block the player or a
   car. Local steering avoids the player (2.2 m) and cars (3.0 m), and the feet follow sidewalk
   height 0.12 m versus road height 0.0 m. See [ai-traffic.md](ai-traffic.md).
+- The 160-walker pool is distance-tiered. `CityGenerator.refresh_crowd()` runs at 2 Hz and marks
+  walkers within 135 m active, walkers past 165 m dormant, and walkers past 220 m invisible.
+  Dormant walkers keep their route but skip physics, perception, animation, and collision; hidden
+  walkers can be recycled onto sidewalk nodes 105–135 m from the player, six per refresh, until 48
+  are active. Walkers held by melee, defeated, or placed by a debug helper are exempt from
+  recycling. `crowd_stats()` exposes total/active/visible/relocation counts to the smoke test.
 
 ### 8.7 Mission system
 
@@ -629,7 +636,7 @@ buildings and vehicles, and walk through pedestrians.
 ## 11. Performance
 
 Targets and measurement method are in [performance-budgets.md](performance-budgets.md). Slice
-expectations: < 250 draw calls, < 300k triangles, 48 traffic cars + 96 pedestrians, one shadowed
+expectations: < 250 draw calls, < 300k triangles, 48 traffic cars + 160 pooled / 48 active pedestrians, one shadowed
 directional light, no real-time GI. Streaming is limited to one cell per frame and 4 ms p95 of
 main-thread work, with a one-frame ceiling; planning runs on workers.
 
@@ -659,8 +666,8 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   stop rule, a probe car stopping on red and proceeding on green, a detour around a car-sized
   obstruction, signal masts and the debug overlay, traffic impacts on the player, the sidewalk
   graph (node/edge/crossing counts,
-  connectivity, clearance, determinism), pedestrian routing, movement, and spawn-area density,
-  park-car collision,
+  connectivity, clearance, determinism), pedestrian routing, movement, spawn-area density,
+  crowd LOD tiers, hidden-walker recycling, park-car collision,
   idle transitions, avoidance, physical sidewalks, curb step-up, audio
   buses/settings, the pause menu, camera settings and look behavior, map
   projection/icons/open-close/zoom/pan, pause/map input precedence, controller bindings and
@@ -669,7 +676,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (445 checks).
+  mission fixtures, plus a simulated gamepad-only First Job run (451 checks).
 - The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   guard break and stagger recovery, grab/hold/throw/landing damage, dummy defeat and reset, input

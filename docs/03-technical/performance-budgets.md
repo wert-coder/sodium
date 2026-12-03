@@ -95,7 +95,7 @@ V-Sync disabled. Debug build, so treat these as upper bounds.
 
 | Scene | FPS | Frame ms | Draw calls | Triangles | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Spawn, on foot | Re-measure | E2-12 city expansion invalidated the old slice numbers | TBD | TBD | 48 traffic + 96 pedestrians + 900 signal intersections |
+| Spawn, on foot | 12.9–13.9 avg, p95 16.9–17.9 | Three 600-frame `--perf` runs after the crowd LOD pass; max 19.9–63.8 ms with one launch hitch | TBD | TBD | 48 traffic + 160 pedestrians (48 active) + 900 signal intersections |
 | Full map open | 47–63 | 15.8–21.5 avg, p95 19.9–29.6, max 43.9–79.4 | TBD | TBD | `--perf-map`, city fit zoom; six background runs |
 | Driving through centre | TBD | TBD | TBD | TBD | Measure on dev machine |
 | Looking at skyline | TBD | TBD | TBD | TBD | Worst-case draw distance |
@@ -108,6 +108,14 @@ with `PEDESTRIAN_COUNT = 0`, and 15.8 ms versus 16.4 ms for the map. Pedestrian 
 below run-to-run noise. The wider six-run spread above is background CPU load, not the agents:
 p95 stays under the 16.7 ms budget in quiet runs, while one 121 ms launch-time hitch appeared
 in a loaded run. Re-measure before raising quality settings.
+
+The 160-walker crowd LOD pass was checked with a same-session A/B against commit `a16611b`
+(fixed 96-walker crowd). Two pairs measured 12.9/7.6 ms average for the streamed crowd versus
+13.4/7.3 ms for the fixed crowd, with p95 16.9/16.2 ms versus 17.7/15.7 ms. The streamed build
+keeps 48 walkers active near the player, sleeps the 135–165 m band, and hides walkers beyond
+165 m, so the larger pool does not add measurable frame cost. Three standalone 600-frame runs
+held 13.1–13.9 ms average and 17.0–17.9 ms p95; a single 63.8 ms max appeared during launch and
+did not repeat in the A/B pairs (21.7 ms and 25.5 ms max).
 
 Update this table whenever the slice changes significantly. Numbers are evidence; estimates are
 not.

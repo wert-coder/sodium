@@ -44,7 +44,7 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (445 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic detours, pedestrians, curbs, streaming, melee/firearm/police wiring, carjacking, pedestrian targets, audio, settings, controller input and glyphs)
+# Headless integration test (451 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic detours, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, carjacking, pedestrian targets, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Melee acceptance (144 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking, input spam, pause, driving lockout)
@@ -227,9 +227,11 @@ the issue tracker, pull requests, CI, and release assets.
 - Fixed-time traffic signals with visible masts: cars stop on red, commit through yellow, and
   proceed on green; a 10-minute soak verifies no gridlock or missed signals
 - Walkable raised sidewalks and curbs
-- Ninety-six pedestrians (24 starting near spawn) that navigate a 3,844-node sidewalk graph,
-  cross only at painted crosswalks, avoid the player and cars, wait briefly at destinations, and
-  cannot walk through buildings or parked cars. Articulated limbs, clothing variants, hats, bags,
+- A streamed crowd of 160 pedestrians (24 starting near spawn, 48 simulated near the player) that
+  navigates a 3,844-node sidewalk graph, crosses only at painted crosswalks, avoids the player and
+  cars, waits briefly at destinations, and cannot walk through buildings or parked cars. Distant
+  walkers sleep, hide beyond 165 m, and recycle into the local street, so the crowd stays busy
+  without paying for every actor at once. Articulated limbs, clothing variants, hats, bags,
   head-look, walk/flee poses, and aimed-pistol panic make the crowd read at street level; all of
   them can be punched, grabbed, thrown, shot, and knocked out
 - Pause menu with persistent audio, camera sensitivity/invert/FOV settings, three save slots, and quit

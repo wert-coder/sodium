@@ -22,7 +22,8 @@ training dummy, and mission coordinates unchanged.
 | Seed | `20261114` |
 | Buildings | ~2,750 |
 | Ambient traffic | 48 cars |
-| Pedestrians | 96 |
+| Pedestrians | 160 pooled |
+| Active pedestrians | 48 target within 135 m of the player |
 | Spawn-area walkers | 24 on the centre block and its four neighbours |
 
 The old 5 × 5 slice is the centre of the grid. Nothing about the mission layout moved; the city
@@ -99,7 +100,9 @@ one step.
 | Gameplay (global) | Player, drivable cars, ambient traffic, pedestrians, mission markers |
 
 Global content survives every cell boundary. A car parked in an unloaded cell keeps its identity;
-only the static geometry disappears.
+only the static geometry disappears. The pedestrian pool is global too: its distance LOD reads
+only the player position, so cell churn never despawns a walker. Hidden walkers recycle onto
+sidewalk nodes around the player as the local working set empties.
 
 ## Budgets and measured results
 
@@ -137,8 +140,8 @@ right way to judge pop-in at speed across districts.
 - No interiors, LODs, or impostors yet. Every resident cell keeps full meshes.
 - Ground and lane paint are global meshes, which is fine at 1.66 km but will need chunking before
   a 4 km² city.
-- Traffic and pedestrians spawn across the whole grid; density is uniform rather than
-  district-weighted.
+- Traffic spawns uniformly across the grid, and pedestrian spawns use a 45% central / 55%
+  citywide split; density is not yet weighted by district character.
 - Storefronts are emissive boxes, not authored shopfront kits.
 
 ## Related

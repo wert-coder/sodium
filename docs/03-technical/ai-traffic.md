@@ -96,7 +96,7 @@ Godot --headless --fixed-fps 60 --path game res://tests/traffic_soak.tscn -- --s
 
 `--fixed-fps 60` simulates the same physics ticks without waiting in real time. The current
 60-second gate passes with 0 stalled windows, 137 turns, 275 signal stops, 0 ambient detours,
-0 reverse recoveries, 96 pedestrians, and 46 pedestrian crossings; the forced-obstruction check
+0 reverse recoveries, 160 pedestrians, and 27 pedestrian crossings; the forced-obstruction check
 records one detour and a clean pass.
 
 **Known limitations:**
@@ -113,9 +113,21 @@ records one detour and a clean pass.
 
 ### Pedestrians
 
-- Ninety-six `CharacterBody3D` walkers share one `SidewalkGraph` built by `CityGenerator`
+- A 160-walker `CharacterBody3D` pool shares one `SidewalkGraph` built by `CityGenerator`
   before any agent spawns. Twenty-four start on the centre block and its neighbours so the
-  opening view and safehouse stay busy; the rest are distributed citywide.
+  opening view and safehouse stay busy; 45% of the remaining spawns land within nine blocks of
+  the centre and the rest fill the citywide grid.
+- The pool is bounded by a local working set instead of simulating every walker. Walkers within
+  135 m of the player simulate and animate; walkers between 135 m and 165 m stay drawn but sleep;
+  walkers beyond 165 m are hidden. The visibility ring extends to 220 m, so the draw edge sits
+  inside fog and the 30 m of overlap between simulation and sleep removes pop.
+- When fewer than 48 walkers are active, hidden dormant walkers recycle onto sidewalk nodes
+  105–135 m from the player, six per 0.5 s. A recycled walker gets a full-health reset and a fresh
+  route, while walkers that are held by melee, knocked down, or debug-placed are never recycled.
+  The half-second refresh and small batch keep relocation out of the frame spike path.
+- `CityGenerator.crowd_stats()` exposes total, active, visible, and relocation counters for tests.
+  The smoke suite checks that distant walkers sleep, that a long move recycles hidden walkers into
+  the local ring, and that the opening spawn crowd is captured before the player moves.
 - The graph has four corner nodes per block (3,844 total), 1.5 m inside each 40 m slab. Ring
   edges connect the corners around a block; crossing edges connect neighbouring blocks only
   at painted crosswalks. That yields 7,444 edges, including 3,600 crossings.
@@ -150,19 +162,21 @@ keep to the slabs, cross where the city paints stripes, and stay out of building
 
 **Validation:** the smoke suite checks the 3,844 nodes, 7,444 edges, 3,600 crossings,
 whole-graph connectivity, building clearance, deterministic graph and pathfinding, crosswalk use
-between distant blocks, 96 active agents, 24 starting around the spawn and safehouse, movement
-over four seconds, bounds, a pedestrian blocked by a parked car, the idle transition, aimed-pistol
-panic, crowd panic, and the avoidance helper. The 60-second soak gate adds pedestrian movement
-windows, crossings, bounds, and a building-penetration check; the current run records 137 turns,
-275 signal stops, 46 crossings, and zero stalled windows.
+between distant blocks, 160 pooled walkers with 48 active near the player, 24 starting around the
+spawn and safehouse, movement over four seconds, bounds, a pedestrian blocked by a parked car, the
+idle transition, local crowd recycling, aimed-pistol panic, crowd panic, and the avoidance helper.
+The 60-second soak gate adds pedestrian movement windows, crossings, bounds, and a
+building-penetration check; the current run records 137 turns, 275 signal stops, 27 crossings, and
+zero stalled windows.
 
 **Known limitations:**
 
 - Pedestrians cross regardless of the light state and do not yet queue at corners.
 - Avoidance is a local steering nudge, not a full crowd simulation; a blocked walker can be
   pushed onto the road edge.
-- All 96 walkers run full animation and perception; distance-based LOD and pooling are still
-  target-design work.
+- The crowd uses distance rings and pooling, not district-aware schedules or multimesh impostors.
+  Walkers beyond 165 m are dormant and hidden, and there is no per-district density weighting
+  beyond the 45% central spawn split.
 
 ## Target design (core sandbox)
 
@@ -220,9 +234,12 @@ fades out; respawn reuses the pool.
 
 ### 4. Crowd density control
 
-- Target visible pedestrians: 40–80 in a busy district, 10–20 in industrial areas.
-- Spawn/despawn off-camera; keep a pool of reusable agents.
-- Reduce simulation level with distance, never with a visible pop.
+- Target visible pedestrians: 40–80 in a busy district, 10–20 in industrial areas. The current
+  slice uses a flat 48-active local target drawn from a 160-walker pool.
+- Spawn/despawn off-camera; keep a pool of reusable agents. Hidden walkers recycle into a
+  105–135 m ring behind the 220 m draw edge.
+- Reduce simulation level with distance, never with a visible pop. The current 135/165/220 m
+  rings implement this as simulate, sleep, and hide tiers.
 
 ### 5. Police
 
@@ -242,12 +259,13 @@ system.
 | System | Budget (CPU) |
 | --- | --- |
 | Traffic steering (48 active) | 1.2 ms |
-| Pedestrian navigation (96 active) | 1.5 ms |
+| Pedestrian navigation (48 active, 160 pooled) | 1.5 ms |
 | Lane graph queries | 0.3 ms |
 | Police director | 0.5 ms |
 | **Total AI** | **≤ 3.5 ms/frame** |
 
-Agents beyond 150 m cost < 0.05 ms each via statistical simulation.
+Walkers beyond 165 m are dormant and cost effectively nothing; mid-distance walkers keep drawn
+poses but skip physics and perception. The local working set is capped at 48 active walkers.
 
 ## Testing
 

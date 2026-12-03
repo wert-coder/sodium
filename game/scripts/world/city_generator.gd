@@ -25,7 +25,20 @@ const PITCH := BLOCK_SIZE + ROAD_WIDTH
 const CENTER_INDEX := 15
 const SEED := 20261114
 const TRAFFIC_COUNT := 48
-const PEDESTRIAN_COUNT := 96
+const PEDESTRIAN_COUNT := 160
+## The crowd is a bounded, streamed pool: walkers near the player simulate,
+## mid-distance walkers stay drawn but idle, and far walkers are hidden. When
+## the local working set drops, hidden walkers are recycled onto sidewalks
+## around the player, so every district stays busy without paying for 160
+## actors at once.
+const PEDESTRIAN_SIM_RADIUS := 135.0
+const PEDESTRIAN_SLEEP_RADIUS := 165.0
+const PEDESTRIAN_VISIBLE_RADIUS := 220.0
+const PEDESTRIAN_NEAR_TARGET := 48
+const PEDESTRIAN_RELOCATE_MIN := 105.0
+const PEDESTRIAN_RELOCATE_MAX := 135.0
+const PEDESTRIAN_RELOCATE_BATCH := 6
+const PEDESTRIAN_LOD_INTERVAL := 0.5
 ## Twenty-four walkers start on the centre block and its neighbours so the
 ## opening view and the safehouse keep visible street life. The remaining
 ## pedestrians are distributed across the whole city.
@@ -134,6 +147,11 @@ var building_bounds: Array[AABB] = []
 ## arrived instead of every building in the city.
 var cell_building_bounds: Dictionary = {}
 var pedestrians: Array[Pedestrian] = []
+var crowd_relocations := 0
+var _crowd_active := 0
+var _crowd_visible := 0
+var _crowd_timer := 0.0
+var _player_ref: Node3D = null
 var cells: Node3D = null
 var streamer: CityStreamer = null
 
@@ -195,7 +213,109 @@ func start_streaming(player_ref: Node3D) -> CityStreamer:
 	if not streamer.cell_loaded.is_connected(_on_cell_loaded):
 		streamer.cell_loaded.connect(_on_cell_loaded)
 	streamer.load_initial()
+	_player_ref = player_ref
+	refresh_crowd()
 	return streamer
+
+
+## The crowd manager runs off the render tick; physics actors handle their own
+## stepping. Half-second updates are enough for LOD hysteresis and hide the
+## pool churn behind the city's fog and blocks.
+func _process(delta: float) -> void:
+	if _player_ref == null or not is_instance_valid(_player_ref):
+		_player_ref = get_tree().get_first_node_in_group("player") as Node3D
+		if _player_ref == null:
+			return
+	_crowd_timer -= delta
+	if _crowd_timer > 0.0:
+		return
+	_crowd_timer = PEDESTRIAN_LOD_INTERVAL
+	refresh_crowd()
+
+
+## Public test and debug hook: apply the simulation/visibility rings now.
+func refresh_crowd() -> void:
+	if _player_ref == null or not is_instance_valid(_player_ref):
+		return
+	var center := _player_ref.global_position
+	var active := 0
+	var visible := 0
+	for pedestrian in pedestrians:
+		if not is_instance_valid(pedestrian):
+			continue
+		var distance := pedestrian.global_position.distance_to(center)
+		var held := pedestrian.is_population_held()
+		if not held:
+			if distance <= PEDESTRIAN_SIM_RADIUS:
+				pedestrian.set_population_active(true)
+			elif distance >= PEDESTRIAN_SLEEP_RADIUS:
+				pedestrian.set_population_active(false)
+		pedestrian.set_population_visible(
+			pedestrian.is_population_active() or distance <= PEDESTRIAN_VISIBLE_RADIUS
+		)
+		if pedestrian.is_population_active():
+			active += 1
+		if pedestrian.is_population_visible():
+			visible += 1
+
+	# Fill the local working set from walkers that are hidden outside the
+	# visual ring. Limiting the batch avoids a teleport spike when the player
+	# crosses into a new district.
+	var needed := PEDESTRIAN_NEAR_TARGET - active
+	var moved := 0
+	if needed > 0:
+		for pedestrian in pedestrians:
+			if needed <= 0 or moved >= PEDESTRIAN_RELOCATE_BATCH:
+				break
+			if not pedestrian.can_recycle():
+				continue
+			if pedestrian.is_population_visible():
+				continue
+			if pedestrian.global_position.distance_to(center) <= PEDESTRIAN_VISIBLE_RADIUS:
+				continue
+			if _relocate_pedestrian(pedestrian, center):
+				needed -= 1
+				moved += 1
+				active += 1
+				visible += 1
+
+	_crowd_active = active
+	_crowd_visible = visible
+
+
+func _relocate_pedestrian(pedestrian: Pedestrian, center: Vector3) -> bool:
+	for _attempt in 10:
+		var angle := rng.randf_range(0.0, TAU)
+		var radius := rng.randf_range(
+			PEDESTRIAN_RELOCATE_MIN,
+			PEDESTRIAN_RELOCATE_MAX
+		)
+		var target := center + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+		if absf(target.x) > CITY_EXTENT - 8.0 or absf(target.z) > CITY_EXTENT - 8.0:
+			continue
+		var node := sidewalk_graph.nearest_node(target)
+		if node < 0:
+			continue
+		var point := sidewalk_graph.point(node)
+		var distance := point.distance_to(center)
+		if distance < PEDESTRIAN_RELOCATE_MIN - 8.0 or distance > PEDESTRIAN_RELOCATE_MAX + 12.0:
+			continue
+		if streamer != null and not streamer.is_loaded(cell_coord_at(point)):
+			continue
+		pedestrian.relocate_to_node(node)
+		crowd_relocations += 1
+		return true
+	return false
+
+
+## Snapshot used by the smoke test and future debug tooling.
+func crowd_stats() -> Dictionary:
+	return {
+		"total": pedestrians.size(),
+		"active": _crowd_active,
+		"visible": _crowd_visible,
+		"relocations": crowd_relocations,
+	}
 
 
 ## A walker can wander into a building while its cell is unloaded and has no
@@ -1317,7 +1437,7 @@ func _spawn_pedestrians() -> void:
 	var random_count := PEDESTRIAN_COUNT - foreground_count
 	for random_index in random_count:
 		var cell := Vector2i(-1, -1)
-		var central := random_index < int(random_count * 0.7)
+		var central := random_index < int(random_count * 0.45)
 		for _attempt in 24:
 			var i: int
 			var j: int
