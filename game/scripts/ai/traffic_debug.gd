@@ -22,6 +22,7 @@ const PEDESTRIAN_COLOR := Color(0.20, 1.0, 0.95, 0.90)
 const PATH_MOVING := Color(0.30, 1.0, 0.55, 0.85)
 const PATH_BRAKING := Color(1.0, 0.82, 0.20, 0.95)
 const PATH_WAITING := Color(1.0, 0.24, 0.20, 0.95)
+const PATH_DETOUR := Color(1.0, 0.42, 0.92, 0.95)
 const SIGNAL_RED := Color(1.0, 0.20, 0.16, 0.95)
 const SIGNAL_YELLOW := Color(1.0, 0.82, 0.12, 0.95)
 const SIGNAL_GREEN := Color(0.20, 1.0, 0.38, 0.95)
@@ -60,7 +61,7 @@ func _ready() -> void:
 	layer.layer = 5
 	add_child(layer)
 	_legend = Label.new()
-	_legend.text = "AI DEBUG  (F3)\npaths: green moving · yellow braking · red waiting · cyan pedestrians\nsidewalks: blue · crossings: violet\nlights: left marker north-south · right marker east-west"
+	_legend.text = "AI DEBUG  (F3)\npaths: green moving · yellow braking · red waiting · magenta detour · cyan pedestrians\nsidewalks: blue · crossings: violet\nlights: left marker north-south · right marker east-west"
 	_legend.position = Vector2(24, 88)
 	_legend.add_theme_font_size_override("font_size", 13)
 	_legend.add_theme_color_override("font_color", Color(0.85, 0.92, 1.0, 0.9))
@@ -179,7 +180,9 @@ func _rebuild() -> void:
 			continue
 		var leg := car.debug_leg()
 		var color := PATH_MOVING
-		if leg["waiting"]:
+		if leg["detour"]:
+			color = PATH_DETOUR
+		elif leg["waiting"]:
 			color = PATH_WAITING
 		elif leg["braking"]:
 			color = PATH_BRAKING

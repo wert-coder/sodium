@@ -160,9 +160,9 @@ speed. A sedan is not a sports car; a sports car is not a tank. Surface and weat
 ### 7.1 Pedestrians
 
 - Walk a sidewalk graph, wait at crossings, react to danger and horns.
-- Current: 64 agents on a 3,844-node sidewalk graph with 3,600 painted crossings, seeded
-  destinations and idle pauses, local avoidance around the player and cars, and solid
-  collision against cars.
+- Current: 96 agents on a 3,844-node sidewalk graph with 3,600 painted crossings, seeded
+  destinations and idle pauses, local avoidance around the player and cars, aimed-weapon panic,
+  and solid collision against cars. Twenty-four start around the spawn and safehouse.
 - Full game: schedule-based destinations, small group conversations, phone use, umbrellas in rain,
   and signal-aware crossing queues.
 

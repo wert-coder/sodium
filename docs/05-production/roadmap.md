@@ -92,7 +92,7 @@ running out of things to do.
   (E2-11)
 - ✅ District-scale city: 31 × 31 blocks (~1.66 km), 196 streamed cells, downtown/commercial/
   residential/industrial palettes, parks and plazas, tiered buildings with window grids and
-  storefronts, batched signals, 48 traffic cars, and 64 pedestrians (E2-12)
+  storefronts, batched signals, 48 traffic cars, and 96 pedestrians (E2-12)
 
 ### 0.3 — Combat and consequences (2–3 weeks)
 

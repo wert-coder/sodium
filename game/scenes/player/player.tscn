@@ -1,67 +1,117 @@
-[gd_scene load_steps=20 format=3]
+[gd_scene load_steps=30 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/player/camera_rig.gd" id="2_camera"]
 [ext_resource type="Script" path="res://scripts/combat/melee_controller.gd" id="3_melee"]
 [ext_resource type="Script" path="res://scripts/player/punch_animator.gd" id="4_punch"]
 [ext_resource type="Script" path="res://scripts/combat/firearm_controller.gd" id="5_firearm"]
+[ext_resource type="Script" path="res://scripts/player/character_motion.gd" id="6_motion"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.4
 height = 1.8
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_coat"]
-albedo_color = Color(0.24, 0.44, 0.48, 1)
-roughness = 0.75
+albedo_color = Color(0.19, 0.37, 0.41, 1)
+roughness = 0.78
 
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
-material = SubResource("StandardMaterial3D_coat")
-radius = 0.35
-height = 1.15
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_coat_dark"]
+albedo_color = Color(0.11, 0.23, 0.27, 1)
+roughness = 0.85
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_skin"]
 albedo_color = Color(0.72, 0.56, 0.45, 1)
 roughness = 0.8
 
-[sub_resource type="SphereMesh" id="SphereMesh_head"]
-material = SubResource("StandardMaterial3D_skin")
-radius = 0.21
-height = 0.42
-
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dark"]
 albedo_color = Color(0.05, 0.05, 0.06, 1)
 roughness = 0.9
-
-[sub_resource type="BoxMesh" id="BoxMesh_face"]
-material = SubResource("StandardMaterial3D_dark")
-size = Vector3(0.18, 0.06, 0.06)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_trousers"]
 albedo_color = Color(0.13, 0.15, 0.21, 1)
 roughness = 0.9
 
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_leg"]
-material = SubResource("StandardMaterial3D_trousers")
-radius = 0.09
-height = 0.62
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_hair"]
+albedo_color = Color(0.08, 0.06, 0.05, 1)
+roughness = 0.95
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_sleeve"]
-albedo_color = Color(0.18, 0.34, 0.38, 1)
-roughness = 0.8
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_metal"]
+albedo_color = Color(0.26, 0.28, 0.31, 1)
+metallic = 0.55
+roughness = 0.4
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_torso"]
+material = SubResource("StandardMaterial3D_coat")
+radius = 0.30
+height = 0.82
+
+[sub_resource type="BoxMesh" id="BoxMesh_chest"]
+material = SubResource("StandardMaterial3D_coat")
+size = Vector3(0.54, 0.34, 0.34)
+
+[sub_resource type="BoxMesh" id="BoxMesh_waist"]
+material = SubResource("StandardMaterial3D_coat_dark")
+size = Vector3(0.42, 0.16, 0.30)
+
+[sub_resource type="BoxMesh" id="BoxMesh_zipper"]
+material = SubResource("StandardMaterial3D_metal")
+size = Vector3(0.026, 0.42, 0.025)
+
+[sub_resource type="BoxMesh" id="BoxMesh_collar"]
+material = SubResource("StandardMaterial3D_coat_dark")
+size = Vector3(0.34, 0.07, 0.28)
+
+[sub_resource type="SphereMesh" id="SphereMesh_head"]
+material = SubResource("StandardMaterial3D_skin")
+radius = 0.205
+height = 0.41
+
+[sub_resource type="SphereMesh" id="SphereMesh_hair"]
+material = SubResource("StandardMaterial3D_hair")
+radius = 0.215
+height = 0.43
+
+[sub_resource type="BoxMesh" id="BoxMesh_face"]
+material = SubResource("StandardMaterial3D_dark")
+size = Vector3(0.15, 0.045, 0.04)
+
+[sub_resource type="SphereMesh" id="SphereMesh_eye"]
+material = SubResource("StandardMaterial3D_dark")
+radius = 0.018
+height = 0.036
 
 [sub_resource type="CapsuleMesh" id="CapsuleMesh_arm"]
-material = SubResource("StandardMaterial3D_sleeve")
-radius = 0.075
-height = 0.58
+material = SubResource("StandardMaterial3D_coat")
+radius = 0.078
+height = 0.52
 
 [sub_resource type="SphereMesh" id="SphereMesh_fist"]
 material = SubResource("StandardMaterial3D_skin")
-radius = 0.095
-height = 0.19
+radius = 0.09
+height = 0.18
+
+[sub_resource type="SphereMesh" id="SphereMesh_shoulder"]
+material = SubResource("StandardMaterial3D_coat_dark")
+radius = 0.115
+height = 0.23
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_thigh"]
+material = SubResource("StandardMaterial3D_trousers")
+radius = 0.105
+height = 0.44
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_shin"]
+material = SubResource("StandardMaterial3D_trousers")
+radius = 0.082
+height = 0.38
 
 [sub_resource type="BoxMesh" id="BoxMesh_shoe"]
 material = SubResource("StandardMaterial3D_dark")
 size = Vector3(0.16, 0.09, 0.28)
+
+[sub_resource type="BoxMesh" id="BoxMesh_holster"]
+material = SubResource("StandardMaterial3D_dark")
+size = Vector3(0.09, 0.19, 0.13)
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_camera"]
 radius = 0.25
@@ -78,64 +128,131 @@ shape = SubResource("CapsuleShape3D_body")
 
 [node name="Visual" type="Node3D" parent="."]
 
+[node name="Hips" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 0.82, 0)
+mesh = SubResource("BoxMesh_waist")
+
+[node name="Torso" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 1.05, 0)
+mesh = SubResource("CapsuleMesh_torso")
+
+[node name="Chest" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 1.25, 0)
+mesh = SubResource("BoxMesh_chest")
+
+[node name="Zipper" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 1.12, -0.158)
+mesh = SubResource("BoxMesh_zipper")
+
+[node name="Collar" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 1.42, 0)
+mesh = SubResource("BoxMesh_collar")
+
+[node name="Holster" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0.24, 0.72, 0.02)
+rotation = Vector3(0, 0, -0.12)
+mesh = SubResource("BoxMesh_holster")
+
+[node name="Head" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 1.59, 0)
+mesh = SubResource("SphereMesh_head")
+
+[node name="Hair" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 1.665, 0.012)
+scale = Vector3(1.02, 0.62, 1.02)
+mesh = SubResource("SphereMesh_hair")
+
+[node name="Face" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0, 1.585, -0.196)
+mesh = SubResource("BoxMesh_face")
+
+[node name="EyeL" type="MeshInstance3D" parent="Visual"]
+position = Vector3(-0.062, 1.61, -0.196)
+mesh = SubResource("SphereMesh_eye")
+
+[node name="EyeR" type="MeshInstance3D" parent="Visual"]
+position = Vector3(0.062, 1.61, -0.196)
+mesh = SubResource("SphereMesh_eye")
+
+[node name="ArmPivotL" type="Node3D" parent="Visual"]
+position = Vector3(-0.36, 1.36, 0)
+
+[node name="ShoulderL" type="MeshInstance3D" parent="Visual/ArmPivotL"]
+position = Vector3(0.01, -0.02, 0)
+scale = Vector3(1.1, 0.75, 1.0)
+mesh = SubResource("SphereMesh_shoulder")
+
+[node name="ArmL" type="MeshInstance3D" parent="Visual/ArmPivotL"]
+position = Vector3(0, -0.26, 0)
+mesh = SubResource("CapsuleMesh_arm")
+
+[node name="FistL" type="MeshInstance3D" parent="Visual/ArmPivotL"]
+position = Vector3(0, -0.54, 0)
+mesh = SubResource("SphereMesh_fist")
+
+[node name="ArmPivotR" type="Node3D" parent="Visual"]
+position = Vector3(0.36, 1.36, 0)
+
+[node name="ShoulderR" type="MeshInstance3D" parent="Visual/ArmPivotR"]
+position = Vector3(-0.01, -0.02, 0)
+scale = Vector3(1.1, 0.75, 1.0)
+mesh = SubResource("SphereMesh_shoulder")
+
+[node name="ArmR" type="MeshInstance3D" parent="Visual/ArmPivotR"]
+position = Vector3(0, -0.26, 0)
+mesh = SubResource("CapsuleMesh_arm")
+
+[node name="FistR" type="MeshInstance3D" parent="Visual/ArmPivotR"]
+position = Vector3(0, -0.54, 0)
+mesh = SubResource("SphereMesh_fist")
+
+[node name="LegPivotL" type="Node3D" parent="Visual"]
+position = Vector3(-0.145, 0.85, 0)
+
+[node name="ThighL" type="MeshInstance3D" parent="Visual/LegPivotL"]
+position = Vector3(0, -0.21, 0)
+mesh = SubResource("CapsuleMesh_thigh")
+
+[node name="KneeL" type="Node3D" parent="Visual/LegPivotL"]
+position = Vector3(0, -0.42, 0)
+
+[node name="ShinL" type="MeshInstance3D" parent="Visual/LegPivotL/KneeL"]
+position = Vector3(0, -0.18, 0)
+mesh = SubResource("CapsuleMesh_shin")
+
+[node name="ShoeL" type="MeshInstance3D" parent="Visual/LegPivotL/KneeL"]
+position = Vector3(0, -0.37, -0.04)
+mesh = SubResource("BoxMesh_shoe")
+
+[node name="LegPivotR" type="Node3D" parent="Visual"]
+position = Vector3(0.145, 0.85, 0)
+
+[node name="ThighR" type="MeshInstance3D" parent="Visual/LegPivotR"]
+position = Vector3(0, -0.21, 0)
+mesh = SubResource("CapsuleMesh_thigh")
+
+[node name="KneeR" type="Node3D" parent="Visual/LegPivotR"]
+position = Vector3(0, -0.42, 0)
+
+[node name="ShinR" type="MeshInstance3D" parent="Visual/LegPivotR/KneeR"]
+position = Vector3(0, -0.18, 0)
+mesh = SubResource("CapsuleMesh_shin")
+
+[node name="ShoeR" type="MeshInstance3D" parent="Visual/LegPivotR/KneeR"]
+position = Vector3(0, -0.37, -0.04)
+mesh = SubResource("BoxMesh_shoe")
+
 [node name="Melee" type="Node" parent="."]
 script = ExtResource("3_melee")
 
 [node name="Firearm" type="Node" parent="."]
 script = ExtResource("5_firearm")
 
-[node name="Body" type="MeshInstance3D" parent="Visual"]
-position = Vector3(0, 0.85, 0)
-mesh = SubResource("CapsuleMesh_body")
-
-[node name="Head" type="MeshInstance3D" parent="Visual"]
-position = Vector3(0, 1.58, 0)
-mesh = SubResource("SphereMesh_head")
-
-[node name="Face" type="MeshInstance3D" parent="Visual"]
-position = Vector3(0, 1.58, -0.2)
-mesh = SubResource("BoxMesh_face")
-
-[node name="LegL" type="MeshInstance3D" parent="Visual"]
-position = Vector3(-0.14, 0.31, 0)
-mesh = SubResource("CapsuleMesh_leg")
-
-[node name="LegR" type="MeshInstance3D" parent="Visual"]
-position = Vector3(0.14, 0.31, 0)
-mesh = SubResource("CapsuleMesh_leg")
-
-[node name="ShoeL" type="MeshInstance3D" parent="Visual"]
-position = Vector3(-0.14, 0.045, -0.04)
-mesh = SubResource("BoxMesh_shoe")
-
-[node name="ShoeR" type="MeshInstance3D" parent="Visual"]
-position = Vector3(0.14, 0.045, -0.04)
-mesh = SubResource("BoxMesh_shoe")
-
-[node name="ArmPivotL" type="Node3D" parent="Visual"]
-position = Vector3(-0.36, 1.32, 0)
-
-[node name="ArmL" type="MeshInstance3D" parent="Visual/ArmPivotL"]
-position = Vector3(0, -0.29, 0)
-mesh = SubResource("CapsuleMesh_arm")
-
-[node name="FistL" type="MeshInstance3D" parent="Visual/ArmPivotL"]
-position = Vector3(0, -0.58, 0)
-mesh = SubResource("SphereMesh_fist")
-
-[node name="ArmPivotR" type="Node3D" parent="Visual"]
-position = Vector3(0.36, 1.32, 0)
-
-[node name="ArmR" type="MeshInstance3D" parent="Visual/ArmPivotR"]
-position = Vector3(0, -0.29, 0)
-mesh = SubResource("CapsuleMesh_arm")
-
-[node name="FistR" type="MeshInstance3D" parent="Visual/ArmPivotR"]
-position = Vector3(0, -0.58, 0)
-mesh = SubResource("SphereMesh_fist")
-
 [node name="PunchAnimator" type="Node" parent="."]
 script = ExtResource("4_punch")
+
+[node name="CharacterMotion" type="Node" parent="."]
+script = ExtResource("6_motion")
 
 [node name="CameraRig" type="Node3D" parent="."]
 position = Vector3(0, 1.95, 0)

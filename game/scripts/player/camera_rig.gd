@@ -17,6 +17,7 @@ const VIEW_BLEND_TIME := 0.13
 const FP_EYE_OFFSET := -0.30
 const AIM_FOV := 55.0
 const FOV_RESPONSE := 14.0
+const SPRINT_FOV_BOOST := 4.0
 
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
@@ -30,6 +31,7 @@ var _first_person := false
 var _aiming := false
 var _driving := false
 var _view_blend := 0.0
+var _sprint_blend := 0.0
 
 
 func _ready() -> void:
@@ -63,7 +65,11 @@ func _update_view(delta: float) -> void:
 	var distance := DRIVE_DISTANCE if _driving else FOOT_DISTANCE
 	spring_arm.spring_length = lerpf(distance, 0.0, _view_blend)
 	camera.position.y = FP_EYE_OFFSET * _view_blend
-	var want_fov := minf(_base_fov, AIM_FOV) if _aiming else _base_fov
+	var want_fov := _base_fov
+	if _aiming:
+		want_fov = minf(_base_fov, AIM_FOV)
+	else:
+		want_fov += SPRINT_FOV_BOOST * _sprint_blend
 	_fov = lerpf(_fov, want_fov, 1.0 - exp(-FOV_RESPONSE * delta))
 	camera.fov = _fov
 
@@ -143,6 +149,11 @@ func _pitch_limits() -> Vector2:
 ## Pulls the camera back while driving. Aim has priority when both are active.
 func set_driving(driving: bool) -> void:
 	_driving = driving
+
+
+## 0–1 sprint blend used for a subtle FOV widening at top speed.
+func set_sprint_blend(value: float) -> void:
+	_sprint_blend = clampf(value, 0.0, 1.0)
 
 
 func _on_camera_setting_changed(key: String, _value: Variant) -> void:

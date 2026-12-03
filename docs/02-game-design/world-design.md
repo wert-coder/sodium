@@ -74,7 +74,8 @@ coordinate — remains the centre of the larger city.
   edge lines, zebra crosswalks, raised curbs.
 - **Lighting:** fixed dusk. Warm directional sun, cool ambient sky, light purple fog, glowing
   neon, shopfronts, and headlights.
-- **Ambient population:** 48 traffic cars, 64 pedestrians, plus parked drivable cars.
+- **Ambient population:** 48 traffic cars, 96 pedestrians (24 kept around the spawn and
+  safehouse), plus parked drivable cars.
 - **Landmarks:** the 150 m tower on block `(16, 15)` and the safehouse plaza on `(15, 16)`.
 
 ### Spawn and mission geography

@@ -22,8 +22,8 @@ training dummy, and mission coordinates unchanged.
 | Seed | `20261114` |
 | Buildings | ~2,750 |
 | Ambient traffic | 48 cars |
-| Pedestrians | 64 |
-| Spawn-area walkers | 12 on the centre block and its four neighbours |
+| Pedestrians | 96 |
+| Spawn-area walkers | 24 on the centre block and its four neighbours |
 
 The old 5 × 5 slice is the centre of the grid. Nothing about the mission layout moved; the city
 grew around it.

@@ -50,6 +50,7 @@ const LOST_SIGHT_SECONDS := 5.0
 const DOWN_SECONDS := 25.0
 const HIT_FLASH_TIME := 0.18
 const MUZZLE_TIME := 0.06
+const LootPickupScript := preload("res://scripts/combat/loot_pickup.gd")
 
 var graph: SidewalkGraph = null
 var state := State.PATROL
@@ -71,6 +72,8 @@ var baton_swings := 0
 var baton_hits := 0
 var damage_dealt := 0.0
 var down_count := 0
+var loot_dropped := 0
+var _loot_this_down := false
 
 ## Test seam: -1 uses the distance/speed accuracy model, 0 forces a miss,
 ## 1 forces a hit. Production input never touches it.
@@ -105,6 +108,17 @@ var _baton: Node3D = null
 var _muzzle: Node3D = null
 var _muzzle_flash: MeshInstance3D = null
 var _muzzle_light: OmniLight3D = null
+var _head: Node3D = null
+var _leg_l: Node3D = null
+var _leg_r: Node3D = null
+var _knee_l: Node3D = null
+var _knee_r: Node3D = null
+var _arm_l: Node3D = null
+var _arm_r: Node3D = null
+var _walk_phase := 0.0
+var _walk_amount := 0.0
+var _anim_clock := 0.0
+var _strafe_clock := 0.0
 
 
 func setup(
@@ -142,6 +156,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_tick_timers(delta)
+	_animate_visual(delta)
 	if state == State.DOWN:
 		_tick_down(delta)
 		return
@@ -341,6 +356,7 @@ func revive() -> void:
 	state = State.PATROL
 	health = MAX_HEALTH
 	down_count = 0
+	_loot_this_down = false
 	global_position = graph.point(home_node) if graph != null else global_position
 	current_node = home_node
 	collision_layer = BODY_LAYER
@@ -434,6 +450,16 @@ func _tick_chase(delta: float) -> void:
 			direction = to_target.normalized()
 	else:
 		direction = to_target.normalized()
+
+	# Keep a gunfight moving: while holding a pistol at range, sidestep in a
+	# slow weave instead of becoming a stationary target in the open.
+	if can_shoot and distance > BATON_RANGE and direction != Vector3.ZERO:
+		_strafe_clock += delta
+		var lateral := to_target.normalized().cross(Vector3.UP)
+		if lateral.length_squared() > 0.0001:
+			direction = (
+				direction + lateral.normalized() * sin(_strafe_clock * 1.7) * 0.30
+			).normalized()
 
 	if can_shoot:
 		speed *= 0.55
@@ -617,7 +643,24 @@ func _down() -> void:
 		_pistol.visible = false
 	if _baton != null:
 		_baton.visible = false
+	_drop_loot()
 	downed.emit()
+
+
+func _drop_loot() -> void:
+	if _loot_this_down:
+		return
+	var parent := get_parent()
+	if parent == null:
+		return
+	_loot_this_down = true
+	var kind := LootPickup.Kind.PISTOL if _rng.randf() < 0.35 else LootPickup.Kind.AMMO
+	var pickup := LootPickupScript.new() as LootPickup
+	pickup.name = "PoliceLoot"
+	pickup.setup(kind, _rng.randi())
+	parent.add_child(pickup)
+	pickup.global_position = global_position + Vector3.UP * 0.05
+	loot_dropped += 1
 
 
 func _tick_down(delta: float) -> void:
@@ -793,41 +836,62 @@ func _build_visual() -> void:
 	_uniform.albedo_color = Color("#1E3352")
 	_uniform.roughness = 0.85
 
-	var body := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.3
-	capsule.height = 1.1
-	body.mesh = capsule
-	body.material_override = _uniform
-	body.position.y = 0.55
-	_visual.add_child(body)
+	var trouser_material := StandardMaterial3D.new()
+	trouser_material.albedo_color = Color("#111823")
+	trouser_material.roughness = 0.9
+
+	var vest_material := StandardMaterial3D.new()
+	vest_material.albedo_color = Color("#16263E")
+	vest_material.roughness = 0.8
 
 	var skin := StandardMaterial3D.new()
 	skin.albedo_color = Color("#B78B6D")
 	skin.roughness = 0.8
 
-	var head := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.2
-	sphere.height = 0.4
-	head.mesh = sphere
-	head.material_override = skin
-	head.position.y = 1.28
-	_visual.add_child(head)
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color("#0B0E14")
+	dark.roughness = 0.9
 
-	var cap_material := StandardMaterial3D.new()
-	cap_material.albedo_color = Color("#101A2B")
-	cap_material.roughness = 0.7
+	var hips := MeshInstance3D.new()
+	var hips_mesh := BoxMesh.new()
+	hips_mesh.size = Vector3(0.38, 0.16, 0.27)
+	hips.mesh = hips_mesh
+	hips.material_override = trouser_material
+	hips.position.y = 0.80
+	_visual.add_child(hips)
 
-	var cap := MeshInstance3D.new()
-	var cap_mesh := CylinderMesh.new()
-	cap_mesh.top_radius = 0.24
-	cap_mesh.bottom_radius = 0.24
-	cap_mesh.height = 0.1
-	cap.mesh = cap_mesh
-	cap.material_override = cap_material
-	cap.position.y = 1.48
-	_visual.add_child(cap)
+	var body := MeshInstance3D.new()
+	var capsule := CapsuleMesh.new()
+	capsule.radius = 0.285
+	capsule.height = 0.72
+	body.mesh = capsule
+	body.material_override = _uniform
+	body.position.y = 1.02
+	_visual.add_child(body)
+
+	var vest := MeshInstance3D.new()
+	var vest_mesh := BoxMesh.new()
+	vest_mesh.size = Vector3(0.47, 0.36, 0.32)
+	vest.mesh = vest_mesh
+	vest.material_override = vest_material
+	vest.position.y = 1.12
+	_visual.add_child(vest)
+
+	var belt := MeshInstance3D.new()
+	var belt_mesh := BoxMesh.new()
+	belt_mesh.size = Vector3(0.45, 0.075, 0.31)
+	belt.mesh = belt_mesh
+	belt.material_override = dark
+	belt.position.y = 0.77
+	_visual.add_child(belt)
+
+	var radio := MeshInstance3D.new()
+	var radio_mesh := BoxMesh.new()
+	radio_mesh.size = Vector3(0.09, 0.15, 0.06)
+	radio.mesh = radio_mesh
+	radio.material_override = dark
+	radio.position = Vector3(-0.19, 1.20, -0.17)
+	_visual.add_child(radio)
 
 	var badge_material := StandardMaterial3D.new()
 	badge_material.albedo_color = Color("#F5C451")
@@ -840,8 +904,59 @@ func _build_visual() -> void:
 	badge_mesh.size = Vector3(0.1, 0.1, 0.03)
 	badge.mesh = badge_mesh
 	badge.material_override = badge_material
-	badge.position = Vector3(0.12, 0.82, -0.27)
+	badge.position = Vector3(0.13, 1.17, -0.175)
 	_visual.add_child(badge)
+
+	_head = Node3D.new()
+	_head.name = "HeadPivot"
+	_head.position.y = 1.44
+	_visual.add_child(_head)
+
+	var head := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+	sphere.radius = 0.19
+	sphere.height = 0.38
+	head.mesh = sphere
+	head.material_override = skin
+	_head.add_child(head)
+
+	var face := MeshInstance3D.new()
+	var face_mesh := BoxMesh.new()
+	face_mesh.size = Vector3(0.13, 0.035, 0.03)
+	face.mesh = face_mesh
+	face.material_override = dark
+	face.position = Vector3(0.0, 0.0, -0.183)
+	_head.add_child(face)
+
+	var cap_material := StandardMaterial3D.new()
+	cap_material.albedo_color = Color("#101A2B")
+	cap_material.roughness = 0.7
+
+	var cap := MeshInstance3D.new()
+	var cap_mesh := CylinderMesh.new()
+	cap_mesh.top_radius = 0.225
+	cap_mesh.bottom_radius = 0.225
+	cap_mesh.height = 0.11
+	cap.mesh = cap_mesh
+	cap.material_override = cap_material
+	cap.position.y = 0.15
+	_head.add_child(cap)
+
+	var brim := MeshInstance3D.new()
+	var brim_mesh := CylinderMesh.new()
+	brim_mesh.top_radius = 0.26
+	brim_mesh.bottom_radius = 0.26
+	brim_mesh.height = 0.024
+	brim.mesh = brim_mesh
+	brim.material_override = cap_material
+	brim.position = Vector3(0.0, 0.105, -0.045)
+	brim.scale.z = 1.25
+	_head.add_child(brim)
+
+	_arm_l = _build_arm(-1.0, skin)
+	_arm_r = _build_arm(1.0, skin)
+	_leg_l = _build_leg(-1.0, trouser_material)
+	_leg_r = _build_leg(1.0, trouser_material)
 
 	_build_weapons()
 	_build_health_bar()
@@ -853,9 +968,91 @@ func _build_visual() -> void:
 	_status_label.outline_size = 7
 	_status_label.modulate = Color("#F5C451")
 	_status_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_status_label.position.y = 2.5
+	_status_label.position.y = 2.35
 	_status_label.visible = false
 	add_child(_status_label)
+
+
+func _build_arm(side: float, skin: StandardMaterial3D) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = "ArmPivotL" if side < 0.0 else "ArmPivotR"
+	pivot.position = Vector3(0.345 * side, 1.34, 0.0)
+	_visual.add_child(pivot)
+
+	var shoulder := MeshInstance3D.new()
+	var shoulder_mesh := SphereMesh.new()
+	shoulder_mesh.radius = 0.105
+	shoulder_mesh.height = 0.21
+	shoulder.mesh = shoulder_mesh
+	shoulder.material_override = _uniform
+	shoulder.scale = Vector3(1.1, 0.78, 1.0)
+	pivot.add_child(shoulder)
+
+	var arm := MeshInstance3D.new()
+	var arm_mesh := CapsuleMesh.new()
+	arm_mesh.radius = 0.072
+	arm_mesh.height = 0.48
+	arm.mesh = arm_mesh
+	arm.material_override = _uniform
+	arm.position.y = -0.25
+	pivot.add_child(arm)
+
+	var hand := MeshInstance3D.new()
+	var hand_mesh := SphereMesh.new()
+	hand_mesh.radius = 0.078
+	hand_mesh.height = 0.156
+	hand.mesh = hand_mesh
+	hand.material_override = skin
+	hand.position.y = -0.50
+	pivot.add_child(hand)
+	return pivot
+
+
+func _build_leg(side: float, trousers: StandardMaterial3D) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = "LegPivotL" if side < 0.0 else "LegPivotR"
+	pivot.position = Vector3(0.14 * side, 0.82, 0.0)
+	_visual.add_child(pivot)
+
+	var thigh := MeshInstance3D.new()
+	var thigh_mesh := CapsuleMesh.new()
+	thigh_mesh.radius = 0.10
+	thigh_mesh.height = 0.42
+	thigh.mesh = thigh_mesh
+	thigh.material_override = trousers
+	thigh.position.y = -0.20
+	pivot.add_child(thigh)
+
+	var knee := Node3D.new()
+	knee.name = "KneeL" if side < 0.0 else "KneeR"
+	knee.position.y = -0.42
+	pivot.add_child(knee)
+
+	var shin := MeshInstance3D.new()
+	var shin_mesh := CapsuleMesh.new()
+	shin_mesh.radius = 0.077
+	shin_mesh.height = 0.38
+	shin.mesh = shin_mesh
+	shin.material_override = trousers
+	shin.position.y = -0.18
+	knee.add_child(shin)
+
+	var shoe := MeshInstance3D.new()
+	var shoe_mesh := BoxMesh.new()
+	shoe_mesh.size = Vector3(0.15, 0.085, 0.27)
+	shoe.mesh = shoe_mesh
+	var shoe_material := StandardMaterial3D.new()
+	shoe_material.albedo_color = Color("#08090C")
+	shoe_material.roughness = 0.9
+	shoe.material_override = shoe_material
+	shoe.position = Vector3(0.0, -0.36, -0.04)
+	knee.add_child(shoe)
+
+	if side < 0.0:
+		_knee_l = knee
+	else:
+		_knee_r = knee
+	return pivot
 
 
 func _build_weapons() -> void:
@@ -866,8 +1063,11 @@ func _build_weapons() -> void:
 
 	_pistol = Node3D.new()
 	_pistol.name = "Pistol"
-	_pistol.position = Vector3(0.3, 0.95, -0.18)
-	_visual.add_child(_pistol)
+	_pistol.position = Vector3(-0.05, -0.40, -0.18)
+	if _arm_r != null:
+		_arm_r.add_child(_pistol)
+	else:
+		_visual.add_child(_pistol)
 
 	var slide := MeshInstance3D.new()
 	var slide_mesh := BoxMesh.new()
@@ -919,8 +1119,11 @@ func _build_weapons() -> void:
 
 	_baton = Node3D.new()
 	_baton.name = "Baton"
-	_baton.position = Vector3(0.3, 0.9, -0.16)
-	_visual.add_child(_baton)
+	_baton.position = Vector3(-0.045, -0.44, -0.16)
+	if _arm_r != null:
+		_arm_r.add_child(_baton)
+	else:
+		_visual.add_child(_baton)
 	var baton := MeshInstance3D.new()
 	var baton_mesh := CylinderMesh.new()
 	baton_mesh.top_radius = 0.028
@@ -935,6 +1138,66 @@ func _build_weapons() -> void:
 	_baton.add_child(baton)
 	_pistol.visible = false
 	_baton.visible = false
+
+
+func _animate_visual(delta: float) -> void:
+	if _visual == null or _leg_l == null or _leg_r == null:
+		return
+	_anim_clock += delta
+	if state == State.DOWN:
+		return
+	var speed := Vector2(velocity.x, velocity.z).length()
+	if speed > 0.12:
+		_walk_phase += speed * delta * 2.15
+		_walk_amount = move_toward(
+			_walk_amount,
+			clampf(speed / CHASE_SPEED, 0.0, 1.3),
+			delta * 8.0
+		)
+	else:
+		_walk_amount = move_toward(_walk_amount, 0.0, delta * 8.0)
+
+	var swing := sin(_walk_phase) * 0.52 * _walk_amount
+	var blend := 1.0 - exp(-16.0 * delta)
+	_leg_l.rotation.x = lerpf(_leg_l.rotation.x, swing, blend)
+	_leg_r.rotation.x = lerpf(_leg_r.rotation.x, -swing, blend)
+	if _knee_l != null:
+		_knee_l.rotation.x = lerpf(
+			_knee_l.rotation.x,
+			maxf(0.0, -sin(_walk_phase)) * 0.70 * _walk_amount,
+			blend
+		)
+	if _knee_r != null:
+		_knee_r.rotation.x = lerpf(
+			_knee_r.rotation.x,
+			maxf(0.0, sin(_walk_phase)) * 0.70 * _walk_amount,
+			blend
+		)
+
+	var left_target := -swing * 0.55
+	var right_target := swing * 0.55
+	if _pistol != null and _pistol.visible:
+		# The gun hand comes up to a low ready while the free hand supports
+		# it. The pistol is pitched back against the wrist so the barrel still
+		# follows the aim line instead of pointing at the sky.
+		right_target = 1.30
+		left_target = 0.86
+	elif state == State.SEARCH:
+		left_target = 0.18
+		right_target = 0.10
+	if _arm_l != null:
+		_arm_l.rotation.x = lerpf(_arm_l.rotation.x, left_target, blend)
+	if _arm_r != null:
+		_arm_r.rotation.x = lerpf(_arm_r.rotation.x, right_target, blend)
+	if _pistol != null:
+		var pistol_target := -1.15 if _pistol.visible else 0.0
+		_pistol.rotation.x = lerpf(_pistol.rotation.x, pistol_target, blend)
+
+	var bob := absf(sin(_walk_phase * 2.0)) * 0.022 * _walk_amount
+	_visual.position.y = lerpf(_visual.position.y, bob, blend)
+	if _head != null:
+		var look := sin(_anim_clock * 0.8) * 0.18 * (1.0 - _walk_amount)
+		_head.rotation.y = lerpf(_head.rotation.y, look, blend)
 
 
 func _build_health_bar() -> void:

@@ -15,6 +15,9 @@ const TURN_RATE := 12.0
 const ENTER_RANGE := 4.5
 const EXIT_OFFSET := 2.2
 const STEP_HEIGHT := 0.35
+const COYOTE_TIME := 0.12
+const JUMP_BUFFER_TIME := 0.12
+const GROUND_DECELERATION := 22.0
 const SPAWN_POSITION := Vector3(0.0, 0.2, 27.0)
 const MAX_HEALTH := 100.0
 ## A death holds the body on the ground before the safehouse respawn.
@@ -52,6 +55,9 @@ var _hit_cooldown := 0.0
 var _knockback_time := 0.0
 var _step_distance := 0.0
 var _step_variant := 0
+var _coyote_time := 0.0
+var _jump_buffer := 0.0
+var _sprint_blend := 0.0
 
 
 func _ready() -> void:
@@ -199,8 +205,22 @@ func _physics_process(delta: float) -> void:
 	var can_jump := melee == null or not melee.blocks_jump()
 	if firearm != null and firearm.blocks_jump():
 		can_jump = false
-	if Input.is_action_just_pressed("jump") and is_on_floor() and can_jump:
+
+	# Coyote time and a buffered jump make ledge and stair jumps forgiving
+	# without changing the tuned jump height. Releasing early cuts the arc.
+	if is_on_floor():
+		_coyote_time = COYOTE_TIME
+	else:
+		_coyote_time = maxf(0.0, _coyote_time - delta)
+	_jump_buffer = maxf(0.0, _jump_buffer - delta)
+	if Input.is_action_just_pressed("jump"):
+		_jump_buffer = JUMP_BUFFER_TIME
+	if _jump_buffer > 0.0 and _coyote_time > 0.0 and can_jump:
 		velocity.y = JUMP_VELOCITY
+		_jump_buffer = 0.0
+		_coyote_time = 0.0
+	if Input.is_action_just_released("jump") and velocity.y > 0.0:
+		velocity.y *= 0.55
 
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var direction := camera_rig.global_basis * Vector3(input_dir.x, 0.0, input_dir.y)
@@ -208,14 +228,28 @@ func _physics_process(delta: float) -> void:
 	if direction.length_squared() > 0.001:
 		direction = direction.normalized()
 
-	var target_speed := SPRINT_SPEED if Input.is_action_pressed("sprint") else WALK_SPEED
+	var sprinting := Input.is_action_pressed("sprint") and direction.length_squared() > 0.001
+	var target_speed := SPRINT_SPEED if sprinting else WALK_SPEED
 	target_speed *= combat_scale
 	if staggered:
 		target_speed = 0.0
 	var target := direction * target_speed
-	var accel := ACCELERATION if is_on_floor() else AIR_ACCELERATION
+	var accel := ACCELERATION
+	if not is_on_floor():
+		accel = AIR_ACCELERATION
+	elif direction.length_squared() < 0.001:
+		accel = GROUND_DECELERATION
 	velocity.x = move_toward(velocity.x, target.x, accel * delta)
 	velocity.z = move_toward(velocity.z, target.z, accel * delta)
+
+	var sprint_ratio := clampf(
+		(Vector2(velocity.x, velocity.z).length() - WALK_SPEED)
+		/ maxf(SPRINT_SPEED - WALK_SPEED, 0.01),
+		0.0,
+		1.0
+	)
+	_sprint_blend = move_toward(_sprint_blend, sprint_ratio, delta * 5.0)
+	camera_rig.set_sprint_blend(_sprint_blend)
 
 	var facing_locked := melee != null and melee.locks_facing()
 	if firearm != null and firearm.locks_facing():
@@ -287,6 +321,8 @@ func _follow_vehicle(delta: float) -> void:
 		return
 	global_position = current_car.global_position + Vector3.UP * 0.9
 	velocity = Vector3.ZERO
+	_sprint_blend = 0.0
+	camera_rig.set_sprint_blend(0.0)
 	camera_rig.rotation.y = lerp_angle(camera_rig.rotation.y, current_car.rotation.y, 6.0 * delta)
 	if hud:
 		hud.set_speed(absf(current_car.speed) * 3.6)
@@ -475,6 +511,8 @@ func _die() -> void:
 	health = 0.0
 	_death_time_left = DEATH_DELAY
 	velocity = Vector3.ZERO
+	_sprint_blend = 0.0
+	camera_rig.set_sprint_blend(0.0)
 	_knockback_time = 0.0
 	_hit_cooldown = DEATH_DELAY + RESPAWN_INVULNERABILITY
 	collision_layer = 0

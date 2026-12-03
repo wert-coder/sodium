@@ -108,7 +108,9 @@ func _create_building(spec: Dictionary) -> void:
 	var body := StaticBody3D.new()
 	body.name = "Building"
 	body.position = base_center + Vector3(0, size.y * 0.5, 0)
-	body.collision_layer = 1
+	# Bit 1 keeps existing actors solid against buildings; bit 64 is the
+	# pedestrian-only building mask so walkers do not catch on curb lips.
+	body.collision_layer = 1 | 64
 	body.collision_mask = 0
 
 	var material := _building_material(color)

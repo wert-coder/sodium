@@ -1,7 +1,7 @@
 # AI and Traffic
 
 **Status:** Active for the slice; target design is proposed
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-03
 
 ## Current implementation (0.1 + post-release polish)
 
@@ -26,8 +26,8 @@
   east-west, updated at 10 Hz. Pole and head meshes are batched with `MultiMesh`; lamps are
   unshadowed. Masts are decorative and have no collision.
 - `F3` (or `--traffic-debug`) toggles a developer overlay: lane centre lines, each car's remaining
-  path (green moving, yellow braking, red waiting), and a colour-coded marker per intersection.
-  It builds nothing while hidden.
+  path (green moving, yellow braking, red waiting, magenta detour), and a colour-coded marker per
+  intersection. It builds nothing while hidden.
 - Moves with `move_and_slide()` on collision layer 8, masking world, player, drivable cars, and
   other traffic.
 - Wraps to the opposite edge at ±842 m (city extent + 12 m), then plans its next leg from there.
@@ -35,6 +35,17 @@
 - A 9 m forward `RayCast3D` brakes for the world, drivable cars, and other traffic; the red tail
   lamps brighten while braking. The sensor deliberately masks out the player layer, so traffic
   never pre-brakes for someone standing in the road.
+- A stationary obstruction confirmed for 0.15 s starts a local detour when the car is mid-block.
+  The car probes a 9 m body-sized box on the centre-line side first (a normal left-hand overtake),
+  then the curb side if that is occupied, and swings 2.6 m over at a 6 m/s cap. It rejoins the lane
+  8 m past the obstruction. A detour only starts if it can finish before the stop line, so a car
+  blocked just short of an intersection waits instead of swinging across the box.
+- If a car is already stopped too close to turn out, a 4.5 m rear sensor must be clear before it
+  backs up for 1.3 s at 2.2 m/s and retries with more room. `detours_taken` and
+  `stuck_recoveries` count the two behaviors for the soak and debug tools.
+- A car whose forward sensor finds another `TrafficCar` holding a red light or an intersection
+  reservation treats it as a queue: the check walks up to twelve cars ahead, so followers do not
+  overtake a queue into the junction. Moving traffic is followed normally rather than overtaken.
 - On body contact with the player, the car reports its impact speed and direction.
   `PlayerController.hit_by_vehicle()` applies knockback and damage, with a short cooldown so one
   bumper cannot drain health across many frames. At zero health the player respawns on the south
@@ -66,26 +77,34 @@ real event rather than a polite stop.
 **Validation:** the smoke test asserts the sensor ignores the player layer, the director
 grants/denies/releases reservations correctly, every signal phase (green, yellow, all-red,
 repeat, per-intersection offset), the red/yellow stop rule, and a probe car that stops at a red
-and proceeds on green. It also checks that masts and the debug overlay exist and toggle. The
-carjacking wiring is covered in the smoke suite, and `melee_test.tscn` covers theft, sensor
-release, driver ejection, acceleration, exit/re-entry, and punching the ejected driver.
+and proceeds on green. A second probe drives at a car-sized blocker on an empty lane, detours
+inward without reversing, passes it, and stays out of the oncoming lane. The suite also checks
+that masts and the debug overlay exist and toggle. Carjacking wiring is covered in the smoke
+suite, and `melee_test.tscn` covers theft, sensor release, driver ejection, acceleration,
+exit/re-entry, and punching the ejected driver.
 
 The soak passes only if at least three cars and six pedestrians move in every half-second
 window, traffic takes at least three turns, and neither cars nor pedestrians escape the bounds
-or enter a building footprint. Runs of a minute or longer must also record a signal stop and a
-pedestrian crossing. The 30-second gate is the routine check; the 10-minute unattended
+or enter a building footprint. Before its run windows it places one blocker in an isolated lane
+and requires the car to detour and clear it. Runs of a minute or longer must also record a signal
+stop and a pedestrian crossing. The 30-second gate is the routine check; the 10-minute unattended
 acceptance run uses:
 
 ```bash
 Godot --headless --fixed-fps 60 --path game res://tests/traffic_soak.tscn -- --soak-seconds=600
 ```
 
-`--fixed-fps 60` simulates the same physics ticks without waiting in real time. The current run
-passes with 0 stalled windows, 458 turns, 889 signal stops, and 230 pedestrian crossings.
+`--fixed-fps 60` simulates the same physics ticks without waiting in real time. The current
+60-second gate passes with 0 stalled windows, 137 turns, 275 signal stops, 0 ambient detours,
+0 reverse recoveries, 96 pedestrians, and 46 pedestrian crossings; the forced-obstruction check
+records one detour and a clean pass.
 
 **Known limitations:**
 
-- Fixed 3 m lane offset, no lane changes, and no overtaking; a stopped car blocks its lane.
+- Detours require one clear side. A lane fully blocked by a wide obstruction still waits, and
+  detours are skipped close enough to an intersection that they would end inside the box.
+- The lane offset is fixed at 3 m outside detours; there is no destination-driven lane choice,
+  merging, or high-speed overtaking.
 - Signals are fixed-time, not demand-actuated, and there are no pedestrian signals.
 - Turns are random per leg, not destination-driven.
 - No horns, skid marks, or vehicle damage.
@@ -94,8 +113,9 @@ passes with 0 stalled windows, 458 turns, 889 signal stops, and 230 pedestrian c
 
 ### Pedestrians
 
-- Sixty-four `CharacterBody3D` walkers share one `SidewalkGraph` built by `CityGenerator`
-  before any agent spawns.
+- Ninety-six `CharacterBody3D` walkers share one `SidewalkGraph` built by `CityGenerator`
+  before any agent spawns. Twenty-four start on the centre block and its neighbours so the
+  opening view and safehouse stay busy; the rest are distributed citywide.
 - The graph has four corner nodes per block (3,844 total), 1.5 m inside each 40 m slab. Ring
   edges connect the corners around a block; crossing edges connect neighbouring blocks only
   at painted crosswalks. That yields 7,444 edges, including 3,600 crossings.
@@ -130,23 +150,19 @@ keep to the slabs, cross where the city paints stripes, and stay out of building
 
 **Validation:** the smoke suite checks the 3,844 nodes, 7,444 edges, 3,600 crossings,
 whole-graph connectivity, building clearance, deterministic graph and pathfinding, crosswalk use
-between distant blocks, 64 active agents, twelve starting around the spawn and safehouse, movement
-over four seconds, bounds, a pedestrian blocked by a parked car, the idle transition, and the
-avoidance helper. The 60-second soak gate adds pedestrian movement windows, crossings, bounds, and
-a building-penetration check; it passes with 132 turns, 264 signal stops, 97 crossings, and zero
-stalled windows.
+between distant blocks, 96 active agents, 24 starting around the spawn and safehouse, movement
+over four seconds, bounds, a pedestrian blocked by a parked car, the idle transition, aimed-pistol
+panic, crowd panic, and the avoidance helper. The 60-second soak gate adds pedestrian movement
+windows, crossings, bounds, and a building-penetration check; the current run records 137 turns,
+275 signal stops, 46 crossings, and zero stalled windows.
 
 **Known limitations:**
 
-- Fixed 3 m lane offset, no lane changes, and no overtaking; a stopped car blocks its lane.
-- Signals are fixed-time, not demand-actuated, and there are no pedestrian signals.
-- Turns are random per leg, not destination-driven.
-- No horns, skid marks, or vehicle damage.
-- Traffic bodies collide but do not transfer momentum: two cars meet as a hard, non-damaging
-  stop. Crash impulses, spin-outs, damage, and sparks are scheduled as E4-9.
 - Pedestrians cross regardless of the light state and do not yet queue at corners.
 - Avoidance is a local steering nudge, not a full crowd simulation; a blocked walker can be
   pushed onto the road edge.
+- All 96 walkers run full animation and perception; distance-based LOD and pooling are still
+  target-design work.
 
 ## Target design (core sandbox)
 
@@ -225,8 +241,8 @@ system.
 
 | System | Budget (CPU) |
 | --- | --- |
-| Traffic steering (30 active) | 1.2 ms |
-| Pedestrian navigation (60 active) | 1.5 ms |
+| Traffic steering (48 active) | 1.2 ms |
+| Pedestrian navigation (96 active) | 1.5 ms |
 | Lane graph queries | 0.3 ms |
 | Police director | 0.5 ms |
 | **Total AI** | **≤ 3.5 ms/frame** |
@@ -237,7 +253,8 @@ Agents beyond 150 m cost < 0.05 ms each via statistical simulation.
 
 - **Lane graph validation:** every lane reachable, no orphan nodes, turns legal.
 - **Gridlock test:** 200 agents for 10 simulated minutes; no permanent deadlock.
-- **Player obstruction:** traffic stops and eventually routes around a parked player car.
+- **Player obstruction:** ✅ implemented for a stationary car-sized block with one clear side;
+  traffic shifts around it instead of queueing forever.
 - **Pedestrian crossing:** agents wait for lights and yield to emergency vehicles.
 - **Perf test:** 60 agents in view at 60 FPS on target hardware.
 - **Determinism:** same seed and inputs produce the same traffic flow for replay tests.

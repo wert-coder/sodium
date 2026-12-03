@@ -339,6 +339,17 @@ func cancel_action() -> void:
 		reload_state_changed.emit(false)
 
 
+## Adds loose rounds to the reserve. Downed police drop these as pickups; the
+## return value is the amount actually stored so a pickup can tell whether the
+## player was eligible.
+func add_reserve(rounds: int) -> int:
+	if rounds <= 0:
+		return 0
+	reserve += rounds
+	ammo_changed.emit(magazine, reserve)
+	return rounds
+
+
 ## Re-emits every HUD-relevant value after the player wires the HUD.
 func emit_ui_state() -> void:
 	armed_changed.emit(armed)

@@ -1,7 +1,7 @@
 # World Streaming
 
 **Status:** District-scale streaming implemented (E2-11, E2-12); baked cell pipeline pending
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
 
 ## Implemented district streaming (0.2–0.3)
 
@@ -74,6 +74,9 @@ The streamer prints one line per load/unload, prefixed `[Stream]`.
   boundaries on every edge, and checks visible-cell coverage, a nine-cell resident bound, build
   p95/p100, 4 ms p95 streaming work with a one-frame ceiling, node/memory high-water, entity
   survival, and mission state.
+- A loading cell rescues any walker standing inside one of its building footprints to the nearest
+  sidewalk node before the geometry renders. Footprints are cached per cell, so the sweep tests
+  only the buildings that just arrived. The smoke suite covers the rescue and the cache.
 
 Measured on the target machine (Apple silicon, Godot 4.7.2 headless):
 

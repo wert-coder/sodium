@@ -42,6 +42,7 @@ const EXTENDED_SCALE := 1.85
 @onready var right_arm: MeshInstance3D = player.get_node_or_null("Visual/ArmPivotR/ArmR") as MeshInstance3D
 @onready var left_fist: Node3D = player.get_node_or_null("Visual/ArmPivotL/FistL") as Node3D
 @onready var right_fist: Node3D = player.get_node_or_null("Visual/ArmPivotR/FistR") as Node3D
+@onready var motion: CharacterMotion = player.get_node_or_null("CharacterMotion") as CharacterMotion
 
 var _left_scale := 1.0
 var _right_scale := 1.0
@@ -134,8 +135,12 @@ func _process(delta: float) -> void:
 					right_scale_target = lerpf(EXTENDED_SCALE, 0.92, progress)
 	else:
 		var bob := sin(_idle_clock * 2.0) * 0.015
-		left_target = REST_L + Vector3(bob, 0, 0)
-		right_target = REST_R + Vector3(bob, 0, 0)
+		var swing := 0.0
+		if motion != null:
+			swing = sin(motion.walk_phase) * 0.42 * motion.walk_amount
+		# The left leg leads with sin(); the left arm swings back to balance it.
+		left_target = REST_L + Vector3(-swing + bob, 0, 0)
+		right_target = REST_R + Vector3(swing + bob, 0, 0)
 
 	var blend := 1.0 - exp(-26.0 * delta)
 	left_pivot.rotation = left_pivot.rotation.lerp(left_target, blend)

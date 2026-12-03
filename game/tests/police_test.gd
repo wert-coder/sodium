@@ -114,6 +114,7 @@ func _check_officers() -> void:
 	var all_on_graph := true
 	var all_patrolling := true
 	var labels_hidden := true
+	var rigged := true
 	for officer in director.officers:
 		_check(officer.graph == city.sidewalk_graph, "%s shares the sidewalk graph" % officer.name)
 		if officer.home_district < 0 or officer.home_district > 3:
@@ -124,11 +125,17 @@ func _check_officers() -> void:
 			all_patrolling = false
 		if officer._status_label != null and officer._status_label.visible:
 			labels_hidden = false
+		if (officer.get_node_or_null("Visual/LegPivotL/KneeL") == null
+			or officer.get_node_or_null("Visual/LegPivotR/KneeR") == null
+			or officer.get_node_or_null("Visual/HeadPivot") == null
+			or officer.get_node_or_null("Visual/ArmPivotR/Pistol") == null):
+			rigged = false
 		unique_homes[officer.home_node] = true
 	_check(all_on_graph, "every officer has a district and patrol nodes")
 	_check(unique_homes.size() >= 4, "officers cover several home corners")
 	_check(all_patrolling, "officers begin on patrol")
 	_check(labels_hidden, "search labels stay hidden during patrol")
+	_check(rigged, "every officer has an articulated rig and a sidearm")
 	_check(
 		director.officers[0].global_position.distance_to(
 			city.sidewalk_graph.point(director.officers[0].home_node)
@@ -337,6 +344,8 @@ func _check_combat() -> void:
 	_check(officer._health_root.visible, "a wounded officer shows a health strip")
 
 	var down_before := downed_events
+	var loot_before := get_tree().get_nodes_in_group("loot").size()
+	var loot_dropped_before := officer.loot_dropped
 	var second := officer.take_firearm_hit(
 		FirearmController.BODY_DAMAGE,
 		Vector3.FORWARD,
@@ -351,8 +360,32 @@ func _check_combat() -> void:
 		director.get_heat(director.current_district) >= PoliceDirector.OFFICER_DOWN_HEAT,
 		"downing an officer spikes district heat"
 	)
+	_check(
+		officer.loot_dropped == loot_dropped_before + 1,
+		"a downed officer drops exactly one pickup"
+	)
+	var loot_nodes := get_tree().get_nodes_in_group("loot")
+	_check(
+		loot_nodes.size() == loot_before + 1,
+		"the dropped pickup joins the loot group"
+	)
+	var pickup: LootPickup = null
+	if loot_nodes.size() > loot_before:
+		pickup = loot_nodes[loot_nodes.size() - 1] as LootPickup
+	_check(pickup != null, "police loot is a collectible pickup")
+	if pickup != null:
+		_check(
+			pickup.global_position.distance_to(officer.global_position) < 1.5,
+			"police loot drops at the officer"
+		)
+		_check(
+			pickup.kind == LootPickup.Kind.AMMO or pickup.kind == LootPickup.Kind.PISTOL,
+			"police loot is a sidearm or ammo"
+		)
 
 	officer.revive()
+	if pickup != null and is_instance_valid(pickup):
+		pickup.queue_free()
 	_check(not officer.is_down(), "an officer gets back up after the down timer")
 	_check(
 		is_equal_approx(officer.health, PoliceOfficer.MAX_HEALTH),

@@ -62,6 +62,8 @@ func _ready() -> void:
 	await _check_fire_and_damage()
 	await _check_headshots()
 	await _check_reload()
+	await _check_loot_pickups()
+	await _check_aim_panic()
 	await _check_pedestrian_reactions()
 	await _check_wall_and_vehicle()
 	await _check_animation()
@@ -261,6 +263,73 @@ func _check_reload() -> void:
 	_check(not firearm.try_fire(), "reload blocks firing until complete")
 	firearm.debug_set_ammo(12, 48)
 	_check(not firearm.is_reloading(), "debug ammo reset clears the reload for later checks")
+
+
+## Downed police feed the same reserve the reload path uses. The drop itself
+## is covered in police_test; here the player walks over both pickup types.
+func _check_loot_pickups() -> void:
+	firearm.set_armed(false)
+	firearm.debug_set_ammo(12, 48)
+	var reserve_before := firearm.reserve
+	var ammo_pickup := LootPickup.new()
+	ammo_pickup.setup(LootPickup.Kind.AMMO, 7)
+	add_child(ammo_pickup)
+	ammo_pickup.global_position = player.global_position
+	await _wait_physics(3)
+	_check(
+		firearm.reserve == reserve_before + LootPickup.AMMO_AMOUNT,
+		"ammo pickup adds reserve rounds"
+	)
+	_check(
+		not is_instance_valid(ammo_pickup) or ammo_pickup.is_queued_for_deletion(),
+		"collected ammo pickup disappears"
+	)
+	_check(hud.ammo_label.text == "12 / 60", "ammo pickup updates the HUD")
+
+	var pistol_pickup := LootPickup.new()
+	pistol_pickup.setup(LootPickup.Kind.PISTOL, 11)
+	add_child(pistol_pickup)
+	pistol_pickup.global_position = player.global_position
+	await _wait_physics(3)
+	_check(
+		firearm.reserve == reserve_before + LootPickup.AMMO_AMOUNT + LootPickup.PISTOL_AMOUNT,
+		"police pistol pickup adds its reserve rounds"
+	)
+	_check(firearm.is_armed(), "police pistol pickup draws the pistol")
+	_check(hud.ammo_label.text == "12 / 84", "police pistol pickup updates the HUD")
+	firearm.set_armed(false)
+	await _wait_physics(2)
+
+
+## A drawn pistol pointed at a walker is a threat even before the trigger is
+## pulled. The reaction probe also proves the panic timer is not tied to damage.
+func _check_aim_panic() -> void:
+	if civilian == null:
+		_fail("no pedestrian was available for the aim panic probe")
+		return
+	var spot := Vector3(22.0, 0.2, 36.0)
+	civilian.debug_reset_at(spot)
+	civilian.set_physics_process(true)
+	player.teleport_to(spot)
+	await _wait_physics(3)
+	_check(
+		civilian.state == Pedestrian.State.WALK or civilian.state == Pedestrian.State.IDLE,
+		"pedestrian is calm before the pistol is aimed"
+	)
+	firearm.set_armed(true)
+	firearm.debug_set_ammo(12, 48)
+	Input.action_press("block")
+	await _wait_physics(40)
+	_check(
+		civilian.state == Pedestrian.State.FLEE,
+		"an aimed pistol scares a nearby pedestrian"
+	)
+	Input.action_release("block")
+	firearm.set_armed(false)
+	civilian.debug_reset_at(spot)
+	civilian.set_physics_process(false)
+	player.teleport_to(PlayerController.SPAWN_POSITION)
+	await _wait_physics(2)
 
 
 func _check_pedestrian_reactions() -> void:

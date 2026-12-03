@@ -50,6 +50,12 @@ func _ready() -> void:
 	var ped_outside := false
 	var ped_inside_building := false
 
+	# Deterministic obstruction check before the ambient soak windows. It uses
+	# an empty lane outside the city so signal phases and passing traffic cannot
+	# mask a car that fails to detour.
+	if not (await _check_forced_detour()):
+		stalled_windows += 1
+
 	for window in windows:
 		await _wait_physics(30)
 
@@ -72,7 +78,7 @@ func _ready() -> void:
 			if absf(node.global_position.x) > CityGenerator.CITY_EXTENT + 1.0 \
 				or absf(node.global_position.z) > CityGenerator.CITY_EXTENT + 1.0:
 				ped_outside = true
-			if _inside_building(node.global_position):
+			if _inside_building(node.global_position) and _cell_loaded(node.global_position):
 				ped_inside_building = true
 		if ped_moving < MIN_MOVING_PEDESTRIANS:
 			ped_stalled_windows += 1
@@ -83,11 +89,15 @@ func _ready() -> void:
 
 	var turns := 0
 	var signal_stops := 0
+	var detours := 0
+	var recoveries := 0
 	var inside_bounds := true
 	for node in _traffic:
 		var car := node as TrafficCar
 		turns += car.turns_taken
 		signal_stops += car.signal_stops
+		detours += car.detours_taken
+		recoveries += car.stuck_recoveries
 		if absf(car.global_position.x) > car.bounds + 1.0 \
 			or absf(car.global_position.z) > car.bounds + 1.0:
 			inside_bounds = false
@@ -117,8 +127,8 @@ func _ready() -> void:
 		print("[SOAK] a pedestrian entered a building footprint")
 
 	print(
-		"[SOAK] %d s complete; stalled windows=%d, turns=%d, signal stops=%d"
-		% [_duration, stalled_windows, turns, signal_stops]
+		"[SOAK] %d s complete; stalled windows=%d, turns=%d, signal stops=%d, detours=%d, recoveries=%d"
+		% [_duration, stalled_windows, turns, signal_stops, detours, recoveries]
 	)
 	print(
 		"[SOAK] pedestrians=%d; ped stalled windows=%d, crossings=%d"
@@ -127,16 +137,53 @@ func _ready() -> void:
 	get_tree().quit(0 if stalled_windows == 0 and ped_stalled_windows == 0 else 1)
 
 
+## Put one car-sized obstruction in a car's lane and require it to shift out,
+## pass, and rejoin rather than queueing behind the block forever.
+func _check_forced_detour() -> bool:
+	var probe := TrafficCar.new()
+	probe.road_centers = [900.0, 954.0, 1008.0]
+	probe.setup(Vector3.RIGHT, Vector3(846, 0.05, 903), 10.0, Color.WHITE, 2000.0)
+	add_child(probe)
+
+	var blocker := StaticBody3D.new()
+	blocker.position = Vector3(860, 0.6, 903)
+	blocker.collision_layer = 1
+	blocker.collision_mask = 0
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(4.3, 1.2, 1.8)
+	collision.shape = shape
+	blocker.add_child(collision)
+	add_child(blocker)
+
+	var passed := false
+	for step in 300:
+		await _wait_physics(1)
+		if probe.global_position.x > 866.0:
+			passed = true
+			break
+
+	var detoured := probe.detours_taken >= 1
+	print(
+		"[SOAK] forced detour: detours=%d, passed=%s, recoveries=%d"
+		% [probe.detours_taken, passed, probe.stuck_recoveries]
+	)
+	probe.queue_free()
+	blocker.queue_free()
+	await _wait_physics(2)
+	return detoured and passed
+
+
 func _inside_building(position: Vector3) -> bool:
-	if _city == null:
-		return false
-	for bounds in _city.building_bounds:
-		if (position.x >= bounds.position.x - 0.2
-			and position.x <= bounds.position.x + bounds.size.x + 0.2
-			and position.z >= bounds.position.z - 0.2
-			and position.z <= bounds.position.z + bounds.size.z + 0.2):
-			return true
-	return false
+	return _city != null and _city.is_inside_building(position, 0.2)
+
+
+## Cells without resident geometry have no building collision. A walker there
+## is invisible; the city rescues it when the cell loads.
+func _cell_loaded(position: Vector3) -> bool:
+	if _city == null or _city.streamer == null:
+		return true
+	return _city.streamer.is_loaded(_city.cell_coord_at(position))
 
 
 func _wait_physics(count: int) -> void:

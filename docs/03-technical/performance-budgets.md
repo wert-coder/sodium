@@ -95,7 +95,7 @@ V-Sync disabled. Debug build, so treat these as upper bounds.
 
 | Scene | FPS | Frame ms | Draw calls | Triangles | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Spawn, on foot | Re-measure | E2-12 city expansion invalidated the old slice numbers | TBD | TBD | 48 traffic + 64 pedestrians + 900 signal intersections |
+| Spawn, on foot | Re-measure | E2-12 city expansion invalidated the old slice numbers | TBD | TBD | 48 traffic + 96 pedestrians + 900 signal intersections |
 | Full map open | 47–63 | 15.8–21.5 avg, p95 19.9–29.6, max 43.9–79.4 | TBD | TBD | `--perf-map`, city fit zoom; six background runs |
 | Driving through centre | TBD | TBD | TBD | TBD | Measure on dev machine |
 | Looking at skyline | TBD | TBD | TBD | TBD | Worst-case draw distance |

@@ -25,8 +25,8 @@ const PITCH := BLOCK_SIZE + ROAD_WIDTH
 const CENTER_INDEX := 15
 const SEED := 20261114
 const TRAFFIC_COUNT := 48
-const PEDESTRIAN_COUNT := 64
-## Twelve walkers start on the centre block and its four neighbours so the
+const PEDESTRIAN_COUNT := 96
+## Twenty-four walkers start on the centre block and its neighbours so the
 ## opening view and the safehouse keep visible street life. The remaining
 ## pedestrians are distributed across the whole city.
 const SPAWN_PEDESTRIAN_NODES := [
@@ -42,6 +42,18 @@ const SPAWN_PEDESTRIAN_NODES := [
 	[CENTER_INDEX, CENTER_INDEX + 1, 1],
 	[CENTER_INDEX, CENTER_INDEX - 1, 2],
 	[CENTER_INDEX, CENTER_INDEX - 1, 3],
+	[CENTER_INDEX + 1, CENTER_INDEX, 1],
+	[CENTER_INDEX + 1, CENTER_INDEX, 2],
+	[CENTER_INDEX - 1, CENTER_INDEX, 0],
+	[CENTER_INDEX - 1, CENTER_INDEX, 3],
+	[CENTER_INDEX, CENTER_INDEX + 1, 2],
+	[CENTER_INDEX, CENTER_INDEX + 1, 3],
+	[CENTER_INDEX, CENTER_INDEX - 1, 0],
+	[CENTER_INDEX, CENTER_INDEX - 1, 1],
+	[CENTER_INDEX + 1, CENTER_INDEX + 1, 1],
+	[CENTER_INDEX + 1, CENTER_INDEX + 1, 2],
+	[CENTER_INDEX - 1, CENTER_INDEX - 1, 0],
+	[CENTER_INDEX - 1, CENTER_INDEX - 1, 3],
 ]
 
 ## Streaming grid. The city footprint is 14×14 cells.
@@ -117,6 +129,11 @@ var rng := RandomNumberGenerator.new()
 var road_centers: Array[float] = []
 var sidewalk_graph: SidewalkGraph = null
 var building_bounds: Array[AABB] = []
+## Building footprints indexed by streamed cell. The load-time pedestrian
+## rescue only has to test the handful of buildings in the cell that just
+## arrived instead of every building in the city.
+var cell_building_bounds: Dictionary = {}
+var pedestrians: Array[Pedestrian] = []
 var cells: Node3D = null
 var streamer: CityStreamer = null
 
@@ -175,8 +192,29 @@ func start_streaming(player_ref: Node3D) -> CityStreamer:
 	streamer.name = "Streamer"
 	streamer.setup(self, player_ref)
 	add_child(streamer)
+	if not streamer.cell_loaded.is_connected(_on_cell_loaded):
+		streamer.cell_loaded.connect(_on_cell_loaded)
 	streamer.load_initial()
 	return streamer
+
+
+## A walker can wander into a building while its cell is unloaded and has no
+## collision. Rescue it onto the graph the moment the cell returns, before the
+## player can see it.
+func _on_cell_loaded(coord: Vector2i) -> void:
+	var bounds_list: Array = cell_building_bounds.get(coord, [])
+	if bounds_list.is_empty():
+		return
+	for pedestrian in pedestrians:
+		if not is_instance_valid(pedestrian):
+			continue
+		var position := pedestrian.global_position
+		if cell_coord_at(position) != coord:
+			continue
+		if not _inside_any_bounds(position, bounds_list, 0.2):
+			continue
+		var node := sidewalk_graph.nearest_node(position)
+		pedestrian.rescue_to_sidewalk(node)
 
 
 func _compute_road_centers() -> Array[float]:
@@ -203,6 +241,23 @@ func _block_center(i: int, j: int) -> Vector3:
 
 ## Public read-only views of the immutable block plan. Screenshots, the map,
 ## and tests use these instead of reaching into the private block data.
+## True when a world position sits inside any building footprint. The
+## streamer uses this to rescue walkers when a previously unloaded cell
+## arrives; tests use the same rule.
+func is_inside_building(position: Vector3, margin := 0.0) -> bool:
+	return _inside_any_bounds(position, building_bounds, margin)
+
+
+func _inside_any_bounds(position: Vector3, bounds_list: Array, margin: float) -> bool:
+	for bounds in bounds_list:
+		if (position.x >= bounds.position.x - margin
+			and position.x <= bounds.position.x + bounds.size.x + margin
+			and position.z >= bounds.position.z - margin
+			and position.z <= bounds.position.z + bounds.size.z + margin):
+			return true
+	return false
+
+
 func block_center(i: int, j: int) -> Vector3:
 	return _block_center(i, j)
 
@@ -304,6 +359,7 @@ func _district_neon_chance(district: int) -> float:
 func _build_block_specs() -> void:
 	_blocks.clear()
 	building_bounds.clear()
+	cell_building_bounds.clear()
 	for i in GRID_SIZE:
 		for j in GRID_SIZE:
 			_blocks.append(_plan_block(i, j))
@@ -584,10 +640,19 @@ func _make_building(
 	if district == District.INDUSTRIAL and block_rng.randf() < 0.5:
 		windows["density"] = 0.18
 
-	building_bounds.append(AABB(
+	var bounds := AABB(
 		base_center - Vector3(width * 0.5, 0.0, depth * 0.5),
 		Vector3(width, height, depth)
-	))
+	)
+	building_bounds.append(bounds)
+	var min_cell := cell_coord_at(bounds.position)
+	var max_cell := cell_coord_at(bounds.end)
+	for cell_x in range(min_cell.x, max_cell.x + 1):
+		for cell_z in range(min_cell.y, max_cell.y + 1):
+			var cell := Vector2i(cell_x, cell_z)
+			if not cell_building_bounds.has(cell):
+				cell_building_bounds[cell] = []
+			(cell_building_bounds[cell] as Array).append(bounds)
 
 	return {
 		"center": base_center,
@@ -1248,7 +1313,7 @@ func _spawn_pedestrians() -> void:
 		_add_pedestrian(start_node, index)
 
 	var used: Dictionary = {}
-	var central_radius := 8
+	var central_radius := 9
 	var random_count := PEDESTRIAN_COUNT - foreground_count
 	for random_index in random_count:
 		var cell := Vector2i(-1, -1)
@@ -1285,3 +1350,16 @@ func _add_pedestrian(start_node: int, index: int) -> void:
 		SEED + index * 7919 + start_node * 131
 	)
 	add_child(pedestrian)
+	pedestrians.append(pedestrian)
+
+
+## Sends every walker inside the radius running from `origin`. Main wires this
+## to gunfire and assaults so the street reacts to a crime as a crowd.
+func scare_pedestrians(origin: Vector3, radius: float) -> int:
+	var scared := 0
+	for pedestrian in pedestrians:
+		if not is_instance_valid(pedestrian):
+			continue
+		if pedestrian.panic_near(origin, radius):
+			scared += 1
+	return scared

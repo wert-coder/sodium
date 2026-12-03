@@ -1,9 +1,9 @@
 # Police Heat and Response
 
-**Status:** Implemented (E3-5, 0.3; combat and accuracy follow-up 2026-12-02)
+**Status:** Implemented (E3-5, 0.3; combat, accuracy, and loot follow-up 2026-12-03)
 **Scope:** per-district heat, six visible foot patrols, investigate/search, foot pursuit, baton and
-pistol attacks with aim wind-up and distance/speed accuracy, officer health and down/revive, HUD
-readout.
+pistol attacks with aim wind-up and distance/speed accuracy, officer health and down/revive, one
+loot drop per down, HUD readout.
 Pursuit driving, arrests, roadblocks, squad formations, and wanted-level persistence are out of
 scope.
 
@@ -110,6 +110,11 @@ strip and weapons, and emits `downed` once; the director uses that signal to add
 `OFFICER_DOWN_HEAT` and dispatch reinforcements. After 25 s the officer revives at full health on
 its home corner.
 
+Each down drops one `LootPickup` near the body unless the same officer already dropped one this
+cycle. The roll is 65% ammo and 35% pistol: ammo adds 12 reserve rounds, while a pistol adds a
+pistol with 24 reserve rounds and auto-equips it. The pickup glows, bobs and spins, collects on
+proximity with a toast, and expires after 45 s.
+
 Weapons are tier-driven: tier 1 carries a baton, tiers 2 and 3 draw a pistol. A surviving hit
 escalates that officer's personal engagement to tier 2 and turns it onto the attacker, even if the
 district is still at investigating. A baton swing deals 9 damage at 2.3 m with a 1.25 s cooldown.
@@ -187,19 +192,21 @@ rest of the HUD so it tints the scene without hiding labels.
 
 ## Tests
 
-- `game/tests/police_test.tscn` adds 151 checks: tier math, district mapping and clamping, six
+- `game/tests/police_test.tscn` adds 157 checks: tier math, district mapping and clamping, six
   patrol spawns, heat accumulation/cap/cross-district routing, decay timing, dispatch counts,
   patrol/investigate/search/return states, chase movement, aim wind-up, distance/speed accuracy
   falloff, forced hit/miss branches, muzzle-cover blocking, `shots_missed`, baton and pistol
-  attacks, officer health/damage, down/revive, health strip, clear/recall, HUD district filtering,
-  and main-scene gunshot, officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
-- The smoke suite grows to 420 checks with police director, patrol, graph, combat health, melee
+  attacks, officer health/damage, down/revive, health strip, one loot drop per down, pickup kind
+  and placement, clear/recall, HUD district filtering, and main-scene gunshot, officer-assault,
+  officer-down, player-damage, safehouse, and HUD wiring.
+- The smoke suite grows to 445 checks with police director, patrol, graph, combat health, melee
   contract, police collision layer, HUD, gunshot-heat, clear-heat, and firearm first-person wiring
-  checks.
-- The firearm acceptance scene adds 167 checks, including pistol hitscan against police, two-shot
-  officer downs, camera recoil, ejected casings, and the first-person viewmodel.
-- The full local gate is verify + smoke 420 + melee 144 + firearm 167 + death 76 + cover 48 +
-  streaming 16 + police 151 + the 60 s traffic soak.
+  checks; the police acceptance scene covers loot drops.
+- The firearm acceptance scene adds 175 checks, including pistol hitscan against police, two-shot
+  officer downs, camera recoil, ejected casings, police loot, aimed-pistol panic, and the
+  first-person viewmodel.
+- The full local gate is verify + smoke 445 + melee 144 + firearm 175 + death 76 + cover 48 +
+  streaming 16 + police 157 + the 60 s traffic soak.
 - `--screenshot=police` captures a wanted standoff with two officers, drawn pistols, a wounded
   officer's health strip, and the HUD tier.
 

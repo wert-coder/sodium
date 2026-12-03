@@ -1,12 +1,12 @@
 # Firearms
 
 **Status:** Implemented (E3-2 first slice; first-person and feedback follow-up 2026-12-02)
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
 **Code:** `game/scripts/combat/firearm_controller.gd`,
 `game/scripts/player/camera_rig.gd`, `game/scripts/player/punch_animator.gd`,
 `game/scripts/combat/training_dummy.gd`, `game/scripts/ai/pedestrian.gd`,
 `game/scripts/ai/police_officer.gd`
-**Acceptance:** `game/tests/firearm_test.tscn` (167 checks) and the firearm block in
+**Acceptance:** `game/tests/firearm_test.tscn` (175 checks) and the firearm block in
 `smoke_test.tscn`
 
 ## Scope
@@ -17,10 +17,10 @@ reactions on every existing melee target. The follow-up adds a first-person came
 whenever the pistol is drawn, plus a faster 0.16 s fire interval. Firearms deliberately reuse the
 melee target contract instead of introducing a second health system.
 
-Not in this slice: multiple guns, weapon pickups, ammunition economy, reload cancellation into
-another action beyond weapon switching, cover, and save persistence for ammo. Hostile police
-gunfire was added with the E3-5 response; other enemy shooters, suppression, and ballistics remain
-future work.
+Not in this slice: multiple guns, a general ammunition economy beyond police drops, reload
+cancellation into another action beyond weapon switching, cover, and save persistence for ammo.
+Hostile police gunfire was added with the E3-5 response; other enemy shooters, suppression, and
+ballistics remain future work.
 
 ## Controls
 
@@ -75,6 +75,9 @@ FISTS ──2──▶ PISTOL READY ──fire──▶ COOLDOWN ──▶ PISTO
 - The pistol stays drawn across respawn/teleport but transient aim/reload state is cleared.
   Death drops back to third person for the knockout and respawn; a teleport keeps the drawn pistol
   and first-person view.
+- Police loot is the first ammo source outside the starting load. A downed officer drops one
+  `LootPickup`: 65% ammo (12 reserve rounds) and 35% a pistol (24 reserve rounds, auto-equipped).
+  The glowing pickup bobs and spins, collects on proximity, and expires after 45 s.
 
 ## Aim and movement
 
@@ -200,7 +203,7 @@ implement both.
 
 ## Tests
 
-`game/tests/firearm_test.tscn` boots the real main scene and runs 167 checks:
+`game/tests/firearm_test.tscn` boots the real main scene and runs 175 checks:
 
 - Bindings: pistol/fists/reload on keyboard and gamepad; attack/block remain on mouse and
   shoulder buttons.
@@ -226,13 +229,15 @@ implement both.
   hand, 12-damage melee, then redraw into first person.
 - Audio registration and a 3 ms shot-query budget.
 
-The smoke suite adds 19 firearm wiring checks: controller/HUD attachment, draw into first person,
+The smoke suite adds a firearm wiring block: controller/HUD attachment, draw into first person,
 viewmodel visibility, hidden body, ammo, melee lockout, aim reticle, one damaging shot, target
-strip, reload state, and the return to third person with the body restored.
+strip, reload state, the return to third person with the body restored, and aimed-pistol crowd
+panic. Police drops themselves are covered by `police_test.tscn`, and pickup collection by
+`firearm_test.tscn`.
 
 ## Known limitations
 
-- One pistol, no pickups, shops, or ammo economy.
+- One pistol; police drops are the only pickup and ammo source. No shops or general ammo economy.
 - No cover system, suppression, or bullet penetration. Police pistols are the only hostile
   firearm in this pass.
 - Tracers are straight debug lines, not ballistics with travel time or drop.

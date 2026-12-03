@@ -21,15 +21,17 @@ const COVER_DRILL_POSITION := Vector3(12.0, 0.13, 42.0)
 var police: PoliceDirector = null
 var hud: HUD = null
 var player: PlayerController = null
+var city: CityGenerator = null
 
 
 func _ready() -> void:
 	_setup_environment()
 
-	var city: CityGenerator = CityGeneratorScript.new()
-	city.name = "City"
-	add_child(city)
-	city.generate()
+	var city_generator: CityGenerator = CityGeneratorScript.new()
+	city_generator.name = "City"
+	add_child(city_generator)
+	city_generator.generate()
+	city = city_generator
 
 	player = PlayerScene.instantiate() as PlayerController
 	add_child(player)
@@ -130,6 +132,11 @@ func _wire_police(safehouse: Safehouse, player_controller: PlayerController) -> 
 		player_controller.respawned.connect(_on_player_respawned_clear_heat)
 	if safehouse != null and not safehouse.player_entered.is_connected(_on_safehouse_entered):
 		safehouse.player_entered.connect(_on_safehouse_entered)
+	if not police.officer_down.is_connected(_on_officer_down):
+		police.officer_down.connect(_on_officer_down)
+	for officer in police.officers:
+		if not officer.shot_fired.is_connected(_on_officer_shot_fired):
+			officer.shot_fired.connect(_on_officer_shot_fired.bind(officer))
 
 
 func _on_police_district_changed(district: int) -> void:
@@ -142,6 +149,20 @@ func _on_police_district_changed(district: int) -> void:
 func _on_police_gunshot(_hit: bool, _headshot: bool) -> void:
 	if police != null and player != null:
 		police.report_gunshot(player.global_position)
+	if player != null and city != null:
+		city.scare_pedestrians(player.global_position, 45.0)
+
+
+func _on_officer_shot_fired(officer: PoliceOfficer) -> void:
+	if officer == null or city == null:
+		return
+	city.scare_pedestrians(officer.global_position, 35.0)
+
+
+func _on_officer_down(_district: int, officer: PoliceOfficer) -> void:
+	if officer == null or city == null:
+		return
+	city.scare_pedestrians(officer.global_position, 22.0)
 
 
 func _on_police_firearm_hit(
@@ -158,6 +179,8 @@ func _on_police_firearm_hit(
 		return
 	if target.is_in_group("pedestrians"):
 		police.report_assault(hit_point, _is_lethal_target(target))
+		if city != null:
+			city.scare_pedestrians(hit_point, 24.0 if _is_lethal_target(target) else 16.0)
 
 
 func _on_police_melee_hit(target: Node3D, _damage: float, hit_point: Vector3) -> void:
@@ -169,6 +192,8 @@ func _on_police_melee_hit(target: Node3D, _damage: float, hit_point: Vector3) ->
 		return
 	if target.is_in_group("pedestrians"):
 		police.report_assault(hit_point, _is_lethal_target(target))
+		if city != null:
+			city.scare_pedestrians(hit_point, 24.0 if _is_lethal_target(target) else 16.0)
 
 
 func _is_lethal_target(target: Node3D) -> bool:

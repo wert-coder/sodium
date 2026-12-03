@@ -306,9 +306,9 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
   Centre and edge paint stops at every intersection; crosswalks occupy the gap. Lane paint is
   global and never streamed.
 - Streetlights as lightweight MeshInstance3D nodes plus a small OmniLight3D, owned by their cell.
-- Spawns eight drivable cars, 48 traffic cars, and 64 pedestrians. Pedestrians start on
-  sidewalk-graph corner nodes; twelve start on the centre block and its four neighbours so the
-  opening view and safehouse have visible walkers, while the rest are distributed citywide. Cars,
+- Spawns eight drivable cars, 48 traffic cars, and 96 pedestrians. Pedestrians start on
+  sidewalk-graph corner nodes; twenty-four start on the centre block and its four neighbours so
+  the opening view and safehouse have visible walkers, while the rest are distributed citywide. Cars,
   traffic, pedestrians, signals, the sidewalk graph, mission markers, and the ground stay outside
   cells and therefore survive unload/reload.
 
@@ -346,11 +346,17 @@ to keep material count low.
 - Each traffic car has a 9 m forward `RayCast3D`; it coasts to a stop for the world, drivable
   cars, and other traffic and emits brighter brake lights while slowing. The sensor masks out the
   player layer so cars do not pre-brake for someone on foot.
+- A stationary obstruction confirmed for 0.15 s starts a local detour. The car probes beside the
+  obstruction on the centre-line side first, then the curb side, and swings 2.6 m over at 6 m/s
+  before rejoining 8 m later. Cars stopped too close reverse once after a clear rear-sensor check,
+  and cars holding a signal or reservation are treated as a queue and never overtaken. A detour
+  only starts when it can finish before the stop line.
 - Traffic bodies collide with the player. `hit_by_vehicle()` applies knockback, 0.55 s of damage
   invulnerability, and an impulse-scaled hit; at zero health the player respawns at the south
   street spawn.
-- A city soak test (`res://tests/traffic_soak.tscn`) fails if fewer than three cars or six
-  pedestrians move in any half-second window, fewer than three turns happen, no car stops for a
+- A city soak test (`res://tests/traffic_soak.tscn`) first forces a car-sized obstruction in an
+  isolated lane and requires the car to detour and pass. It then fails if fewer than three cars or
+  six pedestrians move in any half-second window, fewer than three turns happen, no car stops for a
   signal or no pedestrian crosses on runs of a minute or longer, a car or pedestrian escapes the
   bounds, or a pedestrian enters a building footprint. The default gate is 30 s; pass
   `-- --soak-seconds=600` for the 10-minute unattended acceptance run. `--fixed-fps 60` makes the
@@ -623,7 +629,7 @@ buildings and vehicles, and walk through pedestrians.
 ## 11. Performance
 
 Targets and measurement method are in [performance-budgets.md](performance-budgets.md). Slice
-expectations: < 250 draw calls, < 300k triangles, 48 traffic cars + 64 pedestrians, one shadowed
+expectations: < 250 draw calls, < 300k triangles, 48 traffic cars + 96 pedestrians, one shadowed
 directional light, no real-time GI. Streaming is limited to one cell per frame and 4 ms p95 of
 main-thread work, with a one-frame ceiling; planning runs on workers.
 
@@ -650,8 +656,9 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 - The smoke test covers mission flow, cash, save v2 slots (metadata, backup recovery, interrupted
   writes, migration), autosave, the safehouse, vehicle enter/exit, traffic collision, the lane
   graph, intersection reservation grants and releases, signal phases and offsets, the red/yellow
-  stop rule, a probe car stopping on red and proceeding on green, signal masts and the debug
-  overlay, traffic impacts on the player, the sidewalk graph (node/edge/crossing counts,
+  stop rule, a probe car stopping on red and proceeding on green, a detour around a car-sized
+  obstruction, signal masts and the debug overlay, traffic impacts on the player, the sidewalk
+  graph (node/edge/crossing counts,
   connectivity, clearance, determinism), pedestrian routing, movement, and spawn-area density,
   park-car collision,
   idle transitions, avoidance, physical sidewalks, curb step-up, audio
@@ -662,20 +669,20 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (420 checks).
+  mission fixtures, plus a simulated gamepad-only First Job run (445 checks).
 - The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   guard break and stagger recovery, grab/hold/throw/landing damage, dummy defeat and reset, input
   spam, pause mid-swing, driving lockout, hand-animation pose/extension/alternation, pedestrian
   punch/grab/knockout/recovery, traffic theft and driver ejection, audio registration, and a 2 ms
   strike-query budget.
-- The dedicated firearm acceptance scene adds 167 checks: weapon/reload bindings, initial state,
+- The dedicated firearm acceptance scene adds 175 checks: weapon/reload bindings, initial state,
   first-person blend and viewmodel, hidden body, muzzle alignment, aim FOV and pose, fire-interval
   gating and buffering, body and headshot damage, tracers and impact FX, ejected casings, camera
   recoil, manual/automatic/partial reloads, switch cancellation and third-person restore,
-  pedestrian knockdown/flee/defeat/recovery, police target damage and down/revive, wall blocking,
-  driving viewmodel/camera override, arm animation and recoil, audio registration, and a 3 ms
-  shot-query budget.
+  pedestrian knockdown/flee/defeat/recovery, aimed-pistol panic, police loot pickup amounts and
+  auto-arm, police target damage and down/revive, wall blocking, driving viewmodel/camera
+  override, arm animation and recoil, audio registration, and a 3 ms shot-query budget.
 - The dedicated death acceptance scene adds 76 checks: lethal and non-lethal melee/traffic
   damage, the death hold, one-shot `died`/`respawned` signals, HUD overlay fade, mission failure and
   retry blocking, the 10%/$500 medical bill with cap and empty-wallet floor, safehouse respawn,
@@ -684,13 +691,14 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   protection, result cap, score ordering, dedupe, floor and body clearance, direction changes,
   the 2.5 m threat buffer, the 4 ms query budget, agent alert/movement/crouch/arrival/signals,
   pinned fallback with no cover, return home, and main-scene drill/barrier/trainee/shot wiring.
-- The dedicated police acceptance scene adds 151 checks: tier math and names, world-to-block
+- The dedicated police acceptance scene adds 157 checks: tier math and names, world-to-block
   clamping, six patrol spawns and shared graph, heat accumulation/cap/cross-district routing,
   quiet delay and decay, dispatch counts and signals, patrol/investigate/search/return states,
   chase movement, aim wind-up, distance/speed accuracy falloff, forced hit/miss branches, muzzle-
-  cover blocking, `shots_missed`, baton and pistol damage, officer health, down/revive, health
-  strip, clear/recall, HUD district filtering, and main-scene gunshot, pedestrian-assault,
-  officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
+  cover blocking, `shots_missed`, baton and pistol damage, officer health, down/revive, one loot
+  drop per down and its placement, health strip, clear/recall, HUD district filtering, and
+  main-scene gunshot, pedestrian-assault, officer-assault, officer-down, player-damage, safehouse,
+  and HUD wiring.
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.

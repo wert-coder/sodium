@@ -23,6 +23,20 @@ const RESERVE_DISTANCE := 20.0
 const TURN_SPEED_DISTANCE := 17.0
 const STOP_DISTANCE := APPROACH_DISTANCE
 const SIGNAL_COMMIT_DISTANCE := 13.0
+## Local detour: swing one lane inward (toward the centre line) or outward
+## around a stopped car or small obstruction, then rejoin the lane.
+const DETOUR_SHIFT := 2.6
+const DETOUR_SPEED := 6.0
+const DETOUR_CONFIRM_TIME := 0.15
+const DETOUR_MIN_GAP := 5.2
+const DETOUR_PASS_DISTANCE := 8.0
+const DETOUR_END_MARGIN := 1.0
+const DETOUR_RETRY_TIME := 0.8
+const DETOUR_TIMEOUT := 5.0
+## If the car is already too close to turn out, back up once to make room.
+const REVERSE_SPEED := 2.2
+const REVERSE_TIME := 1.3
+const REVERSE_COOLDOWN := 0.25
 
 var direction := Vector3.RIGHT
 var body_color := Color(0.55, 0.55, 0.58)
@@ -34,11 +48,14 @@ var sidewalk_graph: SidewalkGraph = null
 var director: TrafficDirector = null
 var turns_taken := 0
 var signal_stops := 0
+var detours_taken := 0
+var stuck_recoveries := 0
 var current_signal_state := TrafficDirector.LIGHT_GREEN
 var carjacked := false
 var carjack_announced := false
 var _abandoned := false
 var _sensor: RayCast3D
+var _rear_sensor: RayCast3D
 var _taillight_material: StandardMaterial3D
 var _driver_visual: Node3D = null
 var _braking := false
@@ -51,6 +68,14 @@ var _intersection_key := Vector2i(-1, -1)
 var _has_reservation := false
 var _waiting := false
 var _was_signal_stopped := false
+var _blocked_for := 0.0
+var _detour_active := false
+var _detour_offset := Vector3.ZERO
+var _detour_blocker: Object = null
+var _detour_anchor := Vector3.ZERO
+var _detour_elapsed := 0.0
+var _detour_cooldown := 0.0
+var _reverse_time := 0.0
 
 
 func setup(
@@ -217,6 +242,17 @@ func _build_sensor() -> void:
 	_sensor.enabled = true
 	add_child(_sensor)
 
+	# Short backward probe used before a stuck car backs up to make room for a
+	# detour. It sees the same solid bodies as the forward sensor.
+	_rear_sensor = RayCast3D.new()
+	_rear_sensor.name = "RearSensor"
+	_rear_sensor.position = Vector3(0, 0.7, 0)
+	_rear_sensor.target_position = Vector3(0, 0, 4.5)
+	_rear_sensor.collision_mask = 13
+	_rear_sensor.exclude_parent = true
+	_rear_sensor.enabled = true
+	add_child(_rear_sensor)
+
 
 func _physics_process(delta: float) -> void:
 	if driver:
@@ -234,18 +270,30 @@ func _physics_process(delta: float) -> void:
 	var hold_for_light := _must_stop_for_signal(along, current_signal_state)
 	_update_reservation(along, hold_for_light)
 
+	var blocker: Object = null
+	var blocker_gap := INF
+	if _sensor != null and _sensor.is_colliding():
+		blocker = _sensor.get_collider()
+		blocker_gap = global_position.distance_to(_sensor.get_collision_point())
+	_update_detour(delta, along, hold_for_light, blocker, blocker_gap)
+
 	var target_speed := cruise_speed
-	if _waiting:
+	if _reverse_time > 0.0:
+		target_speed = -REVERSE_SPEED
+	elif _waiting:
 		# Creep to the stop line, then hold until the intersection is granted.
 		var gap := global_position.distance_to(_path[0])
 		target_speed = clampf(gap * 0.8, 0.0, cruise_speed)
 		if gap < 1.6:
 			target_speed = 0.0
+	elif _detour_active:
+		target_speed = minf(cruise_speed, DETOUR_SPEED)
+		if blocker != null and not _is_detour_blocker(blocker):
+			target_speed = _sensor_speed_cap(blocker_gap, target_speed)
 	elif not _inside_reserved_turn():
-		if _sensor != null and _sensor.is_colliding():
-			var gap := global_position.distance_to(_sensor.get_collision_point())
-			target_speed = 0.0 if gap < 4.5 else cruise_speed * 0.3
-	if _is_turning() and global_position.distance_to(_intersection_center) < TURN_SPEED_DISTANCE:
+		target_speed = _sensor_speed_cap(blocker_gap, target_speed)
+	if _reverse_time <= 0.0 and _is_turning() \
+		and global_position.distance_to(_intersection_center) < TURN_SPEED_DISTANCE:
 		target_speed = minf(target_speed, TURN_LIMIT)
 
 	_braking = target_speed < speed - 0.1
@@ -253,18 +301,45 @@ func _physics_process(delta: float) -> void:
 	speed = move_toward(speed, target_speed, rate * delta)
 	_set_brake_lights(_braking)
 
-	var to_waypoint := _path[0] - global_position
-	to_waypoint.y = 0.0
-	if to_waypoint.length() < 1.2:
-		_path.pop_front()
-		if _path.is_empty():
-			_complete_leg()
-	else:
-		var desired := to_waypoint.normalized() * speed
+	var reversing := _reverse_time > 0.0
+	if reversing:
+		# Keep the car pointing down the lane while it backs straight up.
+		var desired := direction * speed
 		velocity.x = move_toward(velocity.x, desired.x, STEER_ACCELERATION * delta)
 		velocity.z = move_toward(velocity.z, desired.z, STEER_ACCELERATION * delta)
-		if velocity.length_squared() > 0.25:
-			rotation.y = lerp_angle(rotation.y, atan2(-velocity.x, -velocity.z), STEER_RATE * delta)
+		rotation.y = lerp_angle(
+			rotation.y,
+			_direction_yaw(direction),
+			STEER_RATE * delta
+		)
+	elif _detour_active:
+		# Aim at a short look-ahead point on the shifted line so the car leaves
+		# the blocked lane quickly, then keep the offset until it is passed.
+		var to_target := _detour_target() - global_position
+		to_target.y = 0.0
+		if to_target.length_squared() > 0.01:
+			var desired := to_target.normalized() * speed
+			velocity.x = move_toward(velocity.x, desired.x, STEER_ACCELERATION * delta)
+			velocity.z = move_toward(velocity.z, desired.z, STEER_ACCELERATION * delta)
+			if velocity.length_squared() > 0.25:
+				rotation.y = lerp_angle(
+					rotation.y,
+					atan2(-velocity.x, -velocity.z),
+					STEER_RATE * delta
+				)
+	else:
+		var to_waypoint := _path[0] - global_position
+		to_waypoint.y = 0.0
+		if to_waypoint.length() < 1.2:
+			_path.pop_front()
+			if _path.is_empty():
+				_complete_leg()
+		else:
+			var desired := to_waypoint.normalized() * speed
+			velocity.x = move_toward(velocity.x, desired.x, STEER_ACCELERATION * delta)
+			velocity.z = move_toward(velocity.z, desired.z, STEER_ACCELERATION * delta)
+			if velocity.length_squared() > 0.25:
+				rotation.y = lerp_angle(rotation.y, atan2(-velocity.x, -velocity.z), STEER_RATE * delta)
 
 	velocity.y -= gravity * delta
 	move_and_slide()
@@ -288,6 +363,7 @@ func _become_player_car() -> void:
 	_abandoned = true
 	carjacked = true
 	_release_reservation()
+	_cancel_detour()
 	_path.clear()
 	_waiting = false
 	_has_reservation = false
@@ -296,6 +372,8 @@ func _become_player_car() -> void:
 	collision_layer = 4
 	if _sensor != null:
 		_sensor.enabled = false
+	if _rear_sensor != null:
+		_rear_sensor.enabled = false
 	if _driver_visual != null:
 		_driver_visual.visible = false
 	# Keep a little momentum, but make the first seconds controllable.
@@ -341,6 +419,7 @@ func _eject_driver() -> void:
 func _plan_next_leg() -> void:
 	_path.clear()
 	_release_reservation()
+	_cancel_detour()
 	_waiting = false
 	_was_signal_stopped = false
 	_intersection_key = Vector2i(-1, -1)
@@ -419,6 +498,203 @@ func _choose_turn() -> Vector3:
 	if result != direction:
 		turns_taken += 1
 	return result
+
+
+## A following car should wait behind a queue at a red light or a car holding
+## an intersection reservation; overtaking those would run the light. The check
+## walks up to twelve cars ahead so a whole queue is recognised, not only its lead.
+func is_holding_for_signal(depth := 0) -> bool:
+	if _waiting or _was_signal_stopped:
+		return true
+	if depth >= 12 or _sensor == null or not _sensor.is_colliding():
+		return false
+	var other := _sensor.get_collider()
+	if other is TrafficCar:
+		return (other as TrafficCar).is_holding_for_signal(depth + 1)
+	return false
+
+
+func is_detouring() -> bool:
+	return _detour_active
+
+
+## Called every physics tick before speed control. It only starts a detour when
+## a stationary obstruction has been confirmed, the car is clear of the next
+## intersection, and one side of the obstruction has room for the body.
+func _update_detour(
+	delta: float,
+	along: float,
+	hold_for_light: bool,
+	blocker: Object,
+	gap: float
+) -> void:
+	_detour_cooldown = maxf(0.0, _detour_cooldown - delta)
+	if _reverse_time > 0.0:
+		_reverse_time = maxf(0.0, _reverse_time - delta)
+		if _reverse_time <= 0.0:
+			_detour_cooldown = REVERSE_COOLDOWN
+		return
+
+	if _detour_active:
+		_detour_elapsed += delta
+		var passed := not (is_instance_valid(_detour_blocker) and _detour_blocker is Node3D)
+		if not passed:
+			passed = (global_position - _detour_anchor).dot(direction) > DETOUR_PASS_DISTANCE
+		if passed or _detour_elapsed >= DETOUR_TIMEOUT:
+			_finish_detour()
+		return
+
+	if blocker == null or hold_for_light or _waiting or not _blocker_is_stationary(blocker):
+		_blocked_for = 0.0
+		return
+	if _is_queue_blocker(blocker):
+		_blocked_for = 0.0
+		return
+	if speed > DETOUR_SPEED:
+		_blocked_for = 0.0
+		return
+
+	_blocked_for += delta
+	if _blocked_for < DETOUR_CONFIRM_TIME:
+		return
+	if not _detour_has_room(along, blocker):
+		return
+	if gap < DETOUR_MIN_GAP:
+		_try_reverse()
+		return
+	if _detour_cooldown > 0.0 or speed < -0.1:
+		return
+	_try_detour(blocker)
+
+
+func _blocker_is_stationary(blocker: Object) -> bool:
+	if blocker is Vehicle:
+		return (blocker as Vehicle).speed < 1.0
+	return true
+
+
+func _is_queue_blocker(blocker: Object) -> bool:
+	return blocker is TrafficCar and (blocker as TrafficCar).is_holding_for_signal()
+
+
+func _try_reverse() -> void:
+	if _detour_cooldown > 0.0 or _blocked_for < 1.0:
+		return
+	if _rear_sensor == null or _rear_sensor.is_colliding():
+		_detour_cooldown = DETOUR_RETRY_TIME
+		return
+	_blocked_for = 0.0
+	_reverse_time = REVERSE_TIME
+	stuck_recoveries += 1
+
+
+## Shift toward the road centre first (a normal left-hand overtake), then try
+## the curb side if a car is already using the centre or something blocks it.
+func _try_detour(blocker: Object) -> void:
+	var inward := _inward_direction()
+	if inward.length_squared() < 0.01:
+		return
+	var anchor := _blocker_position(blocker)
+	for side in [inward * DETOUR_SHIFT, -inward * DETOUR_SHIFT]:
+		if not _detour_clear(anchor, side):
+			continue
+		_detour_active = true
+		_detour_offset = side
+		_detour_blocker = blocker
+		_detour_anchor = anchor
+		_detour_elapsed = 0.0
+		_blocked_for = 0.0
+		detours_taken += 1
+		return
+	_detour_cooldown = DETOUR_RETRY_TIME
+
+
+## A body-sized swept probe beside the obstruction. The probe sits above the
+## ground slab and below roof height, so it tests cars, walls, and buildings
+## without treating the road surface as a collision.
+func _detour_clear(anchor: Vector3, side: Vector3) -> bool:
+	var shape := BoxShape3D.new()
+	shape.size = (
+		Vector3(9.0, 1.0, 1.7)
+		if absf(direction.x) > 0.1
+		else Vector3(1.7, 1.0, 9.0)
+	)
+	var params := PhysicsShapeQueryParameters3D.new()
+	params.shape = shape
+	params.collision_mask = 13
+	params.exclude = [get_rid()]
+	var center := anchor + direction * 2.0 + side
+	center.y = 1.0
+	params.transform = Transform3D(Basis.IDENTITY, center)
+	return get_world_3d().direct_space_state.intersect_shape(params, 4).is_empty()
+
+
+func _blocker_position(blocker: Object) -> Vector3:
+	if blocker is Node3D:
+		return (blocker as Node3D).global_position
+	return global_position + direction * 6.0
+
+
+## The detour must finish before the stop line, so a car blocked just short of
+## an intersection waits instead of swinging across the box.
+func _detour_has_room(along: float, blocker: Object) -> bool:
+	var forward := (_blocker_position(blocker) - global_position).dot(direction)
+	if forward <= 0.0:
+		return false
+	var blocker_along := along - forward
+	return blocker_along > APPROACH_DISTANCE + DETOUR_PASS_DISTANCE + DETOUR_END_MARGIN
+
+
+func _is_detour_blocker(blocker: Object) -> bool:
+	return is_instance_valid(_detour_blocker) and blocker == _detour_blocker
+
+
+## Absolute look-ahead on the shifted lane line. The waypoint anchors the lane
+## laterally, so the offset target does not keep pulling farther left as the
+## car moves (which would drift it into the oncoming lane).
+func _detour_target() -> Vector3:
+	var lookahead := clampf(absf(speed) * 0.75, 5.0, 11.0)
+	var target := global_position + direction * lookahead
+	if _path.is_empty():
+		return target
+	var lane := _path[0]
+	if absf(direction.x) > 0.1:
+		target.z = lane.z + _detour_offset.z
+	else:
+		target.x = lane.x + _detour_offset.x
+	return target
+
+
+func _finish_detour() -> void:
+	_detour_active = false
+	_detour_offset = Vector3.ZERO
+	_detour_blocker = null
+	_detour_elapsed = 0.0
+	_detour_cooldown = 0.4
+
+
+func _cancel_detour() -> void:
+	_finish_detour()
+	_detour_cooldown = 0.0
+	_blocked_for = 0.0
+	_reverse_time = 0.0
+
+
+func _sensor_speed_cap(gap: float, current: float) -> float:
+	if gap == INF:
+		return current
+	return 0.0 if gap < 4.5 else minf(current, cruise_speed * 0.3)
+
+
+func _inward_direction() -> Vector3:
+	var lane := _lane_offset(direction)
+	if lane.length_squared() < 0.01:
+		return Vector3.ZERO
+	return -lane.normalized()
+
+
+func _direction_yaw(value: Vector3) -> float:
+	return atan2(-value.x, -value.z)
 
 
 func _lane_offset(travel_direction: Vector3) -> Vector3:
@@ -520,6 +796,9 @@ func debug_leg() -> Dictionary:
 		"waiting": _waiting,
 		"braking": _braking,
 		"signal": current_signal_state,
+		"detour": _detour_active,
+		"detour_offset": _detour_offset,
+		"detours": detours_taken,
 	}
 
 

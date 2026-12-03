@@ -44,13 +44,13 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (420 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic, pedestrians, curbs, streaming, melee/firearm/police wiring, carjacking, pedestrian targets, audio, settings, controller input and glyphs)
+# Headless integration test (445 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic detours, pedestrians, curbs, streaming, melee/firearm/police wiring, carjacking, pedestrian targets, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Melee acceptance (144 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking, input spam, pause, driving lockout)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/melee_test.tscn
 
-# Firearm acceptance (167 checks: bindings, first-person viewmodel, equip/aim, faster fire rate, body/headshot damage, reload, reactions, walls, vehicle lockout, police targets, recoil, casings)
+# Firearm acceptance (175 checks: bindings, first-person viewmodel, equip/aim, faster fire rate, body/headshot damage, reload, police loot, aimed-pistol panic, reactions, walls, vehicle lockout, police targets, recoil, casings)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/firearm_test.tscn
 
 # Death and respawn acceptance (76 checks: lethal damage, knockout hold, 10% capped medical bill, safehouse respawn, invulnerability, mission retry)
@@ -59,7 +59,7 @@ The first launch imports assets and may take a few seconds.
 # Cover acceptance (48 checks: low/high classification, sight lines, scoring, agent states, drill wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/cover_test.tscn
 
-# Police acceptance (151 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, capped knockback, HUD, main wiring)
+# Police acceptance (157 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, capped knockback, HUD, main wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/police_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries
@@ -88,7 +88,7 @@ The first launch imports assets and may take a few seconds.
 ```
 
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
-`traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `police`, `downtown`, `skyline`, and `park`.
+`traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `police`, `loot`, `downtown`, `skyline`, and `park`.
 Images are written to
 `~/Library/Application Support/Godot/app_userdata/Sodium/`
 on macOS (`user://sodium_screenshot_<scenario>.png` in Godot paths). On macOS,
@@ -149,9 +149,9 @@ for deadzones, sensitivity, and the full binding table.
 | --- | --- |
 | ![Player throwing a right straight at the training dummy, with the extended arm, hit flash, and target health strip](docs/media/screenshot-punch.png) | ![First-person view down the pistol sights at the training dummy with a tracer, muzzle flash, ammo panel, and target health strip](docs/media/screenshot-shoot.png) |
 
-| Police response |
-| --- |
-| ![Two officers holding a street with pistols drawn while the HUD shows WANTED heat; one officer has a depleted health strip](docs/media/screenshot-police.png) |
+| Police response | Police loot drop |
+| --- | --- |
+| ![Two officers holding a street with pistols drawn while the HUD shows WANTED heat; one officer has a depleted health strip](docs/media/screenshot-police.png) | ![A downed officer leaves a glowing pistol pickup on the road while the HUD shows WANTED heat](docs/media/screenshot-loot.png) |
 
 | Downtown avenue | Long skyline |
 | --- | --- |
@@ -184,9 +184,10 @@ the issue tracker, pull requests, CI, and release assets.
 
 ### What works today
 
-- Third-person character controller with mouse-look and right-stick camera; drawing the pistol
-  blends into a first-person view with a procedural viewmodel, and holstering or driving returns
-  cleanly to the chase camera
+- Third-person character controller with mouse-look and right-stick camera, an articulated walk
+  cycle with arm swing, bob, lean, jump tuck, landing dip, coyote time, jump buffering, and sprint
+  FOV blending; drawing the pistol blends into a first-person view with a procedural viewmodel,
+  and holstering or driving returns cleanly to the chase camera
 - Full controller parity for movement, camera, sprint, jump, interaction, vehicles, pause, and map,
   with deadzones and glyphs that switch between keyboard, Xbox, and PlayStation labels
 - Melee combat: a three-hit punch combo with a procedural shoulder/arm rig that visibly winds up,
@@ -197,7 +198,8 @@ the issue tracker, pull requests, CI, and release assets.
   held aim zooms and tightens spread, locks facing, and slows movement; 0.16 s between shots; 26
   body / 52 headshot damage; manual and automatic reloads; muzzle flash, tracers, impact sparks,
   and a gold/red hit marker. Shot pedestrians are knocked down, then flee; every existing melee
-  target accepts firearm damage
+  target accepts firearm damage. Downed officers drop a glowing pistol or ammo pickup that adds
+  reserve rounds when collected
 - Cover queries and simple cover AI: a reusable query samples nearby geometry, classifies low
   (crouch) and high (stand) cover against a threat's sight line, and scores the safest point. A
   cover drill southeast of the safehouse sends a trainee behind two concrete barriers whenever the
@@ -207,10 +209,11 @@ the issue tracker, pull requests, CI, and release assets.
   10% of cash on hand, capped at $500; a two-second grace period prevents an immediate re-hit.
   Saves taken during the hold store the safehouse respawn, never a dead body
 - Per-district police heat: gunshots and pedestrian assaults raise a local meter that holds for
-  6 s, then decays. Six visible foot patrols walk the sidewalk graph; crossing patrol alert,
-  wanted, or lockdown sends up to three officers to search the scene before returning home.
-  The HUD shows the current district's tier and heat, and the safehouse or a respawn clears it.
-  Pursuit vehicles, arrests, and roadblocks are not part of this first pass
+  8 s, then decays at 3/s. Six visible foot patrols walk the sidewalk graph with articulated rigs
+  and low-ready pistols; crossing patrol alert, wanted, or lockdown sends up to six officers to
+  search the scene before returning home. The HUD shows the current district's tier and heat, and
+  the safehouse or a respawn clears it. Pursuit vehicles, arrests, and roadblocks are not part of
+  this first pass
 - Procedurally generated 31 × 31-block city (~1.66 km) with four districts, tiered buildings,
   lit window grids, ground-floor storefronts, rooftop props, neon, parks, plazas, roads,
   sidewalks, and dusk lighting
@@ -218,14 +221,17 @@ the issue tracker, pull requests, CI, and release assets.
   4 ms p95 frame budget; cars, pedestrians, signals, and mission markers persist across unload/reload
 - Arcade vehicle driving with enter/exit, including carjacking any ambient traffic car: the AI
   driver is pulled out as a fleeing pedestrian and the stolen car stays drivable after exit
-- Ambient traffic that follows the grid, turns at intersections, and hits the player instead of
-  braking for them, with headlights and brake lights
+- Ambient traffic that follows the grid, turns at intersections, detours around stopped cars and
+  small obstructions when a side is clear, and hits the player instead of braking for them, with
+  headlights and brake lights
 - Fixed-time traffic signals with visible masts: cars stop on red, commit through yellow, and
   proceed on green; a 10-minute soak verifies no gridlock or missed signals
 - Walkable raised sidewalks and curbs
-- Sixty-four pedestrians that navigate a 3,844-node sidewalk graph, cross only at painted
-  crosswalks, avoid the player and cars, wait briefly at destinations, and cannot walk through
-  buildings or parked cars; all of them can be punched, grabbed, thrown, and knocked out
+- Ninety-six pedestrians (24 starting near spawn) that navigate a 3,844-node sidewalk graph,
+  cross only at painted crosswalks, avoid the player and cars, wait briefly at destinations, and
+  cannot walk through buildings or parked cars. Articulated limbs, clothing variants, hats, bags,
+  head-look, walk/flee poses, and aimed-pistol panic make the crowd read at street level; all of
+  them can be punched, grabbed, thrown, shot, and knocked out
 - Pause menu with persistent audio, camera sensitivity/invert/FOV settings, three save slots, and quit
 - Original footsteps, speed-following engine loop, and UI/mission/impact sounds
 - Data-driven mission runner: JSON definitions, schema validation, one marker per step, checkpoints,

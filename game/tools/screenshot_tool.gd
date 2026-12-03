@@ -18,6 +18,7 @@ extends Node
 ##   Godot --path game -- --screenshot=punch
 ##   Godot --path game -- --screenshot=shoot
 ##   Godot --path game -- --screenshot=police
+##   Godot --path game -- --screenshot=loot
 ##   Godot --path game -- --screenshot=downtown
 ##   Godot --path game -- --screenshot=skyline
 ##   Godot --path game -- --screenshot=park
@@ -78,6 +79,12 @@ func _run() -> void:
 	if _scenario == "punch":
 		var controller := player as PlayerController
 		if controller != null and controller.melee != null:
+			# A resting gamepad can drift and turn the body toward the camera
+			# during warm-up. Lock the planted stance before the swing so the
+			# profile view is deterministic.
+			var visual := controller.get_node_or_null("Visual") as Node3D
+			if visual != null:
+				visual.rotation.y = 0.0
 			controller.melee.try_attack()
 			for frame in PUNCH_CAPTURE_FRAMES:
 				await get_tree().physics_frame
@@ -163,33 +170,32 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			else:
 				push_warning("[Screenshot] TrafficDebug not found")
 		"pedestrians":
-			# Same viewpoint as the traffic capture, but with five walkers
-			# spread along the foreground crosswalk and the AI overlay showing
-			# the sidewalk graph and their routes.
-			player.global_position = Vector3(31.5, 0.2, 40.0)
+			# Stand on the avenue looking south at the zebra crossing between
+			# the centre block and its eastern neighbour. Five walkers spread
+			# across the stripes, both directions represented, with the AI
+			# overlay showing the crossing edge and their routes.
+			player.global_position = Vector3(27.0, 0.2, 11.0)
 			if camera_rig:
-				camera_rig.rotation.y = -0.30
+				camera_rig.rotation.y = PI
+			var visual := player.get_node_or_null("Visual") as Node3D
+			if visual:
+				visual.rotation.y = PI
 			var city := player.get_parent().get_node_or_null("City") as CityGenerator
 			var walkers := get_tree().get_nodes_in_group("pedestrians")
 			if city != null and city.sidewalk_graph != null and walkers.size() >= 5:
 				var graph := city.sidewalk_graph
-				var north := graph.block_node(3, 2, 3)
-				var south := graph.block_node(3, 3, 0)
-				var start := graph.point(north)
-				var finish := graph.point(south)
-				var spread := [0.15, 0.32, 0.5, 0.68, 0.85]
-				var weave := [-0.35, 0.35, -0.35, 0.35, 0.0]
+				var west := graph.block_node(15, 15, 2)
+				var east := graph.block_node(16, 15, 3)
+				var start := graph.point(west)
+				var finish := graph.point(east)
+				var spread := [0.06, 0.26, 0.46, 0.66, 0.86]
 				for index in spread.size():
 					var walker := walkers[index] as Pedestrian
 					if index % 2 == 0:
-						walker.debug_place(north, south)
+						walker.debug_place(west, east)
 					else:
-						walker.debug_place(south, north)
-					walker.global_position = Vector3(
-						start.x + weave[index],
-						SidewalkGraph.ROAD_Y,
-						lerpf(start.z, finish.z, spread[index])
-					)
+						walker.debug_place(east, west)
+					walker.global_position = start.lerp(finish, spread[index])
 			else:
 				push_warning("[Screenshot] Sidewalk graph or pedestrians not found")
 			var debug := get_tree().get_first_node_in_group("traffic_debug") as TrafficDebug
@@ -207,11 +213,12 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			if camera_rig:
 				camera_rig.rotation.y = car.rotation.y
 		"punch":
-			# Stand in front of the training dummy facing -Z, so the extended
-			# fist and the dummy's hit flash are both visible.
+			# Stand in front of the training dummy facing -Z. The camera sits
+			# behind the right shoulder so the extended straight arm reads in
+			# profile instead of pointing straight away from the lens.
 			player.global_position = Vector3(7.0, 0.25, 37.9)
 			if camera_rig:
-				camera_rig.rotation.y = 0.0
+				camera_rig.rotation.y = 0.55
 			var visual := player.get_node_or_null("Visual") as Node3D
 			if visual:
 				visual.rotation.y = 0.0
@@ -260,6 +267,9 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 					officer.rotation.y = PI + (0.25 if index == 0 else -0.25)
 					officer.pursue(controller, 2)
 					officer.set_physics_process(false)
+					# Settle the procedural draw pose after physics is frozen.
+					for pose in 6:
+						officer._animate_visual(0.2)
 				# One officer has taken a body shot: the health bar and hit
 				# flash make the damage model readable in a still.
 				police.officers[0].take_firearm_hit(
@@ -271,6 +281,48 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				police.set_process(false)
 				for officer in police.officers:
 					officer.set_physics_process(false)
+			else:
+				push_warning("[Screenshot] Police director not found")
+		"loot":
+			# A downed officer leaves a glowing sidearm or ammo pickup on the
+			# road. The player stands just outside the collection radius.
+			player.global_position = Vector3(0.0, 0.2, 28.0)
+			if camera_rig:
+				camera_rig.rotation.y = 0.0
+			var visual := player.get_node_or_null("Visual") as Node3D
+			if visual:
+				visual.rotation.y = 0.0
+			var controller := player as PlayerController
+			if controller != null and controller.firearm != null:
+				controller.firearm.set_armed(false)
+			var police := player.get_parent().get_node_or_null("Police") as PoliceDirector
+			if police != null and not police.officers.is_empty():
+				police.clear_heat()
+				var officer := police.officers[0]
+				officer.global_position = Vector3(-2.2, 0.2, 25.2)
+				officer.rotation.y = PI
+				officer.set_physics_process(false)
+				officer.take_firearm_hit(
+					PoliceOfficer.MAX_HEALTH,
+					Vector3.ZERO,
+					officer.global_position + Vector3.UP
+				)
+				# Show the sidearm variant: the drop kind is random in play, but
+				# the pistol reads more clearly than the ammo crate in a still.
+				var dropped := get_tree().get_first_node_in_group("loot") as LootPickup
+				if dropped != null and dropped.kind != LootPickup.Kind.PISTOL:
+					var spot := dropped.global_position
+					dropped.free()
+					var pistol := LootPickup.new()
+					pistol.name = "PoliceLootPistol"
+					pistol.setup(LootPickup.Kind.PISTOL, 11)
+					player.get_parent().add_child(pistol)
+					pistol.global_position = spot
+				# Freeze the response so the dropped pickup is the only subject
+				# that moves while the capture settles.
+				for other in police.officers:
+					other.set_physics_process(false)
+				police.set_process(false)
 			else:
 				push_warning("[Screenshot] Police director not found")
 		"downtown":

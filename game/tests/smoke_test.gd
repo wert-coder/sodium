@@ -84,6 +84,7 @@ func _run() -> void:
 		"invalid failure fields are rejected"
 	)
 
+	_check_player_rig()
 	if hud != null:
 		await _check_map(hud, mission, scene)
 		await _check_input(hud, scene)
@@ -181,6 +182,7 @@ func _run() -> void:
 		_check_director()
 		_check_signal_visuals(scene)
 		await _check_traffic_braking()
+		await _check_traffic_detour()
 		await _check_signal_stop()
 		await _check_player_impact()
 
@@ -197,6 +199,7 @@ func _run() -> void:
 
 	_check_sidewalk_graph(scene)
 	await _check_pedestrians(scene)
+	await _check_crowd_ai()
 	_check_world_targets()
 	await _check_world_reactions()
 
@@ -281,6 +284,46 @@ func _check_traffic_braking() -> void:
 	_check(probe.speed < 2.0, "traffic brakes for an obstacle ahead")
 	probe.queue_free()
 	wall.queue_free()
+	await _wait_physics(2)
+
+
+## A stopped car-sized obstruction mid-block must trigger a lane shift and be
+## passed. The lane sits far outside the city so ambient traffic cannot change
+## the result, and no director is attached so no signal phase is involved.
+func _check_traffic_detour() -> void:
+	var probe := TrafficCar.new()
+	probe.road_centers = [900.0, 954.0, 1008.0]
+	probe.setup(Vector3.RIGHT, Vector3(846, 0.05, 903), 10.0, Color.WHITE, 2000.0)
+	add_child(probe)
+
+	var blocker := StaticBody3D.new()
+	blocker.position = Vector3(860, 0.6, 903)
+	blocker.collision_layer = 1
+	blocker.collision_mask = 0
+	var blocker_collision := CollisionShape3D.new()
+	var blocker_shape := BoxShape3D.new()
+	blocker_shape.size = Vector3(4.3, 1.2, 1.8)
+	blocker_collision.shape = blocker_shape
+	blocker.add_child(blocker_collision)
+	add_child(blocker)
+
+	var passed := false
+	var min_z := INF
+	for step in 300:
+		await _wait_physics(1)
+		min_z = minf(min_z, probe.global_position.z)
+		if probe.global_position.x > 866.0:
+			passed = true
+			break
+
+	_check(probe.detours_taken >= 1, "traffic detours around a stopped obstruction")
+	_check(passed, "traffic clears the obstruction instead of waiting")
+	_check(probe.stuck_recoveries == 0, "a clear approach detours without reversing")
+	_check(min_z < 902.0, "the detour shifts the car toward the centre line")
+	_check(min_z > 898.5, "the detour does not cross into the oncoming lane")
+
+	probe.queue_free()
+	blocker.queue_free()
 	await _wait_physics(2)
 
 
@@ -513,14 +556,14 @@ func _check_pedestrians(scene_ref: Node) -> void:
 	var city := scene_ref.get_node_or_null("City") as CityGenerator
 	var pedestrians := get_tree().get_nodes_in_group("pedestrians")
 	_check(
-		pedestrians.size() >= int(CityGenerator.PEDESTRIAN_COUNT * 0.75),
+		pedestrians.size() >= int(CityGenerator.PEDESTRIAN_COUNT * 0.9),
 		"a crowd of pedestrians is active"
 	)
 	var near_spawn := 0
 	for pedestrian in pedestrians:
 		if (pedestrian as Node3D).global_position.distance_to(PlayerController.SPAWN_POSITION) <= 55.0:
 			near_spawn += 1
-	_check(near_spawn >= 6, "pedestrians start in view of the spawn")
+	_check(near_spawn >= 8, "pedestrians start in view of the spawn")
 	if city == null or city.sidewalk_graph == null or pedestrians.is_empty():
 		return
 
@@ -549,23 +592,41 @@ func _check_pedestrians(scene_ref: Node) -> void:
 	var moved := 0
 	var outside := false
 	var inside := false
+	var intruder := ""
+	var rigged := true
+	var max_leg_swing := 0.0
 	for index in pedestrians.size():
 		var pedestrian := pedestrians[index] as Pedestrian
 		var position := pedestrian.global_position
+		if (pedestrian.get_node_or_null("Visual/LegPivotL/KneeL") == null
+			or pedestrian.get_node_or_null("Visual/LegPivotR/KneeR") == null
+			or pedestrian.get_node_or_null("Visual/ArmPivotL") == null
+			or pedestrian.get_node_or_null("Visual/HeadPivot") == null):
+			rigged = false
+		var swing_leg := pedestrian.get_node_or_null("Visual/LegPivotL") as Node3D
+		if swing_leg != null:
+			max_leg_swing = maxf(max_leg_swing, absf(swing_leg.rotation.x))
 		if absf(position.x) > CityGenerator.CITY_EXTENT + 2.0 \
 			or absf(position.z) > CityGenerator.CITY_EXTENT + 2.0:
 			outside = true
-		for bounds in city.building_bounds:
-			if (position.x >= bounds.position.x - 0.2
-				and position.x <= bounds.position.x + bounds.size.x + 0.2
-				and position.z >= bounds.position.z - 0.2
-				and position.z <= bounds.position.z + bounds.size.z + 0.2):
-				inside = true
+		var cell_loaded := city.streamer == null or city.streamer.is_loaded(
+			city.cell_coord_at(position)
+		)
+		if cell_loaded and city.is_inside_building(position, 0.2):
+			inside = true
+			if intruder == "":
+				intruder = "%s at %s state %d start %s" % [
+					pedestrian.name, position, pedestrian.state, starts[index]
+				]
 		if position.distance_to(starts[index]) > 0.5:
 			moved += 1
+	if inside:
+		print("[SMOKE] building intruder: %s" % intruder)
 	_check(moved >= 8, "pedestrians walk between nodes")
 	_check(not outside, "pedestrians stay inside the city")
 	_check(not inside, "pedestrians never enter a building")
+	_check(rigged, "every pedestrian has an articulated rig")
+	_check(max_leg_swing > 0.05, "pedestrian walk cycles animate")
 
 	# Idle variation: force a short route and a guaranteed pause at its end.
 	var idle_ped := pedestrians[0] as Pedestrian
@@ -619,6 +680,84 @@ func _check_pedestrians(scene_ref: Node) -> void:
 			== Vector3.ZERO,
 		"pedestrians ignore distant obstacles"
 	)
+
+	# An unloaded cell has no building collision, so a walker can drift into a
+	# footprint. Loading the cell must put it back on the graph before the
+	# geometry is visible.
+	var rescued := pedestrians[2] as Pedestrian
+	if rescued != null and not city.building_bounds.is_empty():
+		var bounds: AABB = city.building_bounds[0]
+		rescued.global_position = bounds.position + Vector3(
+			bounds.size.x * 0.5, 0.12, bounds.size.z * 0.5
+		)
+		_check(
+			city.is_inside_building(rescued.global_position, 0.2),
+			"walker starts inside a building footprint"
+		)
+		city._on_cell_loaded(city.cell_coord_at(rescued.global_position))
+		_check(
+			not city.is_inside_building(rescued.global_position, 0.2),
+			"a loaded cell rescues walkers from buildings"
+		)
+		_check(
+			rescued.state == Pedestrian.State.WALK,
+			"a rescued walker returns to its route"
+		)
+
+
+## Crowd reaction probe: a nearby threat sends a walker running, an aimed
+## pistol scares them before the trigger is pulled, and distant panic calls are
+## ignored.
+func _check_crowd_ai() -> void:
+	var pedestrians := get_tree().get_nodes_in_group("pedestrians")
+	if pedestrians.size() < 2:
+		_check(false, "crowd reaction probe has enough pedestrians")
+		return
+	var subject := pedestrians[0] as Pedestrian
+	var graph := subject.graph
+	if graph == null:
+		_check(false, "crowd reaction probe has a sidewalk graph")
+		return
+	var spot := graph.point(graph.nearest_node(subject.global_position))
+	subject.debug_reset_at(spot)
+	subject.set_physics_process(false)
+	_check(
+		not subject.panic_near(spot + Vector3(500.0, 0.0, 0.0), 5.0),
+		"panic ignores distant pedestrians"
+	)
+	_check(
+		subject.panic_near(spot + Vector3(1.0, 0.0, 0.0), 5.0),
+		"a nearby threat panics a pedestrian"
+	)
+	_check(subject.state == Pedestrian.State.FLEE, "panicked pedestrians enter the flee state")
+	subject.set_physics_process(true)
+	await _wait_physics(10)
+	_check(
+		Vector2(subject.velocity.x, subject.velocity.z).length() > 0.5,
+		"panicked pedestrians sprint away"
+	)
+	subject.set_physics_process(false)
+	subject.debug_reset_at(spot)
+
+	var watcher := pedestrians[1] as Pedestrian
+	var watcher_spot := graph.point(graph.nearest_node(watcher.global_position))
+	watcher.debug_reset_at(watcher_spot)
+	watcher.set_physics_process(true)
+	player.teleport_to(watcher_spot + Vector3(0.0, 0.2, 0.0))
+	await _wait_physics(2)
+	player.firearm.set_armed(true)
+	player.firearm.debug_set_ammo(12, 48)
+	Input.action_press("block")
+	await _wait_physics(40)
+	_check(
+		watcher.state == Pedestrian.State.FLEE,
+		"pedestrians panic when a pistol is aimed at them"
+	)
+	Input.action_release("block")
+	player.firearm.set_armed(false)
+	watcher.debug_reset_at(watcher_spot)
+	player.teleport_to(PlayerController.SPAWN_POSITION)
+	await _wait_physics(3)
 
 
 ## Contract-level smoke check: every walker on the street is a melee target,
@@ -1268,10 +1407,22 @@ func _check_footsteps() -> void:
 	player.camera_rig.rotation.y = -PI * 0.5
 	await _wait_physics(3)
 	var before := player.footsteps_played
+	var motion := player.get_node_or_null("CharacterMotion") as CharacterMotion
+	var leg := player.get_node_or_null("Visual/LegPivotL") as Node3D
+	var phase_before := motion.walk_phase if motion != null else 0.0
+	var max_swing := 0.0
 	Input.action_press("move_forward")
-	await _wait_physics(60)
+	for frame in 60:
+		await get_tree().physics_frame
+		if leg != null:
+			max_swing = maxf(max_swing, absf(leg.rotation.x))
 	Input.action_release("move_forward")
 	_check(player.footsteps_played > before, "walking triggers footsteps")
+	_check(
+		motion != null and motion.walk_phase > phase_before + 0.5,
+		"walking advances the locomotion cycle"
+	)
+	_check(max_swing > 0.1, "the player's legs swing while walking")
 	player.global_position = PlayerController.SPAWN_POSITION
 	player.velocity = Vector3.ZERO
 	await _wait_physics(2)
@@ -1419,6 +1570,23 @@ func _check_map(hud: HUD, mission_ref: MissionManager, scene_ref: Node) -> void:
 		_check(not map_screen.is_open(), "Esc closes the map")
 		_check(not pause.visible, "Esc does not open the pause menu under the map")
 		_check(not get_tree().paused, "closing the map resumes the world")
+
+
+## The player model is assembled from articulated greybox parts; the locomotion
+## node owns the walk cycle so punches and gun poses can still override the arms.
+func _check_player_rig() -> void:
+	var visual := player.get_node_or_null("Visual")
+	_check(visual != null, "player has a visual rig")
+	if visual == null:
+		return
+	_check(visual.get_node_or_null("Torso") != null, "player rig has a torso")
+	_check(visual.get_node_or_null("Head") != null, "player rig has a head")
+	_check(visual.get_node_or_null("LegPivotL/KneeL") != null, "player rig has a left knee")
+	_check(visual.get_node_or_null("LegPivotR/KneeR") != null, "player rig has a right knee")
+	_check(visual.get_node_or_null("ArmPivotL/FistL") != null, "player rig keeps the left fist")
+	_check(visual.get_node_or_null("ArmPivotR/FistR") != null, "player rig keeps the right fist")
+	var motion := player.get_node_or_null("CharacterMotion") as CharacterMotion
+	_check(motion != null, "player has a locomotion controller")
 
 
 func _check_input(hud: HUD, scene_ref: Node) -> void:

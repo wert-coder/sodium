@@ -17,6 +17,28 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Traffic detours: ambient cars now confirm a stationary car-sized obstruction ahead, probe the
+  centre-line and curb sides of the lane, and swing 2.6 m around it at a reduced 6 m/s before
+  rejoining. A car stopped too close to turn out checks behind and reverses once for room. Cars
+  holding a signal or intersection reservation are recognised as a queue and never overtaken, and
+  a detour only starts when it can finish before the stop line. `detours_taken` and
+  `stuck_recoveries` counters feed the soak, and the `F3` overlay paints an active detour
+  magenta. The smoke suite grows to 445 checks, the traffic soak forces an obstruction before its
+  run windows, and the 60 s gate records 137 turns, 275 signal stops, 46 pedestrian crossings, and
+  zero stalled windows.
+- Street-life and police-loot pass: the player, pedestrians, and officers now use articulated
+  greybox rigs with knee, shoulder, and head pivots. The player gets a distance-driven walk/run
+  cycle, body bob, lean, arm swing, jump tuck, landing dip, idle sway, coyote time, jump buffering,
+  an early-release jump cut, ground deceleration, and sprint FOV blending. Pedestrians gain
+  clothing variants, hats and bags, head-look, walk and flee poses, and panic when a pistol is
+  aimed nearby, a shot lands, or an officer goes down; the crowd rises from 64 to 96 walkers with
+  24 starting around spawn. Officers gain vests, belts, radios, badges, caps, walk/strafe
+  animation, and a low-ready pistol pose. Downed officers drop one `LootPickup` (65% ammo, 35%
+  pistol); walking over it adds 12 reserve rounds or a pistol with 24 rounds and draws the weapon.
+  Pickups bob, spin, glow, and expire after 45 s. Buildings now occupy collision bit `64` so
+  pedestrians collide with walls without catching on curbs, and a walker found inside a building
+  when a streamed cell reloads is placed back on the nearest sidewalk node. The firearm scene
+  grows to 175 checks, police to 157, and smoke to 445.
 - First-person pistol combat (E3-5 follow-up): drawing the pistol blends the chase camera to the
   eye, swaps the world pistol for a camera-mounted viewmodel with slide, hand, sleeve, and muzzle
   light, and hides the third-person body. Holstering, death, and driving return cleanly to third

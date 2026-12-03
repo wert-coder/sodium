@@ -3,30 +3,58 @@ extends CharacterBody3D
 ## Ambient pedestrian that walks the shared sidewalk graph.
 ##
 ## Routes are A* searches over [SidewalkGraph], so leaving a block always uses a
-## painted crosswalk. Local steering walks around the player and nearby cars;
-## cars are also solid to pedestrians, so a parked car can never be phased
-## through. Each pedestrian owns a seeded RNG so a fixed city seed produces the
-## same destinations and pauses every run.
+## painted crosswalk. Local steering walks around the player, nearby cars, and
+## other walkers; cars are also solid to pedestrians, so a parked car can never
+## be phased through. Each pedestrian owns a seeded RNG so a fixed city seed
+## produces the same destinations and pauses every run.
 
 enum State { WALK, IDLE, FLEE, GRABBED, THROWN, DOWN, DEFEATED }
 
 const PLAYER_AVOID_RADIUS := 2.2
 const CAR_AVOID_RADIUS := 3.0
+const PEOPLE_AVOID_RADIUS := 1.25
 const MAX_AVOID_OFFSET := 0.8
 const IDLE_CHANCE := 0.16
 const ARRIVE_RADIUS := 0.45
 const AVOID_REFRESH := 0.25
 const CAR_COLLISION_MASK := 4 | 8
+## Buildings live on their own bit so walkers collide with walls without
+## snagging on curbs or slabs. The collision shape is 1.2 m tall and floats at
+## sidewalk height, so layer 1 would catch the curb lip on every crossing.
+const BUILDING_LAYER := 64
+const WALK_MASK := CAR_COLLISION_MASK | BUILDING_LAYER
 const FLOOR_HEIGHT_RATE := 1.2
 const MAX_HEALTH := 30.0
 const THROWN_DAMAGE := 8.0
 const FLEE_SPEED := 3.8
 const FLEE_TIME := 4.5
 const DOWN_TIME := 1.2
-const RESPAWN_TIME := 12.0
+const RESPAWN_TIME := 8.0
 const HIT_FLASH_TIME := 0.18
 const THROW_GRAVITY := 22.0
-const SOLID_MASK := 1 | CAR_COLLISION_MASK
+const SOLID_MASK := 1 | WALK_MASK
+const WEAPON_PANIC_RADIUS := 11.0
+const MIN_ROUTE_DISTANCE := 22.0
+const MAX_ROUTE_DISTANCE := 130.0
+
+const SKIN_COLORS := [
+	Color(0.70, 0.54, 0.43),
+	Color(0.55, 0.39, 0.29),
+	Color(0.42, 0.29, 0.22),
+	Color(0.80, 0.63, 0.50),
+]
+const TROUSER_COLORS := [
+	Color(0.12, 0.14, 0.20),
+	Color(0.20, 0.20, 0.23),
+	Color(0.28, 0.25, 0.21),
+	Color(0.15, 0.19, 0.23),
+]
+const HAIR_COLORS := [
+	Color(0.05, 0.04, 0.04),
+	Color(0.14, 0.09, 0.06),
+	Color(0.30, 0.19, 0.11),
+	Color(0.07, 0.07, 0.08),
+]
 
 var graph: SidewalkGraph = null
 var walk_speed := 1.4
@@ -49,15 +77,31 @@ var _idle_yaw := 0.0
 var _avoid_timer := 0.0
 var _avoid_phase := 0.0
 var _nearby_cars: Array[Node3D] = []
+var _nearby_people: Array[Node3D] = []
 var _player: Node3D = null
 var _visual: Node3D = null
 var _body_material: StandardMaterial3D = null
+var _flash_materials: Array[StandardMaterial3D] = []
 var _collision: CollisionShape3D = null
+var _head: Node3D = null
+var _hair: Node3D = null
+var _leg_l: Node3D = null
+var _leg_r: Node3D = null
+var _knee_l: Node3D = null
+var _knee_r: Node3D = null
+var _arm_l: Node3D = null
+var _arm_r: Node3D = null
+var _panic_label: Label3D = null
 var _flash := 0.0
 var _flee_time := 0.0
 var _threat_position := Vector3.ZERO
 var _down_time := 0.0
 var _respawn_time := 0.0
+var _anim_phase := 0.0
+var _anim_amount := 0.0
+var _anim_clock := 0.0
+var _reaction_timer := 0.0
+var _last_destination := -1
 
 
 func setup(
@@ -85,7 +129,7 @@ func _ready() -> void:
 	# player masks, so they never block a car or the player; they only steer
 	# around both. The mask widens while thrown or fleeing so bodies stop at
 	# walls instead of passing through them.
-	collision_mask = CAR_COLLISION_MASK
+	collision_mask = WALK_MASK
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	_build_visual()
 	_build_collision()
@@ -98,6 +142,12 @@ func _build_visual() -> void:
 	_visual.name = "Visual"
 	add_child(_visual)
 
+	var look_rng := RandomNumberGenerator.new()
+	look_rng.seed = _rng.seed ^ 0x5F3759DF
+	var skin_color: Color = SKIN_COLORS[look_rng.randi_range(0, SKIN_COLORS.size() - 1)]
+	var trouser_color: Color = TROUSER_COLORS[look_rng.randi_range(0, TROUSER_COLORS.size() - 1)]
+	var hair_color: Color = HAIR_COLORS[look_rng.randi_range(0, HAIR_COLORS.size() - 1)]
+
 	var coat := StandardMaterial3D.new()
 	coat.albedo_color = jacket_color
 	coat.roughness = 0.9
@@ -105,36 +155,200 @@ func _build_visual() -> void:
 	coat.emission = Color(1.0, 0.92, 0.7)
 	coat.emission_energy_multiplier = 0.0
 	_body_material = coat
+	_flash_materials.append(coat)
 
-	var body := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.3
-	capsule.height = 1.1
-	body.mesh = capsule
-	body.material_override = coat
-	body.position.y = 0.55
-	_visual.add_child(body)
+	var accent := StandardMaterial3D.new()
+	accent.albedo_color = jacket_color.darkened(0.28)
+	accent.roughness = 0.92
+
+	var trousers := StandardMaterial3D.new()
+	trousers.albedo_color = trouser_color
+	trousers.roughness = 0.92
 
 	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color(0.68, 0.52, 0.42)
-	skin.roughness = 0.8
+	skin.albedo_color = skin_color
+	skin.roughness = 0.82
 
-	var head := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.2
-	sphere.height = 0.4
-	head.mesh = sphere
-	head.material_override = skin
-	head.position.y = 1.28
-	_visual.add_child(head)
+	var hair_material := StandardMaterial3D.new()
+	hair_material.albedo_color = hair_color
+	hair_material.roughness = 0.95
+
+	var shoe_material := StandardMaterial3D.new()
+	shoe_material.albedo_color = Color(0.06, 0.06, 0.07)
+	shoe_material.roughness = 0.9
+
+	var hips := MeshInstance3D.new()
+	var hips_mesh := BoxMesh.new()
+	hips_mesh.size = Vector3(0.34, 0.14, 0.24)
+	hips.mesh = hips_mesh
+	hips.material_override = trousers
+	hips.position.y = 0.78
+	_visual.add_child(hips)
+
+	var torso := MeshInstance3D.new()
+	var torso_mesh := CapsuleMesh.new()
+	torso_mesh.radius = 0.245
+	torso_mesh.height = 0.64
+	torso.mesh = torso_mesh
+	torso.material_override = coat
+	torso.position.y = 0.99
+	_visual.add_child(torso)
+
+	var collar := MeshInstance3D.new()
+	var collar_mesh := BoxMesh.new()
+	collar_mesh.size = Vector3(0.30, 0.06, 0.24)
+	collar.mesh = collar_mesh
+	collar.material_override = accent
+	collar.position.y = 1.27
+	_visual.add_child(collar)
+
+	_head = Node3D.new()
+	_head.name = "HeadPivot"
+	_head.position.y = 1.35
+	_visual.add_child(_head)
+
+	var head_mesh_instance := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.185
+	head_mesh.height = 0.37
+	head_mesh_instance.mesh = head_mesh
+	head_mesh_instance.material_override = skin
+	_head.add_child(head_mesh_instance)
 
 	var face := MeshInstance3D.new()
 	var face_mesh := BoxMesh.new()
-	face_mesh.size = Vector3(0.12, 0.04, 0.04)
+	face_mesh.size = Vector3(0.13, 0.035, 0.03)
 	face.mesh = face_mesh
-	face.material_override = skin
-	face.position = Vector3(0, 1.28, -0.19)
-	_visual.add_child(face)
+	face.material_override = shoe_material
+	face.position = Vector3(0.0, 0.0, -0.178)
+	_head.add_child(face)
+
+	for side in [-1.0, 1.0]:
+		var eye := MeshInstance3D.new()
+		var eye_mesh := SphereMesh.new()
+		eye_mesh.radius = 0.016
+		eye_mesh.height = 0.032
+		eye.mesh = eye_mesh
+		eye.material_override = shoe_material
+		eye.position = Vector3(0.055 * side, 0.035, -0.181)
+		_head.add_child(eye)
+
+	_hair = MeshInstance3D.new()
+	var hair_mesh := SphereMesh.new()
+	hair_mesh.radius = 0.192
+	hair_mesh.height = 0.384
+	_hair.mesh = hair_mesh
+	_hair.material_override = hair_material
+	_hair.position.y = 0.055
+	_hair.scale = Vector3(1.01, 0.60, 1.01)
+	_head.add_child(_hair)
+
+	if look_rng.randf() < 0.30:
+		var hat_material := StandardMaterial3D.new()
+		hat_material.albedo_color = jacket_color.lightened(0.12)
+		hat_material.roughness = 0.9
+		var hat := MeshInstance3D.new()
+		var hat_mesh := CylinderMesh.new()
+		hat_mesh.top_radius = 0.18
+		hat_mesh.bottom_radius = 0.19
+		hat_mesh.height = 0.12
+		hat.mesh = hat_mesh
+		hat.material_override = hat_material
+		hat.position.y = 0.12
+		_head.add_child(hat)
+		var brim := MeshInstance3D.new()
+		var brim_mesh := CylinderMesh.new()
+		brim_mesh.top_radius = 0.26
+		brim_mesh.bottom_radius = 0.26
+		brim_mesh.height = 0.022
+		brim.mesh = brim_mesh
+		brim.material_override = hat_material
+		brim.position.y = 0.065
+		_head.add_child(brim)
+
+	_arm_l = _build_arm(-1.0, coat, skin)
+	_arm_r = _build_arm(1.0, coat, skin)
+	_leg_l = _build_leg(-1.0, trousers, shoe_material)
+	_leg_r = _build_leg(1.0, trousers, shoe_material)
+
+	if look_rng.randf() < 0.24:
+		var bag := MeshInstance3D.new()
+		var bag_mesh := BoxMesh.new()
+		bag_mesh.size = Vector3(0.30, 0.36, 0.16)
+		bag.mesh = bag_mesh
+		var bag_material := StandardMaterial3D.new()
+		bag_material.albedo_color = Color(0.16, 0.14, 0.12)
+		bag_material.roughness = 0.9
+		bag.material_override = bag_material
+		bag.position = Vector3(0.0, 1.00, 0.21)
+		_visual.add_child(bag)
+
+
+func _build_arm(side: float, coat: StandardMaterial3D, skin: StandardMaterial3D) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = "ArmPivotL" if side < 0.0 else "ArmPivotR"
+	pivot.position = Vector3(0.285 * side, 1.20, 0.0)
+	_visual.add_child(pivot)
+	var arm := MeshInstance3D.new()
+	var arm_mesh := CapsuleMesh.new()
+	arm_mesh.radius = 0.066
+	arm_mesh.height = 0.36
+	arm.mesh = arm_mesh
+	arm.material_override = coat
+	arm.position.y = -0.18
+	pivot.add_child(arm)
+	var hand := MeshInstance3D.new()
+	var hand_mesh := SphereMesh.new()
+	hand_mesh.radius = 0.068
+	hand_mesh.height = 0.136
+	hand.mesh = hand_mesh
+	hand.material_override = skin
+	hand.position.y = -0.37
+	pivot.add_child(hand)
+	return pivot
+
+
+func _build_leg(
+	side: float,
+	trousers: StandardMaterial3D,
+	shoe_material: StandardMaterial3D
+) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = "LegPivotL" if side < 0.0 else "LegPivotR"
+	pivot.position = Vector3(0.105 * side, 0.78, 0.0)
+	_visual.add_child(pivot)
+	var thigh := MeshInstance3D.new()
+	var thigh_mesh := CapsuleMesh.new()
+	thigh_mesh.radius = 0.086
+	thigh_mesh.height = 0.34
+	thigh.mesh = thigh_mesh
+	thigh.material_override = trousers
+	thigh.position.y = -0.16
+	pivot.add_child(thigh)
+	var knee := Node3D.new()
+	knee.name = "KneeL" if side < 0.0 else "KneeR"
+	knee.position.y = -0.35
+	pivot.add_child(knee)
+	var shin := MeshInstance3D.new()
+	var shin_mesh := CapsuleMesh.new()
+	shin_mesh.radius = 0.070
+	shin_mesh.height = 0.30
+	shin.mesh = shin_mesh
+	shin.material_override = trousers
+	shin.position.y = -0.15
+	knee.add_child(shin)
+	var shoe := MeshInstance3D.new()
+	var shoe_mesh := BoxMesh.new()
+	shoe_mesh.size = Vector3(0.13, 0.075, 0.23)
+	shoe.mesh = shoe_mesh
+	shoe.material_override = shoe_material
+	shoe.position = Vector3(0.0, -0.33, -0.035)
+	knee.add_child(shoe)
+	if side < 0.0:
+		_knee_l = knee
+	else:
+		_knee_r = knee
+	return pivot
 
 
 func _build_collision() -> void:
@@ -149,6 +363,9 @@ func _build_collision() -> void:
 
 func _physics_process(delta: float) -> void:
 	_tick_flash(delta)
+	_animate_visual(delta)
+	if state == State.WALK or state == State.IDLE:
+		_tick_reactions(delta)
 	if state == State.DEFEATED:
 		_tick_defeated(delta)
 		return
@@ -204,6 +421,28 @@ func _physics_process(delta: float) -> void:
 		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 8.0 * delta)
 
 
+## Pedestrians notice a drawn and aimed pistol before it fires. The check runs
+## a few times a second per walker so a crowd reacts as the player sweeps the
+## street instead of waiting for the first gunshot.
+func _tick_reactions(delta: float) -> void:
+	_reaction_timer = maxf(0.0, _reaction_timer - delta)
+	if _reaction_timer > 0.0:
+		return
+	_reaction_timer = 0.35 + _avoid_phase
+	if _player == null or not is_instance_valid(_player):
+		_player = get_tree().get_first_node_in_group("player") as Node3D
+	if _player == null:
+		return
+	var firearm: Variant = _player.get("firearm")
+	if firearm == null or not (firearm is FirearmController):
+		return
+	if not firearm.is_armed() or not firearm.is_aiming():
+		return
+	if global_position.distance_to(_player.global_position) > WEAPON_PANIC_RADIUS:
+		return
+	panic_from(_player.global_position, FLEE_TIME)
+
+
 func _tick_idle(delta: float) -> void:
 	velocity = Vector3.ZERO
 	_idle_time -= delta
@@ -215,9 +454,13 @@ func _tick_idle(delta: float) -> void:
 		_choose_destination()
 
 
-## Called by a stolen traffic car. The driver runs away from the car before
-## resuming an ordinary sidewalk route.
+## Runs away from a threat. Used by carjacking, gunfire, and aimed weapons.
 func panic_from(threat: Vector3, duration := FLEE_TIME) -> void:
+	# A body already on the ground stays there for its knockdown beat; it
+	# scrambles up into FLEE when the timer expires.
+	if (state == State.DEFEATED or state == State.GRABBED
+		or state == State.THROWN or state == State.DOWN):
+		return
 	_threat_position = threat
 	_flee_time = maxf(duration, 0.5)
 	state = State.FLEE
@@ -225,6 +468,18 @@ func panic_from(threat: Vector3, duration := FLEE_TIME) -> void:
 	path_index = 0
 	velocity = Vector3.ZERO
 	collision_mask = SOLID_MASK
+	_set_panic_mark(true)
+
+
+## A city-wide reaction hook: only walkers inside the radius are affected.
+func panic_near(origin: Vector3, radius: float, duration := FLEE_TIME) -> bool:
+	if (state == State.DEFEATED or state == State.GRABBED
+		or state == State.THROWN or state == State.DOWN):
+		return false
+	if global_position.distance_to(origin) > radius:
+		return false
+	panic_from(origin, duration)
+	return true
 
 
 func _tick_flee(delta: float) -> void:
@@ -247,8 +502,9 @@ func _tick_flee(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 10.0 * delta)
 	if _flee_time > 0.0:
 		return
-	collision_mask = CAR_COLLISION_MASK
+	collision_mask = WALK_MASK
 	state = State.WALK
+	_set_panic_mark(false)
 	if graph != null:
 		current_node = graph.nearest_node(global_position)
 		_choose_destination()
@@ -264,7 +520,7 @@ func _tick_thrown(delta: float) -> void:
 		floor_y = graph.sidewalk_height(global_position)
 	global_position.y = maxf(global_position.y, floor_y)
 	velocity = Vector3.ZERO
-	collision_mask = CAR_COLLISION_MASK
+	collision_mask = WALK_MASK
 	health = maxf(0.0, health - THROWN_DAMAGE)
 	_flash = 1.0
 	_down_time = DOWN_TIME
@@ -285,6 +541,7 @@ func _tick_down(delta: float) -> void:
 	if threat != null:
 		_threat_position = threat.global_position
 	collision_mask = SOLID_MASK
+	_set_panic_mark(true)
 
 
 func _tick_defeated(delta: float) -> void:
@@ -297,7 +554,8 @@ func _tick_defeated(delta: float) -> void:
 	_visual.rotation = Vector3.ZERO
 	_collision.disabled = false
 	collision_layer = 16
-	collision_mask = CAR_COLLISION_MASK
+	collision_mask = WALK_MASK
+	_set_panic_mark(false)
 	if graph != null:
 		current_node = graph.nearest_node(global_position)
 		if current_node >= 0:
@@ -305,12 +563,39 @@ func _tick_defeated(delta: float) -> void:
 		_choose_destination()
 
 
+## Streaming rescue: a cell can unload while a walker is standing in a
+## building footprint. When the cell comes back, put the walker on the nearest
+## sidewalk node before the geometry is ever rendered.
+func rescue_to_sidewalk(node: int) -> void:
+	if graph == null or node < 0:
+		return
+	health = MAX_HEALTH
+	state = State.WALK
+	path.clear()
+	path_index = 0
+	current_node = node
+	velocity = Vector3.ZERO
+	avoidance_offset = Vector3.ZERO
+	_flash = 0.0
+	_flee_time = 0.0
+	_down_time = 0.0
+	_respawn_time = 0.0
+	_collision.disabled = false
+	collision_layer = 16
+	collision_mask = WALK_MASK
+	if _visual != null:
+		_visual.rotation = Vector3.ZERO
+	_set_panic_mark(false)
+	global_position = graph.point(node)
+	_choose_destination()
+
+
 func _tick_flash(delta: float) -> void:
 	if _flash <= 0.0:
 		return
 	_flash = maxf(0.0, _flash - delta / HIT_FLASH_TIME)
-	if _body_material != null:
-		_body_material.emission_energy_multiplier = _flash * 1.6
+	for material in _flash_materials:
+		material.emission_energy_multiplier = _flash * 1.6
 
 
 func _defeat() -> void:
@@ -323,6 +608,7 @@ func _defeat() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	_visual.rotation.z = PI * 0.5
+	_set_panic_mark(false)
 
 
 ## Melee target contract. Pedestrians are light targets: they can be punched,
@@ -342,6 +628,7 @@ func take_melee_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> boo
 	collision_mask = SOLID_MASK
 	if _visual != null:
 		_visual.rotation.z = 0.0
+	_set_panic_mark(true)
 	if health <= 0.0:
 		_defeat()
 	return true
@@ -369,6 +656,7 @@ func take_firearm_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> b
 	_down_time = 0.55
 	if _visual != null:
 		_visual.rotation.z = PI * 0.5
+	_set_panic_mark(false)
 	return true
 
 
@@ -402,6 +690,7 @@ func begin_grab(_holder: Node3D) -> void:
 	collision_mask = 0
 	path.clear()
 	path_index = 0
+	_set_panic_mark(false)
 	if _visual != null:
 		_visual.rotation.z = 0.0
 
@@ -420,6 +709,7 @@ func release_from_grab(release_velocity: Vector3) -> void:
 	var threat := get_tree().get_first_node_in_group("player") as Node3D
 	if threat != null:
 		_threat_position = threat.global_position
+	_set_panic_mark(true)
 
 
 func _arrive_at_node() -> void:
@@ -454,16 +744,18 @@ func _choose_destination() -> void:
 		return
 
 	var origin := graph.point(current_node)
-	for attempt in 10:
+	for attempt in 12:
 		var destination := _rng.randi_range(0, graph.node_count() - 1)
-		if destination == current_node:
+		if destination == current_node or destination == _last_destination:
 			continue
-		if graph.point(destination).distance_to(origin) < 25.0:
+		var distance := graph.point(destination).distance_to(origin)
+		if distance < MIN_ROUTE_DISTANCE or distance > MAX_ROUTE_DISTANCE:
 			continue
 		var found := graph.find_path(current_node, destination)
 		if found.size() >= 2:
 			path = found
 			path_index = 1
+			_last_destination = destination
 			return
 
 	# Fallback: walk to any neighbour so a pedestrian never stands route-less.
@@ -488,6 +780,15 @@ func _compute_avoidance(desired: Vector3, delta: float) -> Vector3:
 				var dz := car.global_position.z - global_position.z
 				if dx * dx + dz * dz < CAR_AVOID_RADIUS * CAR_AVOID_RADIUS:
 					_nearby_cars.append(car)
+		_nearby_people.clear()
+		for node in get_tree().get_nodes_in_group("pedestrians"):
+			var person := node as Node3D
+			if person == null or person == self:
+				continue
+			var dx := person.global_position.x - global_position.x
+			var dz := person.global_position.z - global_position.z
+			if dx * dx + dz * dz < PEOPLE_AVOID_RADIUS * PEOPLE_AVOID_RADIUS:
+				_nearby_people.append(person)
 
 	if _player == null or not is_instance_valid(_player):
 		_player = get_tree().get_first_node_in_group("player") as Node3D
@@ -510,6 +811,16 @@ func _compute_avoidance(desired: Vector3, delta: float) -> Vector3:
 			car.global_position,
 			CAR_AVOID_RADIUS,
 			1.6
+		)
+	for person in _nearby_people:
+		if not is_instance_valid(person):
+			continue
+		push += obstacle_push(
+			global_position,
+			desired,
+			person.global_position,
+			PEOPLE_AVOID_RADIUS,
+			0.9
 		)
 	return push.limit_length(MAX_AVOID_OFFSET)
 
@@ -544,6 +855,76 @@ static func obstacle_push(
 	return push.limit_length(MAX_AVOID_OFFSET)
 
 
+func _animate_visual(delta: float) -> void:
+	if _visual == null or _leg_l == null or _leg_r == null:
+		return
+	_anim_clock += delta
+	if state == State.DOWN or state == State.DEFEATED or state == State.GRABBED:
+		return
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var moving := speed > 0.15
+	if moving:
+		_anim_phase += speed * delta * 2.35
+		_anim_amount = move_toward(
+			_anim_amount,
+			clampf(speed / maxf(walk_speed, 0.4), 0.0, 1.35),
+			delta * 8.0
+		)
+	else:
+		_anim_amount = move_toward(_anim_amount, 0.0, delta * 8.0)
+
+	var swing := sin(_anim_phase) * 0.58 * _anim_amount
+	var blend := 1.0 - exp(-16.0 * delta)
+	_leg_l.rotation.x = lerpf(_leg_l.rotation.x, swing, blend)
+	_leg_r.rotation.x = lerpf(_leg_r.rotation.x, -swing, blend)
+	if _knee_l != null:
+		_knee_l.rotation.x = lerpf(
+			_knee_l.rotation.x,
+			maxf(0.0, -sin(_anim_phase)) * 0.75 * _anim_amount,
+			blend
+		)
+	if _knee_r != null:
+		_knee_r.rotation.x = lerpf(
+			_knee_r.rotation.x,
+			maxf(0.0, sin(_anim_phase)) * 0.75 * _anim_amount,
+			blend
+		)
+
+	var fleeing := state == State.FLEE
+	var arm_swing := sin(_anim_phase) * 0.46 * _anim_amount
+	if _arm_l != null:
+		var left_target := -arm_swing if not fleeing else 1.15 + arm_swing * 0.25
+		_arm_l.rotation.x = lerpf(_arm_l.rotation.x, left_target, blend)
+	if _arm_r != null:
+		var right_target := arm_swing if not fleeing else 1.15 - arm_swing * 0.25
+		_arm_r.rotation.x = lerpf(_arm_r.rotation.x, right_target, blend)
+
+	var bob := absf(sin(_anim_phase * 2.0)) * 0.026 * _anim_amount
+	_visual.position.y = lerpf(_visual.position.y, bob, blend)
+	if _head != null:
+		var look := sin(_anim_clock * 0.7) * 0.24 * (1.0 - _anim_amount)
+		_head.rotation.y = lerpf(_head.rotation.y, look, blend)
+		_head.rotation.z = sin(_anim_clock * 1.1) * 0.015 * (1.0 - _anim_amount)
+
+
+func _set_panic_mark(visible_mark: bool) -> void:
+	if visible_mark:
+		if _panic_label == null:
+			_panic_label = Label3D.new()
+			_panic_label.text = "!"
+			_panic_label.font_size = 34
+			_panic_label.pixel_size = 0.005
+			_panic_label.outline_size = 8
+			_panic_label.modulate = Color("#FFB25E")
+			_panic_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			_panic_label.no_depth_test = true
+			_panic_label.position.y = 1.78
+			add_child(_panic_label)
+		_panic_label.visible = true
+	elif _panic_label != null:
+		_panic_label.visible = false
+
+
 ## Debug-facing snapshot of the remaining route. The F3 overlay reads this at
 ## 10 Hz while enabled; normal play never calls it.
 func debug_path() -> Array[Vector3]:
@@ -563,7 +944,7 @@ func debug_place(start_node: int, destination_node: int) -> void:
 	state = State.WALK
 	_collision.disabled = false
 	collision_layer = 16
-	collision_mask = CAR_COLLISION_MASK
+	collision_mask = WALK_MASK
 	if _visual != null:
 		_visual.rotation = Vector3.ZERO
 	current_node = start_node
@@ -590,13 +971,15 @@ func debug_reset_at(target: Vector3) -> void:
 	_flee_time = 0.0
 	_down_time = 0.0
 	_respawn_time = 0.0
+	_anim_amount = 0.0
 	_collision.disabled = false
 	collision_layer = 16
-	collision_mask = CAR_COLLISION_MASK
+	collision_mask = WALK_MASK
 	if _visual != null:
 		_visual.rotation = Vector3.ZERO
-	if _body_material != null:
-		_body_material.emission_energy_multiplier = 0.0
+	for material in _flash_materials:
+		material.emission_energy_multiplier = 0.0
+	_set_panic_mark(false)
 	global_position = target
 
 
