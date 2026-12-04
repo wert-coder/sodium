@@ -6,6 +6,8 @@ extends Node
 ## name; it never creates AudioStreamPlayers itself.
 
 const VOICE_COUNT := 8
+const POSITIONAL_VOICES := 10
+const MAX_SIRENS := 4
 
 const SOUND_PATHS := {
 	"footstep_1": preload("res://assets/audio/footstep_1.wav"),
@@ -25,11 +27,20 @@ const SOUND_PATHS := {
 	"pistol_reload": preload("res://assets/audio/pistol_reload.wav"),
 	"pistol_empty": preload("res://assets/audio/pistol_empty.wav"),
 	"engine": preload("res://assets/audio/engine_loop.wav"),
+	"siren_loop": preload("res://assets/audio/siren_loop.wav"),
+	"bullet_impact": preload("res://assets/audio/bullet_impact.wav"),
+	"flesh_hit": preload("res://assets/audio/flesh_hit.wav"),
+	"hitmarker": preload("res://assets/audio/hitmarker.wav"),
+	"tyre_screech": preload("res://assets/audio/tyre_screech.wav"),
 }
 
 var _sounds: Dictionary = {}
 var _voices: Array[AudioStreamPlayer] = []
 var _next_voice := 0
+var _positional: Array[AudioStreamPlayer3D] = []
+var _next_positional := 0
+var _siren_players: Dictionary = {}
+var _siren_stream: AudioStreamWAV
 var _engine: AudioStreamPlayer
 
 
@@ -37,6 +48,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_sounds = SOUND_PATHS.duplicate()
 	_build_voices()
+	_build_positional()
+	_build_siren_stream()
 	_build_engine()
 
 
@@ -48,6 +61,27 @@ func _build_voices() -> void:
 		player.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(player)
 		_voices.append(player)
+
+
+func _build_positional() -> void:
+	for index in POSITIONAL_VOICES:
+		var player := AudioStreamPlayer3D.new()
+		player.name = "WorldVoice%d" % index
+		player.bus = "SFX"
+		player.unit_size = 9.0
+		player.max_distance = 70.0
+		player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		player.panning_strength = 0.8
+		add_child(player)
+		_positional.append(player)
+
+
+func _build_siren_stream() -> void:
+	_siren_stream = (SOUND_PATHS["siren_loop"] as AudioStreamWAV).duplicate() as AudioStreamWAV
+	_siren_stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	_siren_stream.loop_begin = 0
+	# Generated mono 16-bit WAV: two bytes per sample frame.
+	_siren_stream.loop_end = _siren_stream.data.size() / 2
 
 
 func _build_engine() -> void:
@@ -79,6 +113,100 @@ func play(sound_name: String, volume_db := 0.0, pitch := 1.0) -> bool:
 	voice.pitch_scale = pitch
 	voice.play()
 	return true
+
+
+## Plays a one-shot at a world position on the shared 3D voice pool. Used for
+## impacts and tyre cues that should pan and fall off with distance.
+func play_at(
+	sound_name: String,
+	position: Vector3,
+	volume_db := 0.0,
+	pitch := 1.0,
+	max_distance := 70.0
+) -> bool:
+	if not _sounds.has(sound_name):
+		push_warning("[Sfx] Unknown sound '%s'" % sound_name)
+		return false
+	if _positional.is_empty():
+		return false
+	var voice := _positional[_next_positional]
+	_next_positional = (_next_positional + 1) % _positional.size()
+	voice.stop()
+	voice.stream = _sounds[sound_name]
+	voice.global_position = position
+	voice.volume_db = volume_db
+	voice.pitch_scale = pitch
+	voice.max_distance = max_distance
+	voice.play()
+	return true
+
+
+## Starts a looping siren attached to a cruiser. The player is parented to the
+## source, so the loop follows the car and uses 3D attenuation automatically.
+func start_siren(source: Node3D) -> bool:
+	if source == null or not is_instance_valid(source) or not source.is_inside_tree():
+		return false
+	var id := source.get_instance_id()
+	var existing := _siren_players.get(id) as AudioStreamPlayer3D
+	if is_instance_valid(existing):
+		if not existing.playing:
+			existing.play()
+		return true
+	_siren_players.erase(id)
+	_prune_sirens()
+	if _siren_players.size() >= MAX_SIRENS or _siren_stream == null:
+		return false
+	var player := AudioStreamPlayer3D.new()
+	player.name = "Siren"
+	player.bus = "SFX"
+	player.stream = _siren_stream
+	player.volume_db = -10.0
+	player.unit_size = 12.0
+	player.max_distance = 90.0
+	player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	player.panning_strength = 0.9
+	source.add_child(player)
+	player.play()
+	_siren_players[id] = player
+	return true
+
+
+func stop_siren(source: Node3D) -> void:
+	if source == null:
+		return
+	var id := source.get_instance_id()
+	var player := _siren_players.get(id) as AudioStreamPlayer3D
+	_siren_players.erase(id)
+	if is_instance_valid(player):
+		player.stop()
+		player.queue_free()
+
+
+func siren_active(source: Node3D) -> bool:
+	if source == null:
+		return false
+	var player := _siren_players.get(source.get_instance_id()) as AudioStreamPlayer3D
+	return is_instance_valid(player) and player.playing
+
+
+func active_siren_count() -> int:
+	_prune_sirens()
+	return _siren_players.size()
+
+
+func _prune_sirens() -> void:
+	for id in _siren_players.keys():
+		var player := _siren_players[id] as AudioStreamPlayer3D
+		if not is_instance_valid(player):
+			_siren_players.erase(id)
+
+
+func active_positional_count() -> int:
+	var count := 0
+	for voice in _positional:
+		if voice.playing:
+			count += 1
+	return count
 
 
 func has_sound(sound_name: String) -> bool:
@@ -142,4 +270,13 @@ func stop_all() -> void:
 	for voice in _voices:
 		voice.stop()
 		voice.stream = null
+	for voice in _positional:
+		voice.stop()
+		voice.stream = null
+	for id in _siren_players.keys():
+		var player := _siren_players[id] as AudioStreamPlayer3D
+		if is_instance_valid(player):
+			player.stop()
+			player.queue_free()
+	_siren_players.clear()
 	stop_engine()

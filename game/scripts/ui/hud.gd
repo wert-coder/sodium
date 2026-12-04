@@ -16,6 +16,7 @@ var target_panel: Control
 var target_name_label: Label
 var target_bar: ProgressBar
 var crosshair: ColorRect
+var hitmarker: Control
 var toast_label: Label
 var hint_label: Label
 var police_panel: PanelContainer
@@ -28,6 +29,8 @@ var death_title_label: Label
 var death_detail_label: Label
 var toast_tween: Tween
 var _death_tween: Tween
+var _hitmarker_tween: Tween
+var _hitmarker_lines: Array[Line2D] = []
 var _objective_raw := ""
 var _prompt_raw := ""
 var _target_timer := 0.0
@@ -388,7 +391,33 @@ func _build_ui() -> void:
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(crosshair)
 
+	_build_hitmarker(root)
 	_build_death_overlay(root)
+
+
+## Four diagonal ticks around the reticle. Body hits are pale and quick;
+## headshots are larger, red, and hold slightly longer.
+func _build_hitmarker(root: Control) -> void:
+	hitmarker = Control.new()
+	hitmarker.name = "Hitmarker"
+	hitmarker.set_anchors_preset(Control.PRESET_CENTER)
+	hitmarker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hitmarker.visible = false
+	root.add_child(hitmarker)
+	for direction in [
+		Vector2(-1.0, -1.0),
+		Vector2(1.0, -1.0),
+		Vector2(-1.0, 1.0),
+		Vector2(1.0, 1.0),
+	]:
+		var tick := Line2D.new()
+		tick.name = "Tick"
+		tick.width = 2.0
+		tick.antialiased = true
+		tick.default_color = Color.WHITE
+		tick.points = PackedVector2Array([direction * 5.0, direction * 12.0])
+		hitmarker.add_child(tick)
+		_hitmarker_lines.append(tick)
 
 
 ## Full-screen death feedback. Display-only: it never captures input, so the
@@ -532,6 +561,7 @@ func flash_hit() -> void:
 	_hit_flash = HIT_FLASH_SECONDS
 	if crosshair:
 		crosshair.color = STAMINA_COLOR
+	_show_hitmarker(false)
 
 
 ## Stronger, red hit marker for a headshot.
@@ -539,6 +569,31 @@ func flash_headshot() -> void:
 	_hit_flash = HIT_FLASH_SECONDS * 1.5
 	if crosshair:
 		crosshair.color = DANGER_COLOR
+	_show_hitmarker(true)
+
+
+func _show_hitmarker(headshot: bool) -> void:
+	if hitmarker == null:
+		return
+	if _hitmarker_tween != null and _hitmarker_tween.is_valid():
+		_hitmarker_tween.kill()
+	var color := DANGER_COLOR if headshot else Color(0.92, 0.98, 1.0)
+	for tick in _hitmarker_lines:
+		tick.default_color = color
+		tick.width = 2.8 if headshot else 2.0
+	hitmarker.visible = true
+	hitmarker.modulate = Color(1, 1, 1, 1)
+	hitmarker.scale = Vector2.ONE * (1.45 if headshot else 1.2)
+	_hitmarker_tween = create_tween()
+	_hitmarker_tween.set_parallel(true)
+	_hitmarker_tween.tween_property(hitmarker, "scale", Vector2.ONE, 0.12)
+	_hitmarker_tween.tween_property(
+		hitmarker,
+		"modulate:a",
+		0.0,
+		0.24 if headshot else 0.2
+	)
+	_hitmarker_tween.chain().tween_callback(func() -> void: hitmarker.visible = false)
 
 
 func set_weapon_name(weapon_name: String) -> void:

@@ -212,6 +212,91 @@ def _melee_grab() -> list[float]:
     return samples
 
 
+def _siren_loop() -> list[float]:
+    # 2.0 s wail: 650 Hz -> 950 Hz -> 650 Hz, with every partial completing a
+    # whole number of cycles so the loop point is sample-exact and click-free.
+    duration = 2.0
+    count = int(SAMPLE_RATE * duration)
+    fundamental = 650.0
+    depth = 150.0
+    samples: list[float] = []
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        phase = 2.0 * math.pi * (
+            fundamental * time
+            + depth * time
+            - depth * duration / (2.0 * math.pi)
+            * math.sin(2.0 * math.pi * time / duration)
+        )
+        value = (
+            math.sin(phase)
+            + 0.32 * math.sin(phase * 2.0)
+            + 0.12 * math.sin(phase * 3.0)
+            + 0.18 * math.sin(phase * 0.5)
+        )
+        value *= 0.82 + 0.18 * math.sin(2.0 * math.pi * time / duration)
+        samples.append(value)
+    return samples
+
+
+def _bullet_impact() -> list[float]:
+    rng = random.Random(509)
+    count = int(SAMPLE_RATE * 0.16)
+    samples: list[float] = []
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        crack = rng.uniform(-1.0, 1.0) * math.exp(-time * 95.0) * 0.8
+        chirp_time = time
+        chirp = math.sin(
+            2.0 * math.pi * (2200.0 * chirp_time - 4200.0 * chirp_time * chirp_time)
+        ) * math.exp(-time * 32.0) * 0.4
+        thump = math.sin(2.0 * math.pi * 92.0 * time) * math.exp(-time * 34.0) * 0.45
+        samples.append(crack + chirp + thump)
+    return samples
+
+
+def _flesh_hit() -> list[float]:
+    rng = random.Random(601)
+    count = int(SAMPLE_RATE * 0.2)
+    samples: list[float] = []
+    lowpass = 0.0
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        attack = min(1.0, time / 0.003)
+        envelope = attack * math.exp(-time * 21.0)
+        lowpass += (rng.uniform(-1.0, 1.0) - lowpass) * 0.07
+        thump = math.sin(2.0 * math.pi * 68.0 * time) * math.exp(-time * 16.0)
+        samples.append((thump * 1.1 + lowpass * 1.5) * envelope)
+    return samples
+
+
+def _hitmarker() -> list[float]:
+    samples: list[float] = []
+    _mix(samples, _tone(1680.0, 0.055, 95.0, waveform="triangle"), 0.0, 0.7)
+    _mix(samples, _tone(2520.0, 0.045, 120.0), 0.004, 0.45)
+    return samples
+
+
+def _tyre_screech() -> list[float]:
+    rng = random.Random(733)
+    count = int(SAMPLE_RATE * 0.55)
+    samples: list[float] = []
+    lowpass = 0.0
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        attack = min(1.0, time / 0.015)
+        envelope = attack * math.exp(-time * 4.2)
+        noise = rng.uniform(-1.0, 1.0)
+        lowpass += (noise - lowpass) * 0.12
+        squeal = math.sin(
+            2.0 * math.pi * (1360.0 * time - 620.0 * time * time)
+        )
+        wobble = 1.0 + 0.18 * math.sin(2.0 * math.pi * 27.0 * time)
+        samples.append(((noise - lowpass) * 0.55 + squeal * 0.7) * envelope * wobble)
+    samples.append(0.0)
+    return samples
+
+
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     _write_wav("footstep_1.wav", _footstep(11, 74.0), peak=0.55)
@@ -228,6 +313,11 @@ def main() -> None:
     _write_wav("melee_hit.wav", _melee_hit(), peak=0.72)
     _write_wav("melee_block.wav", _melee_block(), peak=0.6)
     _write_wav("melee_grab.wav", _melee_grab(), peak=0.5)
+    _write_wav("siren_loop.wav", _siren_loop(), peak=0.55)
+    _write_wav("bullet_impact.wav", _bullet_impact(), peak=0.62)
+    _write_wav("flesh_hit.wav", _flesh_hit(), peak=0.68)
+    _write_wav("hitmarker.wav", _hitmarker(), peak=0.42)
+    _write_wav("tyre_screech.wav", _tyre_screech(), peak=0.58)
 
 
 if __name__ == "__main__":

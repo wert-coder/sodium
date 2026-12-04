@@ -274,6 +274,7 @@ func _check_cruisers() -> void:
 		cruiser._light_red != null and cruiser._light_blue != null,
 		"cruisers carry a red and blue light bar"
 	)
+	_check(Sfx.siren_active(cruiser), "a dispatched cruiser runs its siren")
 	if cruiser._light_red != null and cruiser._light_blue != null:
 		_check(
 			maxf(
@@ -325,6 +326,10 @@ func _check_cruisers() -> void:
 		var delta := wrapf(block.rotation.y - forward_yaw, -PI, PI)
 		_check(absf(absf(delta) - PI * 0.5) < 0.2, "a roadblock parks across the lane")
 		_check(_near_road(block.global_position), "a roadblock sits on the lane it seals")
+		_check(Sfx.siren_active(block), "a roadblock keeps its siren running")
+		block.set_driver(true)
+		_check(not Sfx.siren_active(block), "carjacking a cruiser silences its siren")
+		block.set_driver(false)
 
 	director.clear_heat()
 	await _wait_physics(2)
@@ -698,6 +703,15 @@ func _check_hud() -> void:
 	)
 	hud.set_police_heat(CityGenerator.District.DOWNTOWN, 0.0, 0)
 	_check(hud.police_bar.value == 0.0, "HUD can return to calm")
+	hud.flash_hit()
+	_check(hud.hitmarker.visible, "HUD shows a hitmarker on a confirmed hit")
+	hud.flash_headshot()
+	_check(
+		hud._hitmarker_lines[0].default_color == HUD.DANGER_COLOR,
+		"the hitmarker turns red for a headshot"
+	)
+	await _wait_physics(25)
+	_check(not hud.hitmarker.visible, "the hitmarker fades after the flash")
 	hud.queue_free()
 	await _wait_physics(1)
 

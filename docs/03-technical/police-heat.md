@@ -128,6 +128,14 @@ face the target while shooting, even if the chase path bends around a corner. Sh
 line of sight. Both weapons have greybox meshes parented to the officer visual and are hidden while
 patrolling or down.
 
+### Siren and road presence
+
+Every dispatched cruiser starts a seamless 3D siren loop attached to the car. The loop is capped at
+four simultaneous sources, follows the car through Godot's distance attenuation, and stops when the
+cruiser is carjacked or retired. A pursuit that settles into its close-range hold plays a
+positional tyre screech once, so the stop reads before the car fills the screen. The roadblock keeps
+its siren and light bar running while parked.
+
 ### Aim and accuracy
 
 Police fire is intentionally not a guaranteed hit. Every officer has a 0.35 s aim wind-up before
@@ -223,23 +231,25 @@ rest of the HUD so it tints the scene without hiding labels.
 
 ## Tests
 
-- `game/tests/police_test.tscn` adds 184 checks: tier math, district mapping and clamping, six
+- `game/tests/police_test.tscn` adds 190 checks: tier math, district mapping and clamping, six
   patrol spawns, heat accumulation/cap/cross-district routing, decay timing, dispatch counts,
   patrol/investigate/search/return states, chase movement, aim wind-up, distance/speed accuracy
   falloff, forced hit/miss branches, muzzle-cover blocking, `shots_missed`, baton and pistol
   attacks, officer health/damage, down/revive, health strip, one loot drop per down, pickup kind
   and placement, wanted and lockdown cruiser dispatch, pursuit closing distance, close-range
-  holding and facing, lane spawning, signal bypass, light bar, roadblock parking and cross-lane
-  yaw, fleet retirement, clear/recall, HUD district filtering, and main-scene gunshot,
-  officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
-- The smoke suite grows to 460 checks with police director, patrol, graph, combat health, melee
-  contract, police collision layer, HUD, gunshot-heat, clear-heat, and firearm first-person wiring
-  checks; the police acceptance scene covers loot drops.
-- The firearm acceptance scene adds 185 checks, including pistol hitscan against police, two-shot
-  officer downs, camera recoil, ejected casings, police loot, aimed-pistol panic, and the
-  first-person viewmodel.
-- The full local gate is verify + smoke 460 + melee 144 + firearm 185 + death 76 + cover 48 +
-  streaming 16 + police 184 + the 60 s traffic soak.
+  holding and facing, lane spawning, signal bypass, light bar, siren start/stop and carjack
+  silencing, hard-stop tyre cue, roadblock parking and cross-lane yaw, fleet retirement,
+  clear/recall, HUD district filtering, and main-scene gunshot, officer-assault, officer-down,
+  player-damage, safehouse, and HUD wiring.
+- The smoke suite grows to 476 checks with police director, patrol, graph, combat health, melee
+  contract, police collision layer, HUD hitmarker, positional combat audio, siren lifecycle,
+  gunshot-heat, clear-heat, and firearm first-person wiring checks; the police acceptance scene
+  covers loot drops.
+- The firearm acceptance scene adds 194 checks, including pistol hitscan against police, two-shot
+  officer downs, camera recoil, ejected casings, police loot, aimed-pistol panic, positional
+  impacts, the HUD hitmarker, and the first-person viewmodel.
+- The full local gate is verify + smoke 476 + melee 144 + firearm 194 + death 76 + cover 48 +
+  streaming 16 + police 190 + the 60 s traffic soak.
 - `--screenshot=police` captures a wanted standoff with two officers, drawn pistols, a wounded
   officer's health strip, and the HUD tier.
 - `--screenshot=pursuit` captures a lockdown roadblock across the lane with two pursuit cruisers
@@ -259,5 +269,7 @@ rest of the HUD so it tints the scene without hiding labels.
   visible beat to break line of sight, and the miss tracer makes near-misses readable instead of
   silent.
 - E3-6 builds the road response on this heat and officer API rather than adding a second crime
-  tracker or a parallel combat health system. The next combat slice, E3-7, is audio and feedback:
-  siren loop, tyre and impact mix, and clearer roadblock readability at 1080p.
+  tracker or a parallel combat health system. E3-7 adds the cruiser siren loop and hard-stop tyre
+  cue on the same dispatch lifecycle, with the loop stopping on carjack or retirement. The
+  remaining combat-audio work is a manual headphone pass for panning and distance falloff, plus
+  clearer roadblock readability at 1080p.

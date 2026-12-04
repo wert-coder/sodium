@@ -224,6 +224,7 @@ func _check_fire_and_damage() -> void:
 	_check(_last_shot_hit, "body shot reports a hit")
 	_check(hud.target_panel.visible, "HUD shows the struck target")
 	_check(hud.target_name_label.text == "Training Dummy", "HUD names the struck target")
+	_check(hud.hitmarker.visible, "a confirmed body shot flashes the hitmarker")
 	_check(_gun_fx_count() > 0, "firing spawns tracer and impact feedback")
 	_check(_has_gun_fx("Shell"), "firing ejects a brass casing")
 	_check(
@@ -577,6 +578,14 @@ func _check_audio() -> void:
 	_check(Sfx.has_sound("pistol_empty"), "pistol empty sound is registered")
 	_check(Sfx.is_sound_audible("pistol_shot"), "pistol shot sound has samples")
 	_check(Sfx.play("pistol_shot", -40.0), "pistol shot sound can play")
+	for sound_name in ["bullet_impact", "flesh_hit", "hitmarker"]:
+		_check(Sfx.has_sound(sound_name), "%s sound is registered" % sound_name)
+		_check(Sfx.is_sound_audible(sound_name), "%s sound has samples" % sound_name)
+	_check(
+		Sfx.play_at("flesh_hit", dummy.global_position, -40.0),
+		"a positional impact sound can play"
+	)
+	_check(Sfx.active_positional_count() > 0, "a positional impact voice is active")
 
 
 func _reset_range() -> void:

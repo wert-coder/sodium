@@ -454,8 +454,22 @@ func _trace_shot() -> Dictionary:
 	elif collider.has_method("take_melee_hit"):
 		applied = bool(collider.call("take_melee_hit", damage, impulse, point))
 	if not applied:
+		Sfx.play_at(
+			"bullet_impact",
+			point,
+			-2.5,
+			_spread_rng.randf_range(0.92, 1.08),
+			55.0
+		)
 		return {"hit": false, "headshot": false}
 
+	Sfx.play_at(
+		"flesh_hit",
+		point,
+		-2.0,
+		_spread_rng.randf_range(0.94, 1.06),
+		40.0
+	)
 	hits_landed += 1
 	if headshot:
 		headshots += 1

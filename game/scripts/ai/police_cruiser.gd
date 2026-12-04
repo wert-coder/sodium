@@ -116,6 +116,8 @@ func _ready() -> void:
 	super._ready()
 	remove_from_group("traffic")
 	add_to_group("police_cruisers")
+	if siren_on:
+		Sfx.start_siren(self)
 	if roadblock_mode:
 		rotation.y = _roadblock_yaw
 		cruise_speed = 0.0
@@ -229,6 +231,7 @@ func _physics_process(delta: float) -> void:
 	if not holding:
 		holding = true
 		pursuit_holds += 1
+		Sfx.play_at("tyre_screech", global_position, -10.0, 1.0, 45.0)
 
 
 func _process(delta: float) -> void:
@@ -286,6 +289,11 @@ func _choose_turn() -> Vector3:
 	return best
 
 
+func _exit_tree() -> void:
+	Sfx.stop_siren(self)
+	super._exit_tree()
+
+
 ## A carjacked cruiser becomes an ordinary player car: the siren stops and the
 ## director no longer treats it as a responder.
 func set_driver(value: bool) -> void:
@@ -293,6 +301,7 @@ func set_driver(value: bool) -> void:
 		pursuing = false
 		roadblock_mode = false
 		siren_on = false
+		Sfx.stop_siren(self)
 		remove_from_group("police_cruisers")
 		if _light_red != null:
 			_light_red.emission_energy_multiplier = 0.0

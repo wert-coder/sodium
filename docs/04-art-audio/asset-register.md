@@ -1,7 +1,7 @@
 # Asset Register
 
 **Status:** Active
-**Last updated:** 2026-11-20
+**Last updated:** 2026-12-04
 
 Every asset added to the project is recorded here. No entry, no merge.
 
@@ -34,6 +34,11 @@ Every asset added to the project is recorded here. No entry, no merge.
 | `melee_hit.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-20 | Fist impact thump |
 | `melee_block.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-20 | Dull guard impact |
 | `melee_grab.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-20 | Light cloth/scuff grab cue |
+| `siren_loop.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-04 | Seamless 2 s two-tone wail, sample-exact loop |
+| `bullet_impact.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-04 | Positional world/vehicle impact crack, 0.16 s |
+| `flesh_hit.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-04 | Positional character impact thud, 0.20 s |
+| `hitmarker.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-04 | Short confirmed-hit tick, 0.06 s |
+| `tyre_screech.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-04 | Positional hard-stop squeal, 0.55 s |
 
 ## Approved sources (pre-cleared)
 

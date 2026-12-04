@@ -128,8 +128,10 @@ func _on_firearm_hit_landed(
 		)
 	if headshot:
 		hud.flash_headshot()
+		Sfx.play("hitmarker", -9.0, 1.18)
 	else:
 		hud.flash_hit()
+		Sfx.play("hitmarker", -11.0, 1.0)
 
 
 func _on_guard_broken() -> void:

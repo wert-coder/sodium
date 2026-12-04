@@ -6,7 +6,7 @@
 `game/scripts/player/camera_rig.gd`, `game/scripts/player/punch_animator.gd`,
 `game/scripts/combat/training_dummy.gd`, `game/scripts/ai/pedestrian.gd`,
 `game/scripts/ai/police_officer.gd`
-**Acceptance:** `game/tests/firearm_test.tscn` (185 checks) and the firearm block in
+**Acceptance:** `game/tests/firearm_test.tscn` (194 checks) and the firearm block in
 `smoke_test.tscn`
 
 ## Scope
@@ -134,15 +134,19 @@ Each shot:
 2. Applies the current spread cone with a seeded RNG (`0x5EED`), so tests are repeatable.
 3. Casts one `intersect_ray` against world 1, drivable cars 4, traffic 8, pedestrians 16,
    melee targets 32, and police 128, excluding the player body.
-4. Uses the first collider. World and vehicle hits only spawn an impact spark and tracer.
+4. Uses the first collider. World and vehicle hits spawn an impact spark, tracer, and a positional
+   `bullet_impact` cue at the hit point.
 5. For a target, classifies a headshot when the hit point is at least `firearm_head_height()`
    above the target origin. The dummy reports 1.55 m, pedestrians report 1.08 m, and officers
    report 1.45 m.
 6. Calls `take_firearm_hit(damage, impulse, hit_point)`, falling back to `take_melee_hit` for
-   older targets. Damage is 26 body / 52 headshot; impulse is 4.5 / 7.0.
+   older targets. Damage is 26 body / 52 headshot; impulse is 4.5 / 7.0. A landed hit plays a
+   positional `flesh_hit` cue.
 7. Emits `shot_fired(hit, headshot)` and, on a hit, `hit_landed(target, damage, point, headshot)`.
    `last_shot_usec` records only the `intersect_ray` query; the acceptance budget is 3 ms
    (measured around 0.55 ms, including the warm query path).
+8. `PlayerController` turns `hit_landed` into HUD feedback: a four-tick hitmarker and a short
+   `hitmarker` tick, red and longer for a headshot.
 
 Targets return `false` when already defeated or grabbed, so a corpse or held body cannot be
 damaged twice by a shot. A wall is a complete shield: the ray stops on the first collider.
@@ -172,6 +176,8 @@ The melee health strip is reused: shooting shows the target's name and remaining
   `Visual/ArmPivotR/FistR`; in first person the camera-mounted copy is used instead. Both barrels
   point along the sight line. The script builds the slide, grip, sight, muzzle marker, emissive
   flash, and a short-range `OmniLight3D`. The slide cycles backward for 0.055 s on every shot.
+- Confirmed hits show a four-tick hitmarker around the reticle. Body hits are pale and fade in
+  0.2 s; headshots are larger, red, and hold for 0.24 s, with a higher-pitched confirmation tick.
 - Firing spawns a thin emissive tracer from the muzzle to the impact point for 0.08 s, four
   tweened impact sparks, and a brass casing that spins out for 0.7 s. All live in the world under
   `gun_fx` and free themselves.
@@ -216,7 +222,7 @@ implement both.
 
 ## Tests
 
-`game/tests/firearm_test.tscn` boots the real main scene and runs 185 checks:
+`game/tests/firearm_test.tscn` boots the real main scene and runs 194 checks:
 
 - Bindings: pistol/fists/reload on keyboard and gamepad; attack/block remain on mouse and
   shoulder buttons.
@@ -228,8 +234,9 @@ implement both.
 - Sight alignment: front and two rear lamps sit under the reticle when aiming, and aim scales look
   input for precision without leaking into hip fire.
 - Fire/damage: one round per press, faster fire-interval gating with buffered presses, 26 body
-  damage, HUD strip, tracer/impact FX, ejected casing, camera recoil, three-shot dummy defeat,
-  shot bloom with a matching reticle bloom, and recovery after the burst.
+  damage, HUD strip, four-tick hitmarker, tracer/impact FX, positional bullet/flesh cues, ejected
+  casing, camera recoil, three-shot dummy defeat, shot bloom with a matching reticle bloom, and
+  recovery after the burst.
 - Headshots: classification, double damage, two-shot defeat, counter.
 - Reload: manual, automatic on empty, full-magazine refusal, partial transfer, cancel on switch,
   unarmed refusal, fire lockout, HUD text.
@@ -243,7 +250,8 @@ implement both.
 - Animation: aim pose, recoil kick and settle, reload pose.
 - Switch back to fists: third-person blend, restored body and spring arm, world pistol back in the
   hand, 12-damage melee, then redraw into first person.
-- Audio registration and a 3 ms shot-query budget.
+- Audio registration: pistol shot/reload/empty, positional bullet and flesh cues, and the
+  hitmarker tick, plus a 3 ms shot-query budget.
 
 The smoke suite adds a firearm wiring block: controller/HUD attachment, draw into first person,
 viewmodel visibility, hidden body, ammo, melee lockout, aim reticle, one damaging shot, target

@@ -1538,6 +1538,29 @@ func _check_sound_library() -> void:
 
 	_check(Sfx.play("ui_click", -12.0), "a one-shot sound starts")
 	_check(Sfx.active_voice_count() > 0, "a sound voice is active")
+	for sound_name in [
+		"siren_loop",
+		"bullet_impact",
+		"flesh_hit",
+		"hitmarker",
+		"tyre_screech",
+	]:
+		_check(Sfx.has_sound(sound_name), "%s is registered" % sound_name)
+		_check(Sfx.is_sound_audible(sound_name), "%s has samples" % sound_name)
+	_check(
+		Sfx.play_at("bullet_impact", Vector3(2.0, 1.0, 3.0), -40.0),
+		"a positional one-shot starts"
+	)
+	_check(Sfx.active_positional_count() > 0, "a positional voice is active")
+	var siren_source := Node3D.new()
+	siren_source.name = "SirenSource"
+	add_child(siren_source)
+	_check(Sfx.start_siren(siren_source), "a cruiser siren starts")
+	_check(Sfx.siren_active(siren_source), "the siren loop is running")
+	_check(Sfx.active_siren_count() >= 1, "an active siren is tracked")
+	Sfx.stop_siren(siren_source)
+	_check(not Sfx.siren_active(siren_source), "the siren loop stops")
+	siren_source.queue_free()
 	Sfx.start_engine()
 	_check(Sfx.engine_playing(), "the engine loop starts")
 	Sfx.update_engine(0.8)

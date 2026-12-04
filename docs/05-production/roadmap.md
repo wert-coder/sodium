@@ -1,7 +1,7 @@
 # Roadmap
 
 **Status:** Active
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-04
 **Planning assumption:** one developer working 10–15 hours/week with AI assistance. Calendar
 estimates are ranges, not promises. Content scope may shrink; quality gates may not.
 
@@ -185,5 +185,6 @@ E2-3 pause/settings, E2-4 data-driven missions, E2-5 checkpoints/fail/retry, E2-
 minimap/map screen, E2-8 lane-graph traffic with signals, E2-9 pedestrian navigation, E2-10
 controller support and glyphs, E2-11 streaming, E2-12 district-scale city, E3-1 melee (with
 E3-1a world reactions), E3-2 firearms, E3-3 death and respawn, E3-4 cover, E3-5 police heat and
-foot response, and E3-6 pursuit cruisers and roadblocks are complete. The next step is E3-7
-combat audio and feedback.
+foot response, E3-6 pursuit cruisers and roadblocks, and E3-7 combat audio and feedback are
+complete. The next step is the 0.4 economy block, starting with E4-1 shops, garage, safehouse, and
+repairs.
