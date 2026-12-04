@@ -22,6 +22,7 @@ extends Node
 ##   Godot --path game -- --screenshot=loot
 ##   Godot --path game -- --screenshot=economy
 ##   Godot --path game -- --screenshot=carlot
+##   Godot --path game -- --screenshot=courier
 ##   Godot --path game -- --screenshot=downtown
 ##   Godot --path game -- --screenshot=skyline
 ##   Godot --path game -- --screenshot=park
@@ -406,6 +407,19 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				if arm:
 					arm.spring_length = 3.2
 					arm.rotation.x = -0.14
+				camera_rig.set_process(false)
+		"courier":
+			# Stand just south of the board, looking north across the plaza.
+			# The sign and the idle start prompt are the subject; the mission
+			# objective stays in the corner because no run is active.
+			GameState.set_money(750)
+			player.global_position = Vector3(8.0, 0.2, 50.8)
+			if camera_rig:
+				camera_rig.rotation.y = 0.0
+				var courier_arm := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
+				if courier_arm:
+					courier_arm.spring_length = 4.2
+					courier_arm.rotation.x = -0.12
 				camera_rig.set_process(false)
 		"downtown":
 			# Stand west of the landmark tower and look east down the avenue.

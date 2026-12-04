@@ -103,6 +103,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 	var player := get_tree().get_first_node_in_group("player")
 	var mission := get_tree().get_first_node_in_group("mission")
 	var garage := get_tree().get_first_node_in_group("vehicle_garage")
+	var delivery := get_tree().get_first_node_in_group("delivery_job")
 	var data := {
 		"version": SAVE_VERSION,
 		"slot": target,
@@ -112,6 +113,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 		"mission": mission.get_save_data() if mission else {},
 		"player": player.get_save_data() if player else {},
 		"garage": garage.get_save_data() if garage else {},
+		"delivery": delivery.get_save_data() if delivery else {},
 	}
 	var thumbnail := _capture_thumbnail(target)
 	if thumbnail.is_empty():
@@ -196,6 +198,14 @@ func load_game(slot: int = -1) -> bool:
 		var garage_data: Variant = data.get("garage", {})
 		if typeof(garage_data) == TYPE_DICTIONARY:
 			garage.load_save_data(garage_data as Dictionary)
+
+	# The courier board restores an in-progress run after the player position is
+	# set; a missing block simply leaves the board idle for older saves.
+	var delivery := get_tree().get_first_node_in_group("delivery_job")
+	if delivery:
+		var delivery_data: Variant = data.get("delivery", {})
+		if typeof(delivery_data) == TYPE_DICTIONARY:
+			delivery.load_save_data(delivery_data as Dictionary)
 
 	playtime_seconds = maxf(0.0, float(data.get("playtime_seconds", 0.0)))
 	_last_tick_msec = Time.get_ticks_msec()

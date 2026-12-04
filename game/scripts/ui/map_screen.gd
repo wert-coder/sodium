@@ -165,6 +165,12 @@ func draw_map(canvas: Control) -> void:
 		if inner.has_point(point):
 			CityMap.draw_objective(canvas, point, marker.get("color", CityMap.OBJECTIVE), 9.0)
 
+	var job := _job_marker()
+	if not job.is_empty():
+		var job_point := world_to_screen(job["position"])
+		if inner.has_point(job_point):
+			CityMap.draw_objective(canvas, job_point, job.get("color", CityMap.OBJECTIVE), 7.0)
+
 	for node in get_tree().get_nodes_in_group("cars"):
 		var car := node as Node3D
 		if car == null or not is_instance_valid(car):
@@ -281,6 +287,13 @@ func _active_marker() -> Dictionary:
 	if mission == null or not mission.has_method("get_active_marker"):
 		return {}
 	return mission.get_active_marker()
+
+
+func _job_marker() -> Dictionary:
+	var job := get_tree().get_first_node_in_group("delivery_job")
+	if job == null or not job.has_method("get_active_marker"):
+		return {}
+	return job.get_active_marker()
 
 
 ## Police blips currently inside the full-map viewport. Public so tests can

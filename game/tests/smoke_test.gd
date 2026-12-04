@@ -262,11 +262,13 @@ func _run() -> void:
 	var garage := scene.get_node_or_null("Garage") as ServicePoint
 	var car_lot := scene.get_node_or_null("CarLot") as ServicePoint
 	var vehicle_garage := scene.get_node_or_null("VehicleGarage") as VehicleGarage
+	var delivery_job := scene.get_node_or_null("CourierBoard") as DeliveryJob
 	_check(ammo_shop != null, "ammo shop exists in the city")
 	_check(garage != null, "garage exists in the city")
 	_check(car_lot != null, "used-car lot exists in the city")
 	_check(vehicle_garage != null, "vehicle garage manager exists in the city")
-	await _check_economy_wiring(ammo_shop, garage, car_lot, vehicle_garage, hud)
+	_check(delivery_job != null, "courier board exists in the city")
+	await _check_economy_wiring(ammo_shop, garage, car_lot, vehicle_garage, delivery_job, hud)
 
 	# Sound prototypes and their integrations.
 	var sfx := get_node_or_null("/root/Sfx")
@@ -2247,6 +2249,7 @@ func _check_economy_wiring(
 	garage: ServicePoint,
 	car_lot: ServicePoint,
 	vehicle_garage: VehicleGarage,
+	delivery_job: DeliveryJob,
 	hud_ref: HUD
 ) -> void:
 	if (
@@ -2254,6 +2257,7 @@ func _check_economy_wiring(
 		or garage == null
 		or car_lot == null
 		or vehicle_garage == null
+		or delivery_job == null
 		or hud_ref == null
 	):
 		_check(false, "economy wiring has its scene pieces")
@@ -2284,6 +2288,32 @@ func _check_economy_wiring(
 	_check(GameState.money == 420, "the ammo shop charges the pack price")
 	GameState.set_money(750)
 	player.firearm.debug_set_ammo(12, 48)
+
+	# A courier run starts, pays exactly once at the drop, and leaves the board
+	# ready for the next run.
+	delivery_job.load_save_data({})
+	player.global_position = delivery_job.global_position + Vector3(0.0, 0.2, 1.0)
+	await _wait_frames(3)
+	_check(
+		hud_ref.prompt_label.text.contains("Start courier run"),
+		"the courier board shows its prompt"
+	)
+	get_viewport().push_input(event)
+	await _wait_frames(3)
+	_check(delivery_job.active, "the courier board starts a run")
+	_check(
+		hud_ref.objective_label.text.contains("Courier run — $200"),
+		"the courier objective overrides the mission panel"
+	)
+	var courier_money := GameState.money
+	player.global_position = delivery_job.destination_position() + Vector3(0.0, 0.2, 0.0)
+	await _wait_frames(3)
+	get_viewport().push_input(event)
+	await _wait_frames(2)
+	_check(not delivery_job.active, "the courier delivery closes the run")
+	_check(GameState.money == courier_money + DeliveryJob.PAYOUT, "the courier run pays its payout")
+	_check(delivery_job.completed_runs == 1, "the courier board records the delivery")
+	GameState.set_money(750)
 	player.global_position = PlayerController.SPAWN_POSITION
 	await _wait_frames(3)
 

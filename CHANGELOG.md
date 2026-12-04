@@ -17,6 +17,16 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Repeatable courier runs (E4-3): an amber walk-up board at `(8, 48)` on the safehouse plaza offers
+  a $200 delivery run with a three-minute timer and one of six sidewalk drop points around the
+  centre. Starting a run replaces the mission objective with a live drop name, distance, and
+  countdown, draws a blue world marker plus minimap/full-map blips, and refuses a second run until
+  the parcel is delivered. Delivery pays once, expiry or death drops the parcel without pay, and
+  back-to-back runs avoid repeating the previous drop. Active runs and run counters persist in an
+  optional root `delivery` block, so a reload resumes the same drop without paying early; older
+  saves without it load with an idle board. Adds 101 checks to the economy suite (166 → 267 checks)
+  and 7 smoke-wiring checks (494 → 501); the full gate is verify + smoke 501 + melee 144 + firearm
+  194 + death 76 + cover 48 + economy 267 + police 190 + streaming 16.
 - Vehicle purchase and owned-vehicle persistence (E4-2): an orange used-car lot at `(-15.5, 47.5)`
   sells the Marrow 4-door for $600 to a player on foot, spawning it at `(-15.5, 43)` with its own
   paint. Ownership, paint, and condition are saved in a new optional root `garage` block, while

@@ -18,12 +18,16 @@ var car_lot: ServicePoint = null
 var safehouse: Safehouse = null
 var police: PoliceDirector = null
 var vehicle_garage: VehicleGarage = null
+var delivery_job: DeliveryJob = null
 var car: Vehicle = null
 var purchased_kind := -1
 var purchased_cost := 0
 var purchase_count := 0
 var denied_reason := ""
 var denial_count := 0
+var delivered_payout := 0
+var delivered_count := 0
+var expired_count := 0
 
 
 func _ready() -> void:
@@ -42,6 +46,7 @@ func _ready() -> void:
 	safehouse = scene.get_node_or_null("Safehouse") as Safehouse
 	police = scene.get_node_or_null("Police") as PoliceDirector
 	vehicle_garage = scene.get_node_or_null("VehicleGarage") as VehicleGarage
+	delivery_job = scene.get_node_or_null("CourierBoard") as DeliveryJob
 	if (
 		player == null
 		or hud == null
@@ -50,8 +55,9 @@ func _ready() -> void:
 		or car_lot == null
 		or safehouse == null
 		or vehicle_garage == null
+		or delivery_job == null
 	):
-		_fail("main scene did not expose player, HUD, services, safehouse, and vehicle garage")
+		_fail("main scene did not expose player, HUD, services, safehouse, vehicle garage, and courier board")
 		_finish()
 		return
 
@@ -62,6 +68,9 @@ func _ready() -> void:
 	ammo_shop.interaction_denied.connect(_on_denied)
 	garage.interaction_denied.connect(_on_denied)
 	car_lot.interaction_denied.connect(_on_denied)
+	delivery_job.interaction_denied.connect(_on_denied)
+	delivery_job.delivered.connect(_on_delivered)
+	delivery_job.run_expired.connect(_on_run_expired)
 	car = _find_car()
 
 	_check_setup()
@@ -72,6 +81,8 @@ func _ready() -> void:
 	_check_vehicle_condition()
 	await _check_car_lot()
 	await _check_vehicle_persistence()
+	await _check_delivery_job()
+	await _check_delivery_persistence()
 	await _check_safehouse()
 	await _check_ammo_persistence()
 	await _cleanup()
@@ -103,6 +114,26 @@ func _check_setup() -> void:
 		vehicle_garage.spawn_position.distance_to(car_lot.global_position) > ServicePoint.CAR_LOT_RADIUS,
 		"the purchased car appears outside the purchase radius"
 	)
+	_check(delivery_job.is_in_group("delivery_job"), "the courier board registers for saving")
+	_check(DeliveryJob.PAYOUT == 200, "a courier run pays $200")
+	_check(is_equal_approx(DeliveryJob.TIME_LIMIT, 180.0), "a courier run allows three minutes")
+	_check(DeliveryJob.BOARD_RADIUS == 3.0, "the courier board uses a walk-up radius")
+	_check(DeliveryJob.DROP_RADIUS == 3.0, "the courier drop uses a walk-up radius")
+	_check(DeliveryJob.DESTINATIONS.size() >= 5, "the courier board offers varied drop points")
+	_check(delivery_job.destination_position() == Vector3.ZERO, "an idle board has no drop position")
+	_check(delivery_job.get_active_marker().is_empty(), "an idle board exposes no map marker")
+	var city := get_tree().get_first_node_in_group("city") as CityGenerator
+	_check(city != null, "the city is available to validate courier drops")
+	var clear_drops := true
+	var distant_drops := true
+	for destination in DeliveryJob.DESTINATIONS:
+		var point: Vector3 = (destination as Dictionary)["position"]
+		if city != null and city.is_inside_building(point):
+			clear_drops = false
+		if point.distance_to(delivery_job.global_position) < DeliveryJob.DROP_RADIUS * 4.0:
+			distant_drops = false
+	_check(clear_drops, "every courier drop sits outside a building")
+	_check(distant_drops, "every courier drop is a real trip from the board")
 	_check(car != null, "a drivable car is available for the garage pass")
 	var sign_label: Label3D = null
 	for child in safehouse.get_children():
@@ -132,6 +163,18 @@ func _check_prompt_precedence() -> void:
 		hud.prompt_label.text == "E — Mission prompt",
 		"clearing the override restores the base prompt"
 	)
+	hud.set_objective("Mission objective")
+	hud.set_objective_override("Courier run")
+	_check(
+		hud.objective_label.text == "Courier run",
+		"a side-job objective overrides the mission objective"
+	)
+	hud.set_objective_override("")
+	_check(
+		hud.objective_label.text == "Mission objective",
+		"clearing the objective override restores the mission objective"
+	)
+	hud.set_objective("")
 	player.global_position = ammo_shop.global_position + Vector3(0.0, 0.2, 1.0)
 	await _wait_frames(3)
 	_check(ammo_shop.is_player_in_range(), "the player enters the ammo counter radius")
@@ -522,6 +565,315 @@ func _check_vehicle_persistence() -> void:
 	_check(vehicle_garage.owned_car == null, "an older save leaves the lot empty")
 
 
+func _check_delivery_job() -> void:
+	if player.in_vehicle:
+		player.exit_vehicle()
+	player.restore_health()
+	delivery_job.load_save_data({})
+	GameState.set_money(500)
+	denial_count = 0
+	player.global_position = delivery_job.global_position + Vector3(0.0, 0.2, 1.0)
+	await _wait_frames(3)
+	_check(delivery_job.is_board_in_range(), "the player enters the courier board radius")
+	_check(
+		hud.prompt_label.text.contains("Start courier run")
+		and hud.prompt_label.text.contains("$200"),
+		"the board prompt names the run and its payout"
+	)
+	_check(not delivery_job.active, "a new session starts with no courier run")
+
+	_send_interact()
+	await _wait_frames(3)
+	_check(delivery_job.active, "the board starts a courier run")
+	_check(delivery_job.completed_runs == 0, "starting a run does not count as a delivery")
+	_check(
+		delivery_job.time_left > DeliveryJob.TIME_LIMIT - 5.0,
+		"a new courier run starts with nearly the full timer"
+	)
+	_check(
+		delivery_job.destination_index >= 0
+		and delivery_job.destination_index < DeliveryJob.DESTINATIONS.size(),
+		"the run picks a valid drop"
+	)
+	var first_destination := delivery_job.destination_position()
+	_check(
+		first_destination != Vector3.ZERO,
+		"the active run exposes its drop position"
+	)
+	var marker := delivery_job.get_active_marker()
+	_check(not marker.is_empty(), "the active run exposes a map marker")
+	if not marker.is_empty():
+		_check(
+			(marker["position"] as Vector3).distance_to(first_destination) < 0.01,
+			"the courier map marker matches the drop"
+		)
+		_check(
+			(marker["color"] as Color).is_equal_approx(DeliveryJob.DROP_COLOR),
+			"the courier map marker uses its own colour"
+		)
+	var drop_marker := delivery_job.get_node_or_null("DropMarker") as Node3D
+	_check(drop_marker != null and drop_marker.visible, "the world drop marker appears")
+	if drop_marker != null:
+		_check(
+			drop_marker.global_position.distance_to(first_destination) < 0.1,
+			"the world drop marker sits on the drop"
+		)
+	_check(
+		hud.objective_label.text.contains("Courier run — $200"),
+		"the objective names the courier payout"
+	)
+	_check(
+		hud.objective_label.text.contains(delivery_job.destination_name()),
+		"the objective names the drop"
+	)
+	_check(
+		hud.objective_label.text.contains(" s left"),
+		"the objective shows the run timer"
+	)
+	_check(
+		hud.prompt_label.text == "Courier run — deliver the parcel first",
+		"the board warns that the parcel is still held"
+	)
+
+	# A second interact at the board neither rerolls the drop nor starts a new run.
+	var first_index := delivery_job.destination_index
+	denial_count = 0
+	_send_interact()
+	await _wait_frames(2)
+	_check(delivery_job.active, "a repeat board interact keeps the run active")
+	_check(
+		delivery_job.destination_index == first_index,
+		"a repeat board interact does not reroll the drop"
+	)
+	_check(denial_count == 1, "a repeat board interact emits the denial signal")
+	_check(
+		denied_reason.contains("Deliver the parcel"),
+		"the repeat refusal says the parcel must be delivered"
+	)
+	_check(GameState.money == 500, "a repeat board interact costs nothing")
+
+	# Interacting away from the drop does nothing.
+	player.global_position = first_destination + Vector3(0.0, 0.2, 10.0)
+	await _wait_frames(2)
+	_check(not delivery_job.is_drop_in_range(), "an off-drop interact is out of range")
+	var money_before := GameState.money
+	_send_interact()
+	await _wait_frames(2)
+	_check(delivery_job.active, "an off-drop interact leaves the run active")
+	_check(GameState.money == money_before, "an off-drop interact does not pay")
+
+	# Delivering at the marker pays exactly once and closes the run.
+	player.global_position = first_destination + Vector3(0.0, 0.2, 0.0)
+	await _wait_frames(3)
+	_check(delivery_job.is_drop_in_range(), "the player enters the drop radius")
+	_check(
+		hud.prompt_label.text.contains("Deliver parcel")
+		and hud.prompt_label.text.contains("$200"),
+		"the drop prompt names the delivery and payout"
+	)
+	delivered_count = 0
+	delivered_payout = 0
+	_send_interact()
+	await _wait_frames(2)
+	_check(not delivery_job.active, "delivering closes the courier run")
+	_check(delivered_count == 1, "the delivery emits the delivered signal")
+	_check(delivered_payout == DeliveryJob.PAYOUT, "the delivery reports its payout")
+	_check(GameState.money == 700, "the courier run pays exactly $200")
+	_check(delivery_job.completed_runs == 1, "the board records the completed run")
+	_check(delivery_job.get_active_marker().is_empty(), "a finished run clears its map marker")
+	_check(drop_marker != null and not drop_marker.visible, "a finished run hides the world marker")
+	_check(
+		not hud.objective_label.text.contains("Courier run"),
+		"a finished run clears the objective override"
+	)
+	_check(
+		hud.toast_label.text.contains("+$200"),
+		"the delivery shows its payout toast"
+	)
+	_send_interact()
+	await _wait_frames(2)
+	_check(GameState.money == 700, "a repeat drop interact pays nothing")
+
+	# The board immediately offers another run, with a different drop.
+	player.global_position = delivery_job.global_position + Vector3(0.0, 0.2, 1.0)
+	await _wait_frames(3)
+	_check(
+		hud.prompt_label.text.contains("Start courier run"),
+		"the board offers another run after delivery"
+	)
+	_send_interact()
+	await _wait_frames(3)
+	_check(delivery_job.active, "a second courier run starts")
+	_check(delivery_job.completed_runs == 1, "a second run keeps the completion count")
+	var second_destination := delivery_job.destination_position()
+	_check(
+		second_destination.distance_to(first_destination) > 1.0,
+		"back-to-back runs choose different drops"
+	)
+	player.global_position = second_destination + Vector3(0.0, 0.2, 0.0)
+	await _wait_frames(3)
+	_send_interact()
+	await _wait_frames(2)
+	_check(delivered_count == 2, "the second delivery emits again")
+	_check(GameState.money == 900, "the second run pays another $200")
+	_check(delivery_job.completed_runs == 2, "the second completion is recorded")
+
+	# An expired run drops the parcel without paying or counting a delivery.
+	player.global_position = delivery_job.global_position + Vector3(0.0, 0.2, 1.0)
+	await _wait_frames(3)
+	_send_interact()
+	await _wait_frames(3)
+	_check(delivery_job.active, "a third run starts for the timer check")
+	delivery_job.time_left = 0.01
+	await _wait_frames(4)
+	_check(not delivery_job.active, "the courier timer expires the run")
+	_check(expired_count == 1, "an expired run emits the expiry signal")
+	_check(delivery_job.expired_runs == 1, "the board records the expired run")
+	_check(delivery_job.completed_runs == 2, "an expired run does not count as a delivery")
+	_check(GameState.money == 900, "an expired run pays nothing")
+	_check(
+		hud.toast_label.text.contains("expired"),
+		"the expiry toast explains the lost run"
+	)
+	_check(
+		not hud.objective_label.text.contains("Courier run"),
+		"an expired run clears the objective override"
+	)
+
+	# A knockout drops the parcel without pay or a completed-run count.
+	player.global_position = delivery_job.global_position + Vector3(0.0, 0.2, 1.0)
+	await _wait_frames(3)
+	_send_interact()
+	await _wait_frames(3)
+	_check(delivery_job.active, "a fourth run starts for the knockout check")
+	var knockout_completed := delivery_job.completed_runs
+	var knockout_money := GameState.money
+	delivery_job._on_player_died()
+	await _wait_frames(2)
+	_check(not delivery_job.active, "a knockout drops the courier run")
+	_check(
+		delivery_job.completed_runs == knockout_completed,
+		"a knockout does not count as a delivery"
+	)
+	_check(GameState.money == knockout_money, "a knockout pays nothing")
+	_check(delivery_job.get_active_marker().is_empty(), "a knockout clears the map marker")
+	_check(
+		not hud.objective_label.text.contains("Courier run"),
+		"a knockout clears the objective override"
+	)
+	_check(
+		hud.toast_label.text.contains("knocked out"),
+		"the knockout toast explains the lost parcel"
+	)
+
+
+func _check_delivery_persistence() -> void:
+	if player.in_vehicle:
+		player.exit_vehicle()
+	player.global_position = delivery_job.global_position + Vector3(0.0, 0.2, 1.0)
+	await _wait_frames(3)
+	_send_interact()
+	await _wait_frames(3)
+	_check(delivery_job.active, "a run starts for the save check")
+	var saved_index := delivery_job.destination_index
+	var saved_destination := delivery_job.destination_position()
+	var saved_completed := delivery_job.completed_runs
+	var saved_expired := delivery_job.expired_runs
+	var saved_money := GameState.money
+	delivery_job.time_left = 123.5
+	_check(SaveManager.save_game(1), "a save during a courier run writes slot 1")
+	var saved: Dictionary = SaveManager._read_json_file(SaveManager.get_slot_path(1))
+	var delivery_data: Dictionary = saved.get("delivery", {})
+	_check(bool(delivery_data.get("active", false)), "the save records the active courier run")
+	_check(
+		int(delivery_data.get("destination", -1)) == saved_index,
+		"the save records the courier drop"
+	)
+	_check(
+		is_equal_approx(float(delivery_data.get("time_left", 0.0)), 123.5),
+		"the save records the courier timer"
+	)
+	_check(
+		int(delivery_data.get("completed", 0)) == saved_completed,
+		"the save records completed courier runs"
+	)
+	_check(
+		int(delivery_data.get("expired", 0)) == saved_expired,
+		"the save records expired courier runs"
+	)
+
+	# A fresh session has an idle board, then the save restores the live run.
+	delivery_job.load_save_data({})
+	_check(not delivery_job.active, "an empty delivery block clears the run")
+	_check(delivery_job.get_active_marker().is_empty(), "an empty delivery block hides the drop marker")
+	_check(SaveManager.load_game(1), "the courier save loads")
+	await _wait_frames(3)
+	_check(delivery_job.active, "loading restores the active courier run")
+	_check(
+		delivery_job.destination_index == saved_index,
+		"loading restores the courier drop"
+	)
+	_check(
+		absf(delivery_job.time_left - 123.5) < 0.2,
+		"loading restores the courier timer"
+	)
+	_check(
+		delivery_job.completed_runs == saved_completed,
+		"loading restores completed courier runs"
+	)
+	_check(delivery_job.expired_runs == saved_expired, "loading restores expired courier runs")
+	_check(GameState.money == saved_money, "loading a courier save does not pay the run early")
+	_check(
+		delivery_job.destination_position().distance_to(saved_destination) < 0.01,
+		"loading keeps the saved drop position"
+	)
+	var loaded_marker := delivery_job.get_node_or_null("DropMarker") as Node3D
+	_check(loaded_marker != null and loaded_marker.visible, "loading shows the saved drop marker")
+	_check(
+		hud.objective_label.text.contains("Courier run — $200"),
+		"loading restores the courier objective"
+	)
+	_check(not player.in_vehicle, "loading a courier save leaves the player on foot")
+	player.global_position = saved_destination + Vector3(0.0, 0.2, 0.0)
+	await _wait_frames(3)
+	_send_interact()
+	await _wait_frames(2)
+	_check(GameState.money == saved_money + DeliveryJob.PAYOUT, "the restored run pays on delivery")
+	_check(
+		delivery_job.completed_runs == saved_completed + 1,
+		"the restored run completes once"
+	)
+
+	# Older saves have no delivery block and must leave the board idle.
+	var legacy: Dictionary = SaveManager._read_json_file(SaveManager.get_slot_path(1))
+	legacy.erase("delivery")
+	_check(
+		SaveManager._write_slot(1, legacy),
+		"an older save without a delivery block writes slot 1"
+	)
+	_check(SaveManager.load_game(1), "the older courier save loads")
+	await _wait_frames(2)
+	_check(not delivery_job.active, "an older save leaves the courier board idle")
+	_check(delivery_job.get_active_marker().is_empty(), "an older save leaves no drop marker")
+	_check(
+		not hud.objective_label.text.contains("Courier run"),
+		"an older save clears the courier objective"
+	)
+
+	# A corrupt destination cannot leave an unreachable marker in the world.
+	delivery_job.load_save_data({
+		"active": true,
+		"destination": 999,
+		"time_left": 60.0,
+		"completed": 4,
+	})
+	_check(not delivery_job.active, "an invalid courier drop clears the run")
+	_check(delivery_job.get_active_marker().is_empty(), "an invalid courier drop exposes no marker")
+	delivery_job.load_save_data({})
+	player.teleport_to(PlayerController.SPAWN_POSITION)
+	await _wait_frames(2)
+
+
 func _check_safehouse() -> void:
 	if player.in_vehicle:
 		player.exit_vehicle()
@@ -613,11 +965,22 @@ func _on_denied(reason: String) -> void:
 	denial_count += 1
 
 
+func _on_delivered(payout: int) -> void:
+	delivered_payout = payout
+	delivered_count += 1
+
+
+func _on_run_expired() -> void:
+	expired_count += 1
+
+
 func _cleanup() -> void:
 	if player.in_vehicle:
 		player.exit_vehicle()
 	if vehicle_garage != null:
 		vehicle_garage.load_save_data({})
+	if delivery_job != null:
+		delivery_job.load_save_data({})
 	if car != null:
 		car.repair_vehicle()
 	player.restore_health()

@@ -6,6 +6,7 @@ const CityGeneratorScript := preload("res://scripts/world/city_generator.gd")
 const SafehouseScript := preload("res://scripts/world/safehouse.gd")
 const ServicePointScript := preload("res://scripts/world/service_point.gd")
 const VehicleGarageScript := preload("res://scripts/vehicles/vehicle_garage.gd")
+const DeliveryJobScript := preload("res://scripts/jobs/delivery_job.gd")
 const TrainingDummyScript := preload("res://scripts/combat/training_dummy.gd")
 const CoverDrillScript := preload("res://scripts/combat/cover_drill.gd")
 const MissionManagerScript := preload("res://scripts/missions/mission_manager.gd")
@@ -23,12 +24,14 @@ const AMMO_SHOP_POSITION := Vector3(-8.0, 0.13, 36.0)
 const GARAGE_POSITION := Vector3(-8.0, 0.13, 44.0)
 const CAR_LOT_POSITION := Vector3(-15.5, 0.13, 47.5)
 const OWNED_CAR_POSITION := Vector3(-15.5, 0.15, 43.0)
+const COURIER_BOARD_POSITION := Vector3(8.0, 0.13, 48.0)
 
 var police: PoliceDirector = null
 var hud: HUD = null
 var player: PlayerController = null
 var city: CityGenerator = null
 var vehicle_garage: VehicleGarage = null
+var delivery_job: DeliveryJob = null
 
 
 func _ready() -> void:
@@ -146,6 +149,15 @@ func _ready() -> void:
 	add_child(car_lot)
 	car_lot.position = CAR_LOT_POSITION
 	car_lot.setup(player, hud, vehicle_garage)
+
+	# A repeatable courier run sits on the east side of the plaza. Added after
+	# the service points so its interact handler wins when its radius overlaps
+	# the mission prompt; the board owns the whole run, not the mission runner.
+	delivery_job = DeliveryJobScript.new()
+	delivery_job.name = "CourierBoard"
+	add_child(delivery_job)
+	delivery_job.position = COURIER_BOARD_POSITION
+	delivery_job.setup(player, hud)
 
 	hud.toast("Welcome to Nightfall City")
 	print("[Main] Sodium ready")

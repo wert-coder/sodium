@@ -85,6 +85,16 @@ func _draw() -> void:
 			color.a = 0.68
 		CityMap.draw_objective(self, clamped, color)
 
+	var job := _job_marker()
+	if not job.is_empty():
+		var job_world: Vector3 = job["position"]
+		var job_point := world_to_local(job_world)
+		var job_clamped := CityMap.clamp_to_rect(job_point, inner)
+		var job_color: Color = job.get("color", CityMap.OBJECTIVE)
+		if job_clamped != job_point:
+			job_color.a = 0.68
+		CityMap.draw_objective(self, job_clamped, job_color, 5.0)
+
 	for node in get_tree().get_nodes_in_group("cars"):
 		var car := node as Node3D
 		if car == null or not is_instance_valid(car):
@@ -118,6 +128,15 @@ func _active_marker() -> Dictionary:
 	if mission == null or not mission.has_method("get_active_marker"):
 		return {}
 	return mission.get_active_marker()
+
+
+## Courier drop marker. Kept separate from the mission marker so an active run
+## doesn't hide the main objective on the minimap.
+func _job_marker() -> Dictionary:
+	var job := get_tree().get_first_node_in_group("delivery_job")
+	if job == null or not job.has_method("get_active_marker"):
+		return {}
+	return job.get_active_marker()
 
 
 ## Active police cruisers projected into minimap space. Off-screen cruisers

@@ -187,6 +187,54 @@ stores the checkpoint, timer, failure state, and reward-paid flag.
 - [x] Failing and retrying never duplicates markers or pays the reward twice.
 - [ ] Marker is readable from 30 m and does not clip through buildings. *(issue #23)*
 
+## Repeatable side job — Courier Board
+
+**Status:** Implemented (E4-3)
+**Type:** Delivery / systemic side job
+**Pillar:** Crime is a toolkit; every trip is a story
+**Length:** 1–2 minutes
+
+### Goal
+
+Take a parcel from the plaza board, reach the marked drop within three minutes, and collect $200.
+The board immediately offers another run.
+
+### Beats
+
+1. Walk to the amber courier board at `(8, 48)` on the safehouse plaza. The prompt reads
+   `E — Start courier run ($200)`.
+2. Accept the run. The mission objective is replaced by a live `Courier run — $200` panel with the
+   drop name, distance, and countdown. A blue world marker appears at one of six sidewalk drops
+   around the centre, and the minimap and full map show the same drop.
+3. Reach the drop and press `E` within 3 m. Cash increases by $200, the toast confirms the run, and
+   the objective returns to the active mission.
+4. Start another run. The board avoids repeating the previous drop, so back-to-back trips vary.
+
+### Rules
+
+- The board refuses a second run while a parcel is held; the prompt says "deliver the parcel
+  first" and the denial cue plays.
+- The 180-second timer is visible in the objective. Expiry drops the parcel with no payout and
+  returns the board to idle. Death drops it too.
+- The board is a side job, not the mission runner. It writes an objective override that wins over
+  the mission objective only while a run is active, and its world marker and map blips are separate
+  from mission markers.
+- Active runs, remaining time, destination, and completed/expired counters live in the optional
+  root `delivery` save block. Loading resumes the same drop without paying early; a missing block
+  leaves the board idle.
+- The $200 payout and three-minute limit are slice values. A full-game courier job should add
+  fragile cargo, police checks, or rival pressure rather than lengthening this loop.
+
+### Acceptance criteria
+
+- [x] The board starts a run and pays exactly $200 once at the drop.
+- [x] The objective, timer, world marker, minimap, and full map follow the active drop.
+- [x] The board refuses a duplicate run and an off-drop interact pays nothing.
+- [x] Expiry and death drop the parcel without pay or a completed-run count.
+- [x] Back-to-back runs choose different drops.
+- [x] An active run, timer, and counters survive save/load; a missing block leaves the board idle.
+- [x] Every drop point sits outside a building and outside the board radius.
+
 ## Mission types for the full game
 
 ### Delivery

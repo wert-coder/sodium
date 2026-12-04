@@ -32,6 +32,7 @@ var _death_tween: Tween
 var _hitmarker_tween: Tween
 var _hitmarker_lines: Array[Line2D] = []
 var _objective_raw := ""
+var _objective_override := ""
 var _prompt_raw := ""
 var _prompt_override := ""
 var _target_timer := 0.0
@@ -674,6 +675,16 @@ func set_objective(text: String) -> void:
 	_apply_text()
 
 
+## A side job uses this while a run is active. It wins over the mission
+## objective until the job clears it, so the mission manager can keep writing
+## its own objective without the two systems fighting over the label.
+func set_objective_override(text: String) -> void:
+	if _objective_override == text:
+		return
+	_objective_override = text
+	_apply_text()
+
+
 func set_prompt(text: String) -> void:
 	if _prompt_raw == text and prompt_label != null:
 		return
@@ -695,7 +706,8 @@ func set_prompt_override(text: String) -> void:
 ## kept so a device change can re-render the same objective and prompt.
 func _apply_text() -> void:
 	if objective_label != null:
-		objective_label.text = InputGlyphs.format(_objective_raw)
+		var raw := _objective_override if not _objective_override.is_empty() else _objective_raw
+		objective_label.text = InputGlyphs.format(raw)
 	if prompt_label != null:
 		var raw := _prompt_override if not _prompt_override.is_empty() else _prompt_raw
 		prompt_label.text = InputGlyphs.format(raw)

@@ -721,8 +721,8 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   world streaming (cell partition, cold load, hysteresis, unload/reload, entity identity,
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
-  wiring, ammo-shop/garage/used-car wiring, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (494 checks).
+  wiring, ammo-shop/garage/used-car/courier wiring, and three data-driven
+  mission fixtures, plus a simulated gamepad-only First Job run (501 checks).
 - The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   guard break and stagger recovery, grab/hold/throw/landing damage, dummy defeat and reset, input
@@ -756,12 +756,15 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   siren start/stop and carjack silencing, hard-stop tyre cue, roadblock parking and cross-lane
   yaw, fleet retirement, clear/recall, HUD district filtering, and main-scene gunshot,
   pedestrian-assault, officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
-- The dedicated economy acceptance scene adds 166 checks: walk-up range and prompt precedence,
+- The dedicated economy acceptance scene adds 267 checks: walk-up range and prompt precedence,
   whole-pack ammo pricing and reserve cap, insufficient-cash refusal, HUD ammo/toast feedback,
   scaled and rounded repair quotes, on-foot and clean-car refusals, paid repair, crash-condition
   clamps, used-car pricing and purchase refusals, owned-car spawn and paint, ownership/condition
-  save/load with missing-garage fallback, driving-save car return, safehouse health/heat rest,
-  and firearm save/load including the legacy default block.
+  save/load with missing-garage fallback, driving-save car return, courier board range and prompt,
+  random drops clear of buildings, start/timer/marker/objective, duplicate-run and off-drop
+  refusals, single payout, back-to-back drop variation, expiry and knockout drops, delivery
+  save/load and legacy fallback, safehouse health/heat rest, and firearm save/load including the
+  legacy default block.
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.

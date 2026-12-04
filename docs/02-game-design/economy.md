@@ -32,6 +32,7 @@ The slice implements **cash only**.
 | Shop reserve cap | 240 rounds | Stops shop stockpiling from trivialising a session |
 | Garage repair | $1.50 per missing condition point, $40 minimum, rounded up to $10; a wreck is $150 | A normal crash costs one ammo pack; a wreck costs most of a mission payout |
 | Used car | $600 | Affordable after First Job ($750); the full-game target is $1,500 once payouts grow |
+| Courier run | $200 per delivery | Repeatable side income; three runs buy the used car, one run covers a repair |
 | Safehouse rest | Free | Heals to full, clears heat, and autosaves |
 | Shops | 3 walk-up services | Ammo counter, garage repair bay, and used-car lot |
 
@@ -51,6 +52,15 @@ and condition with the save. Loading returns the owned car to the lot, including
 taken while driving, so persistence never depends on an arbitrary street position. Ammo, cash,
 and the owned car are saved; ambient vehicle condition is session-only. None of the services has a
 menu yet.
+
+E4-3 adds a repeatable courier board on the east side of the plaza. A run pays **$200** for one
+delivery and allows **three minutes**; the board chooses from six sidewalk drops around the centre
+so the trip varies without sending the player into a building. The board immediately offers
+another run after a delivery, but refuses to open a second one while a parcel is held. Expiry or
+death loses the parcel and pays nothing, and the timer and active drop are saved so quitting
+mid-run does not silently cancel or pay it. Three runs buy the used car; one run covers a typical
+repair. The $200 payout is a slice number and should be retuned once authored missions raise
+income in 0.5.
 
 ## Full-game economy targets
 

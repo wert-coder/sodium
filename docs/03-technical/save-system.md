@@ -1,6 +1,6 @@
 # Save System
 
-**Status:** Active (v2 implemented; firearm ammo and owned vehicle added 2026-12-04)
+**Status:** Active (v2 implemented; firearm ammo, owned vehicle, and active courier runs added 2026-12-04)
 **Last updated:** 2026-12-04
 
 ## Goals
@@ -73,6 +73,13 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
     "condition": 86.0,
     "color": [0.698, 0.357, 0.243]
   },
+  "delivery": {
+    "active": true,
+    "destination": 2,
+    "time_left": 123.5,
+    "completed": 3,
+    "expired": 1
+  },
   "meta": {
     "slot": 1,
     "saved_at_unix": 1763150400,
@@ -114,12 +121,18 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
 | `garage.vehicle_id` | string | Stable id; `marrow_4door` in the slice. |
 | `garage.condition` | float | 0–100; restored when the car respawns at the lot. |
 | `garage.color` | [r, g, b] | Floats 0–1; restored as the car paint. |
+| `delivery` | object | Optional; a missing block leaves the courier board idle, so older saves still load. |
+| `delivery.active` | bool | True while a parcel is held. Requires a valid destination and remaining time. |
+| `delivery.destination` | int | Index into the board's drop list; out of range clears the run. |
+| `delivery.time_left` | float | 0–180; seconds remaining on the run. |
+| `delivery.completed` | int | ≥ 0; lifetime paid deliveries. |
+| `delivery.expired` | int | ≥ 0; lifetime runs lost to the timer. |
 | `meta.*` | object | Informational mirror of the save. Readers derive metadata from the root fields and ignore a stale mirror. |
 
 ## Write procedure (v2)
 
 1. Gather data from the player (group `player`), mission (group `mission`), vehicle garage
-   (group `vehicle_garage`), and `GameState`.
+   (group `vehicle_garage`), courier board (group `delivery_job`), and `GameState`.
 2. Capture a thumbnail when possible. Quick saves grab the viewport directly; the pause menu
    caches one before freezing the tree. Headless runs skip thumbnails.
 3. Build the `meta` mirror, then serialise with `JSON.stringify(data, "\t")`.
@@ -150,8 +163,8 @@ that the old slot still loads.
 2. Parse JSON with `JSON.new()`. On failure, try `slot_N.bak`.
 3. Reject unknown versions. Use defaults for missing optional fields.
 4. Apply in order: money → mission state → player transform, health, and firearm → owned
-   vehicle state. The player load exits any vehicle first, then the garage returns the owned car
-   to its lot.
+   vehicle state → courier run state. The player load exits any vehicle first, then the garage
+   returns the owned car to its lot, and the courier board resumes a valid in-progress run.
 5. Clear velocity, exit any vehicle, close menus, and show "Game loaded from slot N".
 6. If the slot was corrupt, repair it from the backup after a successful read.
 
@@ -163,6 +176,14 @@ persistence stable across world streaming and matches the GDD rule that owned ve
 garages. A save taken while driving restores the player on foot at the saved position, then parks
 the owned car back at the lot. Condition and paint are restored with it, so damage and repairs
 survive the session. Older saves without a `garage` block load with an empty lot.
+
+### Active courier runs
+
+The courier board saves the current drop, remaining time, and lifetime completed/expired counters.
+Loading resumes the same run instead of cancelling or paying it early; the drop marker and HUD
+objective are rebuilt from the saved index. A corrupt index, a non-positive timer, or
+`active: false` clears the run. Older saves without a `delivery` block load with an idle board, and
+death or expiry drops the parcel before the next autosave, so a knockout never resumes a run.
 
 ## Slots and metadata
 
@@ -188,6 +209,9 @@ overwritten by a manual save and never overwrites a manual slot.
 | Mission starts | `mission start` | After the first checkpoint and markers exist. |
 | Mission completes | `mission complete` | After the reward and completion HUD state. |
 | Player enters the safehouse | `safehouse` | On entry only; leaving re-arms the trigger. |
+| Courier run starts | `courier start` | After the drop and timer are fixed. |
+| Courier run completes | `courier complete` | After the $200 payout and counter update. |
+| Courier run expires | `courier dropped` | After the parcel is lost; the board is idle. |
 
 Failure and retry do not autosave. The last autosave already contains the checkpoint at the active
 step, so retrying and then quitting still resumes there. Autosave is best-effort and never blocks
