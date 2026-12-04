@@ -260,9 +260,13 @@ func _run() -> void:
 
 	var ammo_shop := scene.get_node_or_null("AmmoShop") as ServicePoint
 	var garage := scene.get_node_or_null("Garage") as ServicePoint
+	var car_lot := scene.get_node_or_null("CarLot") as ServicePoint
+	var vehicle_garage := scene.get_node_or_null("VehicleGarage") as VehicleGarage
 	_check(ammo_shop != null, "ammo shop exists in the city")
 	_check(garage != null, "garage exists in the city")
-	await _check_economy_wiring(ammo_shop, garage, hud)
+	_check(car_lot != null, "used-car lot exists in the city")
+	_check(vehicle_garage != null, "vehicle garage manager exists in the city")
+	await _check_economy_wiring(ammo_shop, garage, car_lot, vehicle_garage, hud)
 
 	# Sound prototypes and their integrations.
 	var sfx := get_node_or_null("/root/Sfx")
@@ -2241,16 +2245,30 @@ func _check_save_v2(target: MissionManager, safehouse: Safehouse) -> void:
 func _check_economy_wiring(
 	ammo_shop: ServicePoint,
 	garage: ServicePoint,
+	car_lot: ServicePoint,
+	vehicle_garage: VehicleGarage,
 	hud_ref: HUD
 ) -> void:
-	if ammo_shop == null or garage == null or hud_ref == null:
+	if (
+		ammo_shop == null
+		or garage == null
+		or car_lot == null
+		or vehicle_garage == null
+		or hud_ref == null
+	):
 		_check(false, "economy wiring has its scene pieces")
 		return
 	_check(
 		ammo_shop.kind == ServicePoint.Kind.AMMO
-		and garage.kind == ServicePoint.Kind.GARAGE,
+		and garage.kind == ServicePoint.Kind.GARAGE
+		and car_lot.kind == ServicePoint.Kind.CAR_LOT,
 		"economy services are wired to the right kinds"
 	)
+	_check(
+		car_lot.vehicle_garage == vehicle_garage and vehicle_garage.is_in_group("vehicle_garage"),
+		"the car lot sells through the registered vehicle garage"
+	)
+	_check(not vehicle_garage.owned, "the smoke scene starts without an owned car")
 	player.restore_health()
 	player.firearm.debug_set_ammo(12, 48)
 	GameState.set_money(500)

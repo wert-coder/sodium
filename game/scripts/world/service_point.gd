@@ -1,32 +1,37 @@
 class_name ServicePoint
 extends Node3D
-## Walk-up economy service: an ammo counter or a garage repair bay.
+## Walk-up economy service: an ammo counter, a garage repair bay, or a used-car
+## lot.
 ##
 ## The player buys with the normal interact action while inside the radius.
 ## The service owns its price, prompt, and transaction; it never writes save
-## data or reaches into the HUD's layout. Both purchases are deliberately
+## data or reaches into the HUD's layout. All purchases are deliberately
 ## instant in the slice; a full shop menu can replace the prompt later.
 
 signal purchased(kind: int, cost: int)
 signal interaction_denied(reason: String)
 
-enum Kind { AMMO, GARAGE }
+enum Kind { AMMO, GARAGE, CAR_LOT }
 
 const AMMO_PRICE := 80
 const AMMO_ROUNDS := 24
 const MAX_RESERVE := 240
 const AMMO_RADIUS := 3.0
 const GARAGE_RADIUS := 4.5
+const CAR_LOT_RADIUS := 3.0
+const VEHICLE_PRICE := 600
 const REPAIR_BASE := 40
 const REPAIR_RATE := 1.5
 const REPAIR_STEP := 10
 
 const AMMO_COLOR := Color("#F5C451")
 const GARAGE_COLOR := Color("#7CC7FF")
+const CAR_LOT_COLOR := Color("#E0A458")
 
 var kind := Kind.AMMO
 var player: PlayerController = null
 var hud: HUD = null
+var vehicle_garage: VehicleGarage = null
 
 var _inside := false
 var _last_prompt := ""
@@ -38,9 +43,14 @@ func _ready() -> void:
 	set_process(true)
 
 
-func setup(player_ref: PlayerController, hud_ref: HUD) -> void:
+func setup(
+	player_ref: PlayerController,
+	hud_ref: HUD,
+	garage_ref: VehicleGarage = null
+) -> void:
 	player = player_ref
 	hud = hud_ref
+	vehicle_garage = garage_ref
 	_refresh_prompt(true)
 
 
@@ -60,17 +70,25 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not event.is_action_pressed("interact"):
 		return
-	if kind == Kind.AMMO:
-		_buy_ammo()
-	else:
-		_repair_vehicle()
+	match kind:
+		Kind.AMMO:
+			_buy_ammo()
+		Kind.GARAGE:
+			_repair_vehicle()
+		Kind.CAR_LOT:
+			_buy_vehicle()
 	get_viewport().set_input_as_handled()
 
 
 func _player_in_range() -> bool:
 	if player == null or player.dead:
 		return false
-	var radius := GARAGE_RADIUS if kind == Kind.GARAGE else AMMO_RADIUS
+	var radius := AMMO_RADIUS
+	match kind:
+		Kind.GARAGE:
+			radius = GARAGE_RADIUS
+		Kind.CAR_LOT:
+			radius = CAR_LOT_RADIUS
 	return player.global_position.distance_to(global_position) <= radius
 
 
@@ -106,6 +124,15 @@ func _ammo_full_reason() -> String:
 
 
 func _prompt_text() -> String:
+	if kind == Kind.CAR_LOT:
+		if vehicle_garage == null:
+			return ""
+		if vehicle_garage.owned:
+			return "Owned car — %s" % VehicleGarage.DISPLAY_NAME
+		if player != null and player.in_vehicle:
+			return "Used car lot — step out to buy"
+		return "{interact} — Buy used car ($%d)" % VEHICLE_PRICE
+
 	if kind == Kind.AMMO:
 		if player == null or player.firearm == null:
 			return ""
@@ -148,6 +175,31 @@ func _buy_ammo() -> bool:
 	return true
 
 
+func _buy_vehicle() -> bool:
+	if vehicle_garage == null:
+		return false
+	if player == null or player.dead:
+		return false
+	if vehicle_garage.owned:
+		_deny("You already own the car")
+		return false
+	if player.in_vehicle:
+		_deny("Step out to buy the car")
+		return false
+	if GameState.money < VEHICLE_PRICE:
+		_deny("Need $%d for the car" % VEHICLE_PRICE)
+		return false
+	GameState.set_money(GameState.money - VEHICLE_PRICE)
+	if vehicle_garage.purchase() == null:
+		GameState.set_money(GameState.money + VEHICLE_PRICE)
+		_deny("The car is unavailable")
+		return false
+	Sfx.play("cash", -6.0, 0.92)
+	GameState.show_toast("Bought used car — $%d" % VEHICLE_PRICE)
+	purchased.emit(kind, VEHICLE_PRICE)
+	return true
+
+
 func _repair_vehicle() -> bool:
 	if player == null or not player.in_vehicle or not is_instance_valid(player.current_car):
 		_deny("Drive a vehicle into the garage")
@@ -175,11 +227,12 @@ func _deny(reason: String) -> void:
 
 
 func _build_visuals() -> void:
-	var color := GARAGE_COLOR if kind == Kind.GARAGE else AMMO_COLOR
 	if kind == Kind.GARAGE:
-		_build_garage(color)
+		_build_garage(GARAGE_COLOR)
+	elif kind == Kind.CAR_LOT:
+		_build_car_lot(CAR_LOT_COLOR)
 	else:
-		_build_ammo_counter(color)
+		_build_ammo_counter(AMMO_COLOR)
 
 
 func _build_ammo_counter(color: Color) -> void:
@@ -200,6 +253,24 @@ func _build_garage(color: Color) -> void:
 	_add_box("EastPost", Vector3(0.16, 2.6, 0.16), Vector3(2.6, 1.3, -2.6), frame_material)
 	_add_box("Header", Vector3(5.4, 0.16, 0.16), Vector3(0.0, 2.6, -2.6), frame_material)
 	_add_label("GARAGE\nvehicle repair", color, Vector3(0.0, 3.0, -2.6))
+	_add_light(color)
+
+
+func _build_car_lot(color: Color) -> void:
+	var pad_material := _emissive_material(color, 0.18)
+	var frame_material := _emissive_material(color, 0.65)
+	# The flat pad and stall lines sit just above the plaza paving.
+	_add_box("LotPad", Vector3(5.0, 0.02, 6.4), Vector3(0.0, 0.005, -3.8), pad_material)
+	_add_box("StallLineWest", Vector3(0.08, 0.03, 6.0), Vector3(-2.3, 0.015, -3.8), frame_material)
+	_add_box("StallLineEast", Vector3(0.08, 0.03, 6.0), Vector3(2.3, 0.015, -3.8), frame_material)
+	_add_box("WestPost", Vector3(0.12, 2.3, 0.12), Vector3(-1.5, 1.15, 0.0), frame_material)
+	_add_box("EastPost", Vector3(0.12, 2.3, 0.12), Vector3(1.5, 1.15, 0.0), frame_material)
+	_add_box("Header", Vector3(3.2, 0.14, 0.14), Vector3(0.0, 2.3, 0.0), frame_material)
+	_add_label(
+		"USED CARS\n%s — $%d" % [VehicleGarage.DISPLAY_NAME, VEHICLE_PRICE],
+		color,
+		Vector3(0.0, 2.75, 0.0)
+	)
 	_add_light(color)
 
 

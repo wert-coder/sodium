@@ -44,10 +44,10 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (490 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
+# Headless integration test (494 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# Economy acceptance (96 checks: ammo packs and reserve cap, repair quotes, garage transactions, vehicle condition, safehouse rest, prompt precedence, ammo save/load)
+# Economy acceptance (166 checks: ammo packs and reserve cap, repair quotes, garage transactions, vehicle condition, used-car purchase, owned-condition save/load, missing-garage fallback, safehouse rest, prompt precedence, ammo save/load)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/economy_test.tscn
 
 # Melee acceptance (144 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking, input spam, pause, driving lockout)
@@ -160,9 +160,13 @@ for deadzones, sensitivity, and the full binding table.
 | --- | --- |
 | ![Downtown street canyon with lit towers, storefronts, and neon](docs/media/screenshot-downtown.png) | ![Layered avenue leading toward the downtown towers at dusk](docs/media/screenshot-skyline.png) |
 
-| Park | Full city map | Safehouse services |
-| --- | --- | --- |
-| ![Park with grass, crossed paths, trees, benches, and planters surrounded by buildings](docs/media/screenshot-park.png) | ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) | ![Ammo counter with a buy prompt, garage repair bay, and safehouse ring on the plaza](docs/media/screenshot-economy.png) |
+| Park | Full city map |
+| --- | --- |
+| ![Park with grass, crossed paths, trees, benches, and planters surrounded by buildings](docs/media/screenshot-park.png) | ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
+
+| Safehouse services | Used-car lot |
+| --- | --- |
+| ![Ammo counter with a buy prompt, garage repair bay, and safehouse ring on the plaza](docs/media/screenshot-economy.png) | ![The orange used-car lot with the Marrow 4-door sign, the purchased car in its stall, the repair bay, and the owned-car prompt](docs/media/screenshot-carlot.png) |
 
 | Pause and audio settings | Mission failure and retry |
 | --- | --- |
@@ -212,10 +216,11 @@ the issue tracker, pull requests, CI, and release assets.
   10% of cash on hand, capped at $500; a two-second grace period prevents an immediate re-hit.
   Saves taken during the hold store the safehouse respawn, never a dead body
 - Safehouse plaza economy: a yellow ammo counter west of the safehouse sells 24-round packs for
-  $80 (240-round shop cap), and a blue garage bay repairs the current car instantly for $1.50 per
-  missing condition point with a $40 minimum, rounded up to $10. Car-to-car crashes remove
-  condition without disabling the car. The safehouse itself restores health, clears heat, and
-  autosaves; ammo is saved with the player.
+  $80 (240-round shop cap), a blue garage bay repairs the current car instantly for $1.50 per
+  missing condition point with a $40 minimum, rounded up to $10, and an orange used-car lot sells
+  the Marrow 4-door for $600. Car-to-car crashes remove condition without disabling the car, and
+  owned-car paint and condition are saved. The safehouse itself restores health, clears heat, and
+  autosaves; ammo is saved with the player, and loading returns the owned car to its lot
 - Per-district police heat: gunshots and pedestrian assaults raise a local meter that holds for
   8 s, then decays at 3/s. Six visible foot patrols walk the sidewalk graph with articulated rigs
   and low-ready pistols; crossing patrol alert, wanted, or lockdown sends up to six officers to
@@ -258,9 +263,9 @@ the issue tracker, pull requests, CI, and release assets.
 
 ### What is intentionally not here yet
 
-Interiors, production art, LODs, arrests, shop menus, owned-vehicle purchase and persistence,
-progression, radio, a story campaign, and everything else a full game needs. The city is still a
-greybox: primitives, flat facades, and procedural props rather than authored kits. See
+Interiors, production art, LODs, arrests, shop menus, vehicle breakdowns, progression, radio, a
+story campaign, and everything else a full game needs. The city is still a greybox: primitives,
+flat facades, and procedural props rather than authored kits. See
 [`docs/05-production/roadmap.md`](docs/05-production/roadmap.md).
 
 ---

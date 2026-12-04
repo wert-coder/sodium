@@ -5,6 +5,7 @@ const PlayerScene := preload("res://scenes/player/player.tscn")
 const CityGeneratorScript := preload("res://scripts/world/city_generator.gd")
 const SafehouseScript := preload("res://scripts/world/safehouse.gd")
 const ServicePointScript := preload("res://scripts/world/service_point.gd")
+const VehicleGarageScript := preload("res://scripts/vehicles/vehicle_garage.gd")
 const TrainingDummyScript := preload("res://scripts/combat/training_dummy.gd")
 const CoverDrillScript := preload("res://scripts/combat/cover_drill.gd")
 const MissionManagerScript := preload("res://scripts/missions/mission_manager.gd")
@@ -20,11 +21,14 @@ const TRAINING_DUMMY_POSITION := Vector3(7.0, 0.13, 36.0)
 const COVER_DRILL_POSITION := Vector3(12.0, 0.13, 42.0)
 const AMMO_SHOP_POSITION := Vector3(-8.0, 0.13, 36.0)
 const GARAGE_POSITION := Vector3(-8.0, 0.13, 44.0)
+const CAR_LOT_POSITION := Vector3(-15.5, 0.13, 47.5)
+const OWNED_CAR_POSITION := Vector3(-15.5, 0.15, 43.0)
 
 var police: PoliceDirector = null
 var hud: HUD = null
 var player: PlayerController = null
 var city: CityGenerator = null
+var vehicle_garage: VehicleGarage = null
 
 
 func _ready() -> void:
@@ -128,6 +132,20 @@ func _ready() -> void:
 	add_child(garage)
 	garage.position = GARAGE_POSITION
 	garage.setup(player, hud)
+
+	# The used-car lot sells one persistent sedan. The manager owns ownership,
+	# paint, and condition; the car itself returns to this lot on load.
+	vehicle_garage = VehicleGarageScript.new()
+	vehicle_garage.name = "VehicleGarage"
+	add_child(vehicle_garage)
+	vehicle_garage.setup(OWNED_CAR_POSITION, 0.0)
+
+	var car_lot: ServicePoint = ServicePointScript.new()
+	car_lot.name = "CarLot"
+	car_lot.kind = ServicePoint.Kind.CAR_LOT
+	add_child(car_lot)
+	car_lot.position = CAR_LOT_POSITION
+	car_lot.setup(player, hud, vehicle_garage)
 
 	hud.toast("Welcome to Nightfall City")
 	print("[Main] Sodium ready")

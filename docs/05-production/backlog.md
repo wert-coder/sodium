@@ -44,8 +44,8 @@ fixed-time signals, E2-9 pedestrian navigation, E2-10 controller support and gly
 streaming, E2-12 district-scale world expansion, E3-1 melee, E3-2 firearms, E3-3 death and
 respawn, E3-4 cover queries and cover AI, E3-5 police heat, patrols, foot pursuit, and officer
 combat, E3-6 pursuit cruisers and lockdown roadblocks, and E3-7 combat audio and feedback are
-complete. E4-1 shops, garage, safehouse, and repairs are complete; E4-2 vehicle purchase and
-persistence is next.
+complete. E4-1 shops, garage, safehouse, and repairs are complete, and E4-2 vehicle purchase and
+persistence is complete; E4-3 repeatable delivery is next.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -70,7 +70,7 @@ a physical Xbox/DualSense pass (glyph family, trigger feel, focus order) remains
 pop coverage, budgets, memory, and entity identity. A manual drive (ST1–ST5 in the test plan)
 remains for visual pop review on minimum-spec hardware.
 
-**E2-12 QA follow-up:** the expanded city is covered by 490 smoke checks, the 60-second streaming
+**E2-12 QA follow-up:** the expanded city is covered by 494 smoke checks, the 60-second streaming
 sweep, and 194/144 combat checks. The 160-walker crowd is distance-tiered with a 48-active local
 target, and hidden walkers recycle across districts. Remaining work is visual rather than
 functional: industrial sawtooth roofs, silos, fences, loading bays, district-weighted
@@ -114,7 +114,7 @@ barriers, whether crouch reads clearly at 1080p, and whether a 6 s alert timeout
 this slice; navmesh pursuit moves to E3-6, and player cover snapping remains future work.
 
 **E3-5 QA follow-up:** heat, foot pursuit, officer combat, and loot drops remain covered by the
-police acceptance suite (190 checks including E3-6), 490 smoke checks, and the HUD/readout wiring. The accuracy model, 0.35 s aim
+police acceptance suite (190 checks including E3-6), 494 smoke checks, and the HUD/readout wiring. The accuracy model, 0.35 s aim
 wind-up, forced hit/miss branches, and muzzle-cover blocking are covered automatically. A manual
 pass remains for tier readability at 1080p, patrol silhouettes at distance, whether 8 s of
 searching feels long enough, whether the 30–85% accuracy curve and time-to-down feel fair at
@@ -130,7 +130,7 @@ diamonds, with edge clamping on the minimap and a crossbar for a roadblock. Rema
 and readability: officer disembark/arrest behaviour, and a manual 1080p pass on whether a roadblock
 is visible in time to avoid it (PL15–PL18 in [the test plan](../07-qa-release/test-plan.md)).
 
-**E3-7 QA follow-up:** combat audio and feedback are covered by 490 smoke checks, 194 firearm
+**E3-7 QA follow-up:** combat audio and feedback are covered by 494 smoke checks, 194 firearm
 checks, and 190 police checks. Coverage includes source-attached 3D sirens with cleanup on
 carjack/retirement, positional bullet and flesh impacts, the body/headshot HUD hitmarker, and the
 cruiser hard-stop tyre cue. A manual headphone pass remains for 3D panning and falloff, siren
@@ -142,7 +142,7 @@ night (A12a–A12c and PL15–PL18 in [the test plan](../07-qa-release/test-plan
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
 | E4-1 | Shops, garage, safehouse, repairs | P0 | L | 0.4 ✅ |
-| E4-2 | Vehicle purchase and persistence | P0 | L | 0.4 |
+| E4-2 | Vehicle purchase and persistence | P0 | L | 0.4 ✅ |
 | E4-3 | Repeatable delivery job | P0 | M | 0.4 |
 | E4-4 | Repeatable theft job | P0 | M | 0.4 |
 | E4-5 | Intimidation job | P1 | M | 0.4 |
@@ -154,11 +154,21 @@ night (A12a–A12c and PL15–PL18 in [the test plan](../07-qa-release/test-plan
 **E4-1 QA follow-up:** the safehouse plaza now has a walk-up ammo counter ($80 for 24 rounds,
 240-round cap) and a garage repair bay ($1.50 per missing condition point with a $40 minimum,
 rounded up to $10). Car-to-car collisions remove condition, repairs are instant, the safehouse
-restores health and clears heat, and ammo now survives save/load. The rules are covered by 96
-dedicated economy checks plus the 490-check smoke suite. A manual pass remains for 1080p sign
-legibility, whether $80 per pack and $40–$150 repairs feel right against the $500 payout, prompt
-readability at the plaza, and how easy the repair bay is to drive into. Shop menus, vehicle purchase/persistence (E4-2), breakdowns and deeper damage
-(E4-8), and shop map icons (E5-4) remain future work.
+restores health and clears heat, and ammo now survives save/load. The rules are covered by the
+166-check economy suite (now including E4-2) plus the 494-check smoke suite. A manual pass remains
+for 1080p sign legibility, whether $80 per pack and $40–$150 repairs feel right against the $500
+payout, prompt readability at the plaza, and how easy the repair bay is to drive into. Shop menus,
+breakdowns and deeper damage (E4-8), and shop map icons (E5-4) remain future work.
+
+**E4-2 QA follow-up:** the used-car lot at `(-15.5, 47.5)` sells the Marrow 4-door for $600 to a
+player on foot and spawns it at `(-15.5, 43)`. Ownership, paint, and condition are saved in a root
+`garage` block; older saves without the block load with an empty lot. Loading always returns the
+owned car to the lot, including after a save taken while driving, and the player still restores on
+foot at the saved position. The rules are covered by the 166-check economy suite and the 494-check
+smoke suite. A manual pass remains for whether $600 feels right after the First Job payout, lot and
+sign legibility at 1080p, whether the spawned car is easy to find and enter, and whether returning
+the car to the lot on load reads clearly (EC12–EC17 in
+[the test plan](../07-qa-release/test-plan.md)).
 
 ## Epic E5 — Production district (0.5)
 

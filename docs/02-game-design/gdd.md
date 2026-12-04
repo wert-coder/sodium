@@ -3,7 +3,7 @@
 **Status:** Active (living document)
 **Version:** 0.1
 **Owner:** Design
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-04
 
 This is the master design reference. It describes the intended game, not only the current build.
 Where the slice differs, it is called out explicitly. Technical implementation lives in the
@@ -152,6 +152,8 @@ speed. A sedan is not a sports car; a sports car is not a tank. Surface and weat
 - Fuel: **no** (busywork without fun).
 - Damage: visual deformation and performance loss (full game); slice has none.
 - Persistence: owned vehicles stored in garages; damaged cars can be repaired for a fee.
+  Slice: one $600 Marrow 4-door is sold from the safehouse plaza lot; ownership, paint, and
+  condition are saved, and loading returns it to the lot.
 - Radio: district-aware stations; off in the slice.
 - Enter/exit: anywhere, with a short animation in production. Slice: instant.
 
@@ -246,9 +248,10 @@ tracking, interaction, markers, money, and save/load.
 
 Start with **$250**. One mission pays **$500**. The 0.4 slice adds a walk-up ammo counter
 ($80 for 24 rounds, 240-round shop cap), instant garage repairs scaled to vehicle condition,
-and a free safehouse rest that restores health, clears heat, and autosaves. Shop menus, owned
-vehicles, and repeatable jobs are next. Numbers are placeholders for testing feedback and save
-persistence. See [economy.md](economy.md).
+a free safehouse rest that restores health, clears heat, and autosaves, and a $600 used car sold
+from the lot beside the garage. The car's ownership, paint, and condition are saved; loading
+returns it to the lot. Shop menus, repeatable jobs, and deeper vehicle damage are next. Numbers
+are placeholders for testing feedback and save persistence. See [economy.md](economy.md).
 
 ## 10. UI and UX
 

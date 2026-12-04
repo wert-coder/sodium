@@ -1,6 +1,6 @@
 # Save System
 
-**Status:** Active (v2 implemented; player firearm ammo added 2026-12-04)
+**Status:** Active (v2 implemented; firearm ammo and owned vehicle added 2026-12-04)
 **Last updated:** 2026-12-04
 
 ## Goals
@@ -67,6 +67,12 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
       "reserve": 48
     }
   },
+  "garage": {
+    "owned": true,
+    "vehicle_id": "marrow_4door",
+    "condition": 86.0,
+    "color": [0.698, 0.357, 0.243]
+  },
   "meta": {
     "slot": 1,
     "saved_at_unix": 1763150400,
@@ -103,11 +109,17 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
 | `player.health` | float | 0–100. |
 | `player.firearm.magazine` | int | 0–12; missing block defaults to a full magazine. |
 | `player.firearm.reserve` | int | ≥ 0; missing block defaults to the starting 48 rounds. |
+| `garage` | object | Optional; a missing block means no owned car, so older saves load with an empty lot. |
+| `garage.owned` | bool | True once the used car is bought. |
+| `garage.vehicle_id` | string | Stable id; `marrow_4door` in the slice. |
+| `garage.condition` | float | 0–100; restored when the car respawns at the lot. |
+| `garage.color` | [r, g, b] | Floats 0–1; restored as the car paint. |
 | `meta.*` | object | Informational mirror of the save. Readers derive metadata from the root fields and ignore a stale mirror. |
 
 ## Write procedure (v2)
 
-1. Gather data from the player (group `player`), mission (group `mission`), and `GameState`.
+1. Gather data from the player (group `player`), mission (group `mission`), vehicle garage
+   (group `vehicle_garage`), and `GameState`.
 2. Capture a thumbnail when possible. Quick saves grab the viewport directly; the pause menu
    caches one before freezing the tree. Headless runs skip thumbnails.
 3. Build the `meta` mirror, then serialise with `JSON.stringify(data, "\t")`.
@@ -137,10 +149,20 @@ that the old slot still loads.
    autosave slot.
 2. Parse JSON with `JSON.new()`. On failure, try `slot_N.bak`.
 3. Reject unknown versions. Use defaults for missing optional fields.
-4. Apply in order: money → mission state → player transform → health → firearm magazine and
-   reserve.
+4. Apply in order: money → mission state → player transform, health, and firearm → owned
+   vehicle state. The player load exits any vehicle first, then the garage returns the owned car
+   to its lot.
 5. Clear velocity, exit any vehicle, close menus, and show "Game loaded from slot N".
 6. If the slot was corrupt, repair it from the backup after a successful read.
+
+### Owned vehicles
+
+The vehicle garage stores one car: the `Marrow 4-door` sold at the used-car lot beside the repair
+bay. Loading does not trust a saved street position; the car always returns to its lot. That keeps
+persistence stable across world streaming and matches the GDD rule that owned vehicles live in
+garages. A save taken while driving restores the player on foot at the saved position, then parks
+the owned car back at the lot. Condition and paint are restored with it, so damage and repairs
+survive the session. Older saves without a `garage` block load with an empty lot.
 
 ## Slots and metadata
 
@@ -204,10 +226,11 @@ shows the mission id until the game saves that slot again.
 | Saved | Not saved |
 | --- | --- |
 | Player position, health, facing | Ambient traffic/pedestrians |
-| Money | Vehicle damage (not implemented) |
-| Mission state (definition id, title, step, checkpoint, timer, reward flag) | Camera orbit |
-| Playtime and save timestamp | Current pause state |
-| (Future) inventory, owned vehicles, world flags | UI state, mouse capture |
+| Money | Ambient and traffic vehicle condition |
+| Mission state (definition id, title, step, checkpoint, timer, reward flag) | Owned car street position (returns to its lot) |
+| Playtime and save timestamp | Camera orbit |
+| Owned vehicle id, paint, and condition | Current pause state |
+| (Future) inventory, world flags | UI state, mouse capture |
 | Audio mix in `settings.json` (separate file) | Selected slot between sessions |
 | Camera sensitivity, invert Y, FOV in `camera_settings.json` (separate file) | Save thumbnails in headless runs |
 
@@ -222,8 +245,8 @@ state dictionary, not scene paths. See [world-streaming.md](world-streaming.md).
   fails the save.
 - JSON is intentionally readable, so a player can edit it. There is no anti-cheat requirement in
   the slice.
-- Only the player, money, and active mission are persisted. Vehicles, traffic, and world props
-  reset on load.
+- Only the player, money, active mission, and owned car are persisted. Ambient traffic, other
+  vehicles, and world props reset on load.
 
 ## Debugging
 
@@ -262,3 +285,6 @@ state dictionary, not scene paths. See [world-streaming.md](world-streaming.md).
 | S24 | Empty the selected manual slot, press `F9` | Autosave loads instead of failing |
 | S25 | Select slot 2 in the pause menu, save, load | Status and metadata name slot 2; slot 1 is untouched |
 | S26 | Save headless after a thumbnail exists | The stale thumbnail is removed; metadata reports none |
+| S27 | Buy the used car, damage and paint it, save, reload | Ownership, paint, and condition restore; the car is back at its lot |
+| S28 | Load a save without a `garage` block | The lot is empty and the player owns no car |
+| S29 | Save while driving the owned car, reload | The player is on foot at the saved position; the car is back at the lot |

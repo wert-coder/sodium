@@ -1,9 +1,10 @@
 extends Node
-## Economy acceptance probe for E4-1.
+## Economy acceptance probe for E4-1 and E4-2.
 ##
 ## Exercises the walk-up ammo shop, garage repair quotes and transactions,
-## safehouse rest, vehicle condition, prompt precedence, HUD feedback, and
-## firearm-ammo save persistence. Run:
+## safehouse rest, vehicle condition, the used-car lot, owned-vehicle save
+## persistence, prompt precedence, HUD feedback, and firearm-ammo save
+## persistence. Run:
 ##   Godot --headless --path game res://tests/economy_test.tscn
 ## Exits non-zero on failure so CI can gate on it.
 
@@ -13,8 +14,10 @@ var player: PlayerController = null
 var hud: HUD = null
 var ammo_shop: ServicePoint = null
 var garage: ServicePoint = null
+var car_lot: ServicePoint = null
 var safehouse: Safehouse = null
 var police: PoliceDirector = null
+var vehicle_garage: VehicleGarage = null
 var car: Vehicle = null
 var purchased_kind := -1
 var purchased_cost := 0
@@ -35,18 +38,30 @@ func _ready() -> void:
 	hud = scene.get_node_or_null("HUD") as HUD
 	ammo_shop = scene.get_node_or_null("AmmoShop") as ServicePoint
 	garage = scene.get_node_or_null("Garage") as ServicePoint
+	car_lot = scene.get_node_or_null("CarLot") as ServicePoint
 	safehouse = scene.get_node_or_null("Safehouse") as Safehouse
 	police = scene.get_node_or_null("Police") as PoliceDirector
-	if player == null or hud == null or ammo_shop == null or garage == null or safehouse == null:
-		_fail("main scene did not expose player, HUD, both services, and the safehouse")
+	vehicle_garage = scene.get_node_or_null("VehicleGarage") as VehicleGarage
+	if (
+		player == null
+		or hud == null
+		or ammo_shop == null
+		or garage == null
+		or car_lot == null
+		or safehouse == null
+		or vehicle_garage == null
+	):
+		_fail("main scene did not expose player, HUD, services, safehouse, and vehicle garage")
 		_finish()
 		return
 
 	InputGlyphs.set_device(InputGlyphs.KEYBOARD)
 	ammo_shop.purchased.connect(_on_purchased)
 	garage.purchased.connect(_on_purchased)
+	car_lot.purchased.connect(_on_purchased)
 	ammo_shop.interaction_denied.connect(_on_denied)
 	garage.interaction_denied.connect(_on_denied)
+	car_lot.interaction_denied.connect(_on_denied)
 	car = _find_car()
 
 	_check_setup()
@@ -55,6 +70,8 @@ func _ready() -> void:
 	_check_repair_math()
 	await _check_garage()
 	_check_vehicle_condition()
+	await _check_car_lot()
+	await _check_vehicle_persistence()
 	await _check_safehouse()
 	await _check_ammo_persistence()
 	await _cleanup()
@@ -64,14 +81,28 @@ func _ready() -> void:
 func _check_setup() -> void:
 	_check(ammo_shop.kind == ServicePoint.Kind.AMMO, "the ammo counter is an ammo service")
 	_check(garage.kind == ServicePoint.Kind.GARAGE, "the repair bay is a garage service")
+	_check(car_lot.kind == ServicePoint.Kind.CAR_LOT, "the used-car sign is a car lot service")
 	_check(ammo_shop.is_in_group("service_points"), "the ammo counter joins the service group")
 	_check(garage.is_in_group("service_points"), "the garage joins the service group")
+	_check(car_lot.is_in_group("service_points"), "the car lot joins the service group")
+	_check(car_lot.vehicle_garage == vehicle_garage, "the car lot sells through the vehicle garage")
+	_check(vehicle_garage.is_in_group("vehicle_garage"), "the vehicle garage registers for saving")
 	_check(ServicePoint.AMMO_PRICE == 80, "an ammo pack costs $80")
 	_check(ServicePoint.AMMO_ROUNDS == 24, "an ammo pack holds 24 rounds")
 	_check(ServicePoint.MAX_RESERVE == 240, "the shop reserve cap is 240 rounds")
 	_check(ServicePoint.REPAIR_BASE == 40, "repairs start at a $40 bench fee")
 	_check(is_equal_approx(ServicePoint.REPAIR_RATE, 1.5), "repair cost scales 1.5x missing condition")
 	_check(ServicePoint.REPAIR_STEP == 10, "repair quotes round to $10")
+	_check(ServicePoint.VEHICLE_PRICE == 600, "the used car costs $600")
+	_check(ServicePoint.CAR_LOT_RADIUS == 3.0, "the car lot uses a short walk-up radius")
+	_check(VehicleGarage.VEHICLE_ID == "marrow_4door", "the owned car has a stable vehicle id")
+	_check(VehicleGarage.DISPLAY_NAME == "Marrow 4-door", "the owned car has a display name")
+	_check(not vehicle_garage.owned, "a new game starts without an owned car")
+	_check(vehicle_garage.owned_car == null, "the vehicle garage starts empty")
+	_check(
+		vehicle_garage.spawn_position.distance_to(car_lot.global_position) > ServicePoint.CAR_LOT_RADIUS,
+		"the purchased car appears outside the purchase radius"
+	)
 	_check(car != null, "a drivable car is available for the garage pass")
 	var sign_label: Label3D = null
 	for child in safehouse.get_children():
@@ -288,6 +319,204 @@ func _check_vehicle_condition() -> void:
 	_check(is_equal_approx(car.condition_ratio(), 1.0), "a repaired car reports full condition")
 
 
+func _check_car_lot() -> void:
+	if player.in_vehicle:
+		player.exit_vehicle()
+	player.restore_health()
+	vehicle_garage.load_save_data({})
+	GameState.set_money(1000)
+	player.global_position = car_lot.global_position + Vector3(0.0, 0.2, 1.0)
+	await _wait_frames(3)
+	_check(car_lot.is_player_in_range(), "the player enters the car lot radius")
+	_check(
+		hud.prompt_label.text.contains("Buy used car") and hud.prompt_label.text.contains("$600"),
+		"the lot prompt names the car and its price"
+	)
+	_check(not vehicle_garage.owned, "the used car starts unowned")
+	_check(vehicle_garage.owned_car == null, "the unowned lot starts empty")
+
+	# A wallet below the price changes nothing.
+	GameState.set_money(599)
+	purchase_count = 0
+	denial_count = 0
+	_send_interact()
+	await _wait_frames(2)
+	_check(not vehicle_garage.owned, "an unaffordable car purchase leaves ownership alone")
+	_check(vehicle_garage.owned_car == null, "an unaffordable car purchase spawns no car")
+	_check(GameState.money == 599, "an unaffordable car purchase costs nothing")
+	_check(denial_count == 1, "the refused car purchase emits the denial signal")
+	_check(denied_reason.contains("Need $600"), "the car refusal names the price")
+	_check(hud.toast_label.text.contains("Need $600"), "the car refusal toast explains the cost")
+
+	# A driver must step out before buying a second vehicle.
+	GameState.set_money(1000)
+	var parked := _find_car()
+	var parked_position := parked.global_position
+	var parked_rotation := parked.rotation
+	parked.global_position = car_lot.global_position + Vector3(0.0, 0.0, 2.0)
+	parked.rotation = Vector3.ZERO
+	parked.speed = 0.0
+	player.enter_vehicle(parked)
+	await _wait_frames(3)
+	_check(car_lot.is_player_in_range(), "the lot still detects a driver in range")
+	_check(
+		hud.prompt_label.text == "Used car lot — step out to buy",
+		"the lot asks a driver to step out"
+	)
+	denial_count = 0
+	_send_interact()
+	await _wait_frames(2)
+	_check(not vehicle_garage.owned, "a driver cannot buy the car")
+	_check(denial_count == 1, "the driving refusal emits the denial signal")
+	_check(denied_reason.contains("Step out"), "the driving refusal explains the step")
+	player.exit_vehicle()
+	parked.global_position = parked_position
+	parked.rotation = parked_rotation
+	await _wait_frames(2)
+	player.global_position = car_lot.global_position + Vector3(0.0, 0.2, 1.0)
+	await _wait_frames(3)
+
+	# A successful purchase charges once, spawns the car, and refuses a repeat.
+	purchase_count = 0
+	_send_interact()
+	await _wait_frames(2)
+	_check(purchase_count == 1, "the car sale emits the purchased signal")
+	_check(purchased_kind == ServicePoint.Kind.CAR_LOT, "the sale reports the car lot service")
+	_check(purchased_cost == ServicePoint.VEHICLE_PRICE, "the sale reports the car price")
+	_check(vehicle_garage.owned, "the purchase records ownership")
+	_check(GameState.money == 400, "the car sale removes exactly $600")
+	_check(hud.toast_label.text == "Bought used car — $600", "the car sale shows its toast")
+	var owned := vehicle_garage.owned_car
+	_check(owned != null and is_instance_valid(owned), "the purchase spawns the owned car")
+	if owned != null:
+		_check(owned.is_in_group("cars"), "the owned car is drivable and map-visible")
+		_check(
+			owned.global_position.distance_to(vehicle_garage.spawn_position) < 0.1,
+			"the owned car appears in the lot"
+		)
+		_check(
+			is_equal_approx(owned.condition, Vehicle.MAX_CONDITION),
+			"the owned car starts at full condition"
+		)
+		_check(
+			owned.body_color == VehicleGarage.DEFAULT_COLOR,
+			"the owned car uses its lot paint"
+		)
+	await _wait_frames(2)
+	_check(
+		hud.prompt_label.text == "Owned car — Marrow 4-door",
+		"the lot reports the owned car"
+	)
+	_send_interact()
+	await _wait_frames(2)
+	_check(GameState.money == 400, "a second car purchase costs nothing")
+	_check(denied_reason.contains("already own"), "the repeat refusal says the car is owned")
+
+
+func _check_vehicle_persistence() -> void:
+	var owned := vehicle_garage.owned_car
+	if owned == null:
+		_fail("the persistence check needs a purchased car")
+		return
+	owned.condition = 42.5
+	GameState.set_money(400)
+	if player.in_vehicle:
+		player.exit_vehicle()
+	player.global_position = PlayerController.SPAWN_POSITION
+	await _wait_frames(2)
+	_check(SaveManager.save_game(1), "a save with an owned car writes slot 1")
+	var saved: Dictionary = SaveManager._read_json_file(SaveManager.get_slot_path(1))
+	var garage_data: Dictionary = saved.get("garage", {})
+	_check(bool(garage_data.get("owned", false)), "the save records car ownership")
+	_check(
+		str(garage_data.get("vehicle_id", "")) == VehicleGarage.VEHICLE_ID,
+		"the save records the vehicle id"
+	)
+	_check(
+		is_equal_approx(float(garage_data.get("condition", 0.0)), 42.5),
+		"the save records car condition"
+	)
+	var color_data: Array = garage_data.get("color", [])
+	_check(color_data.size() == 3, "the save records the car paint")
+
+	# Empty the live garage, as a fresh session would, then load the save.
+	vehicle_garage.load_save_data({})
+	GameState.set_money(0)
+	_check(not vehicle_garage.owned, "an empty garage block clears ownership")
+	_check(vehicle_garage.owned_car == null, "an empty garage block removes the car")
+	_check(SaveManager.load_game(1), "the owned-car save loads")
+	await _wait_frames(2)
+	_check(vehicle_garage.owned, "loading restores ownership")
+	owned = vehicle_garage.owned_car
+	_check(owned != null and is_instance_valid(owned), "loading respawns the owned car")
+	if owned != null:
+		_check(is_equal_approx(owned.condition, 42.5), "loading restores car condition")
+		_check(
+			owned.global_position.distance_to(vehicle_garage.spawn_position) < 0.1,
+			"loading returns the car to the lot"
+		)
+		_check(
+			owned.body_color == VehicleGarage.DEFAULT_COLOR,
+			"loading restores the car paint"
+		)
+	_check(GameState.money == 400, "loading restores cash after the car purchase")
+	_check(not player.in_vehicle, "loading an owned-car save leaves the player on foot")
+
+	# A repaired condition persists too.
+	owned = vehicle_garage.owned_car
+	owned.condition = 51.0
+	owned.repair_vehicle()
+	_check(SaveManager.save_game(1), "a save after repairing the owned car writes slot 1")
+	vehicle_garage.load_save_data({})
+	_check(SaveManager.load_game(1), "the repaired-car save loads")
+	await _wait_frames(2)
+	owned = vehicle_garage.owned_car
+	_check(
+		owned != null and is_equal_approx(owned.condition, Vehicle.MAX_CONDITION),
+		"loading keeps a repaired car at full condition"
+	)
+
+	# Saving while driving restores the player on foot and returns the car to
+	# the lot, matching the existing driving-save rule.
+	owned = vehicle_garage.owned_car
+	player.enter_vehicle(owned)
+	owned.global_position = Vector3(20.0, 0.05, 20.0)
+	owned.rotation = Vector3.ZERO
+	owned.speed = 0.0
+	await _wait_frames(2)
+	_check(player.in_vehicle, "the player drives the owned car before the save")
+	_check(SaveManager.save_game(1), "a save while driving the owned car writes slot 1")
+	_check(SaveManager.load_game(1), "the owned driving save loads")
+	await _wait_frames(3)
+	_check(not player.in_vehicle, "loading an owned driving save restores on foot")
+	_check(
+		is_instance_valid(vehicle_garage.owned_car),
+		"the owned car returns after a driving save"
+	)
+	if is_instance_valid(vehicle_garage.owned_car):
+		_check(
+			vehicle_garage.owned_car.global_position.distance_to(
+				vehicle_garage.spawn_position
+			) < 0.1,
+			"the owned car is stored at the lot after loading"
+		)
+		_check(not vehicle_garage.owned_car.driver, "the stored car has no driver")
+		_check(vehicle_garage.get_child_count() == 1, "loading spawns exactly one owned car")
+
+	# A save from before E4-2 has no garage block; loading it must leave the
+	# lot empty instead of keeping the car from the live session.
+	var legacy: Dictionary = SaveManager._read_json_file(SaveManager.get_slot_path(1))
+	legacy.erase("garage")
+	_check(
+		SaveManager._write_slot(1, legacy),
+		"an older save without a garage block writes slot 1"
+	)
+	_check(SaveManager.load_game(1), "the older save loads")
+	await _wait_frames(2)
+	_check(not vehicle_garage.owned, "an older save leaves the car unowned")
+	_check(vehicle_garage.owned_car == null, "an older save leaves the lot empty")
+
+
 func _check_safehouse() -> void:
 	if player.in_vehicle:
 		player.exit_vehicle()
@@ -382,6 +611,8 @@ func _on_denied(reason: String) -> void:
 func _cleanup() -> void:
 	if player.in_vehicle:
 		player.exit_vehicle()
+	if vehicle_garage != null:
+		vehicle_garage.load_save_data({})
 	if car != null:
 		car.repair_vehicle()
 	player.restore_health()

@@ -22,7 +22,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
 
 1. Caches or downloads Godot 4.7.2 headless for Linux.
 2. Imports `game/` with `--editor --quit`.
-3. Runs `res://tests/smoke_test.tscn` headlessly (490 checks); the test quits non-zero on any
+3. Runs `res://tests/smoke_test.tscn` headlessly (494 checks); the test quits non-zero on any
    failed check.
 4. Runs `res://tests/melee_test.tscn` headlessly; 144 acceptance checks cover the full E3-1 and
    E3-1a contract.
@@ -32,9 +32,10 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
 8. Runs `res://tests/police_test.tscn` headlessly; 190 acceptance checks cover E3-5 through E3-7,
    including the aim wind-up, accuracy model, pursuit cruisers, siren lifecycle, and roadblock.
-9. Runs `res://tests/economy_test.tscn` headlessly; 96 acceptance checks cover E4-1 ammo sales,
-   reserve caps, repair quotes, garage transactions, vehicle condition, safehouse rest, prompt
-   precedence, and ammo persistence.
+9. Runs `res://tests/economy_test.tscn` headlessly; 166 acceptance checks cover E4-1 and E4-2
+   ammo sales, reserve caps, repair quotes, garage transactions, vehicle condition, used-car
+   purchase and owned-vehicle persistence, safehouse rest, prompt precedence, and ammo
+   persistence.
 10. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
 11. Fails the job if any process exits non-zero.
 12. Uploads the import and test logs as the `test-logs` workflow artifact.
@@ -177,7 +178,7 @@ Run from the editor with F5.
 | PD4 | Park a car across the crosswalk ahead of a walker | The walker cannot pass through it; it stops or steps around |
 | PD5 | Watch several walkers for 30 s | Some pause at corners and destinations; idle walkers face slightly different directions |
 | PD6 | Walk into a building, then check a nearby pedestrian's route | No pedestrian enters a building footprint; routes stay on sidewalks and crossings |
-| PD7 | Run the smoke test | 490 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, and streaming |
+| PD7 | Run the smoke test | 494 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, and streaming |
 | PD8 | Launch `--screenshot=pedestrians` | Five walkers appear on a zebra crossing with the sidewalk graph and cyan routes visible |
 | PD9 | Load the game and look around the spawn and safehouse | At least six walkers start within 55 m; the opening street is not empty |
 | PD10 | Travel from the centre to the outer ring, then return | Walkers near the player stay simulated, distant walkers sleep and hide, and hidden walkers recycle into the local ring; the destination street refills without an empty district or a visible pop at the 220 m draw edge |
@@ -222,7 +223,7 @@ Run from the editor with F5.
 | CT9 | While a mission prompt is visible, press a key, then a controller button | The prompt and hint swap between `E` and `X` (or Square) immediately without restarting |
 | CT10 | Test on both an Xbox pad and a DualSense | Xbox shows A/X/Y/B letters; DualSense shows Cross/Square/Triangle/Circle |
 | CT11 | Launch `--screenshot=gamepad` | Pickup prompt shows the controller face button and the footer shows stick/trigger/d-pad glyphs |
-| CT12 | Run the smoke test | 490 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, and streaming |
+| CT12 | Run the smoke test | 494 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, and streaming |
 
 ### Melee (E3-1)
 
@@ -244,7 +245,7 @@ The training dummy stands on the east sidewalk of the south road at `(7, 36)`.
 | ME12 | Try to attack while driving | No swing; the vehicle controls stay responsive |
 | ME13 | Pause mid-swing, resume, then spam attack | The swing completes or cancels cleanly; the player returns to idle and can act |
 | ME14 | Run `melee_test.tscn` | 144 checks pass; strike query stays under 2 ms |
-| ME15 | Run the smoke test | 490 checks pass, including melee controller/HUD/input wiring, economy wiring, and the hand rig |
+| ME15 | Run the smoke test | 494 checks pass, including melee controller/HUD/input wiring, economy wiring, and the hand rig |
 | ME16 | Punch a walking pedestrian | They flash, lose 12 health, turn and flee; HUD reads `Civilian` |
 | ME17 | Grab, carry, then throw a pedestrian | They leave the ground, land, take impact damage, and flee when they recover |
 | ME18 | Punch a pedestrian until they are knocked out | Health reaches zero, collision turns off, they tip over, and respawn after 12 s |
@@ -339,11 +340,12 @@ manoeuvres, tactical squads, and wanted persistence are not.
 | PL17 | Raise heat to 80, ideally while driving or facing a clear avenue | A second cruiser joins the chase and one cruiser parks across the lane ahead with its light bar still flashing; it does not move when bumped |
 | PL18 | Clear heat at the safehouse or by dying | Every cruiser leaves the scene immediately and no police car remains parked on the road |
 
-### Economy and services (E4-1)
+### Economy and services (E4-1, E4-2)
 
-The safehouse plaza has a yellow ammo counter at `(-8, 36)` and a blue garage bay at `(-8, 44)`.
-Both are walk-up triggers: the prompt replaces the mission prompt while in range. There is no shop
-menu yet.
+The safehouse plaza has a yellow ammo counter at `(-8, 36)`, a blue garage bay at `(-8, 44)`, and
+an orange used-car lot at `(-15.5, 47.5)`. All are walk-up triggers: the prompt replaces the
+mission prompt while in range. There is no shop menu yet. The purchased car spawns at
+`(-15.5, 43)`.
 
 | ID | Steps | Expected |
 | --- | --- | --- |
@@ -356,8 +358,15 @@ menu yet.
 | EC7 | Drive a clean car into the bay | "Vehicle in good condition"; interacting does nothing |
 | EC8 | Step into the safehouse wounded and wanted | Health refills, the health bar fills, heat reaches 0, and "Safehouse — rested, heat cleared" appears |
 | EC9 | Buy ammo, save in slot 1, spend it, then load | The saved magazine and reserve return; a save without a firearm block falls back to 12 / 48 |
-| EC10 | Run `economy_test.tscn` | 96 checks pass; prices, reserve cap, refusals, repair quotes, condition clamps, prompt precedence, safehouse rest, and persistence are covered |
+| EC10 | Run `economy_test.tscn` | 166 checks pass; prices, reserve cap, refusals, repair quotes, condition clamps, used-car purchase, owned-car persistence, missing-garage fallback, prompt precedence, safehouse rest, and ammo persistence are covered |
 | EC11 | Review `docs/media/screenshot-economy.png` | The ammo prompt, both signs, garage bay, and safehouse ring read at 1080p; report sign legibility |
+| EC12 | Walk to the orange used-car lot with less than $600 | Prompt reads "`E` — Buy used car ($600)"; pressing `E` shows "Need $600 for the car" and spawns nothing |
+| EC13 | Return with at least $600 and press `E` on foot | Exactly $600 leaves cash; "Bought used car — $600" plays and the Marrow 4-door appears in the painted stall, enterable and drivable |
+| EC14 | Drive up before buying, then try again after owning | An unowned driver sees "Used car lot — step out to buy" and is refused; after purchase the prompt reads "Owned car — Marrow 4-door" and a repeat purchase is refused; cash does not change |
+| EC15 | Damage the owned car, save in slot 1, spend cash, then load | Ownership, paint, condition, and cash return; the car is back in its stall and remains repairable at the garage |
+| EC16 | Save while driving the owned car, then load | The player restores on foot at the saved position, the car returns to the lot without a driver, and no duplicate car exists |
+| EC17 | Load a save made before E4-2, or remove the `garage` block | The lot is empty, no owned car spawns, and loading does not error |
+| EC18 | Review `docs/media/screenshot-carlot.png` | The lot sign, model name, price, painted stall, and spawned car read at 1080p; report sign legibility |
 
 ### Vehicles
 

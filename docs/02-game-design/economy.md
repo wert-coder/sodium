@@ -31,8 +31,9 @@ The slice implements **cash only**.
 | Ammo pack | $80 for 24 rounds | A small, repeatable sink that rewards preparation |
 | Shop reserve cap | 240 rounds | Stops shop stockpiling from trivialising a session |
 | Garage repair | $1.50 per missing condition point, $40 minimum, rounded up to $10; a wreck is $150 | A normal crash costs one ammo pack; a wreck costs most of a mission payout |
+| Used car | $600 | Affordable after First Job ($750); the full-game target is $1,500 once payouts grow |
 | Safehouse rest | Free | Heals to full, clears heat, and autosaves |
-| Shops | 2 walk-up services | Ammo counter and garage repair bay |
+| Shops | 3 walk-up services | Ammo counter, garage repair bay, and used-car lot |
 
 The E3-3 medical bill was the first sink. It charges once on respawn, never while the knockout
 screen is up, and the $500 mission payout still proves reward feedback and save persistence.
@@ -41,8 +42,15 @@ E4-1 adds two walk-up sinks in the safehouse plaza. The ammo counter sells only 
 packs, so a reserve with fewer than 24 free slots reports "nearly full" rather than selling a
 partial pack. The garage reads the current vehicle's condition, quotes the scaled price in the
 prompt, and repairs instantly on interact. Car collisions remove condition, but the vehicle still
-drives; breakdowns and owned-vehicle persistence belong to E4-2 and E4-8. Ammo is saved with the
-player, while vehicle condition is session-only for now. Neither service has a menu yet.
+drives; breakdowns and deeper damage belong to E4-8.
+
+E4-2 adds a used-car lot beside the repair bay. The lot sells the **Marrow 4-door** for **$600**,
+which is reachable after the $500 First Job payout; the full-game $1,500 target assumes the larger
+mission rewards of later acts. Buying the car spawns it in the lot and persists ownership, paint,
+and condition with the save. Loading returns the owned car to the lot, including when the save was
+taken while driving, so persistence never depends on an arbitrary street position. Ammo, cash,
+and the owned car are saved; ambient vehicle condition is session-only. None of the services has a
+menu yet.
 
 ## Full-game economy targets
 

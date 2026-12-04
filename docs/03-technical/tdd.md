@@ -82,7 +82,8 @@ game/
 │   │   └── camera_rig.gd      # Mouse orbit + spring arm
 │   ├── vehicles/
 │   │   ├── vehicle.gd         # Arcade driving, condition, crash damage, repair
-│   │   └── car.gd             # Parked car paint and registration
+│   │   ├── car.gd             # Parked car paint and registration
+│   │   └── vehicle_garage.gd  # Owned-car state, spawn, and save data
 │   ├── combat/
 │   │   ├── melee_controller.gd   # Combo/block/grab/throw state
 │   │   ├── firearm_controller.gd # Pistol aim/fire/reload and hitscan
@@ -100,7 +101,7 @@ game/
 │   │   ├── city_cell.gd       # Builds one cell's static geometry
 │   │   ├── city_streamer.gd   # Async planning, hysteresis, load/unload
 │   │   ├── safehouse.gd       # Entry trigger and autosave request
-│   │   └── service_point.gd   # Walk-up ammo shop and garage repair bay
+│   │   └── service_point.gd   # Walk-up ammo, repair, and used-car services
 │   ├── ai/
 │   │   ├── traffic_car.gd     # Ambient lane-graph traffic
 │   │   ├── sidewalk_graph.gd  # Deterministic sidewalk and crossing graph
@@ -118,7 +119,7 @@ game/
 │   ├── smoke_test.gd          # Headless integration checks
 │   ├── death_test.gd          # Death, respawn, and medical-bill acceptance
 │   ├── cover_test.gd          # Cover query, agent, and drill acceptance
-│   ├── economy_test.gd        # Shops, repairs, rest, and ammo persistence
+│   ├── economy_test.gd        # Shops, repairs, rest, car purchase, persistence
 │   ├── streaming_test.gd      # 60 s cell-boundary acceptance sweep
 │   └── traffic_soak.gd        # Traffic and pedestrian soak
 ├── tools/screenshot_tool.gd   # Dev-only PNG capture autoload
@@ -452,8 +453,8 @@ empty dictionary when no step is active. Both maps render from that single API.
 - Schema version 2. Slots live in `user://saves/slot_0.json` (autosave) and `slot_1.json`–`slot_3.json`
   (manual), with `.bak` and `.png` sidecars. See [save-system.md](save-system.md).
 - Save data: player position/rotation/health, firearm magazine and reserve, money, mission
-  id/title/state, checkpoint, timer, failure state, reward flag, playtime, timestamp, and a
-  metadata mirror.
+  id/title/state, checkpoint, timer, failure state, reward flag, owned vehicle id/paint/condition,
+  playtime, timestamp, and a metadata mirror.
 - Writes go to `.tmp`, are flushed and parsed back, then the old slot is copied to `.bak` and the
   temp file renames over the slot. A kill before the replace leaves the old slot loadable; a
   corrupt primary recovers from `.bak` and is repaired on load.
@@ -461,7 +462,8 @@ empty dictionary when no step is active. Both maps render from that single API.
   a separate index. Thumbnails are 320×180 and best-effort; headless saves skip them.
 - v1 `user://savegame.json` is upgraded into slot 1 at startup and archived as `.migrated`.
 - Load validates version and types; on failure it shows a toast and leaves the session untouched.
-- Known limitation: saving while driving restores the player on foot at the car's position.
+- Known limitation: saving while driving restores the player on foot at the car's position. The
+  owned car itself is returned to its lot; ambient cars keep no condition across a load.
 
 ### 8.10 Audio
 
@@ -595,9 +597,10 @@ See [police-heat.md](police-heat.md) for the full model.
 
 See [economy.md](../02-game-design/economy.md) for the prices and open design questions.
 
-- `ServicePoint` is one script with an `AMMO` or `GARAGE` kind. Two instances sit in the
-  safehouse plaza: the ammo counter at `(-8, 36)` with a 3 m radius and the garage bay at
-  `(-8, 44)` with a 4.5 m radius. The radii do not overlap.
+- `ServicePoint` is one script with an `AMMO`, `GARAGE`, or `CAR_LOT` kind. Three instances sit in
+  the safehouse plaza: the ammo counter at `(-8, 36)` with a 3 m radius, the garage bay at
+  `(-8, 44)` with a 4.5 m radius, and the used-car lot at `(-15.5, 47.5)` with a 3 m radius. The
+  radii do not overlap.
 - The script polls the player each idle frame, owns the prompt text, and writes it through
   `HUD.set_prompt_override()`. The override wins over the mission prompt only while in range;
   clearing it returns the base prompt without either system writing every frame.
@@ -607,11 +610,16 @@ See [economy.md](../02-game-design/economy.md) for the prices and open design qu
 - Garage: requires the player to be driving. The quote is `max($40, missing condition × $1.5)`
   rounded up to $10; a clean car has no quote. The transaction repairs to 100 and emits
   `purchased`.
-- Both services deny with the error cue, a toast, and `interaction_denied`; successful purchases
+- Used car: the lot sells the Marrow 4-door for $600 to a player on foot. It charges once, calls
+  `VehicleGarage.purchase()`, and spawns the car at `(-15.5, 43)` on the plaza; the owned prompt
+  replaces the offer, and a repeat purchase is refused. `VehicleGarage` joins the
+  `vehicle_garage` group so `SaveManager` can gather its ownership, paint, and condition.
+- All services deny with the error cue, a toast, and `interaction_denied`; successful purchases
   play the cash/confirmation cue and a toast. Interact is consumed so the mission handler does not
   also process it.
 - The safehouse restores health and clears heat on entry, then shows the combined summary after
-  the autosave toast. Ammo is in the player save; vehicle condition is not.
+  the autosave toast. Ammo is in the player save, the owned car is in the root `garage` block, and
+  ambient vehicle condition is session-only.
 
 ## 9. Collision layers
 
@@ -685,7 +693,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 | Death | `tests/death_test.tscn` | Lethal/non-lethal damage, death hold, bill cap/floor, safehouse respawn, invulnerability, mission retry, save snapshot |
 | Cover | `tests/cover_test.tscn` | Low/high classification, sight lines, scoring, agent states, drill wiring |
 | Police | `tests/police_test.tscn` | Per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, officer health/down/revive, HUD, main wiring |
-| Economy | `tests/economy_test.tscn` | Ammo packs and cap, repair quotes, garage transactions, condition, safehouse rest, prompt precedence, ammo persistence |
+| Economy | `tests/economy_test.tscn` | Ammo packs and cap, repair quotes, garage transactions, condition, car purchase and persistence, safehouse rest, prompt precedence, ammo persistence |
 | Streaming | `tests/streaming_test.tscn` | Cell coverage, budgets, entity persistence |
 | Traffic soak | `tests/traffic_soak.tscn` | Traffic deadlock/stall soak |
 
@@ -713,8 +721,8 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   world streaming (cell partition, cold load, hysteresis, unload/reload, entity identity,
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
-  wiring, ammo-shop/garage wiring, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (490 checks).
+  wiring, ammo-shop/garage/used-car wiring, and three data-driven
+  mission fixtures, plus a simulated gamepad-only First Job run (494 checks).
 - The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   guard break and stagger recovery, grab/hold/throw/landing damage, dummy defeat and reset, input
@@ -748,10 +756,12 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   siren start/stop and carjack silencing, hard-stop tyre cue, roadblock parking and cross-lane
   yaw, fleet retirement, clear/recall, HUD district filtering, and main-scene gunshot,
   pedestrian-assault, officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
-- The dedicated economy acceptance scene adds 96 checks: walk-up range and prompt precedence,
+- The dedicated economy acceptance scene adds 166 checks: walk-up range and prompt precedence,
   whole-pack ammo pricing and reserve cap, insufficient-cash refusal, HUD ammo/toast feedback,
   scaled and rounded repair quotes, on-foot and clean-car refusals, paid repair, crash-condition
-  clamps, safehouse health/heat rest, and firearm save/load including the legacy default block.
+  clamps, used-car pricing and purchase refusals, owned-car spawn and paint, ownership/condition
+  save/load with missing-garage fallback, driving-save car return, safehouse health/heat rest,
+  and firearm save/load including the legacy default block.
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.

@@ -102,6 +102,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 	_accrue_playtime()
 	var player := get_tree().get_first_node_in_group("player")
 	var mission := get_tree().get_first_node_in_group("mission")
+	var garage := get_tree().get_first_node_in_group("vehicle_garage")
 	var data := {
 		"version": SAVE_VERSION,
 		"slot": target,
@@ -110,6 +111,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 		"money": GameState.money,
 		"mission": mission.get_save_data() if mission else {},
 		"player": player.get_save_data() if player else {},
+		"garage": garage.get_save_data() if garage else {},
 	}
 	var thumbnail := _capture_thumbnail(target)
 	if thumbnail.is_empty():
@@ -186,6 +188,14 @@ func load_game(slot: int = -1) -> bool:
 		var player_data: Variant = data.get("player", {})
 		if typeof(player_data) == TYPE_DICTIONARY:
 			player.load_save_data(player_data as Dictionary)
+
+	# Player load exits a driving vehicle first; the garage then returns the
+	# owned car to its lot instead of trusting a saved street position.
+	var garage := get_tree().get_first_node_in_group("vehicle_garage")
+	if garage:
+		var garage_data: Variant = data.get("garage", {})
+		if typeof(garage_data) == TYPE_DICTIONARY:
+			garage.load_save_data(garage_data as Dictionary)
 
 	playtime_seconds = maxf(0.0, float(data.get("playtime_seconds", 0.0)))
 	_last_tick_msec = Time.get_ticks_msec()

@@ -17,6 +17,15 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Vehicle purchase and owned-vehicle persistence (E4-2): an orange used-car lot at `(-15.5, 47.5)`
+  sells the Marrow 4-door for $600 to a player on foot, spawning it at `(-15.5, 43)` with its own
+  paint. Ownership, paint, and condition are saved in a new optional root `garage` block, while
+  older saves without it load with an empty lot. Loading always returns the owned car to the lot,
+  including after a save taken while driving; the player still restores on foot at the saved
+  position. The car remains enterable, map-visible, and repairable at the existing garage bay. Adds
+  70 checks to the economy suite (96 → 166 checks) and 4 smoke-wiring checks (490 → 494); the full
+  gate is verify + smoke 494 + melee 144 + firearm 194 + death 76 + cover 48 + economy 166 + police
+  190 + streaming 16.
 - Safehouse plaza economy (E4-1): a yellow walk-up ammo counter sells 24-round packs for $80 with
   a 240-round shop cap, and a blue garage bay repairs the current vehicle instantly for $1.50 per
   missing condition point with a $40 minimum, rounded up to $10. Car-to-car crashes now remove

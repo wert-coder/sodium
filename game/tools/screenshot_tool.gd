@@ -21,6 +21,7 @@ extends Node
 ##   Godot --path game -- --screenshot=pursuit
 ##   Godot --path game -- --screenshot=loot
 ##   Godot --path game -- --screenshot=economy
+##   Godot --path game -- --screenshot=carlot
 ##   Godot --path game -- --screenshot=downtown
 ##   Godot --path game -- --screenshot=skyline
 ##   Godot --path game -- --screenshot=park
@@ -383,6 +384,29 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			if camera_rig:
 				camera_rig.rotation.y = -PI * 0.46
 				camera_rig.set("pitch", 0.04)
+		"carlot":
+			# Buy the sedan so the capture shows the lot sign, painted stall,
+			# spawned car, and the blue repair bay in one frame.
+			var garage := player.get_parent().get_node_or_null("VehicleGarage") as VehicleGarage
+			if garage != null:
+				garage.purchase()
+			else:
+				push_warning("[Screenshot] VehicleGarage not found")
+			# Show the wallet after paying the $600 from the First Job payout.
+			GameState.set_money(150)
+			# The player body would hide the car, so hide it and pull the chase
+			# arm in; otherwise the 5.5 m foot camera makes the lot sign tiny.
+			var visual := player.get_node_or_null("Visual") as Node3D
+			if visual:
+				visual.visible = false
+			player.global_position = Vector3(-16.2, 0.2, 49.6)
+			if camera_rig:
+				camera_rig.rotation.y = -0.12
+				var arm := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
+				if arm:
+					arm.spring_length = 3.2
+					arm.rotation.x = -0.14
+				camera_rig.set_process(false)
 		"downtown":
 			# Stand west of the landmark tower and look east down the avenue.
 			player.global_position = Vector3(-135.0, 0.2, 27.0)
