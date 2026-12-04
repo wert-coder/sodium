@@ -1,6 +1,6 @@
 # Police Heat and Response
 
-**Status:** Implemented (E3-5 and E3-6, 0.3; pursuit pass 2026-12-03)
+**Status:** Implemented (E3-5 and E3-6, 0.3; pursuit and map pass 2026-12-04)
 **Scope:** per-district heat, six visible foot patrols, investigate/search, foot pursuit, baton and
 pistol attacks with aim wind-up and distance/speed accuracy, officer health and down/revive, one
 loot drop per down, wanted-level pursuit cruisers, a lockdown roadblock, and the HUD readout.
@@ -134,7 +134,9 @@ Every dispatched cruiser starts a seamless 3D siren loop attached to the car. Th
 four simultaneous sources, follows the car through Godot's distance attenuation, and stops when the
 cruiser is carjacked or retired. A pursuit that settles into its close-range hold plays a
 positional tyre screech once, so the stop reads before the car fills the screen. The roadblock keeps
-its siren and light bar running while parked.
+its siren and light bar running while parked. Both maps draw active cruisers as a red/blue diamond;
+the minimap clamps distant cruisers to its edge, and a roadblock adds a pale crossbar. Carjacking a
+cruiser removes it from the `police_cruisers` group, so its blip clears with the siren.
 
 ### Aim and accuracy
 
@@ -241,19 +243,19 @@ rest of the HUD so it tints the scene without hiding labels.
   silencing, hard-stop tyre cue, roadblock parking and cross-lane yaw, fleet retirement,
   clear/recall, HUD district filtering, and main-scene gunshot, officer-assault, officer-down,
   player-damage, safehouse, and HUD wiring.
-- The smoke suite grows to 476 checks with police director, patrol, graph, combat health, melee
+- The smoke suite grows to 484 checks with police director, patrol, graph, combat health, melee
   contract, police collision layer, HUD hitmarker, positional combat audio, siren lifecycle,
-  gunshot-heat, clear-heat, and firearm first-person wiring checks; the police acceptance scene
-  covers loot drops.
+  minimap/full-map police blips, gunshot-heat, clear-heat, and firearm first-person wiring checks;
+  the police acceptance scene covers loot drops.
 - The firearm acceptance scene adds 194 checks, including pistol hitscan against police, two-shot
   officer downs, camera recoil, ejected casings, police loot, aimed-pistol panic, positional
   impacts, the HUD hitmarker, and the first-person viewmodel.
-- The full local gate is verify + smoke 476 + melee 144 + firearm 194 + death 76 + cover 48 +
+- The full local gate is verify + smoke 484 + melee 144 + firearm 194 + death 76 + cover 48 +
   streaming 16 + police 190 + the 60 s traffic soak.
 - `--screenshot=police` captures a wanted standoff with two officers, drawn pistols, a wounded
   officer's health strip, and the HUD tier.
 - `--screenshot=pursuit` captures a lockdown roadblock across the lane with two pursuit cruisers
-  closing and the HUD at 100 heat.
+  closing, their minimap blips, and the HUD at 100 heat.
 
 ## Tuning notes
 

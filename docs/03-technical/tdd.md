@@ -3,7 +3,7 @@
 **Status:** Active
 **Version:** 0.1
 **Engine:** Godot 4.7.2 (standard, GDScript)
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-04
 
 This document describes how the game is built. Gameplay intent lives in the
 [GDD](../02-game-design/gdd.md). Decisions with long-term consequences are recorded as
@@ -423,7 +423,10 @@ health bar. `CityMap` owns the projection (`Vector2(x, z)` metres to pixels), th
 the icon silhouettes so the minimap and full map cannot drift apart. The minimap is north-up and
 player-centred; the player triangle rotates with `PlayerController.get_facing_yaw()`. It redraws at
 10 Hz (`REFRESH_INTERVAL = 0.1`), so the per-frame path is one float comparison and no node
-lookups; objective and safehouse icons clamp to the map edge when off-screen.
+lookups; objective, safehouse, and active police cruiser icons clamp to the map edge when
+off-screen. Cruisers use a red/blue diamond, with a pale crossbar for a roadblock; both maps read
+the `police_cruisers` group, so a carjacked cruiser disappears from the map when it leaves the
+response fleet.
 
 `MapScreen` is a separate `CanvasLayer` at layer 15. `M` or View/Create opens it, pauses the tree,
 releases the mouse, and fits the city to the canvas; drag or the left stick/d-pad pan, the wheel
@@ -671,13 +674,14 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   idle transitions, avoidance, physical sidewalks, curb step-up, audio
   buses/settings, positional combat audio, cruiser siren lifecycle, the HUD hitmarker, the pause
   menu, camera settings and look behavior, map
-  projection/icons/open-close/zoom/pan, pause/map input precedence, controller bindings and
-  deadzones, glyph switching and token formatting, right-stick look, controller map navigation,
+  projection/icons/police blips/open-close/zoom/pan, pause/map input precedence, controller
+  bindings and deadzones, glyph switching and token formatting, right-stick look, controller map
+  navigation,
   world streaming (cell partition, cold load, hysteresis, unload/reload, entity identity,
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (476 checks).
+  mission fixtures, plus a simulated gamepad-only First Job run (484 checks).
 - The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   guard break and stagger recovery, grab/hold/throw/landing damage, dummy defeat and reset, input

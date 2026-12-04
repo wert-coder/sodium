@@ -10,6 +10,10 @@ var mission: MissionManager = null
 var save_manager: Node = null
 
 
+class PoliceMarkerProbe extends Node3D:
+	var roadblock_mode := false
+
+
 func _ready() -> void:
 	# Redirect persistence before the main scene can autosave. Tests must never
 	# touch a developer's real slots, and autosave stays off until tested.
@@ -1646,6 +1650,50 @@ func _check_map(hud: HUD, mission_ref: MissionManager, scene_ref: Node) -> void:
 			"active map marker keeps its step colour"
 		)
 
+	var probe := PoliceMarkerProbe.new()
+	probe.name = "PoliceMarkerProbe"
+	probe.roadblock_mode = true
+	probe.add_to_group("police_cruisers")
+	scene_ref.add_child(probe)
+	probe.global_position = player.global_position + Vector3(40, 0, 0)
+	var police_points := minimap.police_points()
+	var probe_point := {}
+	for entry in police_points:
+		var expected_police := minimap.world_to_local(probe.global_position)
+		if (entry["point"] as Vector2).distance_to(expected_police) < 0.01:
+			probe_point = entry
+			break
+	_check(not probe_point.is_empty(), "minimap projects police cruisers")
+	_check(
+		not probe_point.is_empty() and bool(probe_point.get("roadblock", false)),
+		"minimap marks a roadblock cruiser"
+	)
+	_check(
+		not probe_point.is_empty() and not bool(probe_point.get("offscreen", true)),
+		"an on-screen cruiser keeps its true position"
+	)
+
+	probe.global_position = player.global_position + Vector3(400, 0, 0)
+	police_points = minimap.police_points()
+	var clamped_point := {}
+	for entry in police_points:
+		if bool(entry.get("roadblock", false)):
+			clamped_point = entry
+			break
+	_check(not clamped_point.is_empty(), "off-screen police cruisers stay on the minimap")
+	if not clamped_point.is_empty():
+		_check(bool(clamped_point.get("offscreen", false)), "off-screen cruisers are flagged")
+		var point: Vector2 = clamped_point["point"]
+		var inset := float(Minimap.EDGE_MARGIN)
+		var far := float(Minimap.MAP_SIZE) - inset
+		_check(
+			point.x >= inset - 0.01 and point.x <= far + 0.01
+			and point.y >= inset - 0.01 and point.y <= far + 0.01,
+			"off-screen cruisers clamp inside the minimap edge"
+		)
+
+	probe.global_position = player.global_position + Vector3(40, 0, 0)
+
 	_check(not map_screen.is_open(), "map starts closed")
 	map_screen.open()
 	await _wait_frames(2)
@@ -1657,6 +1705,21 @@ func _check_map(hud: HUD, mission_ref: MissionManager, scene_ref: Node) -> void:
 		) < 0.01,
 		"map centres on the player"
 	)
+
+	var full_police := map_screen.police_points()
+	var full_probe := {}
+	var expected_full := map_screen.world_to_screen(probe.global_position)
+	for entry in full_police:
+		if (entry["point"] as Vector2).distance_to(expected_full) < 0.01:
+			full_probe = entry
+			break
+	_check(not full_probe.is_empty(), "full map projects police cruisers")
+	_check(
+		not full_probe.is_empty() and bool(full_probe.get("roadblock", false)),
+		"full map marks a roadblock cruiser"
+	)
+	probe.remove_from_group("police_cruisers")
+	probe.queue_free()
 
 	var player_screen := map_screen.world_to_screen(player.global_position)
 	_check(

@@ -175,6 +175,10 @@ func draw_map(canvas: Control) -> void:
 		if inner.has_point(point):
 			CityMap.draw_vehicle(canvas, point, 7.0)
 
+	for blip in police_points():
+		var point: Vector2 = blip["point"]
+		CityMap.draw_police(canvas, point, 7.0, bool(blip["roadblock"]))
+
 	if player != null and is_instance_valid(player):
 		var point := world_to_screen(player.global_position)
 		if inner.has_point(point):
@@ -279,6 +283,27 @@ func _active_marker() -> Dictionary:
 	return mission.get_active_marker()
 
 
+## Police blips currently inside the full-map viewport. Public so tests can
+## verify placement and roadblock styling.
+func police_points() -> Array[Dictionary]:
+	var points: Array[Dictionary] = []
+	if get_tree() == null or _canvas == null:
+		return points
+	var view_size := _canvas.size
+	var inner := Rect2(Vector2(8.0, 8.0), view_size - Vector2(16.0, 16.0))
+	for node in get_tree().get_nodes_in_group("police_cruisers"):
+		var cruiser := node as Node3D
+		if cruiser == null or not is_instance_valid(cruiser):
+			continue
+		var point := world_to_screen(cruiser.global_position)
+		if inner.has_point(point):
+			points.append({
+				"point": point,
+				"roadblock": bool(cruiser.get("roadblock_mode")),
+			})
+	return points
+
+
 func _build_ui() -> void:
 	var root := Control.new()
 	root.name = "Root"
@@ -349,6 +374,7 @@ func _build_ui() -> void:
 	_add_legend(legend, "◆  Objective", CityMap.OBJECTIVE)
 	_add_legend(legend, "▲  You", CityMap.PLAYER)
 	_add_legend(legend, "■  Car", CityMap.VEHICLE)
+	_add_legend(legend, "◆  Police", CityMap.POLICE)
 	_add_legend(legend, "●  Safehouse", CityMap.SAFEHOUSE)
 
 	hint_label = Label.new()

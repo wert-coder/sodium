@@ -95,6 +95,11 @@ func _draw() -> void:
 		if inner.has_point(point):
 			CityMap.draw_vehicle(self, point)
 
+	for blip in police_points():
+		var point: Vector2 = blip["point"]
+		var alpha := 0.68 if bool(blip["offscreen"]) else 1.0
+		CityMap.draw_police(self, point, 5.5, bool(blip["roadblock"]), alpha)
+
 	if player != null and is_instance_valid(player):
 		CityMap.draw_player(self, origin, player.get_facing_yaw())
 
@@ -113,3 +118,31 @@ func _active_marker() -> Dictionary:
 	if mission == null or not mission.has_method("get_active_marker"):
 		return {}
 	return mission.get_active_marker()
+
+
+## Active police cruisers projected into minimap space. Off-screen cruisers
+## clamp to the inset edge so a pursuit direction still reads. Public so tests
+## can verify marker placement without reading pixels.
+func police_points() -> Array[Dictionary]:
+	var points: Array[Dictionary] = []
+	if get_tree() == null:
+		return points
+	var map_size := size
+	if map_size.x <= 0.0 or map_size.y <= 0.0:
+		map_size = Vector2(MAP_SIZE, MAP_SIZE)
+	var inner := Rect2(
+		Vector2(EDGE_MARGIN, EDGE_MARGIN),
+		map_size - Vector2(EDGE_MARGIN, EDGE_MARGIN) * 2.0
+	)
+	for node in get_tree().get_nodes_in_group("police_cruisers"):
+		var cruiser := node as Node3D
+		if cruiser == null or not is_instance_valid(cruiser):
+			continue
+		var point := world_to_local(cruiser.global_position)
+		var clamped := CityMap.clamp_to_rect(point, inner)
+		points.append({
+			"point": clamped,
+			"offscreen": clamped != point,
+			"roadblock": bool(cruiser.get("roadblock_mode")),
+		})
+	return points

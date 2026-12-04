@@ -1,7 +1,7 @@
 # UI / UX
 
 **Status:** Active (slice rules implemented)
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-04
 
 ## UX principles
 
@@ -103,7 +103,8 @@ a shared theme resource.
 **Minimap.** A 200 × 200 north-up map sits above the health bar. It is centred on the player and
 redraws at 10 Hz, not every frame. The player is a light triangle that rotates to the current
 heading (car heading while driving); `N` marks the top edge. Roads are dark blocks on asphalt, and
-off-screen objectives are clamped to the map edge so the direction stays readable.
+off-screen objectives and police cruisers are clamped to the map edge so the direction stays
+readable. Active cruisers use a red/blue diamond; a roadblock adds a pale crossbar.
 
 **Full map.** `M` opens a full-screen city map, pauses the world, and releases the mouse. Drag to
 pan, scroll to zoom around the cursor, and press `M` or `Esc` to close. Zoom is clamped to the city
@@ -117,6 +118,7 @@ exclusive: opening one while the other is open does nothing.
 | Triangle | Player, pointing along the facing direction | Paper `#F2F0EA` |
 | Diamond | Active mission objective | Step marker colour (default objective `#6FE3C1`) |
 | Square | Drivable car (parked or owned; traffic is not shown) | Vehicle `#7CC7FF` |
+| Split diamond | Active police cruiser; a crossbar marks a roadblock | Siren red `#FF4D5E` / blue `#4D8DFF` |
 | Ring + dot | Safehouse | Safehouse `#45E0D0` |
 
 ## Interaction flow (slice)

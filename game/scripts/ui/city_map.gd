@@ -17,6 +17,8 @@ const ROAD_EDGE := Color(0.27, 0.30, 0.36)
 const PLAYER := Color("#F2F0EA")
 const OBJECTIVE := Color("#6FE3C1")
 const VEHICLE := Color("#7CC7FF")
+const POLICE := Color("#FF4D5E")
+const POLICE_BLUE := Color("#4D8DFF")
 const SAFEHOUSE := Color("#45E0D0")
 const MUTED := Color("#9AA3B2")
 const OUTLINE := Color(0.01, 0.015, 0.025, 0.85)
@@ -96,6 +98,41 @@ static func draw_vehicle(canvas: CanvasItem, center: Vector2, size := 4.5) -> vo
 	var rect := Rect2(center - Vector2(size, size) * 0.5, Vector2(size, size))
 	canvas.draw_rect(rect, VEHICLE)
 	canvas.draw_rect(rect, OUTLINE, false, 1.0)
+
+
+## Police blip: a red/blue diamond matching the cruiser light bar. Roadblocks
+## add a pale crossbar so a sealed approach reads differently from a pursuit.
+static func draw_police(
+	canvas: CanvasItem,
+	center: Vector2,
+	size := 5.5,
+	roadblock := false,
+	alpha := 1.0
+) -> void:
+	var red := POLICE
+	var blue := POLICE_BLUE
+	red.a *= alpha
+	blue.a *= alpha
+	var top := center + Vector2.UP * size
+	var right := center + Vector2.RIGHT * size
+	var bottom := center + Vector2.DOWN * size
+	var left := center + Vector2.LEFT * size
+	canvas.draw_colored_polygon(PackedVector2Array([top, left, bottom]), red)
+	canvas.draw_colored_polygon(PackedVector2Array([top, right, bottom]), blue)
+	var outline := PackedVector2Array([top, right, bottom, left, top])
+	var edge := OUTLINE
+	edge.a *= alpha
+	canvas.draw_polyline(outline, edge, 1.4, true)
+	if roadblock:
+		var bar := PLAYER
+		bar.a *= alpha
+		canvas.draw_line(
+			center + Vector2(-size * 1.35, 0.0),
+			center + Vector2(size * 1.35, 0.0),
+			bar,
+			2.0,
+			true
+		)
 
 
 static func draw_safehouse(canvas: CanvasItem, center: Vector2, radius := 5.0) -> void:

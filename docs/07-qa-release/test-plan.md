@@ -22,7 +22,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
 
 1. Caches or downloads Godot 4.7.2 headless for Linux.
 2. Imports `game/` with `--editor --quit`.
-3. Runs `res://tests/smoke_test.tscn` headlessly (476 checks); the test quits non-zero on any
+3. Runs `res://tests/smoke_test.tscn` headlessly (484 checks); the test quits non-zero on any
    failed check.
 4. Runs `res://tests/melee_test.tscn` headlessly; 144 acceptance checks cover the full E3-1 and
    E3-1a contract.
@@ -49,7 +49,7 @@ Run from the editor with F5.
 - [ ] WASD moves camera-relative; sprint and jump work.
 - [ ] Mouse look works; `Esc` opens the pause menu and releases the mouse.
 - [ ] Pause menu sliders change volume live; mute silences the game; `Esc` resumes.
-- [ ] Minimap shows roads, the yellow objective, drivable cars, the safehouse, and a rotating player arrow.
+- [ ] Minimap shows roads, the yellow objective, drivable cars, police cruisers, the safehouse, and a rotating player arrow.
 - [ ] `M` opens the full map and pauses; drag pans, wheel zooms, `M`/`Esc` close and resume.
 - [ ] Camera does not clip through buildings when backed into a wall.
 - [ ] A car can be entered with `F` and exited with `F`; no duplicate player or stuck state.
@@ -134,6 +134,8 @@ Run from the editor with F5.
 | MP2 | Walk, then drive, changing heading | Player triangle rotates to the facing direction; the map stays north-up |
 | MP3 | Follow the objective until it is off-screen | Diamond tracks the mission step; when off-screen it clamps to the map edge |
 | MP4 | Compare map squares with nearby parked cars | One square per drivable car; ambient traffic is not shown |
+| MP4a | Build heat until a cruiser responds, then check the minimap | A red/blue diamond tracks the cruiser; when it is beyond the minimap it clamps to the edge and fades |
+| MP4b | Raise heat to lockdown and find the roadblock | The parked roadblock keeps a red/blue blip with a pale crossbar; clearing heat removes every police blip |
 | MP5 | Approach the safehouse | Ring icon sits on the cyan safehouse ring |
 | MP6 | Press `M` | Full map opens, world pauses, mouse is visible, city fits the panel |
 | MP7 | Drag with the left mouse button | Map pans; it stops at the city edge |
@@ -168,7 +170,7 @@ Run from the editor with F5.
 | PD4 | Park a car across the crosswalk ahead of a walker | The walker cannot pass through it; it stops or steps around |
 | PD5 | Watch several walkers for 30 s | Some pause at corners and destinations; idle walkers face slightly different directions |
 | PD6 | Walk into a building, then check a nearby pedestrian's route | No pedestrian enters a building footprint; routes stay on sidewalks and crossings |
-| PD7 | Run the smoke test | 476 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, and streaming |
+| PD7 | Run the smoke test | 484 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, and streaming |
 | PD8 | Launch `--screenshot=pedestrians` | Five walkers appear on a zebra crossing with the sidewalk graph and cyan routes visible |
 | PD9 | Load the game and look around the spawn and safehouse | At least six walkers start within 55 m; the opening street is not empty |
 | PD10 | Travel from the centre to the outer ring, then return | Walkers near the player stay simulated, distant walkers sleep and hide, and hidden walkers recycle into the local ring; the destination street refills without an empty district or a visible pop at the 220 m draw edge |
@@ -194,7 +196,7 @@ Run from the editor with F5.
 | WT3 | Launch `--screenshot=skyline` | A long avenue with layered mid-rise buildings and the downtown towers in the distance |
 | WT4 | Launch `--screenshot=park` | Grass, crossed paths, trees, benches, planters, and a fountain framed by the surrounding district |
 | WT5 | Walk or drive from downtown to the outer ring | Building heights drop, palettes shift, storefronts disappear, and industrial sheds replace towers |
-| WT6 | Open `M` and the minimap | The full map fits the 1.66 km city; parks are green, plazas grey, and the player/objective/car icons stay on their world positions |
+| WT6 | Open `M` and the minimap | The full map fits the 1.66 km city; parks are green, plazas grey, and the player/objective/car/police icons stay on their world positions |
 | WT7 | Run `--perf` at 1080p in each district | Record avg/p95/max; investigate anything above the 16.7 ms budget before the next milestone |
 | WT8 | Run the 30 s traffic soak | 48 cars and the 160-walker pool still produce ≥3 moving cars and ≥6 moving pedestrians per window, with no gridlock |
 
@@ -213,7 +215,7 @@ Run from the editor with F5.
 | CT9 | While a mission prompt is visible, press a key, then a controller button | The prompt and hint swap between `E` and `X` (or Square) immediately without restarting |
 | CT10 | Test on both an Xbox pad and a DualSense | Xbox shows A/X/Y/B letters; DualSense shows Cross/Square/Triangle/Circle |
 | CT11 | Launch `--screenshot=gamepad` | Pickup prompt shows the controller face button and the footer shows stick/trigger/d-pad glyphs |
-| CT12 | Run the smoke test | 476 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, and streaming |
+| CT12 | Run the smoke test | 484 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, and streaming |
 
 ### Melee (E3-1)
 
@@ -235,7 +237,7 @@ The training dummy stands on the east sidewalk of the south road at `(7, 36)`.
 | ME12 | Try to attack while driving | No swing; the vehicle controls stay responsive |
 | ME13 | Pause mid-swing, resume, then spam attack | The swing completes or cancels cleanly; the player returns to idle and can act |
 | ME14 | Run `melee_test.tscn` | 144 checks pass; strike query stays under 2 ms |
-| ME15 | Run the smoke test | 476 checks pass, including melee controller/HUD/input wiring and the hand rig |
+| ME15 | Run the smoke test | 484 checks pass, including melee controller/HUD/input wiring and the hand rig |
 | ME16 | Punch a walking pedestrian | They flash, lose 12 health, turn and flee; HUD reads `Civilian` |
 | ME17 | Grab, carry, then throw a pedestrian | They leave the ground, land, take impact damage, and flee when they recover |
 | ME18 | Punch a pedestrian until they are knocked out | Health reaches zero, collision turns off, they tip over, and respawn after 12 s |

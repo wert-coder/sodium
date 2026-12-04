@@ -70,7 +70,7 @@ a physical Xbox/DualSense pass (glyph family, trigger feel, focus order) remains
 pop coverage, budgets, memory, and entity identity. A manual drive (ST1–ST5 in the test plan)
 remains for visual pop review on minimum-spec hardware.
 
-**E2-12 QA follow-up:** the expanded city is covered by 476 smoke checks, the 60-second streaming
+**E2-12 QA follow-up:** the expanded city is covered by 484 smoke checks, the 60-second streaming
 sweep, and 194/144 combat checks. The 160-walker crowd is distance-tiered with a 48-active local
 target, and hidden walkers recycle across districts. Remaining work is visual rather than
 functional: industrial sawtooth roofs, silos, fences, loading bays, district-weighted
@@ -115,7 +115,7 @@ barriers, whether crouch reads clearly at 1080p, and whether a 6 s alert timeout
 this slice; navmesh pursuit moves to E3-6, and player cover snapping remains future work.
 
 **E3-5 QA follow-up:** heat, foot pursuit, officer combat, and loot drops remain covered by the
-police acceptance suite (190 checks including E3-6), 476 smoke checks, and the HUD/readout wiring. The accuracy model, 0.35 s aim
+police acceptance suite (190 checks including E3-6), 484 smoke checks, and the HUD/readout wiring. The accuracy model, 0.35 s aim
 wind-up, forced hit/miss branches, and muzzle-cover blocking are covered automatically. A manual
 pass remains for tier readability at 1080p, patrol silhouettes at distance, whether 8 s of
 searching feels long enough, whether the 30–85% accuracy curve and time-to-down feel fair at
@@ -126,11 +126,12 @@ roadblock are implemented in E3-6; arrests, PIT manoeuvres, and squad tactics re
 **E3-6 QA follow-up:** wanted and lockdown pursuit cruisers and the roadblock are covered by 190
 headless police checks, including fleet composition, lane spawning, signal bypass, light-bar
 state, siren start/stop, parked physics, cross-lane yaw, and retirement. E3-7 completed the siren
-loop and the hard-stop tyre cue. Remaining work is feel and readability: a minimap cruiser marker,
-officer disembark/arrest behaviour, and a manual 1080p pass on whether a roadblock is visible in
-time to avoid it (PL15–PL18 in [the test plan](../07-qa-release/test-plan.md)).
+loop and the hard-stop tyre cue. Active cruisers now show on the minimap and full map as red/blue
+diamonds, with edge clamping on the minimap and a crossbar for a roadblock. Remaining work is feel
+and readability: officer disembark/arrest behaviour, and a manual 1080p pass on whether a roadblock
+is visible in time to avoid it (PL15–PL18 in [the test plan](../07-qa-release/test-plan.md)).
 
-**E3-7 QA follow-up:** combat audio and feedback are covered by 476 smoke checks, 194 firearm
+**E3-7 QA follow-up:** combat audio and feedback are covered by 484 smoke checks, 194 firearm
 checks, and 190 police checks. Coverage includes source-attached 3D sirens with cleanup on
 carjack/retirement, positional bullet and flesh impacts, the body/headshot HUD hitmarker, and the
 cruiser hard-stop tyre cue. A manual headphone pass remains for 3D panning and falloff, siren

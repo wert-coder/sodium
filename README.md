@@ -44,7 +44,7 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (476 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens, hitmarker, audio, settings, controller input and glyphs)
+# Headless integration test (484 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # Melee acceptance (144 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking, input spam, pause, driving lockout)
@@ -151,7 +151,7 @@ for deadzones, sensitivity, and the full binding table.
 
 | Police response | Police pursuit and roadblock | Police loot drop |
 | --- | --- | --- |
-| ![Two officers holding a street with pistols drawn while the HUD shows WANTED heat; one officer has a depleted health strip](docs/media/screenshot-police.png) | ![A police cruiser parked across the lane with a red and blue light bar while a second cruiser closes and the HUD shows LOCKDOWN heat](docs/media/screenshot-pursuit.png) | ![A downed officer leaves a glowing pistol pickup on the road while the HUD shows WANTED heat](docs/media/screenshot-loot.png) |
+| ![Two officers holding a street with pistols drawn while the HUD shows WANTED heat; one officer has a depleted health strip](docs/media/screenshot-police.png) | ![A police cruiser parked across the lane with a red and blue light bar while a second cruiser closes, the minimap shows red/blue police blips, and the HUD shows LOCKDOWN heat](docs/media/screenshot-pursuit.png) | ![A downed officer leaves a glowing pistol pickup on the road while the HUD shows WANTED heat](docs/media/screenshot-loot.png) |
 
 | Downtown avenue | Long skyline |
 | --- | --- |
