@@ -370,10 +370,15 @@ func _check_car_lot() -> void:
 	_check(denial_count == 1, "the driving refusal emits the denial signal")
 	_check(denied_reason.contains("Step out"), "the driving refusal explains the step")
 	player.exit_vehicle()
+	await _wait_physics(2)
+	# Move the car only after the player is clear, then let the physics server
+	# apply the teleport before placing the player back in the lot. Otherwise a
+	# stale car collision can carry the player to the garage with the car.
 	parked.global_position = parked_position
 	parked.rotation = parked_rotation
-	await _wait_frames(2)
+	await _wait_physics(3)
 	player.global_position = car_lot.global_position + Vector3(0.0, 0.2, 1.0)
+	await _wait_physics(2)
 	await _wait_frames(3)
 
 	# A successful purchase charges once, spawns the car, and refuses a repeat.
