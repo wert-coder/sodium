@@ -569,6 +569,7 @@ func get_save_data() -> Dictionary:
 		"position": [saved_position.x, saved_position.y, saved_position.z],
 		"rotation_y": rotation.y,
 		"health": saved_health,
+		"firearm": firearm.get_save_data() if firearm else {},
 	}
 
 
@@ -600,6 +601,9 @@ func load_save_data(data: Dictionary) -> void:
 		melee.reset_state()
 	if firearm:
 		firearm.cancel_action()
+		var firearm_data: Variant = data.get("firearm", {})
+		if typeof(firearm_data) == TYPE_DICTIONARY:
+			firearm.load_save_data(firearm_data as Dictionary)
 	camera_rig.rotation.y = rotation.y
 	if hud:
 		hud.set_health(health)

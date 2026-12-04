@@ -20,6 +20,7 @@ extends Node
 ##   Godot --path game -- --screenshot=police
 ##   Godot --path game -- --screenshot=pursuit
 ##   Godot --path game -- --screenshot=loot
+##   Godot --path game -- --screenshot=economy
 ##   Godot --path game -- --screenshot=downtown
 ##   Godot --path game -- --screenshot=skyline
 ##   Godot --path game -- --screenshot=park
@@ -375,6 +376,13 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				police.set_process(false)
 			else:
 				push_warning("[Screenshot] Police director not found")
+		"economy":
+			# Stand at the ammo counter's west edge looking east so the service
+			# prompt, both signs, and the safehouse ring read in one frame.
+			player.global_position = Vector3(-10.6, 0.2, 36.8)
+			if camera_rig:
+				camera_rig.rotation.y = -PI * 0.46
+				camera_rig.set("pitch", 0.04)
 		"downtown":
 			# Stand west of the landmark tower and look east down the avenue.
 			player.global_position = Vector3(-135.0, 0.2, 27.0)

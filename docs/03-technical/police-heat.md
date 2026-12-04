@@ -213,7 +213,9 @@ treated as hard cover in this pass.
 - `PoliceOfficer.downed` is reported by the director itself, so a killing blow cannot be counted
   as both an assault and a down.
 - `PlayerController.respawned` clears heat, so death ends the response.
-- `Safehouse.player_entered` clears heat and shows `Heat cleared — safehouse`.
+- `Safehouse.player_entered` clears heat, restores health, and shows the matching summary toast.
+  With no health lost it reports `Heat cleared — safehouse`; a wounded rest reports
+  `Safehouse — rested, heat cleared` after the autosave toast.
 
 Gunshots at the training dummy still count as gunshots, which is intentional: firing in the city
 has consequences even when the target is not a person.
@@ -243,15 +245,15 @@ rest of the HUD so it tints the scene without hiding labels.
   silencing, hard-stop tyre cue, roadblock parking and cross-lane yaw, fleet retirement,
   clear/recall, HUD district filtering, and main-scene gunshot, officer-assault, officer-down,
   player-damage, safehouse, and HUD wiring.
-- The smoke suite grows to 484 checks with police director, patrol, graph, combat health, melee
+- The smoke suite grows to 490 checks with police director, patrol, graph, combat health, melee
   contract, police collision layer, HUD hitmarker, positional combat audio, siren lifecycle,
   minimap/full-map police blips, gunshot-heat, clear-heat, and firearm first-person wiring checks;
   the police acceptance scene covers loot drops.
 - The firearm acceptance scene adds 194 checks, including pistol hitscan against police, two-shot
   officer downs, camera recoil, ejected casings, police loot, aimed-pistol panic, positional
   impacts, the HUD hitmarker, and the first-person viewmodel.
-- The full local gate is verify + smoke 484 + melee 144 + firearm 194 + death 76 + cover 48 +
-  streaming 16 + police 190 + the 60 s traffic soak.
+- The full local gate is verify + smoke 490 + melee 144 + firearm 194 + death 76 + cover 48 +
+  economy 96 + streaming 16 + police 190 + the 60 s traffic soak.
 - `--screenshot=police` captures a wanted standoff with two officers, drawn pistols, a wounded
   officer's health strip, and the HUD tier.
 - `--screenshot=pursuit` captures a lockdown roadblock across the lane with two pursuit cruisers

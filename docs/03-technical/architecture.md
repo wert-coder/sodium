@@ -166,13 +166,14 @@ from the gameplay dependency map above.
 | `training_dummy.gd` | Melee/firearm-target health, stagger, grab/throw response, reset | Handle input or global combat rules |
 | `pedestrian.gd` | Sidewalk routing, avoidance, melee/firearm-target health/reactions | Handle input or global combat rules |
 | `camera_rig.gd` | Yaw/pitch, spring arm behaviour | Move the player |
-| `vehicle.gd` | Shared player-driven throttle, steering, braking, gravity, engine audio | Spawn itself or run AI |
+| `vehicle.gd` | Shared player-driven throttle, steering, braking, gravity, engine audio, condition and collision damage | Spawn itself, run AI, or charge the player |
 | `car.gd` | Parked car paint and `cars` registration | Spawn itself; manage traffic |
 | `city_generator.gd` | 31 × 31 immutable block specs, districts, global ground/paint, ambient spawns, cell planning API | Hold gameplay state or build cells directly |
 | `city_cell_plan.gd` | Pure per-cell data (slabs, buildings, windows, storefronts, curbs, lights, neon, park props) | Create nodes or resources |
 | `city_cell.gd` | One cell's static geometry and collision | Own gameplay actors or global systems |
 | `city_streamer.gd` | Load/unload policy, worker planning, frame budget, streaming stats | Modify cells, actors, or mission state |
-| `safehouse.gd` | Entry trigger, `player_entered` signal, and autosave request | Own save data, write files, or own heat |
+| `safehouse.gd` | Entry trigger, `player_entered` signal, and autosave request | Own save data, write files, heat, or healing |
+| `service_point.gd` | Walk-up ammo/garage range, prompt text, prices, and one-shot transactions | Own save data, HUD layout, or vehicle physics |
 | `traffic_car.gd` | Lane-graph driving, turns, signal braking, carjack transition, impact response | Use player input while unoccupied |
 | `traffic_director.gd` | First-come-first-served reservations and fixed-time signal phases | Move cars |
 | `traffic_signals.gd` | Emissive signal masts and 10 Hz lamp colours | Change signal timing |
@@ -237,6 +238,7 @@ from the gameplay dependency map above.
 | `heat_changed` / `district_changed` / `heat_cleared` | `PoliceDirector` | HUD, main, tests | district, value, tier; district; none |
 | `officer_dispatched` | `PoliceDirector` | Tests, future audio | district, officer |
 | `cruiser_dispatched` / `roadblock_deployed` | `PoliceDirector` | Tests, future audio | district, cruiser |
+| `purchased` / `interaction_denied` | `ServicePoint` | Tests, future UI/audio | service kind, cost; denial reason |
 | `investigation_started` / `investigation_finished` / `patrol_resumed` | `PoliceOfficer` | Tests, future audio | none |
 | `player_entered` | `Safehouse` | Main (heat clear), tests | none |
 

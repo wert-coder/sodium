@@ -1,7 +1,7 @@
 # Economy
 
-**Status:** Draft (slice values active)
-**Last updated:** 2026-12-02
+**Status:** Draft (0.4 slice values active)
+**Last updated:** 2026-12-04
 
 ## Goals
 
@@ -28,10 +28,21 @@ The slice implements **cash only**.
 | "First Job" payout | $500 | A clear, memorable first reward |
 | Cash after first mission | $750 | Seed for the next phase |
 | Death penalty | 10% of cash, capped at $500 | Damage exists; a knockout costs money without wiping progress |
-| Shops | 0 | Not in slice |
+| Ammo pack | $80 for 24 rounds | A small, repeatable sink that rewards preparation |
+| Shop reserve cap | 240 rounds | Stops shop stockpiling from trivialising a session |
+| Garage repair | $1.50 per missing condition point, $40 minimum, rounded up to $10; a wreck is $150 | A normal crash costs one ammo pack; a wreck costs most of a mission payout |
+| Safehouse rest | Free | Heals to full, clears heat, and autosaves |
+| Shops | 2 walk-up services | Ammo counter and garage repair bay |
 
-The E3-3 medical bill is the first sink. It charges once on respawn, never while the knockout
+The E3-3 medical bill was the first sink. It charges once on respawn, never while the knockout
 screen is up, and the $500 mission payout still proves reward feedback and save persistence.
+
+E4-1 adds two walk-up sinks in the safehouse plaza. The ammo counter sells only whole 24-round
+packs, so a reserve with fewer than 24 free slots reports "nearly full" rather than selling a
+partial pack. The garage reads the current vehicle's condition, quotes the scaled price in the
+prompt, and repairs instantly on interact. Car collisions remove condition, but the vehicle still
+drives; breakdowns and owned-vehicle persistence belong to E4-2 and E4-8. Ammo is saved with the
+player, while vehicle condition is session-only for now. Neither service has a menu yet.
 
 ## Full-game economy targets
 
@@ -98,6 +109,11 @@ No telemetry in the slice. All data stays local.
 
 1. ~~Does the player lose carried cash on death, or pay a hospital fee?~~ **Resolved (E3-3):**
    a medical bill of 10% of cash on hand, capped at $500, charged on respawn.
-2. Should vehicle repairs be instant or timed? **Lean:** instant with a small fee; waiting is not
-   fun.
+2. ~~Should vehicle repairs be instant or timed?~~ **Resolved (E4-1):** instant with a small fee;
+   waiting is not fun.
 3. Are safehouses a one-time purchase or a rent? **Lean:** one-time purchase, upgrades optional.
+   The slice safehouse is free and already clears heat, restores health, and autosaves.
+4. Should the ammo counter sell partial packs near the reserve cap? **Lean:** keep whole packs for
+   readable pricing; revisit if playtests show the refusal is confusing.
+5. Should shops appear on the city maps? **Lean:** add icons with the E5-4 shop pass; the plaza
+   signage carries discovery for now.

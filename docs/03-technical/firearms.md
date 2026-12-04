@@ -1,6 +1,6 @@
 # Firearms
 
-**Status:** Implemented (E3-2 first slice; first-person and feedback follow-up 2026-12-02)
+**Status:** Implemented (E3-2 first slice; first-person, feedback, and ammo economy 2026-12-04)
 **Last updated:** 2026-12-04
 **Code:** `game/scripts/combat/firearm_controller.gd`,
 `game/scripts/player/camera_rig.gd`, `game/scripts/player/punch_animator.gd`,
@@ -17,10 +17,10 @@ reactions on every existing melee target. The follow-up adds a first-person came
 whenever the pistol is drawn, plus a faster 0.16 s fire interval. Firearms deliberately reuse the
 melee target contract instead of introducing a second health system.
 
-Not in this slice: multiple guns, a general ammunition economy beyond police drops, reload
-cancellation into another action beyond weapon switching, cover, and save persistence for ammo.
-Hostile police gunfire was added with the E3-5 response; other enemy shooters, suppression, and
-ballistics remain future work.
+Not in this slice: multiple guns, a full shop menu, reload cancellation into another action
+beyond weapon switching, cover, and ballistic travel. The E4-1 ammo counter sells whole packs from
+a walk-up prompt, and the reserve is stored in the player save. Hostile police gunfire was added
+with the E3-5 response; other enemy shooters, suppression, and ballistics remain future work.
 
 ## Controls
 
@@ -261,9 +261,11 @@ panic. Police drops themselves are covered by `police_test.tscn`, and pickup col
 
 ## Known limitations
 
-- One pistol; police drops are the only pickup and ammo source. No shops or general ammo economy.
+- One pistol; police drops and the plaza ammo counter are the ammo sources. The counter is a
+  walk-up prompt, not a shop menu.
 - No cover system, suppression, or bullet penetration. Police pistols are the only hostile
   firearm in this pass.
 - Tracers are straight debug lines, not ballistics with travel time or drop.
-- Ammo is not stored in the save file yet; reloading the game restores the starting load.
+- Ammo is stored in the player save, including magazine and reserve. Vehicle condition is
+  session-only until E4-2/E4-8.
 - Physical-controller aim and trigger feel still need the manual controller pass.

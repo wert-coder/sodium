@@ -17,6 +17,15 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Safehouse plaza economy (E4-1): a yellow walk-up ammo counter sells 24-round packs for $80 with
+  a 240-round shop cap, and a blue garage bay repairs the current vehicle instantly for $1.50 per
+  missing condition point with a $40 minimum, rounded up to $10. Car-to-car crashes now remove
+  condition (clamped 4–28 per hit, floor 0) without disabling the car. Entering the safehouse
+  restores health as well as clearing heat, and the rest summary appears after the autosave toast.
+  Service prompts override the mission prompt only while in range; leaving restores it. Ammo
+  (magazine and reserve) is now saved and loaded, with 12/48 defaults for older saves. Adds a
+  96-check economy acceptance scene and raises smoke to 490; the full gate is verify + smoke 490 +
+  melee 144 + firearm 194 + death 76 + cover 48 + economy 96 + police 190 + streaming 16.
 - Police pursuit and roadblocks (E3-6): wanted heat now dispatches a black-and-white `PoliceCruiser`
   built on the ambient-traffic lane follower. Pursuit cars run at 17.5 m/s, ignore signals and
   intersection reservations, score each forward turn by the exit nearest the player, and flash a

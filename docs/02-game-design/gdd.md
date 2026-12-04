@@ -244,8 +244,11 @@ tracking, interaction, markers, money, and save/load.
 
 ### 9.3 Slice economy
 
-Start with **$250**. One mission pays **$500**. No shops yet. Numbers are placeholders for
-testing feedback and save persistence. See [economy.md](economy.md).
+Start with **$250**. One mission pays **$500**. The 0.4 slice adds a walk-up ammo counter
+($80 for 24 rounds, 240-round shop cap), instant garage repairs scaled to vehicle condition,
+and a free safehouse rest that restores health, clears heat, and autosaves. Shop menus, owned
+vehicles, and repeatable jobs are next. Numbers are placeholders for testing feedback and save
+persistence. See [economy.md](economy.md).
 
 ## 10. UI and UX
 

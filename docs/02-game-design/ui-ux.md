@@ -62,6 +62,10 @@ a shared theme resource.
 - **Save/load:** slot metadata is visible before loading; success names the slot in a toast, and
   a corrupt slot recovers from its backup with an explicit "recovered backup" note.
 - **Vehicle:** speed appears on entry, hides on exit; engine audio carries most feedback.
+- **Economy services:** walking into range replaces the mission prompt with the ammo or repair
+  prompt; leaving clears it. A purchase plays cash or confirmation audio and shows the amount. A
+  refusal plays the error cue and names the cause ("Need $80 for 24 rounds", "Drive a vehicle into
+  the garage"). The garage prompt shows the current condition and quote.
 - **Melee:** the crosshair flashes gold on a landed hit; the target strip names the target and
   shows its health for 3 s; a refused action or guard break flashes the stamina bar red and shows
   a short toast ("Out of stamina", "Guard broken", "Nothing to grab").
@@ -96,7 +100,7 @@ a shared theme resource.
 | Settings | Audio, video, controls, accessibility | Partial: audio and camera (0.2) |
 | Map | City grid, player, objective, drivable cars, safehouse, pan/zoom | Built (0.2, E2-7) |
 | Phone | Contacts, jobs, messages | Not built |
-| Garage | Vehicle list, repair, customise | Not built |
+| Garage | Vehicle list, repair, customise | Repair bay built (E4-1); list/customise pending |
 
 ## Map and minimap (E2-7)
 
@@ -121,6 +125,9 @@ exclusive: opening one while the other is open does nothing.
 | Split diamond | Active police cruiser; a crossbar marks a roadblock | Siren red `#FF4D5E` / blue `#4D8DFF` |
 | Ring + dot | Safehouse | Safehouse `#45E0D0` |
 
+The ammo counter and repair bay are signed in the world but do not have map icons yet; the plaza
+placement and emissive signage carry discovery for E4-1.
+
 ## Interaction flow (slice)
 
 1. Launch → city fades in → HUD objective appears.
@@ -129,9 +136,13 @@ exclusive: opening one while the other is open does nothing.
 4. Press `E` or `X` → marker disappears, toast "Package secured", objective changes.
 5. Travel to green marker → prompt "`E` / `X` Deliver package".
 6. Press `E` or `X` → toast "+$500", objective becomes "Mission complete — explore the city."
-7. Death, timeout, or leaving a required vehicle → objective panel shows the failure and
+7. Walk into the safehouse plaza services → the prompt becomes "`E` Buy 24 rounds ($80)" at the
+   ammo counter or "`E` Repair (62%) $60" in the garage bay. Interact transacts instantly; leaving
+   the radius restores the mission prompt.
+8. Death, timeout, or leaving a required vehicle → objective panel shows the failure and
    "Press `R` / D-pad Up to retry"; that input returns to the checkpoint.
-8. Step into the cyan safehouse ring near spawn → "Safehouse — game autosaved".<br>
+9. Step into the cyan safehouse ring near spawn → health refills, heat clears, and the game
+   autosaves. The rest summary follows the autosave toast.<br>
    The pause menu shows three manual slots with title, state, cash, playtime, timestamp, and a
    thumbnail; `F5`/`F9` use the selected slot.
 

@@ -70,7 +70,7 @@ func _build_visuals() -> void:
 	add_child(beacon)
 
 	var label := Label3D.new()
-	label.text = "SAFEHOUSE\nstep in to autosave"
+	label.text = "SAFEHOUSE\nrest · clear heat · autosave"
 	label.font_size = 40
 	label.pixel_size = 0.005
 	label.outline_size = 8

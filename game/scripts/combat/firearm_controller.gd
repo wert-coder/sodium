@@ -395,6 +395,24 @@ func add_reserve(rounds: int) -> int:
 	return rounds
 
 
+## Ammo is part of the player save so a shop purchase survives a reload.
+func get_save_data() -> Dictionary:
+	return {
+		"magazine": magazine,
+		"reserve": reserve,
+	}
+
+
+func load_save_data(data: Dictionary) -> void:
+	magazine = clampi(int(data.get("magazine", MAGAZINE_SIZE)), 0, MAGAZINE_SIZE)
+	reserve = maxi(int(data.get("reserve", STARTING_RESERVE)), 0)
+	reloading = false
+	_reload_time = 0.0
+	_buffered_shot = false
+	reload_state_changed.emit(false)
+	ammo_changed.emit(magazine, reserve)
+
+
 ## Re-emits every HUD-relevant value after the player wires the HUD.
 func emit_ui_state() -> void:
 	armed_changed.emit(armed)

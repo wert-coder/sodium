@@ -17,9 +17,13 @@ const PEDESTRIAN_IMPACT_SPEED := 3.2
 const VEHICLE_CRASH_SPEED := 5.0
 const PEDESTRIAN_LAYER := 16
 const PEDESTRIAN_HIT_COOLDOWN_MS := 1400
+## The slice tracks body condition so the garage has something to sell. Full
+## vehicle damage (smoke, engine failure, persistence) belongs to E4-8.
+const MAX_CONDITION := 100.0
 
 var driver := false
 var speed := 0.0
+var condition := MAX_CONDITION
 var pedestrians_hit := 0
 var crashes := 0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
@@ -148,9 +152,11 @@ func _check_vehicle_crash() -> void:
 			continue
 		_crash_cooldown = 0.7
 		crashes += 1
+		var impact_speed := maxf(absf(speed), absf(other.speed))
 		if absf(speed) > absf(other.speed):
 			other.speed = minf(other.speed, 3.0)
 		speed = minf(speed, 3.5)
+		apply_crash_damage(impact_speed)
 		var point := collision.get_position()
 		_spawn_crash_fx(point, maxf(absf(speed), VEHICLE_CRASH_SPEED))
 		Sfx.play("impact", -2.0, 0.82)
@@ -190,6 +196,26 @@ func _spawn_crash_fx(point: Vector3, strength: float) -> void:
 		tween.tween_property(spark, "global_position", point + scatter, 0.2 + index * 0.02)
 		tween.tween_property(spark, "scale", Vector3.ONE * 0.05, 0.22 + index * 0.02)
 		tween.chain().tween_callback(spark.queue_free)
+
+
+## Collision damage is deliberately forgiving: a hard hit costs a visible
+## chunk of condition, but the car still drives until E4-8 adds breakdowns.
+func apply_crash_damage(impact_speed: float) -> float:
+	var damage := clampf(impact_speed * 1.2, 4.0, 28.0)
+	condition = maxf(0.0, condition - damage)
+	return damage
+
+
+func needs_repair() -> bool:
+	return condition < MAX_CONDITION - 0.5
+
+
+func repair_vehicle() -> void:
+	condition = MAX_CONDITION
+
+
+func condition_ratio() -> float:
+	return condition / MAX_CONDITION
 
 
 func _exit_tree() -> void:

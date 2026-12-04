@@ -258,6 +258,12 @@ func _run() -> void:
 		_check(safehouse.collision_mask == 2, "safehouse detects the player layer")
 	await _check_save_v2(mission, safehouse)
 
+	var ammo_shop := scene.get_node_or_null("AmmoShop") as ServicePoint
+	var garage := scene.get_node_or_null("Garage") as ServicePoint
+	_check(ammo_shop != null, "ammo shop exists in the city")
+	_check(garage != null, "garage exists in the city")
+	await _check_economy_wiring(ammo_shop, garage, hud)
+
 	# Sound prototypes and their integrations.
 	var sfx := get_node_or_null("/root/Sfx")
 	_check(sfx != null, "sound player autoload exists")
@@ -2228,6 +2234,40 @@ func _check_save_v2(target: MissionManager, safehouse: Safehouse) -> void:
 	player.global_position = PlayerController.SPAWN_POSITION
 	target.start_mission("res://data/missions/first_job.json")
 	await _wait_frames(2)
+
+
+## Light economy wiring in the main scene. The dedicated economy suite covers
+## prices, reserve caps, repair quotes, rest, and persistence.
+func _check_economy_wiring(
+	ammo_shop: ServicePoint,
+	garage: ServicePoint,
+	hud_ref: HUD
+) -> void:
+	if ammo_shop == null or garage == null or hud_ref == null:
+		_check(false, "economy wiring has its scene pieces")
+		return
+	_check(
+		ammo_shop.kind == ServicePoint.Kind.AMMO
+		and garage.kind == ServicePoint.Kind.GARAGE,
+		"economy services are wired to the right kinds"
+	)
+	player.restore_health()
+	player.firearm.debug_set_ammo(12, 48)
+	GameState.set_money(500)
+	player.global_position = ammo_shop.global_position + Vector3(0.0, 0.2, 1.0)
+	await _wait_frames(3)
+	_check(hud_ref.prompt_label.text.contains("Buy 24 rounds"), "the ammo shop shows its prompt")
+	var event := InputEventAction.new()
+	event.action = "interact"
+	event.pressed = true
+	get_viewport().push_input(event)
+	await _wait_frames(2)
+	_check(player.firearm.reserve == 72, "the ammo shop adds reserve rounds")
+	_check(GameState.money == 420, "the ammo shop charges the pack price")
+	GameState.set_money(750)
+	player.firearm.debug_set_ammo(12, 48)
+	player.global_position = PlayerController.SPAWN_POSITION
+	await _wait_frames(3)
 
 
 func _check_checkpoint_save(target: MissionManager) -> void:

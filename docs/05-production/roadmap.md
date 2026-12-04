@@ -108,7 +108,8 @@ running out of things to do.
 
 ### 0.4 — Economy and city life (2–4 weeks)
 
-- Shops, garage, safehouse, vehicle purchase/repair
+- ✅ Walk-up ammo shop, garage repair bay, safehouse rest, and session vehicle condition
+- ⬜ Vehicle purchase and owned-vehicle persistence
 - Three repeatable job types: delivery, theft, intimidation
 - Ambient events: street race, mugging, breakdown
 - Radio framework and one station (original/CC0 music)
@@ -180,11 +181,11 @@ compliance.
 
 ## Current focus
 
-**Phase 2 — Core sandbox (0.3).** The vertical slice shipped as `v0.1.0`. E2-1 audio, E2-2 sounds,
-E2-3 pause/settings, E2-4 data-driven missions, E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7
-minimap/map screen, E2-8 lane-graph traffic with signals, E2-9 pedestrian navigation, E2-10
-controller support and glyphs, E2-11 streaming, E2-12 district-scale city, E3-1 melee (with
-E3-1a world reactions), E3-2 firearms, E3-3 death and respawn, E3-4 cover, E3-5 police heat and
-foot response, E3-6 pursuit cruisers and roadblocks, and E3-7 combat audio and feedback are
-complete. The next step is the 0.4 economy block, starting with E4-1 shops, garage, safehouse, and
-repairs.
+**Phase 2 — Core sandbox (0.4 in progress).** The vertical slice shipped as `v0.1.0`. E2-1 audio,
+E2-2 sounds, E2-3 pause/settings, E2-4 data-driven missions, E2-5 checkpoints/fail/retry, E2-6
+save v2, E2-7 minimap/map screen, E2-8 lane-graph traffic with signals, E2-9 pedestrian
+navigation, E2-10 controller support and glyphs, E2-11 streaming, E2-12 district-scale city, E3-1
+melee (with E3-1a world reactions), E3-2 firearms, E3-3 death and respawn, E3-4 cover, E3-5 police
+heat and foot response, E3-6 pursuit cruisers and roadblocks, E3-7 combat audio and feedback, and
+E4-1 shops, garage, safehouse, and repairs are complete. The next step is E4-2 vehicle purchase
+and persistence.

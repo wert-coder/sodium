@@ -4,6 +4,7 @@ extends Node3D
 const PlayerScene := preload("res://scenes/player/player.tscn")
 const CityGeneratorScript := preload("res://scripts/world/city_generator.gd")
 const SafehouseScript := preload("res://scripts/world/safehouse.gd")
+const ServicePointScript := preload("res://scripts/world/service_point.gd")
 const TrainingDummyScript := preload("res://scripts/combat/training_dummy.gd")
 const CoverDrillScript := preload("res://scripts/combat/cover_drill.gd")
 const MissionManagerScript := preload("res://scripts/missions/mission_manager.gd")
@@ -17,6 +18,8 @@ const MapScreenScript := preload("res://scripts/ui/map_screen.gd")
 const SAFEHOUSE_POSITION := Vector3(0.0, 0.13, 36.0)
 const TRAINING_DUMMY_POSITION := Vector3(7.0, 0.13, 36.0)
 const COVER_DRILL_POSITION := Vector3(12.0, 0.13, 42.0)
+const AMMO_SHOP_POSITION := Vector3(-8.0, 0.13, 36.0)
+const GARAGE_POSITION := Vector3(-8.0, 0.13, 44.0)
 
 var police: PoliceDirector = null
 var hud: HUD = null
@@ -108,6 +111,23 @@ func _ready() -> void:
 	mission.name = "Mission"
 	add_child(mission)
 	mission.setup(player, hud)
+
+	# Walk-up economy services near the safehouse plaza. They are added after
+	# the mission so their interact handler runs first when the player is in
+	# range, then consumes the event.
+	var ammo_shop: ServicePoint = ServicePointScript.new()
+	ammo_shop.name = "AmmoShop"
+	ammo_shop.kind = ServicePoint.Kind.AMMO
+	add_child(ammo_shop)
+	ammo_shop.position = AMMO_SHOP_POSITION
+	ammo_shop.setup(player, hud)
+
+	var garage: ServicePoint = ServicePointScript.new()
+	garage.name = "Garage"
+	garage.kind = ServicePoint.Kind.GARAGE
+	add_child(garage)
+	garage.position = GARAGE_POSITION
+	garage.setup(player, hud)
 
 	hud.toast("Welcome to Nightfall City")
 	print("[Main] Sodium ready")
@@ -208,10 +228,26 @@ func _on_player_respawned_clear_heat() -> void:
 
 
 func _on_safehouse_entered() -> void:
-	if police == null or police.total_heat() <= 0.0:
-		return
-	police.clear_heat()
-	GameState.show_toast("Heat cleared — safehouse")
+	var healed := false
+	if player != null and player.health < PlayerController.MAX_HEALTH:
+		player.restore_health()
+		healed = true
+	var cleared := false
+	if police != null and police.total_heat() > 0.0:
+		police.clear_heat()
+		cleared = true
+	if healed or cleared:
+		# Deferred so the rest summary wins over the safehouse autosave toast.
+		_show_safehouse_summary.call_deferred(healed, cleared)
+
+
+func _show_safehouse_summary(healed: bool, cleared: bool) -> void:
+	if healed and cleared:
+		GameState.show_toast("Safehouse — rested, heat cleared")
+	elif healed:
+		GameState.show_toast("Safehouse — rested")
+	elif cleared:
+		GameState.show_toast("Heat cleared — safehouse")
 
 
 func _setup_environment() -> void:

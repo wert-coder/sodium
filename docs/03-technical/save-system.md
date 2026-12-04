@@ -1,7 +1,7 @@
 # Save System
 
-**Status:** Active (v2 implemented)
-**Last updated:** 2026-11-18
+**Status:** Active (v2 implemented; player firearm ammo added 2026-12-04)
+**Last updated:** 2026-12-04
 
 ## Goals
 
@@ -61,7 +61,11 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
   "player": {
     "position": [12.5, 0.2, 18.0],
     "rotation_y": 1.5708,
-    "health": 100.0
+    "health": 100.0,
+    "firearm": {
+      "magazine": 12,
+      "reserve": 48
+    }
   },
   "meta": {
     "slot": 1,
@@ -97,6 +101,8 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
 | `player.position` | [x, y, z] | Floats; clamped to world bounds; y ≥ 0. |
 | `player.rotation_y` | float | Radians. |
 | `player.health` | float | 0–100. |
+| `player.firearm.magazine` | int | 0–12; missing block defaults to a full magazine. |
+| `player.firearm.reserve` | int | ≥ 0; missing block defaults to the starting 48 rounds. |
 | `meta.*` | object | Informational mirror of the save. Readers derive metadata from the root fields and ignore a stale mirror. |
 
 ## Write procedure (v2)
@@ -131,7 +137,8 @@ that the old slot still loads.
    autosave slot.
 2. Parse JSON with `JSON.new()`. On failure, try `slot_N.bak`.
 3. Reject unknown versions. Use defaults for missing optional fields.
-4. Apply in order: money → mission state → player transform and health.
+4. Apply in order: money → mission state → player transform → health → firearm magazine and
+   reserve.
 5. Clear velocity, exit any vehicle, close menus, and show "Game loaded from slot N".
 6. If the slot was corrupt, repair it from the backup after a successful read.
 

@@ -44,8 +44,11 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (484 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
+# Headless integration test (490 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
+
+# Economy acceptance (96 checks: ammo packs and reserve cap, repair quotes, garage transactions, vehicle condition, safehouse rest, prompt precedence, ammo save/load)
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/economy_test.tscn
 
 # Melee acceptance (144 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking, input spam, pause, driving lockout)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/melee_test.tscn
@@ -157,9 +160,9 @@ for deadzones, sensitivity, and the full binding table.
 | --- | --- |
 | ![Downtown street canyon with lit towers, storefronts, and neon](docs/media/screenshot-downtown.png) | ![Layered avenue leading toward the downtown towers at dusk](docs/media/screenshot-skyline.png) |
 
-| Park | Full city map |
-| --- | --- |
-| ![Park with grass, crossed paths, trees, benches, and planters surrounded by buildings](docs/media/screenshot-park.png) | ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
+| Park | Full city map | Safehouse services |
+| --- | --- | --- |
+| ![Park with grass, crossed paths, trees, benches, and planters surrounded by buildings](docs/media/screenshot-park.png) | ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) | ![Ammo counter with a buy prompt, garage repair bay, and safehouse ring on the plaza](docs/media/screenshot-economy.png) |
 
 | Pause and audio settings | Mission failure and retry |
 | --- | --- |
@@ -208,6 +211,11 @@ the issue tracker, pull requests, CI, and release assets.
   knockout screen, and wakes the player on the safehouse sidewalk after 2.2 s. The medical bill is
   10% of cash on hand, capped at $500; a two-second grace period prevents an immediate re-hit.
   Saves taken during the hold store the safehouse respawn, never a dead body
+- Safehouse plaza economy: a yellow ammo counter west of the safehouse sells 24-round packs for
+  $80 (240-round shop cap), and a blue garage bay repairs the current car instantly for $1.50 per
+  missing condition point with a $40 minimum, rounded up to $10. Car-to-car crashes remove
+  condition without disabling the car. The safehouse itself restores health, clears heat, and
+  autosaves; ammo is saved with the player.
 - Per-district police heat: gunshots and pedestrian assaults raise a local meter that holds for
   8 s, then decays at 3/s. Six visible foot patrols walk the sidewalk graph with articulated rigs
   and low-ready pistols; crossing patrol alert, wanted, or lockdown sends up to six officers to
@@ -250,9 +258,9 @@ the issue tracker, pull requests, CI, and release assets.
 
 ### What is intentionally not here yet
 
-Interiors, production art, LODs, arrests, shops, progression, radio, a story campaign, and
-everything else a full game needs. The city is still a greybox: primitives, flat facades, and
-procedural props rather than authored kits. See
+Interiors, production art, LODs, arrests, shop menus, owned-vehicle purchase and persistence,
+progression, radio, a story campaign, and everything else a full game needs. The city is still a
+greybox: primitives, flat facades, and procedural props rather than authored kits. See
 [`docs/05-production/roadmap.md`](docs/05-production/roadmap.md).
 
 ---
@@ -266,7 +274,7 @@ sodium/
 │   ├── scenes/         # Reusable scenes: player, vehicles, main
 │   ├── data/missions/  # JSON mission definitions
 │   ├── scripts/        # GDScript, grouped by domain
-│   ├── tests/          # Headless integration smoke test
+│   ├── tests/          # Headless acceptance suites (smoke, combat, economy, streaming)
 │   ├── tools/          # Dev-only screenshot and demo capture harness
 │   └── assets/         # Original audio; future art. Slice uses engine primitives.
 ├── tools/              # Developer scripts

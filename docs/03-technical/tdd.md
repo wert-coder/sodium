@@ -80,7 +80,9 @@ game/
 │   ├── player/
 │   │   ├── player.gd          # Movement, vehicle enter/exit
 │   │   └── camera_rig.gd      # Mouse orbit + spring arm
-│   ├── vehicles/car.gd        # Arcade driving
+│   ├── vehicles/
+│   │   ├── vehicle.gd         # Arcade driving, condition, crash damage, repair
+│   │   └── car.gd             # Parked car paint and registration
 │   ├── combat/
 │   │   ├── melee_controller.gd   # Combo/block/grab/throw state
 │   │   ├── firearm_controller.gd # Pistol aim/fire/reload and hitscan
@@ -97,7 +99,8 @@ game/
 │   │   ├── city_cell_plan.gd  # Pure, thread-safe cell data
 │   │   ├── city_cell.gd       # Builds one cell's static geometry
 │   │   ├── city_streamer.gd   # Async planning, hysteresis, load/unload
-│   │   └── safehouse.gd       # Entry trigger and autosave request
+│   │   ├── safehouse.gd       # Entry trigger and autosave request
+│   │   └── service_point.gd   # Walk-up ammo shop and garage repair bay
 │   ├── ai/
 │   │   ├── traffic_car.gd     # Ambient lane-graph traffic
 │   │   ├── sidewalk_graph.gd  # Deterministic sidewalk and crossing graph
@@ -115,6 +118,7 @@ game/
 │   ├── smoke_test.gd          # Headless integration checks
 │   ├── death_test.gd          # Death, respawn, and medical-bill acceptance
 │   ├── cover_test.gd          # Cover query, agent, and drill acceptance
+│   ├── economy_test.gd        # Shops, repairs, rest, and ammo persistence
 │   ├── streaming_test.gd      # 60 s cell-boundary acceptance sweep
 │   └── traffic_soak.gd        # Traffic and pedestrian soak
 ├── tools/screenshot_tool.gd   # Dev-only PNG capture autoload
@@ -325,6 +329,10 @@ to keep material count low.
 - `move_and_slide()` with gravity applied for ground contact.
 - Driver flag gates input; ambient traffic uses its own script, not `car.gd`.
 - Top speed 22 m/s, acceleration 12 m/s², brake 25 m/s², turn 1.8 rad/s at speed.
+- `Vehicle.condition` starts at 100 and is reduced when a driven car collides with another car.
+  Damage is 1.2 per m/s of the faster velocity, clamped to 4–28 per hit. Only a car with a driver
+  takes condition damage in this pass, so ambient traffic is unaffected. Condition is session-only
+  until E4-8; the garage can restore it to 100.
 
 ### 8.6 Ambient traffic and pedestrians
 
@@ -443,8 +451,9 @@ empty dictionary when no step is active. Both maps render from that single API.
   slot is empty. The pause menu selects slots and can load the autosave explicitly.
 - Schema version 2. Slots live in `user://saves/slot_0.json` (autosave) and `slot_1.json`–`slot_3.json`
   (manual), with `.bak` and `.png` sidecars. See [save-system.md](save-system.md).
-- Save data: player position/rotation/health, money, mission id/title/state, checkpoint, timer,
-  failure state, reward flag, playtime, timestamp, and a metadata mirror.
+- Save data: player position/rotation/health, firearm magazine and reserve, money, mission
+  id/title/state, checkpoint, timer, failure state, reward flag, playtime, timestamp, and a
+  metadata mirror.
 - Writes go to `.tmp`, are flushed and parsed back, then the old slot is copied to `.bak` and the
   temp file renames over the slot. A kill before the replace leaves the old slot loadable; a
   corrupt primary recovers from `.bak` and is repaired on load.
@@ -525,7 +534,8 @@ empty dictionary when no step is active. Both maps render from that single API.
   threshold, so the melee target contract stays valid on its own.
 - `TrainingDummy` adds a heavy stagger and 1.55 m head height. `Pedestrian` uses 30 health, a
   0.55 s knockdown before fleeing on a survivable hit, and the normal defeat/recovery path on a
-  lethal one; head height is 1.08 m. Ammo is session-only and is not saved yet.
+  lethal one; head height is 1.08 m. Ammo is stored in the player save; the economy acceptance
+  scene covers the magazine/reserve round-trip and legacy defaults.
 
 ### 8.13 Cover
 
@@ -580,6 +590,28 @@ See [police-heat.md](police-heat.md) for the full model.
   `PlayerController.take_firearm_hit()` and flashes the HUD damage overlay.
 - Officers are on collision layer 128 with mask 15. They collide with the player, buildings, and
   vehicles, but not with pedestrians.
+
+### 8.15 Economy services
+
+See [economy.md](../02-game-design/economy.md) for the prices and open design questions.
+
+- `ServicePoint` is one script with an `AMMO` or `GARAGE` kind. Two instances sit in the
+  safehouse plaza: the ammo counter at `(-8, 36)` with a 3 m radius and the garage bay at
+  `(-8, 44)` with a 4.5 m radius. The radii do not overlap.
+- The script polls the player each idle frame, owns the prompt text, and writes it through
+  `HUD.set_prompt_override()`. The override wins over the mission prompt only while in range;
+  clearing it returns the base prompt without either system writing every frame.
+- Ammo: 24 rounds for $80, 240-round shop cap, whole packs only. A reserve with fewer than 24
+  free slots reports "nearly full" and refuses the sale. Purchases check capacity, then cash,
+  then mutate money and reserve before emitting `purchased`.
+- Garage: requires the player to be driving. The quote is `max($40, missing condition × $1.5)`
+  rounded up to $10; a clean car has no quote. The transaction repairs to 100 and emits
+  `purchased`.
+- Both services deny with the error cue, a toast, and `interaction_denied`; successful purchases
+  play the cash/confirmation cue and a toast. Interact is consumed so the mission handler does not
+  also process it.
+- The safehouse restores health and clears heat on entry, then shows the combined summary after
+  the autosave toast. Ammo is in the player save; vehicle condition is not.
 
 ## 9. Collision layers
 
@@ -647,12 +679,13 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 
 | Suite | Scene | Covers |
 | --- | --- | --- |
-| Smoke | `tests/smoke_test.tscn` | Boot, world, traffic, missions, save, melee wiring, firearm wiring |
+| Smoke | `tests/smoke_test.tscn` | Boot, world, traffic, missions, save, melee/firearm/police wiring, economy wiring |
 | Melee | `tests/melee_test.tscn` | Combo, block, grab/throw, stamina, target reactions, audio |
 | Firearm | `tests/firearm_test.tscn` | Bindings, equip/aim, fire rate, damage, headshots, reload, reactions, walls, vehicle lockout |
 | Death | `tests/death_test.tscn` | Lethal/non-lethal damage, death hold, bill cap/floor, safehouse respawn, invulnerability, mission retry, save snapshot |
 | Cover | `tests/cover_test.tscn` | Low/high classification, sight lines, scoring, agent states, drill wiring |
 | Police | `tests/police_test.tscn` | Per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, officer health/down/revive, HUD, main wiring |
+| Economy | `tests/economy_test.tscn` | Ammo packs and cap, repair quotes, garage transactions, condition, safehouse rest, prompt precedence, ammo persistence |
 | Streaming | `tests/streaming_test.tscn` | Cell coverage, budgets, entity persistence |
 | Traffic soak | `tests/traffic_soak.tscn` | Traffic deadlock/stall soak |
 
@@ -660,9 +693,9 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 - CI: GitHub Actions caches the Godot 4.7.2 headless download, imports with `--editor --quit`,
   then runs `res://tests/smoke_test.tscn`, `res://tests/melee_test.tscn`,
   `res://tests/firearm_test.tscn`, `res://tests/death_test.tscn`,
-  `res://tests/cover_test.tscn`, `res://tests/police_test.tscn`, and the 60-second
-  `res://tests/streaming_test.tscn` sweep; any failed check exits non-zero, and the logs are
-  uploaded as a workflow artifact.
+  `res://tests/cover_test.tscn`, `res://tests/police_test.tscn`,
+  `res://tests/economy_test.tscn`, and the 60-second `res://tests/streaming_test.tscn` sweep; any
+  failed check exits non-zero, and the logs are uploaded as a workflow artifact.
 - The smoke test covers mission flow, cash, save v2 slots (metadata, backup recovery, interrupted
   writes, migration), autosave, the safehouse, vehicle enter/exit, traffic collision, the lane
   graph, intersection reservation grants and releases, signal phases and offsets, the red/yellow
@@ -680,8 +713,8 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   world streaming (cell partition, cold load, hysteresis, unload/reload, entity identity,
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
-  wiring, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (484 checks).
+  wiring, ammo-shop/garage wiring, and three data-driven
+  mission fixtures, plus a simulated gamepad-only First Job run (490 checks).
 - The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   guard break and stagger recovery, grab/hold/throw/landing damage, dummy defeat and reset, input
@@ -715,6 +748,10 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   siren start/stop and carjack silencing, hard-stop tyre cue, roadblock parking and cross-lane
   yaw, fleet retirement, clear/recall, HUD district filtering, and main-scene gunshot,
   pedestrian-assault, officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
+- The dedicated economy acceptance scene adds 96 checks: walk-up range and prompt precedence,
+  whole-pack ammo pricing and reserve cap, insufficient-cash refusal, HUD ammo/toast feedback,
+  scaled and rounded repair quotes, on-foot and clean-car refusals, paid repair, crash-condition
+  clamps, safehouse health/heat rest, and firearm save/load including the legacy default block.
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.
@@ -725,8 +762,9 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   state, zoom limits, pan clamping, and both directions of pause/map exclusion.
 - Manual save/load test is mandatory for any persistence change.
 - New gameplay systems should extend `game/tests/smoke_test.gd` where they can be exercised
-  headlessly. World streaming also has a dedicated acceptance probe:
-  `res://tests/streaming_test.tscn` (60 s sweep, configurable with `--duration=`).
+  headlessly, and add a dedicated probe when the feature has its own rules. World streaming also
+  has a dedicated acceptance probe: `res://tests/streaming_test.tscn` (60 s sweep, configurable
+  with `--duration=`).
 
 ## 13. Build and export
 
@@ -772,3 +810,4 @@ GitHub Releases. See the [release checklist](../07-qa-release/release-checklist.
 | 0.1 | 2026-11-14 | Initial TDD for the vertical slice. |
 | 0.2 | 2026-11-18 | Mission checkpoints/failure/retry; save v2 slots, atomic writes, migration, autosave, and safehouse. |
 | 0.3 | 2026-12-02 | District city and streaming, melee, firearms, death/respawn, cover, police heat/patrols, and foot pursuit/officer combat. |
+| 0.4 | 2026-12-04 | Safehouse plaza ammo/garage services, vehicle condition and repair, safehouse rest, and firearm-ammo persistence. |

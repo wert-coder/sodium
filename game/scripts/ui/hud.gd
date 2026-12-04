@@ -33,6 +33,7 @@ var _hitmarker_tween: Tween
 var _hitmarker_lines: Array[Line2D] = []
 var _objective_raw := ""
 var _prompt_raw := ""
+var _prompt_override := ""
 var _target_timer := 0.0
 var _hit_flash := 0.0
 var _stamina_flash := 0.0
@@ -680,13 +681,24 @@ func set_prompt(text: String) -> void:
 	_apply_text()
 
 
+## A walk-up service uses this while the player is in range. It wins over the
+## mission prompt until the service clears it, so the two systems cannot fight
+## over the same label every frame.
+func set_prompt_override(text: String) -> void:
+	if _prompt_override == text:
+		return
+	_prompt_override = text
+	_apply_text()
+
+
 ## Replaces `{action}` tokens with the active device's glyphs. Raw strings are
 ## kept so a device change can re-render the same objective and prompt.
 func _apply_text() -> void:
 	if objective_label != null:
 		objective_label.text = InputGlyphs.format(_objective_raw)
 	if prompt_label != null:
-		prompt_label.text = InputGlyphs.format(_prompt_raw)
+		var raw := _prompt_override if not _prompt_override.is_empty() else _prompt_raw
+		prompt_label.text = InputGlyphs.format(raw)
 
 
 func _refresh_hint() -> void:
