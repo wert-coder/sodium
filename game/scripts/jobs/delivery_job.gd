@@ -107,6 +107,10 @@ func start_job() -> bool:
 	if active:
 		_deny("Deliver the parcel first")
 		return false
+	for node in get_tree().get_nodes_in_group("theft_job"):
+		if node != self and bool(node.get("active")):
+			_deny("Finish the theft job first")
+			return false
 	active = true
 	destination_index = _choose_destination()
 	time_left = TIME_LIMIT
@@ -265,7 +269,7 @@ func _refresh_prompt(force: bool) -> void:
 	if not force and text == _last_prompt:
 		return
 	_last_prompt = text
-	hud.set_prompt_override(text)
+	hud.set_prompt_override(text, self)
 
 
 func _refresh_objective(force: bool) -> void:
@@ -285,7 +289,7 @@ func _refresh_objective(force: bool) -> void:
 	if not force and text == _last_objective:
 		return
 	_last_objective = text
-	hud.set_objective_override(text)
+	hud.set_objective_override(text, self)
 
 
 func _deny(reason: String) -> void:

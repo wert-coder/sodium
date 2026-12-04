@@ -171,6 +171,17 @@ func draw_map(canvas: Control) -> void:
 		if inner.has_point(job_point):
 			CityMap.draw_objective(canvas, job_point, job.get("color", CityMap.OBJECTIVE), 7.0)
 
+	var theft := _theft_marker()
+	if not theft.is_empty():
+		var theft_point := world_to_screen(theft["position"])
+		if inner.has_point(theft_point):
+			CityMap.draw_objective(
+				canvas,
+				theft_point,
+				theft.get("color", CityMap.OBJECTIVE),
+				7.0
+			)
+
 	for node in get_tree().get_nodes_in_group("cars"):
 		var car := node as Node3D
 		if car == null or not is_instance_valid(car):
@@ -291,6 +302,13 @@ func _active_marker() -> Dictionary:
 
 func _job_marker() -> Dictionary:
 	var job := get_tree().get_first_node_in_group("delivery_job")
+	if job == null or not job.has_method("get_active_marker"):
+		return {}
+	return job.get_active_marker()
+
+
+func _theft_marker() -> Dictionary:
+	var job := get_tree().get_first_node_in_group("theft_job")
 	if job == null or not job.has_method("get_active_marker"):
 		return {}
 	return job.get_active_marker()

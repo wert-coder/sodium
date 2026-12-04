@@ -263,12 +263,22 @@ func _run() -> void:
 	var car_lot := scene.get_node_or_null("CarLot") as ServicePoint
 	var vehicle_garage := scene.get_node_or_null("VehicleGarage") as VehicleGarage
 	var delivery_job := scene.get_node_or_null("CourierBoard") as DeliveryJob
+	var theft_job := scene.get_node_or_null("ChopShop") as TheftJob
 	_check(ammo_shop != null, "ammo shop exists in the city")
 	_check(garage != null, "garage exists in the city")
 	_check(car_lot != null, "used-car lot exists in the city")
 	_check(vehicle_garage != null, "vehicle garage manager exists in the city")
 	_check(delivery_job != null, "courier board exists in the city")
-	await _check_economy_wiring(ammo_shop, garage, car_lot, vehicle_garage, delivery_job, hud)
+	_check(theft_job != null, "chop shop exists in the city")
+	await _check_economy_wiring(
+		ammo_shop,
+		garage,
+		car_lot,
+		vehicle_garage,
+		delivery_job,
+		theft_job,
+		hud
+	)
 
 	# Sound prototypes and their integrations.
 	var sfx := get_node_or_null("/root/Sfx")
@@ -2250,14 +2260,18 @@ func _check_economy_wiring(
 	car_lot: ServicePoint,
 	vehicle_garage: VehicleGarage,
 	delivery_job: DeliveryJob,
+	theft_job: TheftJob,
 	hud_ref: HUD
 ) -> void:
+	var police := scene.get_node_or_null("Police") as PoliceDirector
 	if (
 		ammo_shop == null
 		or garage == null
 		or car_lot == null
 		or vehicle_garage == null
 		or delivery_job == null
+		or theft_job == null
+		or police == null
 		or hud_ref == null
 	):
 		_check(false, "economy wiring has its scene pieces")
@@ -2314,6 +2328,46 @@ func _check_economy_wiring(
 	_check(GameState.money == courier_money + DeliveryJob.PAYOUT, "the courier run pays its payout")
 	_check(delivery_job.completed_runs == 1, "the courier board records the delivery")
 	GameState.set_money(750)
+
+	# A theft spawns a marked car, trips the alarm, and pays at the lock-up.
+	theft_job.load_save_data({})
+	player.global_position = theft_job.global_position + Vector3(-1.5, 0.2, 0.0)
+	await _wait_frames(3)
+	_check(
+		hud_ref.prompt_label.text.contains("Start theft job"),
+		"the chop shop shows its prompt"
+	)
+	get_viewport().push_input(event)
+	await _wait_frames(3)
+	_check(theft_job.active, "the chop shop starts a theft")
+	_check(
+		hud_ref.objective_label.text.contains("Theft — $350"),
+		"the theft objective overrides the mission panel"
+	)
+	var theft_target := theft_job.target_car
+	_check(theft_target != null, "the chop shop spawns a target car")
+	if theft_target != null:
+		player.enter_vehicle(theft_target)
+		await _wait_frames(3)
+		_check(theft_job.alarm, "entering the theft target trips the alarm")
+		police.clear_heat()
+		theft_target.global_position = theft_job.global_position + Vector3(4.0, 0.05, 0.0)
+		theft_target.rotation = Vector3.ZERO
+		theft_target.speed = 0.0
+		await _wait_physics(4)
+		await _wait_frames(3)
+		var theft_money := GameState.money
+		get_viewport().push_input(event)
+		await _wait_frames(3)
+		_check(not theft_job.active, "the lock-up closes the theft")
+		_check(
+			GameState.money == theft_money + TheftJob.PAYOUT,
+			"the theft pays its payout"
+		)
+		_check(theft_job.completed_runs == 1, "the chop shop records the theft")
+	theft_job.load_save_data({})
+	GameState.set_money(750)
+	police.clear_heat()
 	player.global_position = PlayerController.SPAWN_POSITION
 	await _wait_frames(3)
 

@@ -45,7 +45,8 @@ streaming, E2-12 district-scale world expansion, E3-1 melee, E3-2 firearms, E3-3
 respawn, E3-4 cover queries and cover AI, E3-5 police heat, patrols, foot pursuit, and officer
 combat, E3-6 pursuit cruisers and lockdown roadblocks, and E3-7 combat audio and feedback are
 complete. E4-1 shops, garage, safehouse, and repairs are complete, E4-2 vehicle purchase and
-persistence is complete, and E4-3 repeatable delivery is complete; E4-4 repeatable theft is next.
+persistence is complete, E4-3 repeatable delivery is complete, and E4-4 repeatable theft is
+complete; E4-5 intimidation is next.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -144,7 +145,7 @@ night (A12a–A12c and PL15–PL18 in [the test plan](../07-qa-release/test-plan
 | E4-1 | Shops, garage, safehouse, repairs | P0 | L | 0.4 ✅ |
 | E4-2 | Vehicle purchase and persistence | P0 | L | 0.4 ✅ |
 | E4-3 | Repeatable delivery job | P0 | M | 0.4 ✅ |
-| E4-4 | Repeatable theft job | P0 | M | 0.4 |
+| E4-4 | Repeatable theft job | P0 | M | 0.4 ✅ |
 | E4-5 | Intimidation job | P1 | M | 0.4 |
 | E4-6 | Ambient events (race, mugging, breakdown) | P1 | L | 0.4 |
 | E4-7 | Radio framework + one station | P1 | L | 0.4 |
@@ -155,8 +156,8 @@ night (A12a–A12c and PL15–PL18 in [the test plan](../07-qa-release/test-plan
 240-round cap) and a garage repair bay ($1.50 per missing condition point with a $40 minimum,
 rounded up to $10). Car-to-car collisions remove condition, repairs are instant, the safehouse
 restores health and clears heat, and ammo now survives save/load. The rules are covered by the
-267-check economy suite (now including E4-2 and E4-3) plus the 501-check smoke suite. A manual pass remains
-for 1080p sign legibility, whether $80 per pack and $40–$150 repairs feel right against the $500
+413-check economy suite (now including E4-2 through E4-4) plus the 510-check smoke suite. A manual
+pass remains for 1080p sign legibility, whether $80 per pack and $40–$150 repairs feel right against the $500
 payout, prompt readability at the plaza, and how easy the repair bay is to drive into. Shop menus,
 breakdowns and deeper damage (E4-8), and shop map icons (E5-4) remain future work.
 
@@ -164,7 +165,7 @@ breakdowns and deeper damage (E4-8), and shop map icons (E5-4) remain future wor
 player on foot and spawns it at `(-15.5, 43)`. Ownership, paint, and condition are saved in a root
 `garage` block; older saves without the block load with an empty lot. Loading always returns the
 owned car to the lot, including after a save taken while driving, and the player still restores on
-foot at the saved position. The rules are covered by the 267-check economy suite and the 501-check
+foot at the saved position. The rules are covered by the 413-check economy suite and the 510-check
 smoke suite. A manual pass remains for whether $600 feels right after the First Job payout, lot and
 sign legibility at 1080p, whether the spawned car is easy to find and enter, and whether returning
 the car to the lot on load reads clearly (EC12–EC17 in
@@ -176,11 +177,20 @@ the centre. The board refuses a second run while a parcel is held, the objective
 by a live drop/distance/countdown readout, and the world marker plus minimap/full-map blips follow
 the drop. Delivery pays once; expiry or death loses the parcel. The active run, remaining time,
 destination, and completed/expired counters are saved in a root `delivery` block, and older saves
-load with an idle board. The rules are covered by the 267-check economy suite and the 501-check
+load with an idle board. The rules are covered by the 413-check economy suite and the 510-check
 smoke suite. A manual pass remains for whether $200 and three minutes feel right, whether the six
 drops are readable and reachable on foot or by car, board and marker legibility at 1080p, and
 whether the objective override reads clearly beside the mission objective (EC19–EC25 in
 [the test plan](../07-qa-release/test-plan.md)).
+
+**E4-4 QA follow-up:** a gold chop-shop shutter at `(18.5, 60)` offers a repeatable $350 car theft
+with a 240-second limit and six curb spawns around the centre. Entering the marked Vulture GT trips
+a 25-heat alarm; the player must drive it into the 7 m lock-up and hand it over. Expiry, a lost car,
+or a knockout drops the run without pay, and the active target, timer, alarm, condition, and
+position are saved in a root `theft` block. The rules are covered by the 413-check economy suite and
+the 510-check smoke suite. A manual pass remains for whether $350 and four minutes feel right,
+curb-spawn visibility, alarm pressure at 25 heat, lock-up and sign legibility at 1080p, and
+objective/marker clarity (EC26–EC33 in [the test plan](../07-qa-release/test-plan.md)).
 
 ## Epic E5 — Production district (0.5)
 

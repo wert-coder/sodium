@@ -110,7 +110,7 @@ running out of things to do.
 
 - ✅ Walk-up ammo shop, garage repair bay, used-car lot, safehouse rest, session vehicle condition,
   and owned-car purchase/persistence
-- Three repeatable job types: delivery, theft, intimidation
+- ✅ Repeatable delivery and car-theft jobs; intimidation remains
 - Ambient events: street race, mugging, breakdown
 - Radio framework and one station (original/CC0 music)
 
@@ -187,5 +187,6 @@ save v2, E2-7 minimap/map screen, E2-8 lane-graph traffic with signals, E2-9 ped
 navigation, E2-10 controller support and glyphs, E2-11 streaming, E2-12 district-scale city, E3-1
 melee (with E3-1a world reactions), E3-2 firearms, E3-3 death and respawn, E3-4 cover, E3-5 police
 heat and foot response, E3-6 pursuit cruisers and roadblocks, E3-7 combat audio and feedback, E4-1
-shops, garage, safehouse, and repairs, E4-2 vehicle purchase and owned-vehicle persistence, and
-E4-3 repeatable courier delivery are complete. The next step is E4-4 repeatable theft.
+shops, garage, safehouse, and repairs, E4-2 vehicle purchase and owned-vehicle persistence,
+E4-3 repeatable courier delivery, and E4-4 repeatable car theft are complete. The next step is
+E4-5 intimidation.

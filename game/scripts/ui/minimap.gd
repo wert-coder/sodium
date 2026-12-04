@@ -95,6 +95,16 @@ func _draw() -> void:
 			job_color.a = 0.68
 		CityMap.draw_objective(self, job_clamped, job_color, 5.0)
 
+	var theft := _theft_marker()
+	if not theft.is_empty():
+		var theft_world: Vector3 = theft["position"]
+		var theft_point := world_to_local(theft_world)
+		var theft_clamped := CityMap.clamp_to_rect(theft_point, inner)
+		var theft_color: Color = theft.get("color", CityMap.OBJECTIVE)
+		if theft_clamped != theft_point:
+			theft_color.a = 0.68
+		CityMap.draw_objective(self, theft_clamped, theft_color, 5.0)
+
 	for node in get_tree().get_nodes_in_group("cars"):
 		var car := node as Node3D
 		if car == null or not is_instance_valid(car):
@@ -134,6 +144,14 @@ func _active_marker() -> Dictionary:
 ## doesn't hide the main objective on the minimap.
 func _job_marker() -> Dictionary:
 	var job := get_tree().get_first_node_in_group("delivery_job")
+	if job == null or not job.has_method("get_active_marker"):
+		return {}
+	return job.get_active_marker()
+
+
+## Theft target marker. It follows the stolen car until the job ends.
+func _theft_marker() -> Dictionary:
+	var job := get_tree().get_first_node_in_group("theft_job")
 	if job == null or not job.has_method("get_active_marker"):
 		return {}
 	return job.get_active_marker()

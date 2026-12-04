@@ -1,6 +1,6 @@
 # Save System
 
-**Status:** Active (v2 implemented; firearm ammo, owned vehicle, and active courier runs added 2026-12-04)
+**Status:** Active (v2 implemented; firearm ammo, owned vehicle, and active courier/theft runs added 2026-12-04)
 **Last updated:** 2026-12-04
 
 ## Goals
@@ -127,12 +127,23 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
 | `delivery.time_left` | float | 0–180; seconds remaining on the run. |
 | `delivery.completed` | int | ≥ 0; lifetime paid deliveries. |
 | `delivery.expired` | int | ≥ 0; lifetime runs lost to the timer. |
+| `theft` | object | Optional; a missing block leaves the chop shop idle, so older saves still load. |
+| `theft.active` | bool | True while a marked car is stolen. Requires a valid target and remaining time. |
+| `theft.target` | int | Index into the chop shop's curb list; out of range clears the run. |
+| `theft.time_left` | float | 0–240; seconds remaining on the theft. |
+| `theft.completed` | int | ≥ 0; lifetime paid hand-overs. |
+| `theft.expired` | int | ≥ 0; lifetime runs lost to the timer or a missing car. |
+| `theft.alarm` | bool | True once the target alarm has reported heat. |
+| `theft.condition` | float | 0–100; target condition restored with the car. |
+| `theft.car_position` | [x, y, z] | Floats; target position when saved. |
+| `theft.car_yaw` | float | Radians; target facing when saved. |
 | `meta.*` | object | Informational mirror of the save. Readers derive metadata from the root fields and ignore a stale mirror. |
 
 ## Write procedure (v2)
 
 1. Gather data from the player (group `player`), mission (group `mission`), vehicle garage
-   (group `vehicle_garage`), courier board (group `delivery_job`), and `GameState`.
+   (group `vehicle_garage`), courier board (group `delivery_job`), chop shop (group `theft_job`),
+   and `GameState`.
 2. Capture a thumbnail when possible. Quick saves grab the viewport directly; the pause menu
    caches one before freezing the tree. Headless runs skip thumbnails.
 3. Build the `meta` mirror, then serialise with `JSON.stringify(data, "\t")`.
@@ -163,8 +174,9 @@ that the old slot still loads.
 2. Parse JSON with `JSON.new()`. On failure, try `slot_N.bak`.
 3. Reject unknown versions. Use defaults for missing optional fields.
 4. Apply in order: money → mission state → player transform, health, and firearm → owned
-   vehicle state → courier run state. The player load exits any vehicle first, then the garage
-   returns the owned car to its lot, and the courier board resumes a valid in-progress run.
+   vehicle state → courier run state → theft run state. The player load exits any vehicle first,
+   then the garage returns the owned car to its lot, the courier board resumes a valid in-progress
+   run, and the chop shop respawns a valid stolen car.
 5. Clear velocity, exit any vehicle, close menus, and show "Game loaded from slot N".
 6. If the slot was corrupt, repair it from the backup after a successful read.
 
@@ -184,6 +196,16 @@ Loading resumes the same run instead of cancelling or paying it early; the drop 
 objective are rebuilt from the saved index. A corrupt index, a non-positive timer, or
 `active: false` clears the run. Older saves without a `delivery` block load with an idle board, and
 death or expiry drops the parcel before the next autosave, so a knockout never resumes a run.
+
+### Active theft runs
+
+The chop shop saves the target curb, remaining time, alarm state, target condition, position, and
+yaw, plus lifetime completed/expired counters. Loading resumes the same car instead of cancelling or
+paying it early; the target marker, map blip, and HUD objective are rebuilt from the saved data. A
+corrupt curb index, a non-positive timer, or `active: false` clears the run. The player always
+restores on foot, so a save taken while driving returns the player at the saved position and nudges
+the car aside when it would overlap them. Older saves without a `theft` block load with an idle
+shutter, and expiry, a lost car, or a knockout drops the target before the next autosave.
 
 ## Slots and metadata
 
@@ -212,6 +234,9 @@ overwritten by a manual save and never overwrites a manual slot.
 | Courier run starts | `courier start` | After the drop and timer are fixed. |
 | Courier run completes | `courier complete` | After the $200 payout and counter update. |
 | Courier run expires | `courier dropped` | After the parcel is lost; the board is idle. |
+| Theft run starts | `theft start` | After the target and timer are fixed. |
+| Theft hand-over | `theft complete` | After the $350 payout and counter update. |
+| Theft run dropped | `theft dropped` | After expiry or a lost car; the shutter is idle. |
 
 Failure and retry do not autosave. The last autosave already contains the checkpoint at the active
 step, so retrying and then quitting still resumes there. Autosave is best-effort and never blocks

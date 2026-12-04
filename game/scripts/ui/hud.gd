@@ -32,9 +32,9 @@ var _death_tween: Tween
 var _hitmarker_tween: Tween
 var _hitmarker_lines: Array[Line2D] = []
 var _objective_raw := ""
-var _objective_override := ""
+var _objective_overrides: Dictionary = {}
 var _prompt_raw := ""
-var _prompt_override := ""
+var _prompt_overrides: Dictionary = {}
 var _target_timer := 0.0
 var _hit_flash := 0.0
 var _stamina_flash := 0.0
@@ -676,12 +676,18 @@ func set_objective(text: String) -> void:
 
 
 ## A side job uses this while a run is active. It wins over the mission
-## objective until the job clears it, so the mission manager can keep writing
-## its own objective without the two systems fighting over the label.
-func set_objective_override(text: String) -> void:
-	if _objective_override == text:
+## objective until the same source clears it, so jobs and the mission manager
+## cannot clear each other's text. The newest non-empty override is shown.
+func set_objective_override(text: String, source: Object = null) -> void:
+	var key: Object = source if source != null else self
+	if text.is_empty():
+		if not _objective_overrides.has(key):
+			return
+		_objective_overrides.erase(key)
+	elif str(_objective_overrides.get(key, "")) == text:
 		return
-	_objective_override = text
+	else:
+		_objective_overrides[key] = text
 	_apply_text()
 
 
@@ -692,13 +698,19 @@ func set_prompt(text: String) -> void:
 	_apply_text()
 
 
-## A walk-up service uses this while the player is in range. It wins over the
-## mission prompt until the service clears it, so the two systems cannot fight
-## over the same label every frame.
-func set_prompt_override(text: String) -> void:
-	if _prompt_override == text:
+## A walk-up service or side job uses this while it owns the prompt. It wins
+## over the mission prompt until the same source clears it, so overlapping
+## systems cannot clear each other's text. The newest non-empty override wins.
+func set_prompt_override(text: String, source: Object = null) -> void:
+	var key: Object = source if source != null else self
+	if text.is_empty():
+		if not _prompt_overrides.has(key):
+			return
+		_prompt_overrides.erase(key)
+	elif str(_prompt_overrides.get(key, "")) == text:
 		return
-	_prompt_override = text
+	else:
+		_prompt_overrides[key] = text
 	_apply_text()
 
 
@@ -706,11 +718,22 @@ func set_prompt_override(text: String) -> void:
 ## kept so a device change can re-render the same objective and prompt.
 func _apply_text() -> void:
 	if objective_label != null:
-		var raw := _objective_override if not _objective_override.is_empty() else _objective_raw
-		objective_label.text = InputGlyphs.format(raw)
+		var raw := _latest_override(_objective_overrides)
+		objective_label.text = InputGlyphs.format(raw if not raw.is_empty() else _objective_raw)
 	if prompt_label != null:
-		var raw := _prompt_override if not _prompt_override.is_empty() else _prompt_raw
-		prompt_label.text = InputGlyphs.format(raw)
+		var raw := _latest_override(_prompt_overrides)
+		prompt_label.text = InputGlyphs.format(raw if not raw.is_empty() else _prompt_raw)
+
+
+func _latest_override(overrides: Dictionary) -> String:
+	var keys := overrides.keys()
+	for index in range(keys.size() - 1, -1, -1):
+		var key: Variant = keys[index]
+		if key is Object and not is_instance_valid(key):
+			overrides.erase(key)
+			continue
+		return str(overrides[key])
+	return ""
 
 
 func _refresh_hint() -> void:

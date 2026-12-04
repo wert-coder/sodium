@@ -104,6 +104,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 	var mission := get_tree().get_first_node_in_group("mission")
 	var garage := get_tree().get_first_node_in_group("vehicle_garage")
 	var delivery := get_tree().get_first_node_in_group("delivery_job")
+	var theft := get_tree().get_first_node_in_group("theft_job")
 	var data := {
 		"version": SAVE_VERSION,
 		"slot": target,
@@ -114,6 +115,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 		"player": player.get_save_data() if player else {},
 		"garage": garage.get_save_data() if garage else {},
 		"delivery": delivery.get_save_data() if delivery else {},
+		"theft": theft.get_save_data() if theft else {},
 	}
 	var thumbnail := _capture_thumbnail(target)
 	if thumbnail.is_empty():
@@ -206,6 +208,14 @@ func load_game(slot: int = -1) -> bool:
 		var delivery_data: Variant = data.get("delivery", {})
 		if typeof(delivery_data) == TYPE_DICTIONARY:
 			delivery.load_save_data(delivery_data as Dictionary)
+
+	# The chop shop restores its target after the player and owned car, so a
+	# missing or stale block leaves the shutter idle without spawning a car.
+	var theft := get_tree().get_first_node_in_group("theft_job")
+	if theft:
+		var theft_data: Variant = data.get("theft", {})
+		if typeof(theft_data) == TYPE_DICTIONARY:
+			theft.load_save_data(theft_data as Dictionary)
 
 	playtime_seconds = maxf(0.0, float(data.get("playtime_seconds", 0.0)))
 	_last_tick_msec = Time.get_ticks_msec()

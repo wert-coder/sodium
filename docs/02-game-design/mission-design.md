@@ -235,6 +235,61 @@ The board immediately offers another run.
 - [x] An active run, timer, and counters survive save/load; a missing block leaves the board idle.
 - [x] Every drop point sits outside a building and outside the board radius.
 
+## Repeatable side job — Chop Shop
+
+**Status:** Implemented (E4-4)
+**Type:** Vehicle theft / systemic side job
+**Pillar:** Crime is a toolkit; every trip is a story
+**Length:** 2–3 minutes
+
+### Goal
+
+Steal the marked Vulture GT from a city curb and hand it over at the chop-shop shutter within four
+minutes for $350. The shutter immediately offers another car.
+
+### Beats
+
+1. Walk to the gold shutter at `(18.5, 60)` on the east sidewalk of the safehouse plaza. The prompt
+   reads `E — Start theft job ($350)`.
+2. Accept the job. A gold Vulture GT spawns at one of six curb spots around the centre. A gold world
+   marker and minimap/full-map blips follow the car, and the objective becomes
+   `Theft — $350` with the target name, distance, and countdown.
+3. Enter the car. Its alarm trips once, reports 25 heat to the local district, and the objective
+   switches to the lock-up distance.
+4. Drive the car into the 7 m lock-up zone and press `E`. Cash increases by $350, the car leaves the
+   scene, and the shutter offers another job.
+
+### Rules
+
+- The shutter refuses a second theft while one is active, and refuses while a courier run is active.
+  The courier board likewise refuses during a theft.
+- Target spawns avoid repeating the previous curb. Every spawn sits outside a building and at least
+  two lock-up radii away from the shutter, so the trip is real.
+- Hand-over requires both the player and the target inside the lock-up radius. It pays once, removes
+  the car, and clears the marker and objective.
+- The 240-second timer is visible in the objective. Expiry, a lost target, or a knockout cancels the
+  run with no payout and no completed-run count, and removes the car.
+- The alarm reports heat exactly once per run. A police response is pressure, not a completion gate.
+- The active target, curb index, remaining time, alarm state, condition, saved car position/yaw, and
+  completed/expired counters live in the optional root `theft` save block. Loading resumes the same
+  car and timer; a missing or corrupt block leaves the shutter idle. A save taken while driving
+  restores the player on foot and nudges the car aside if the two would overlap.
+- The $350 payout and four-minute limit are slice values. A full-game theft should add locks,
+  guards, or owner tracking rather than lengthening this loop.
+
+### Acceptance criteria
+
+- [x] The shutter starts a run, spawns a valid target, and pays exactly $350 once at the lock-up.
+- [x] Entering the target trips the alarm once and reports 25 heat.
+- [x] The objective, timer, world marker, minimap, and full map follow the target and lock-up.
+- [x] The shutter refuses a duplicate theft and a theft during a courier run; the courier board
+      refuses during a theft.
+- [x] Expiry, a lost target, and knockout remove the car without pay or a completed-run count.
+- [x] Back-to-back thefts choose different curbs.
+- [x] Active target, timer, alarm, condition, position, and counters survive save/load; missing or
+      corrupt blocks leave the shutter idle.
+- [x] Every target spawn sits outside a building and is a real trip from the lock-up.
+
 ## Mission types for the full game
 
 ### Delivery

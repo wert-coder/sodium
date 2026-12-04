@@ -62,6 +62,16 @@ mid-run does not silently cancel or pay it. Three runs buy the used car; one run
 repair. The $200 payout is a slice number and should be retuned once authored missions raise
 income in 0.5.
 
+E4-4 adds a repeatable chop-shop job on the east sidewalk at `(18.5, 60)`. The shutter pays **$350**
+for a marked **Vulture GT** delivered to its 7 m lock-up within **four minutes**. Six curb spawns
+around the centre keep the trip varied and outside buildings, and entering the target trips an
+alarm that reports **25 heat** to the local district, so the drive back can draw patrol attention.
+The shutter refuses a second theft and refuses while a courier run is active (the courier board
+likewise refuses during a theft). Expiry, a lost car, or a knockout pays nothing. The active target,
+timer, alarm, condition, position, and counters are saved, so quitting mid-run does not silently
+cancel or pay it. Two thefts cover the $600 used car. Like the courier payout, $350 and four
+minutes are slice values to retune when authored missions raise income in 0.5.
+
 ## Full-game economy targets
 
 ### Early game (hours 0–2)

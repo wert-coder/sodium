@@ -104,7 +104,7 @@ func _refresh_prompt(force: bool) -> void:
 	if not force and text == _last_prompt:
 		return
 	_last_prompt = text
-	hud.set_prompt_override(text)
+	hud.set_prompt_override(text, self)
 
 
 ## Rounds the reserve can still hold. Packs are sold whole, so a reserve with

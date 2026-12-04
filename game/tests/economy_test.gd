@@ -1,10 +1,10 @@
 extends Node
-## Economy acceptance probe for E4-1 and E4-2.
+## Economy acceptance probe for E4-1 through E4-4.
 ##
 ## Exercises the walk-up ammo shop, garage repair quotes and transactions,
 ## safehouse rest, vehicle condition, the used-car lot, owned-vehicle save
-## persistence, prompt precedence, HUD feedback, and firearm-ammo save
-## persistence. Run:
+## persistence, courier runs, car theft, prompt precedence, HUD feedback, and
+## firearm-ammo save persistence. Run:
 ##   Godot --headless --path game res://tests/economy_test.tscn
 ## Exits non-zero on failure so CI can gate on it.
 
@@ -19,6 +19,7 @@ var safehouse: Safehouse = null
 var police: PoliceDirector = null
 var vehicle_garage: VehicleGarage = null
 var delivery_job: DeliveryJob = null
+var theft_job: TheftJob = null
 var car: Vehicle = null
 var purchased_kind := -1
 var purchased_cost := 0
@@ -28,6 +29,10 @@ var denial_count := 0
 var delivered_payout := 0
 var delivered_count := 0
 var expired_count := 0
+var stolen_payout := 0
+var stolen_count := 0
+var theft_expired_count := 0
+var alarm_count := 0
 
 
 func _ready() -> void:
@@ -47,6 +52,7 @@ func _ready() -> void:
 	police = scene.get_node_or_null("Police") as PoliceDirector
 	vehicle_garage = scene.get_node_or_null("VehicleGarage") as VehicleGarage
 	delivery_job = scene.get_node_or_null("CourierBoard") as DeliveryJob
+	theft_job = scene.get_node_or_null("ChopShop") as TheftJob
 	if (
 		player == null
 		or hud == null
@@ -56,8 +62,9 @@ func _ready() -> void:
 		or safehouse == null
 		or vehicle_garage == null
 		or delivery_job == null
+		or theft_job == null
 	):
-		_fail("main scene did not expose player, HUD, services, safehouse, vehicle garage, and courier board")
+		_fail("main scene did not expose player, HUD, services, safehouse, vehicles, courier board, and chop shop")
 		_finish()
 		return
 
@@ -71,6 +78,10 @@ func _ready() -> void:
 	delivery_job.interaction_denied.connect(_on_denied)
 	delivery_job.delivered.connect(_on_delivered)
 	delivery_job.run_expired.connect(_on_run_expired)
+	theft_job.interaction_denied.connect(_on_denied)
+	theft_job.delivered.connect(_on_stolen)
+	theft_job.run_expired.connect(_on_theft_expired)
+	theft_job.alarm_triggered.connect(_on_alarm)
 	car = _find_car()
 
 	_check_setup()
@@ -83,6 +94,8 @@ func _ready() -> void:
 	await _check_vehicle_persistence()
 	await _check_delivery_job()
 	await _check_delivery_persistence()
+	await _check_theft_job()
+	await _check_theft_persistence()
 	await _check_safehouse()
 	await _check_ammo_persistence()
 	await _cleanup()
@@ -134,6 +147,28 @@ func _check_setup() -> void:
 			distant_drops = false
 	_check(clear_drops, "every courier drop sits outside a building")
 	_check(distant_drops, "every courier drop is a real trip from the board")
+	_check(theft_job.is_in_group("theft_job"), "the chop shop registers for saving")
+	_check(TheftJob.PAYOUT == 350, "a theft job pays $350")
+	_check(is_equal_approx(TheftJob.TIME_LIMIT, 240.0), "a theft job allows four minutes")
+	_check(TheftJob.BOARD_RADIUS == 3.0, "the chop shop uses a walk-up radius")
+	_check(TheftJob.DROP_RADIUS == 7.0, "the lock-up accepts a car-sized turn-in zone")
+	_check(is_equal_approx(TheftJob.ALARM_HEAT, 25.0), "a car alarm reports 25 heat")
+	_check(TheftJob.TARGET_NAME == "Vulture GT", "the theft target has a display name")
+	_check(TheftJob.TARGET_SPAWNS.size() >= 5, "the chop shop varies target spawns")
+	_check(theft_job.target_car == null, "an idle chop shop has no target car")
+	_check(theft_job.target_position() == Vector3.ZERO, "an idle chop shop exposes no target position")
+	_check(theft_job.get_active_marker().is_empty(), "an idle chop shop exposes no map marker")
+	_check(city != null and not city.is_inside_building(theft_job.global_position), "the lock-up sits outside a building")
+	var clear_targets := true
+	var distant_targets := true
+	for spawn in TheftJob.TARGET_SPAWNS:
+		var point: Vector3 = (spawn as Dictionary)["position"]
+		if city != null and city.is_inside_building(point):
+			clear_targets = false
+		if point.distance_to(theft_job.global_position) < TheftJob.DROP_RADIUS * 2.0:
+			distant_targets = false
+	_check(clear_targets, "every theft target sits on a clear road")
+	_check(distant_targets, "every theft target is a real trip from the lock-up")
 	_check(car != null, "a drivable car is available for the garage pass")
 	var sign_label: Label3D = null
 	for child in safehouse.get_children():
@@ -173,6 +208,38 @@ func _check_prompt_precedence() -> void:
 	_check(
 		hud.objective_label.text == "Mission objective",
 		"clearing the objective override restores the mission objective"
+	)
+	hud.set_prompt_override("Courier prompt", delivery_job)
+	hud.set_prompt_override("Theft prompt", theft_job)
+	_check(
+		hud.prompt_label.text == "Theft prompt",
+		"the newest job prompt wins"
+	)
+	hud.set_prompt_override("", theft_job)
+	_check(
+		hud.prompt_label.text == "Courier prompt",
+		"clearing one job prompt restores the other"
+	)
+	hud.set_prompt_override("", delivery_job)
+	_check(
+		hud.prompt_label.text == "E — Mission prompt",
+		"clearing both job prompts restores the base prompt"
+	)
+	hud.set_objective_override("Courier run", delivery_job)
+	hud.set_objective_override("Theft run", theft_job)
+	_check(
+		hud.objective_label.text == "Theft run",
+		"the newest job objective wins"
+	)
+	hud.set_objective_override("", theft_job)
+	_check(
+		hud.objective_label.text == "Courier run",
+		"clearing one job objective restores the other"
+	)
+	hud.set_objective_override("", delivery_job)
+	_check(
+		hud.objective_label.text == "Mission objective",
+		"clearing both job objectives restores the mission objective"
 	)
 	hud.set_objective("")
 	player.global_position = ammo_shop.global_position + Vector3(0.0, 0.2, 1.0)
@@ -874,6 +941,447 @@ func _check_delivery_persistence() -> void:
 	await _wait_frames(2)
 
 
+func _check_theft_job() -> void:
+	if player.in_vehicle:
+		player.exit_vehicle()
+	player.restore_health()
+	theft_job.load_save_data({})
+	delivery_job.load_save_data({})
+	police.clear_heat()
+	GameState.set_money(500)
+	denial_count = 0
+	stolen_count = 0
+	stolen_payout = 0
+	theft_expired_count = 0
+	alarm_count = 0
+	player.global_position = theft_job.global_position + Vector3(-1.5, 0.2, 0.0)
+	await _wait_frames(3)
+	_check(theft_job.is_board_in_range(), "the player enters the chop-shop radius")
+	_check(
+		hud.prompt_label.text.contains("Start theft job")
+		and hud.prompt_label.text.contains("$350"),
+		"the chop-shop prompt names the job and payout"
+	)
+	_check(not theft_job.active, "a new session starts with no theft")
+
+	_send_interact()
+	await _wait_frames(3)
+	_check(theft_job.active, "the chop shop starts a theft")
+	_check(theft_job.completed_runs == 0, "starting a theft does not count as a delivery")
+	_check(
+		theft_job.time_left > TheftJob.TIME_LIMIT - 5.0,
+		"a new theft starts with nearly the full timer"
+	)
+	_check(
+		theft_job.target_index >= 0
+		and theft_job.target_index < TheftJob.TARGET_SPAWNS.size(),
+		"the theft picks a valid target"
+	)
+	var first_target := theft_job.target_car
+	_check(first_target != null, "the marked car spawns")
+	_check(first_target != null and first_target.is_in_group("cars"), "the target is a drivable car")
+	_check(
+		first_target != null and first_target.global_position.distance_to(theft_job.global_position) > TheftJob.DROP_RADIUS * 2.0,
+		"the target spawns away from the lock-up"
+	)
+	_check(
+		first_target != null and is_equal_approx(first_target.condition, Vehicle.MAX_CONDITION),
+		"the target starts at full condition"
+	)
+	var first_position := theft_job.target_position()
+	var first_index := theft_job.target_index
+	_check(first_position != Vector3.ZERO, "the active theft exposes its target position")
+	var marker := theft_job.get_active_marker()
+	_check(not marker.is_empty(), "the active theft exposes a map marker")
+	if not marker.is_empty():
+		_check(
+			(marker["position"] as Vector3).distance_to(first_position) < 0.01,
+			"the theft map marker matches the target car"
+		)
+		_check(
+			(marker["color"] as Color).is_equal_approx(TheftJob.TARGET_COLOR),
+			"the theft map marker uses its own colour"
+		)
+	var target_marker := theft_job.get_node_or_null("TargetMarker") as Node3D
+	_check(target_marker != null and target_marker.visible, "the world target marker appears")
+	if target_marker != null:
+		_check(
+			target_marker.global_position.distance_to(first_position) < 0.1,
+			"the world target marker sits on the car"
+		)
+	_check(
+		hud.objective_label.text.contains("Theft — $350")
+		and hud.objective_label.text.contains("Steal the Vulture GT"),
+		"the objective names the theft and target"
+	)
+	_check(
+		hud.objective_label.text.contains(" s left"),
+		"the objective shows the theft timer"
+	)
+	_check(
+		hud.prompt_label.text == "Lock-up — steal the marked car first",
+		"the lock-up warns that the car is still out"
+	)
+
+	# A second interact at the shutter neither rerolls the target nor starts a
+	# new run.
+	denial_count = 0
+	_send_interact()
+	await _wait_frames(2)
+	_check(theft_job.active, "a repeat shutter interact keeps the theft active")
+	_check(theft_job.target_index == first_index, "a repeat shutter interact does not reroll the target")
+	_check(denial_count == 1, "a repeat shutter interact emits the denial signal")
+	_check(denied_reason.contains("marked car"), "the repeat refusal says the car is still out")
+	_check(GameState.money == 500, "a repeat shutter interact costs nothing")
+
+	# The courier board refuses while a theft is running.
+	player.global_position = delivery_job.global_position + Vector3(0.0, 0.2, 1.0)
+	await _wait_frames(3)
+	denial_count = 0
+	_send_interact()
+	await _wait_frames(2)
+	_check(not delivery_job.active, "the courier board refuses while a theft is active")
+	_check(denial_count == 1, "the courier refusal emits a denial")
+	_check(denied_reason.contains("theft"), "the courier refusal names the theft")
+	player.global_position = theft_job.global_position + Vector3(-1.5, 0.2, 0.0)
+	await _wait_frames(3)
+
+	# Entering the marked car trips its alarm and switches the objective to the
+	# drive back. The alarm reports heat exactly once per run.
+	player.enter_vehicle(first_target)
+	await _wait_frames(3)
+	_check(player.in_vehicle, "the player enters the marked car")
+	_check(theft_job.alarm, "entering the marked car trips the alarm")
+	_check(alarm_count == 1, "the alarm emits its signal once")
+	_check(police.total_heat() >= TheftJob.ALARM_HEAT - 5.0, "the alarm reports police heat")
+	_check(
+		hud.toast_label.text.contains("alarm"),
+		"the alarm toast warns about the police"
+	)
+	_check(
+		hud.objective_label.text.contains("Deliver the Vulture GT"),
+		"the objective switches to the lock-up while driving"
+	)
+	police.clear_heat()
+	await _wait_frames(2)
+	_check(police.total_heat() == 0.0, "the alarm does not report a second time")
+	_check(alarm_count == 1, "the alarm signal does not repeat")
+
+	# Interacting away from the lock-up does nothing.
+	var money_before := GameState.money
+	_send_interact()
+	await _wait_frames(2)
+	_check(theft_job.active, "an off-lock-up interact leaves the theft active")
+	_check(GameState.money == money_before, "an off-lock-up interact does not pay")
+
+	# Handing the car over at the lock-up pays exactly once and closes the run.
+	first_target.global_position = theft_job.global_position + Vector3(4.0, 0.05, 0.0)
+	first_target.rotation = Vector3.ZERO
+	first_target.speed = 0.0
+	await _wait_physics(4)
+	await _wait_frames(3)
+	_check(theft_job.is_player_in_lockup(), "the player reaches the lock-up in the car")
+	_check(theft_job.is_target_in_lockup(), "the marked car reaches the lock-up")
+	_check(theft_job.can_hand_over(), "the lock-up accepts the hand-over")
+	_check(
+		hud.prompt_label.text.contains("Hand over Vulture GT")
+		and hud.prompt_label.text.contains("$350"),
+		"the hand-over prompt names the car and payout"
+	)
+	stolen_count = 0
+	stolen_payout = 0
+	_send_interact()
+	await _wait_frames(3)
+	_check(not theft_job.active, "handing over closes the theft")
+	_check(not player.in_vehicle, "the hand-over puts the player on foot")
+	_check(stolen_count == 1, "the hand-over emits the delivered signal")
+	_check(stolen_payout == TheftJob.PAYOUT, "the hand-over reports its payout")
+	_check(GameState.money == 850, "the theft pays exactly $350")
+	_check(theft_job.completed_runs == 1, "the chop shop records the completed theft")
+	_check(theft_job.target_car == null, "the handed-over car leaves the job")
+	_check(theft_job.get_node_or_null("TheftTarget") == null, "the handed-over car leaves the scene")
+	_check(theft_job.get_active_marker().is_empty(), "a finished theft clears its map marker")
+	_check(
+		target_marker != null and not target_marker.visible,
+		"a finished theft hides the world marker"
+	)
+	_check(
+		not hud.objective_label.text.contains("Theft"),
+		"a finished theft clears the objective override"
+	)
+	_check(
+		hud.toast_label.text.contains("$350"),
+		"the hand-over toast shows the payout"
+	)
+	player.global_position = theft_job.global_position + Vector3(-6.0, 0.2, 0.0)
+	await _wait_frames(2)
+	_send_interact()
+	await _wait_frames(2)
+	_check(GameState.money == 850, "a repeat hand-over interact pays nothing")
+
+	# The shutter immediately offers another car, at a different curb.
+	player.global_position = theft_job.global_position + Vector3(-1.5, 0.2, 0.0)
+	await _wait_frames(3)
+	_check(
+		hud.prompt_label.text.contains("Start theft job"),
+		"the chop shop offers another theft after delivery"
+	)
+	_send_interact()
+	await _wait_frames(3)
+	_check(theft_job.active, "a second theft starts")
+	_check(theft_job.completed_runs == 1, "a second theft keeps the completion count")
+	var second_target := theft_job.target_car
+	_check(second_target != null, "the second marked car spawns")
+	var second_position := theft_job.target_position()
+	_check(
+		second_position.distance_to(first_position) > 1.0,
+		"back-to-back thefts choose different targets"
+	)
+	player.enter_vehicle(second_target)
+	await _wait_frames(3)
+	_check(theft_job.alarm, "the second car trips its alarm")
+	_check(alarm_count == 2, "the second theft reports its own alarm")
+	police.clear_heat()
+	second_target.global_position = theft_job.global_position + Vector3(4.5, 0.05, 0.0)
+	second_target.rotation = Vector3.ZERO
+	second_target.speed = 0.0
+	await _wait_physics(4)
+	await _wait_frames(3)
+	_send_interact()
+	await _wait_frames(3)
+	_check(stolen_count == 2, "the second hand-over emits again")
+	_check(GameState.money == 1200, "the second theft pays another $350")
+	_check(theft_job.completed_runs == 2, "the second completion is recorded")
+
+	# An expired theft removes the car without paying or counting a delivery.
+	player.global_position = theft_job.global_position + Vector3(-1.5, 0.2, 0.0)
+	await _wait_frames(3)
+	_send_interact()
+	await _wait_frames(3)
+	_check(theft_job.active, "a third theft starts for the timer check")
+	theft_job.time_left = 0.01
+	await _wait_frames(4)
+	_check(not theft_job.active, "the theft timer expires the run")
+	_check(theft_expired_count == 1, "an expired theft emits the expiry signal")
+	_check(theft_job.expired_runs == 1, "the chop shop records the expired theft")
+	_check(theft_job.completed_runs == 2, "an expired theft does not count as a delivery")
+	_check(GameState.money == 1200, "an expired theft pays nothing")
+	_check(theft_job.target_car == null, "an expired theft removes the car")
+	_check(
+		hud.toast_label.text.contains("window closed"),
+		"the expiry toast explains the lost theft"
+	)
+	_check(
+		not hud.objective_label.text.contains("Theft"),
+		"an expired theft clears the objective override"
+	)
+
+	# A knockout drops the car without pay or a completed-run count.
+	player.global_position = theft_job.global_position + Vector3(-1.5, 0.2, 0.0)
+	await _wait_frames(3)
+	_send_interact()
+	await _wait_frames(3)
+	_check(theft_job.active, "a fourth theft starts for the knockout check")
+	var knockout_completed := theft_job.completed_runs
+	var knockout_money := GameState.money
+	theft_job._on_player_died()
+	await _wait_frames(2)
+	_check(not theft_job.active, "a knockout drops the theft")
+	_check(theft_job.completed_runs == knockout_completed, "a knockout does not count as a delivery")
+	_check(theft_job.expired_runs == 1, "a knockout does not count as an expiry")
+	_check(GameState.money == knockout_money, "a knockout pays nothing")
+	_check(theft_job.target_car == null, "a knockout removes the car")
+	_check(theft_job.get_active_marker().is_empty(), "a knockout clears the map marker")
+	_check(
+		hud.toast_label.text.contains("knocked out"),
+		"the knockout toast explains the lost car"
+	)
+
+	# The chop shop refuses while a courier run is active.
+	player.global_position = delivery_job.global_position + Vector3(0.0, 0.2, 1.0)
+	await _wait_frames(3)
+	_check(delivery_job.start_job(), "a courier run starts for the exclusion check")
+	player.global_position = theft_job.global_position + Vector3(-1.5, 0.2, 0.0)
+	await _wait_frames(3)
+	denial_count = 0
+	_send_interact()
+	await _wait_frames(2)
+	_check(not theft_job.active, "the chop shop refuses while a courier run is active")
+	_check(denial_count == 1, "the chop-shop refusal emits a denial")
+	_check(denied_reason.contains("courier"), "the chop-shop refusal names the courier run")
+	delivery_job.load_save_data({})
+	theft_job.load_save_data({})
+	police.clear_heat()
+	player.teleport_to(PlayerController.SPAWN_POSITION)
+	await _wait_frames(2)
+
+
+func _check_theft_persistence() -> void:
+	if player.in_vehicle:
+		player.exit_vehicle()
+	player.restore_health()
+	theft_job.load_save_data({})
+	delivery_job.load_save_data({})
+	police.clear_heat()
+	GameState.set_money(800)
+	player.global_position = theft_job.global_position + Vector3(-1.5, 0.2, 0.0)
+	await _wait_frames(3)
+	_send_interact()
+	await _wait_frames(3)
+	_check(theft_job.active, "a theft starts for the save check")
+	var target := theft_job.target_car
+	_check(target != null, "the saved theft has a target car")
+	var saved_index := theft_job.target_index
+	var saved_completed := theft_job.completed_runs
+	var saved_expired := theft_job.expired_runs
+	var saved_position := Vector3.ZERO
+	if target != null:
+		player.enter_vehicle(target)
+		await _wait_frames(3)
+		_check(theft_job.alarm, "the saved theft has tripped its alarm")
+		police.clear_heat()
+		target.condition = 63.0
+		target.global_position = Vector3(27.0, 0.05, 10.0)
+		target.rotation.y = 0.35
+		target.speed = 0.0
+		saved_position = target.global_position
+		await _wait_frames(2)
+	theft_job.time_left = 150.5
+	_check(SaveManager.save_game(1), "a save during a theft writes slot 1")
+	var saved: Dictionary = SaveManager._read_json_file(SaveManager.get_slot_path(1))
+	var theft_data: Dictionary = saved.get("theft", {})
+	_check(bool(theft_data.get("active", false)), "the save records the active theft")
+	_check(
+		int(theft_data.get("target", -1)) == saved_index,
+		"the save records the theft target"
+	)
+	_check(
+		absf(float(theft_data.get("time_left", 0.0)) - 150.5) < 1.0,
+		"the save records the theft timer"
+	)
+	_check(
+		int(theft_data.get("completed", 0)) == saved_completed,
+		"the save records completed thefts"
+	)
+	_check(
+		int(theft_data.get("expired", 0)) == saved_expired,
+		"the save records expired thefts"
+	)
+	_check(bool(theft_data.get("alarm", false)), "the save records the alarm state")
+	_check(
+		is_equal_approx(float(theft_data.get("condition", 0.0)), 63.0),
+		"the save records the target condition"
+	)
+	var position_data: Variant = theft_data.get("car_position", [])
+	_check(
+		typeof(position_data) == TYPE_ARRAY
+		and (position_data as Array).size() == 3,
+		"the save records the target position"
+	)
+
+	# A fresh session has an idle shutter, then the save restores the live car.
+	if player.in_vehicle:
+		player.exit_vehicle()
+	theft_job.load_save_data({})
+	_check(not theft_job.active, "an empty theft block clears the run")
+	_check(theft_job.target_car == null, "an empty theft block removes the car")
+	_check(SaveManager.load_game(1), "the theft save loads")
+	await _wait_frames(3)
+	_check(theft_job.active, "loading restores the active theft")
+	_check(theft_job.target_index == saved_index, "loading restores the theft target")
+	_check(
+		absf(theft_job.time_left - 150.5) < 1.5,
+		"loading restores the theft timer"
+	)
+	_check(theft_job.alarm, "loading restores the alarm state")
+	_check(
+		theft_job.completed_runs == saved_completed,
+		"loading restores completed thefts"
+	)
+	_check(theft_job.expired_runs == saved_expired, "loading restores expired thefts")
+	_check(not player.in_vehicle, "loading a driving theft save restores on foot")
+	var loaded_target := theft_job.target_car
+	_check(loaded_target != null, "loading spawns the stolen car")
+	if loaded_target != null:
+		_check(
+			is_equal_approx(loaded_target.condition, 63.0),
+			"loading restores the stolen car condition"
+		)
+		_check(
+			loaded_target.global_position.distance_to(saved_position) < 3.5,
+			"loading restores the stolen car near its saved position"
+		)
+		_check(
+			theft_job.target_position().distance_to(loaded_target.global_position) < 0.01,
+			"the loaded target position matches the car"
+		)
+	var loaded_marker := theft_job.get_node_or_null("TargetMarker") as Node3D
+	_check(
+		loaded_marker != null and loaded_marker.visible,
+		"loading shows the theft marker"
+	)
+	_check(
+		hud.objective_label.text.contains("Theft — $350"),
+		"loading restores the theft objective"
+	)
+	var loaded_money := GameState.money
+	_check(loaded_money == 800, "loading a theft save restores cash without paying")
+	if loaded_target != null:
+		player.enter_vehicle(loaded_target)
+		await _wait_frames(3)
+		loaded_target.global_position = theft_job.global_position + Vector3(4.0, 0.05, 0.0)
+		loaded_target.rotation = Vector3.ZERO
+		loaded_target.speed = 0.0
+		await _wait_physics(4)
+		await _wait_frames(3)
+		_send_interact()
+		await _wait_frames(3)
+		_check(
+			GameState.money == loaded_money + TheftJob.PAYOUT,
+			"the restored theft pays on hand-over"
+		)
+		_check(
+			theft_job.completed_runs == saved_completed + 1,
+			"the restored theft completes once"
+		)
+
+	# Older saves have no theft block and must leave the shutter idle.
+	var legacy: Dictionary = SaveManager._read_json_file(SaveManager.get_slot_path(1))
+	legacy.erase("theft")
+	_check(
+		SaveManager._write_slot(1, legacy),
+		"an older save without a theft block writes slot 1"
+	)
+	_check(SaveManager.load_game(1), "the older theft save loads")
+	await _wait_frames(2)
+	_check(not theft_job.active, "an older save leaves the chop shop idle")
+	_check(theft_job.target_car == null, "an older save leaves no stolen car")
+	_check(theft_job.get_active_marker().is_empty(), "an older save leaves no theft marker")
+	_check(
+		not hud.objective_label.text.contains("Theft"),
+		"an older save clears the theft objective"
+	)
+
+	# Corrupt target and timer values cannot leave an unreachable car or marker.
+	theft_job.load_save_data({
+		"active": true,
+		"target": 999,
+		"time_left": 60.0,
+		"completed": 4,
+	})
+	_check(not theft_job.active, "an invalid theft target clears the run")
+	_check(theft_job.target_car == null, "an invalid theft target spawns no car")
+	theft_job.load_save_data({
+		"active": true,
+		"target": 0,
+		"time_left": 0.0,
+	})
+	_check(not theft_job.active, "a zero theft timer clears the run")
+	theft_job.load_save_data({})
+	player.teleport_to(PlayerController.SPAWN_POSITION)
+	await _wait_frames(2)
+
+
 func _check_safehouse() -> void:
 	if player.in_vehicle:
 		player.exit_vehicle()
@@ -974,6 +1482,19 @@ func _on_run_expired() -> void:
 	expired_count += 1
 
 
+func _on_stolen(payout: int) -> void:
+	stolen_payout = payout
+	stolen_count += 1
+
+
+func _on_theft_expired() -> void:
+	theft_expired_count += 1
+
+
+func _on_alarm() -> void:
+	alarm_count += 1
+
+
 func _cleanup() -> void:
 	if player.in_vehicle:
 		player.exit_vehicle()
@@ -981,6 +1502,8 @@ func _cleanup() -> void:
 		vehicle_garage.load_save_data({})
 	if delivery_job != null:
 		delivery_job.load_save_data({})
+	if theft_job != null:
+		theft_job.load_save_data({})
 	if car != null:
 		car.repair_vehicle()
 	player.restore_health()

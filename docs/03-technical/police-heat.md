@@ -19,6 +19,7 @@ contains the crime position, and each district decays independently after a quie
 | `LETHAL_ASSAULT_HEAT` | 35 | Hit that leaves a pedestrian at zero health |
 | `OFFICER_ASSAULT_HEAT` | 30 | Non-lethal hit on an officer |
 | `OFFICER_DOWN_HEAT` | 60 | Officer is put down by a killing blow |
+| `TheftJob.ALARM_HEAT` | 25 | Entering the marked theft car |
 | `DECAY_DELAY` | 8 s | Quiet time before a district starts cooling |
 | `DECAY_RATE` | 3 /s | Heat removed after the delay |
 | `ALERT_THRESHOLD` | 20 | Tier 1, investigating |
@@ -207,6 +208,8 @@ treated as hard cover in this pass.
 
 `main.gd` connects the player's combat signals to the director:
 
+- `TheftJob` reports a 25-heat car alarm through `report_crime()` the first time the player enters
+  the marked car.
 - `FirearmController.shot_fired` reports a gunshot at the player position.
 - `FirearmController.hit_landed` and `MeleeController.hit_landed` report pedestrian assaults and
   officer assaults. Lethality is read from `melee_health()` after the hit.
@@ -245,15 +248,15 @@ rest of the HUD so it tints the scene without hiding labels.
   silencing, hard-stop tyre cue, roadblock parking and cross-lane yaw, fleet retirement,
   clear/recall, HUD district filtering, and main-scene gunshot, officer-assault, officer-down,
   player-damage, safehouse, and HUD wiring.
-- The smoke suite grows to 501 checks with police director, patrol, graph, combat health, melee
+- The smoke suite grows to 510 checks with police director, patrol, graph, combat health, melee
   contract, police collision layer, HUD hitmarker, positional combat audio, siren lifecycle,
   minimap/full-map police blips, gunshot-heat, clear-heat, and firearm first-person wiring checks;
   the police acceptance scene covers loot drops.
 - The firearm acceptance scene adds 194 checks, including pistol hitscan against police, two-shot
   officer downs, camera recoil, ejected casings, police loot, aimed-pistol panic, positional
   impacts, the HUD hitmarker, and the first-person viewmodel.
-- The full local gate is verify + smoke 501 + melee 144 + firearm 194 + death 76 + cover 48 +
-  economy 267 + streaming 16 + police 190 + the 60 s traffic soak.
+- The full local gate is verify + smoke 510 + melee 144 + firearm 194 + death 76 + cover 48 +
+  economy 413 + streaming 16 + police 190 + the 60 s traffic soak.
 - `--screenshot=police` captures a wanted standoff with two officers, drawn pistols, a wounded
   officer's health strip, and the HUD tier.
 - `--screenshot=pursuit` captures a lockdown roadblock across the lane with two pursuit cruisers

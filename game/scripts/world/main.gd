@@ -7,6 +7,7 @@ const SafehouseScript := preload("res://scripts/world/safehouse.gd")
 const ServicePointScript := preload("res://scripts/world/service_point.gd")
 const VehicleGarageScript := preload("res://scripts/vehicles/vehicle_garage.gd")
 const DeliveryJobScript := preload("res://scripts/jobs/delivery_job.gd")
+const TheftJobScript := preload("res://scripts/jobs/theft_job.gd")
 const TrainingDummyScript := preload("res://scripts/combat/training_dummy.gd")
 const CoverDrillScript := preload("res://scripts/combat/cover_drill.gd")
 const MissionManagerScript := preload("res://scripts/missions/mission_manager.gd")
@@ -25,6 +26,7 @@ const GARAGE_POSITION := Vector3(-8.0, 0.13, 44.0)
 const CAR_LOT_POSITION := Vector3(-15.5, 0.13, 47.5)
 const OWNED_CAR_POSITION := Vector3(-15.5, 0.15, 43.0)
 const COURIER_BOARD_POSITION := Vector3(8.0, 0.13, 48.0)
+const CHOP_SHOP_POSITION := Vector3(18.5, 0.13, 60.0)
 
 var police: PoliceDirector = null
 var hud: HUD = null
@@ -32,6 +34,7 @@ var player: PlayerController = null
 var city: CityGenerator = null
 var vehicle_garage: VehicleGarage = null
 var delivery_job: DeliveryJob = null
+var theft_job: TheftJob = null
 
 
 func _ready() -> void:
@@ -158,6 +161,14 @@ func _ready() -> void:
 	add_child(delivery_job)
 	delivery_job.position = COURIER_BOARD_POSITION
 	delivery_job.setup(player, hud)
+
+	# The chop-shop shutter on the east sidewalk sells one car theft at a time.
+	# It is a side job like the courier board, not a mission definition.
+	theft_job = TheftJobScript.new()
+	theft_job.name = "ChopShop"
+	add_child(theft_job)
+	theft_job.position = CHOP_SHOP_POSITION
+	theft_job.setup(player, hud, police)
 
 	hud.toast("Welcome to Nightfall City")
 	print("[Main] Sodium ready")

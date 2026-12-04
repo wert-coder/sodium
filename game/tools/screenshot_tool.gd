@@ -23,6 +23,7 @@ extends Node
 ##   Godot --path game -- --screenshot=economy
 ##   Godot --path game -- --screenshot=carlot
 ##   Godot --path game -- --screenshot=courier
+##   Godot --path game -- --screenshot=theft
 ##   Godot --path game -- --screenshot=downtown
 ##   Godot --path game -- --screenshot=skyline
 ##   Godot --path game -- --screenshot=park
@@ -420,6 +421,29 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				if courier_arm:
 					courier_arm.spring_length = 4.2
 					courier_arm.rotation.x = -0.12
+				camera_rig.set_process(false)
+		"theft":
+			# An active theft with the marked car parked outside the shutter.
+			# The frame shows the lock-up sign, the glowing target marker, the
+			# car, and the live theft objective together.
+			SaveManager.autosave_enabled = false
+			var theft := player.get_parent().get_node_or_null("ChopShop") as TheftJob
+			if theft != null:
+				theft.start_job()
+				if theft.target_car != null:
+					theft.target_car.global_position = Vector3(24.0, 0.05, 64.0)
+					theft.target_car.rotation.y = 0.0
+					theft.target_car.speed = 0.0
+			else:
+				push_warning("[Screenshot] ChopShop not found")
+			GameState.set_money(750)
+			player.global_position = Vector3(31.0, 0.2, 62.0)
+			if camera_rig:
+				camera_rig.rotation.y = 1.57
+				var theft_arm := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
+				if theft_arm:
+					theft_arm.spring_length = 4.6
+					theft_arm.rotation.x = -0.06
 				camera_rig.set_process(false)
 		"downtown":
 			# Stand west of the landmark tower and look east down the avenue.

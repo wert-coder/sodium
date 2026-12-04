@@ -10,6 +10,9 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Changed
 
+- HUD prompt and objective overrides are now keyed by the owning node. Overlapping services and
+  side jobs show the newest text and restore the previous owner's text instead of clearing the
+  label, and the courier and chop-shop boards refuse to run at the same time.
 - Renamed the project to **Sodium**; **Nightfall City** remains the in-game setting. The GitHub
   repository is now `wert-coder/sodium`, and the app name, docs, capture paths, backup mirror,
   and local repository folder use Sodium. The Godot user-data directory follows the app name, so
@@ -17,6 +20,17 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Repeatable car theft (E4-4): a gold chop-shop shutter at `(18.5, 60)` on the east sidewalk offers
+  a $350 theft with a four-minute timer and one of six curb spawns around the centre for the marked
+  Vulture GT. Entering the target trips its alarm once and reports 25 heat to the local district;
+  driving it into the 7 m lock-up and interacting pays once and clears the car. The shutter refuses
+  a duplicate theft and refuses while a courier run is active (the courier board likewise refuses
+  during a theft). Expiry, a lost car, or a knockout removes the target without pay or a
+  completed-run count, and back-to-back thefts avoid repeating the previous curb. The active target,
+  timer, alarm state, condition, position, and counters persist in an optional root `theft` block;
+  older saves without it load with an idle shutter. Adds 146 checks to the economy suite
+  (267 → 413) and 9 smoke-wiring checks (501 → 510); the full gate is verify + smoke 510 + melee
+  144 + firearm 194 + death 76 + cover 48 + economy 413 + police 190 + streaming 16.
 - Repeatable courier runs (E4-3): an amber walk-up board at `(8, 48)` on the safehouse plaza offers
   a $200 delivery run with a three-minute timer and one of six sidewalk drop points around the
   centre. Starting a run replaces the mission objective with a live drop name, distance, and
