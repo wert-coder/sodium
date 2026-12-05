@@ -1,7 +1,7 @@
 # Save System
 
-**Status:** Active (v2 implemented; firearm ammo, owned vehicle, and active courier/theft runs added 2026-12-04)
-**Last updated:** 2026-12-04
+**Status:** Active (v2 implemented; firearm ammo, owned vehicle, and active courier/theft/shakedown runs added 2026-12-05)
+**Last updated:** 2026-12-05
 
 ## Goals
 
@@ -137,13 +137,20 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
 | `theft.condition` | float | 0–100; target condition restored with the car. |
 | `theft.car_position` | [x, y, z] | Floats; target position when saved. |
 | `theft.car_yaw` | float | Radians; target facing when saved. |
+| `intimidation` | object | Optional; a missing block leaves the shakedown board idle, so older saves still load. |
+| `intimidation.active` | bool | True while a debtor is under pressure. Requires a valid debtor spot and remaining time. |
+| `intimidation.victim` | int | Index into the board's debtor list; out of range clears the run. |
+| `intimidation.time_left` | float | 0–150; seconds remaining on the shakedown. |
+| `intimidation.pressure` | float | 0–3; seconds of sustained gunpoint pressure restored. |
+| `intimidation.completed` | int | ≥ 0; lifetime paid shakedowns. |
+| `intimidation.failed` | int | ≥ 0; lifetime runs lost to a shot, violence, expiry, or a lost debtor. |
 | `meta.*` | object | Informational mirror of the save. Readers derive metadata from the root fields and ignore a stale mirror. |
 
 ## Write procedure (v2)
 
 1. Gather data from the player (group `player`), mission (group `mission`), vehicle garage
    (group `vehicle_garage`), courier board (group `delivery_job`), chop shop (group `theft_job`),
-   and `GameState`.
+   shakedown board (group `intimidation_job`), and `GameState`.
 2. Capture a thumbnail when possible. Quick saves grab the viewport directly; the pause menu
    caches one before freezing the tree. Headless runs skip thumbnails.
 3. Build the `meta` mirror, then serialise with `JSON.stringify(data, "\t")`.
@@ -174,9 +181,10 @@ that the old slot still loads.
 2. Parse JSON with `JSON.new()`. On failure, try `slot_N.bak`.
 3. Reject unknown versions. Use defaults for missing optional fields.
 4. Apply in order: money → mission state → player transform, health, and firearm → owned
-   vehicle state → courier run state → theft run state. The player load exits any vehicle first,
-   then the garage returns the owned car to its lot, the courier board resumes a valid in-progress
-   run, and the chop shop respawns a valid stolen car.
+   vehicle state → courier run state → theft run state → shakedown run state. The player load exits
+   any vehicle first, then the garage returns the owned car to its lot, the courier board resumes a
+   valid in-progress run, the chop shop respawns a valid stolen car, and the shakedown board
+   respawns a valid debtor.
 5. Clear velocity, exit any vehicle, close menus, and show "Game loaded from slot N".
 6. If the slot was corrupt, repair it from the backup after a successful read.
 
@@ -206,6 +214,17 @@ corrupt curb index, a non-positive timer, or `active: false` clears the run. The
 restores on foot, so a save taken while driving returns the player at the saved position and nudges
 the car aside when it would overlap them. Older saves without a `theft` block load with an idle
 shutter, and expiry, a lost car, or a knockout drops the target before the next autosave.
+
+### Active shakedown runs
+
+The shakedown board saves the debtor spot, remaining time, accumulated gunpoint pressure, and
+lifetime completed/failed counters. Loading resumes the same debtor instead of cancelling or paying
+it early; the target marker, map blip, and HUD objective are rebuilt from the saved data. A corrupt
+debtor index, a non-positive timer, or `active: false` clears the run. The player always restores on
+foot, so a save taken in a vehicle does not resume the hold from the driver's seat. Older saves
+without an `intimidation` block load with an idle board, and expiry, violence, or a knockout drops
+the debtor before the next autosave. A knockout does not increment the failed counter; shots,
+violence, and expiry do.
 
 ## Slots and metadata
 
@@ -237,6 +256,9 @@ overwritten by a manual save and never overwrites a manual slot.
 | Theft run starts | `theft start` | After the target and timer are fixed. |
 | Theft hand-over | `theft complete` | After the $350 payout and counter update. |
 | Theft run dropped | `theft dropped` | After expiry or a lost car; the shutter is idle. |
+| Shakedown starts | `intimidation start` | After the debtor and timer are fixed. |
+| Shakedown completes | `intimidation complete` | After the $300 payout and counter update. |
+| Shakedown dropped | `intimidation dropped` | After expiry, violence, or a lost debtor; the board is idle. |
 
 Failure and retry do not autosave. The last autosave already contains the checkpoint at the active
 step, so retrying and then quitting still resumes there. Autosave is best-effort and never blocks

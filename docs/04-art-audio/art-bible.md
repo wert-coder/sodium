@@ -101,7 +101,8 @@ A player must never feel like a giant or a child. Verify against doors, cars, an
 - Buildings: 1–4 boxes per 40 m block, 8–40 m tall, palette from the concrete/brick range.
 - Neon: one emissive strip per ~3 blocks, colours from the accent palette.
 - Road dashes: white, 2 m long, 6 m gap.
-- Markers: pickup amber, delivery cyan, both emissive and animated (float + spin).
+- Markers: pickup amber, delivery cyan, theft gold, shakedown violet; all emissive and animated
+  (float + spin).
 - Sky: procedural dusk gradient, no textures.
 - Fog: subtle, not a wall.
 

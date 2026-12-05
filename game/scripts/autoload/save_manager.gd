@@ -105,6 +105,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 	var garage := get_tree().get_first_node_in_group("vehicle_garage")
 	var delivery := get_tree().get_first_node_in_group("delivery_job")
 	var theft := get_tree().get_first_node_in_group("theft_job")
+	var intimidation := get_tree().get_first_node_in_group("intimidation_job")
 	var data := {
 		"version": SAVE_VERSION,
 		"slot": target,
@@ -116,6 +117,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 		"garage": garage.get_save_data() if garage else {},
 		"delivery": delivery.get_save_data() if delivery else {},
 		"theft": theft.get_save_data() if theft else {},
+		"intimidation": intimidation.get_save_data() if intimidation else {},
 	}
 	var thumbnail := _capture_thumbnail(target)
 	if thumbnail.is_empty():
@@ -216,6 +218,14 @@ func load_game(slot: int = -1) -> bool:
 		var theft_data: Variant = data.get("theft", {})
 		if typeof(theft_data) == TYPE_DICTIONARY:
 			theft.load_save_data(theft_data as Dictionary)
+
+	# The collection board restores its debtor after the player position is set;
+	# a missing block leaves the board idle for older saves.
+	var intimidation := get_tree().get_first_node_in_group("intimidation_job")
+	if intimidation:
+		var intimidation_data: Variant = data.get("intimidation", {})
+		if typeof(intimidation_data) == TYPE_DICTIONARY:
+			intimidation.load_save_data(intimidation_data as Dictionary)
 
 	playtime_seconds = maxf(0.0, float(data.get("playtime_seconds", 0.0)))
 	_last_tick_msec = Time.get_ticks_msec()

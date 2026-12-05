@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.4 — Economy and city life (in progress); district-scale city, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, and repeatable courier and theft work playable
+**Status:** Milestone 0.4 — Economy and city life (in progress); district-scale city, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, and repeatable courier, theft, and shakedown work playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/sodium/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
@@ -44,10 +44,10 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (510 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, courier/theft runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
+# Headless integration test (519 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# Economy acceptance (413 checks: ammo packs and reserve cap, repair quotes, garage transactions, vehicle condition, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, safehouse rest, prompt precedence, ammo save/load)
+# Economy acceptance (558 checks: ammo packs and reserve cap, repair quotes, garage transactions, vehicle condition, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, safehouse rest, prompt precedence, ammo save/load)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/economy_test.tscn
 
 # Melee acceptance (144 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking, input spam, pause, driving lockout)
@@ -92,7 +92,7 @@ The first launch imports assets and may take a few seconds.
 
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
 `traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `police`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
-`economy`, `carlot`, `courier`, and `theft`.
+`economy`, `carlot`, `courier`, `theft`, and `intimidation`.
 Images are written to
 `~/Library/Application Support/Godot/app_userdata/Sodium/`
 on macOS (`user://sodium_screenshot_<scenario>.png` in Godot paths). On macOS,
@@ -165,9 +165,9 @@ for deadzones, sensitivity, and the full binding table.
 | --- | --- |
 | ![Park with grass, crossed paths, trees, benches, and planters surrounded by buildings](docs/media/screenshot-park.png) | ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
 
-| Safehouse services | Used-car lot | Courier board | Chop shop |
-| --- | --- | --- | --- |
-| ![Ammo counter with a buy prompt, garage repair bay, and safehouse ring on the plaza](docs/media/screenshot-economy.png) | ![The orange used-car lot with the Marrow 4-door sign, the purchased car in its stall, the repair bay, and the owned-car prompt](docs/media/screenshot-carlot.png) | ![Amber courier board in the safehouse plaza with its start-run prompt and the First Job objective on the HUD](docs/media/screenshot-courier.png) | ![Gold chop-shop shutter with its sign, a marked Vulture GT, the target marker, and the live theft objective](docs/media/screenshot-theft.png) |
+| Safehouse services | Used-car lot | Courier board | Chop shop | Shakedown board |
+| --- | --- | --- | --- | --- |
+| ![Ammo counter with a buy prompt, garage repair bay, and safehouse ring on the plaza](docs/media/screenshot-economy.png) | ![The orange used-car lot with the Marrow 4-door sign, the purchased car in its stall, the repair bay, and the owned-car prompt](docs/media/screenshot-carlot.png) | ![Amber courier board in the safehouse plaza with its start-run prompt and the First Job objective on the HUD](docs/media/screenshot-courier.png) | ![Gold chop-shop shutter with its sign, a marked Vulture GT, the target marker, and the live theft objective](docs/media/screenshot-theft.png) | ![Violet shakedown board on the west sidewalk with its sign, a debtor under a violet marker, and the live hold-at-gunpoint objective](docs/media/screenshot-intimidation.png) |
 
 | Pause and audio settings | Mission failure and retry |
 | --- | --- |
@@ -223,10 +223,12 @@ the issue tracker, pull requests, CI, and release assets.
   randomized three-minute delivery run for $200; the objective panel and both maps point to the
   drop, and a run resumes after save/load. A gold chop-shop shutter beside it pays $350 for a
   marked Vulture GT driven back to its 7 m lock-up within four minutes; entering the car trips a
-  25-heat alarm, and an active theft also resumes after save/load. Car-to-car crashes remove
-  condition without disabling the car, and owned-car paint and condition are saved. The safehouse
-  itself restores health, clears heat, and autosaves; ammo is saved with the player, and loading
-  returns the owned car to its lot
+  25-heat alarm, and an active theft also resumes after save/load. A violet shakedown board on the
+  west sidewalk pays $300 to hold a debtor at gunpoint for three seconds within 5 m and 150 s;
+  completion reports 20 heat, and the active debtor, timer, and pressure resume after save/load.
+  Car-to-car crashes remove condition without disabling the car, and owned-car paint and condition
+  are saved. The safehouse itself restores health, clears heat, and autosaves; ammo is saved with
+  the player, and loading returns the owned car to its lot
 - Per-district police heat: gunshots and pedestrian assaults raise a local meter that holds for
   8 s, then decays at 3/s. Six visible foot patrols walk the sidewalk graph with articulated rigs
   and low-ready pistols; crossing patrol alert, wanted, or lockdown sends up to six officers to
@@ -261,13 +263,14 @@ the issue tracker, pull requests, CI, and release assets.
 - Data-driven mission runner: JSON definitions, schema validation, one marker per step, checkpoints,
   death/timeout/vehicle failure, and `R` retry
 - One complete mission, **First Job** (pickup → delivery → cash reward), a repeatable courier run,
-  a repeatable car theft at the chop shop, and a second test definition
+  a repeatable car theft at the chop shop, a repeatable shakedown at the collection board, and a
+  second test definition
 - HUD with money, health, stamina, objective, prompts, target health, and speed
-- North-up minimap with objective, courier-drop, and theft-target markers, drivable cars,
-  safehouse, and a rotating player arrow
+- North-up minimap with objective, courier-drop, theft-target, and shakedown-debtor markers,
+  drivable cars, safehouse, and a rotating player arrow
 - Full-screen map with drag-pan, wheel-zoom, shared icons, and pause coordination (`M`)
 - Save v2: three manual slots plus autosave, metadata and thumbnails, atomic writes, backup recovery,
-  v1 migration, and autosave on mission transitions and safehouse entry
+  v1 migration, and autosave on mission and side-job transitions and safehouse entry
 
 ### What is intentionally not here yet
 

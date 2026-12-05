@@ -147,7 +147,9 @@ func _check_equip_and_aim() -> void:
 	var hip_scale := firearm.movement_scale()
 	var hip_rotation := animator.right_rotation().x
 	Input.action_press("block")
-	await _wait_physics(12)
+	# The FOV lerp is asymptotic; 20 frames keeps this assertion clear of the
+	# 57-degree threshold when the process loop starts a frame late.
+	await _wait_physics(20)
 	_check(firearm.is_aiming(), "holding block aims the pistol")
 	_check(firearm.locks_facing(), "aiming locks the body to the camera")
 	_check(firearm.movement_scale() < hip_scale, "aiming slows movement")

@@ -1,7 +1,7 @@
 # Mission Design
 
 **Status:** Active
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-05
 
 ## Philosophy
 
@@ -289,6 +289,66 @@ minutes for $350. The shutter immediately offers another car.
 - [x] Active target, timer, alarm, condition, position, and counters survive save/load; missing or
       corrupt blocks leave the shutter idle.
 - [x] Every target spawn sits outside a building and is a real trip from the lock-up.
+
+## Repeatable side job — Shakedown Board
+
+**Status:** Implemented (E4-5)
+**Type:** Intimidation / systemic side job
+**Pillar:** Crime is a toolkit; every trip is a story
+**Length:** 1–2 minutes
+
+### Goal
+
+Lean on a debtor at gunpoint until they pay $300, then leave before the police response arrives.
+
+### Beats
+
+1. Walk to the violet collection board at `(-18.5, 60)` on the west sidewalk of the safehouse
+   plaza. The prompt reads `E — Start shakedown ($300)`.
+2. Accept the job. A debtor spawns at one of six sidewalk spots around the centre. A violet world
+   marker and minimap/full-map blips follow the mark, and the objective becomes
+   `Shakedown — $300` with the debtor distance and countdown.
+3. Reach within 5 m, draw the pistol (`2`), and aim (`RMB` / `LB`). The objective switches to a live
+   `Hold at gunpoint — n%` readout. Sustained pressure for three seconds completes the shakedown.
+4. The debtor hands over $300 and calls the police, reporting 20 heat. The board immediately offers
+   another run with a different debtor.
+
+### Rules
+
+- The board refuses a second shakedown while one is active, and refuses while a courier or theft run
+  is active. The courier and chop-shop boards likewise refuse during a shakedown.
+- Debtor spawns avoid repeating the previous spot. Every spawn sits on a raised sidewalk, outside a
+  building, and at least 30 m from the board so the trip is real.
+- Pressure builds only while the player is on foot, the pistol is drawn, the player is aiming, and
+  the debtor is within 5 m. Lowering the pistol, leaving range, or entering a vehicle lets courage
+  recover at 1.5× the fill rate; it does not cancel the run.
+- Firing a shot, damaging the debtor, the debtor leaving the idle state, or the 150-second timer
+  expiring cancels the run with no payout and increments the failed counter. A knockout also
+  cancels with no payout, but does not count as a failed run.
+- Completion pays once, removes the debtor, clears the marker and objective, and reports 20 heat.
+  Police response is escape pressure, not a completion gate.
+- The active debtor, remaining time, pressure, and completed/failed counters live in the optional
+  root `intimidation` save block. Loading resumes the same debtor and pressure; a missing or corrupt
+  block leaves the board idle. A save taken during a shakedown restores the player on foot.
+- The $300 payout, 150-second limit, three-second hold, and 20 heat are slice values. A full-game
+  intimidation job should add witnesses, negotiation, or property damage rather than lengthening
+  the hold.
+
+### Acceptance criteria
+
+- [x] The board starts a run, spawns a valid debtor, and pays exactly $300 once after the hold.
+- [x] Pressure builds only with the pistol drawn, aimed, on foot, and within 5 m; it decays
+      otherwise.
+- [x] The objective, timer, world marker, minimap, and full map follow the active debtor.
+- [x] The board refuses a duplicate shakedown and a shakedown during a courier or theft run; the
+      courier and chop-shop boards refuse during a shakedown.
+- [x] Shots, hurting the debtor, expiry, and knockout cancel without pay; shots, violence, and
+      expiry increment the failed counter, while a knockout does not.
+- [x] Back-to-back shakedowns choose different debtors.
+- [x] Active debtor, timer, pressure, and counters survive save/load; missing or corrupt blocks
+      leave the board idle.
+- [x] Every debtor spawn sits on a raised sidewalk, outside a building, and is a real trip from the
+      board.
 
 ## Mission types for the full game
 

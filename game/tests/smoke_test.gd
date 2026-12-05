@@ -264,12 +264,14 @@ func _run() -> void:
 	var vehicle_garage := scene.get_node_or_null("VehicleGarage") as VehicleGarage
 	var delivery_job := scene.get_node_or_null("CourierBoard") as DeliveryJob
 	var theft_job := scene.get_node_or_null("ChopShop") as TheftJob
+	var intimidation_job := scene.get_node_or_null("ShakedownBoard") as IntimidationJob
 	_check(ammo_shop != null, "ammo shop exists in the city")
 	_check(garage != null, "garage exists in the city")
 	_check(car_lot != null, "used-car lot exists in the city")
 	_check(vehicle_garage != null, "vehicle garage manager exists in the city")
 	_check(delivery_job != null, "courier board exists in the city")
 	_check(theft_job != null, "chop shop exists in the city")
+	_check(intimidation_job != null, "shakedown board exists in the city")
 	await _check_economy_wiring(
 		ammo_shop,
 		garage,
@@ -277,6 +279,7 @@ func _run() -> void:
 		vehicle_garage,
 		delivery_job,
 		theft_job,
+		intimidation_job,
 		hud
 	)
 
@@ -2261,6 +2264,7 @@ func _check_economy_wiring(
 	vehicle_garage: VehicleGarage,
 	delivery_job: DeliveryJob,
 	theft_job: TheftJob,
+	intimidation_job: IntimidationJob,
 	hud_ref: HUD
 ) -> void:
 	var police := scene.get_node_or_null("Police") as PoliceDirector
@@ -2271,6 +2275,7 @@ func _check_economy_wiring(
 		or vehicle_garage == null
 		or delivery_job == null
 		or theft_job == null
+		or intimidation_job == null
 		or police == null
 		or hud_ref == null
 	):
@@ -2366,6 +2371,47 @@ func _check_economy_wiring(
 		)
 		_check(theft_job.completed_runs == 1, "the chop shop records the theft")
 	theft_job.load_save_data({})
+
+	# A shakedown spawns a debtor and pays once after sustained pressure.
+	intimidation_job.load_save_data({})
+	player.global_position = intimidation_job.global_position + Vector3(1.0, 0.2, 1.0)
+	await _wait_frames(3)
+	_check(
+		hud_ref.prompt_label.text.contains("Start shakedown"),
+		"the shakedown board shows its prompt"
+	)
+	get_viewport().push_input(event)
+	await _wait_frames(3)
+	_check(intimidation_job.active, "the shakedown board starts a run")
+	_check(
+		hud_ref.objective_label.text.contains("Shakedown — $300"),
+		"the shakedown objective overrides the mission panel"
+	)
+	var shakedown_target := intimidation_job.target
+	_check(shakedown_target != null, "the shakedown board spawns a debtor")
+	if shakedown_target != null:
+		player.global_position = shakedown_target.global_position + Vector3(0.0, 0.2, 2.0)
+		await _wait_frames(3)
+		player.firearm.set_armed(true)
+		Input.action_press("block")
+		await _wait_physics(5)
+		var shakedown_money := GameState.money
+		intimidation_job.pressure = IntimidationJob.PRESSURE_TIME - 0.05
+		await _wait_physics(6)
+		await _wait_frames(3)
+		_check(not intimidation_job.active, "the completed hold closes the shakedown")
+		_check(
+			GameState.money == shakedown_money + IntimidationJob.PAYOUT,
+			"the shakedown pays its payout"
+		)
+		_check(intimidation_job.completed_runs == 1, "the shakedown board records the collection")
+		_check(
+			police.total_heat() >= IntimidationJob.HEAT - 1.0,
+			"the completed shakedown reports police heat"
+		)
+	Input.action_release("block")
+	player.firearm.set_armed(false)
+	intimidation_job.load_save_data({})
 	GameState.set_money(750)
 	police.clear_heat()
 	player.global_position = PlayerController.SPAWN_POSITION

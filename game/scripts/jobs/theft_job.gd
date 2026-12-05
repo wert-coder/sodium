@@ -137,6 +137,9 @@ func start_job() -> bool:
 	if _job_active("delivery_job"):
 		_deny("Finish the courier run first")
 		return false
+	if _job_active("intimidation_job"):
+		_deny("Finish the shakedown first")
+		return false
 	active = true
 	target_index = _choose_target()
 	time_left = TIME_LIMIT

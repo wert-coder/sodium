@@ -12,7 +12,7 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 - HUD prompt and objective overrides are now keyed by the owning node. Overlapping services and
   side jobs show the newest text and restore the previous owner's text instead of clearing the
-  label, and the courier and chop-shop boards refuse to run at the same time.
+  label, and the courier, chop-shop, and shakedown boards refuse to run at the same time.
 - Renamed the project to **Sodium**; **Nightfall City** remains the in-game setting. The GitHub
   repository is now `wert-coder/sodium`, and the app name, docs, capture paths, backup mirror,
   and local repository folder use Sodium. The Godot user-data directory follows the app name, so
@@ -20,6 +20,17 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Repeatable shakedown (E4-5): a violet collection board at `(-18.5, 60)` on the west sidewalk
+  offers a $300 intimidation job with a 150-second timer and one of six sidewalk debtors. The
+  player must draw the pistol, aim, and hold the debtor at gunpoint inside 5 m for three seconds;
+  pressure decays when the aim or range breaks. Completion pays once and reports 20 heat after the
+  debtor calls the police. The board refuses a duplicate run and refuses while a courier or theft
+  is active (both other boards likewise refuse during a shakedown). Shots, hurting the debtor,
+  expiry, or a lost mark cancel the run without pay; a knockout drops it without a failure count.
+  The active debtor, timer, pressure, and completed/failed counters persist in an optional root
+  `intimidation` block; older saves load with an idle board. Adds 145 checks to the economy suite
+  (413 → 558) and 9 smoke-wiring checks (510 → 519); the full gate is verify + smoke 519 + melee
+  144 + firearm 194 + death 76 + cover 48 + economy 558 + police 190 + streaming 16.
 - Repeatable car theft (E4-4): a gold chop-shop shutter at `(18.5, 60)` on the east sidewalk offers
   a $350 theft with a four-minute timer and one of six curb spawns around the centre for the marked
   Vulture GT. Entering the target trips its alarm once and reports 25 heat to the local district;

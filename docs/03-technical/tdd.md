@@ -721,8 +721,8 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   world streaming (cell partition, cold load, hysteresis, unload/reload, entity identity,
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
-  wiring, ammo-shop/garage/used-car/courier/chop-shop wiring, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (510 checks).
+  wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
+  mission fixtures, plus a simulated gamepad-only First Job run (519 checks).
 - The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   guard break and stagger recovery, grab/hold/throw/landing damage, dummy defeat and reset, input
@@ -756,7 +756,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   siren start/stop and carjack silencing, hard-stop tyre cue, roadblock parking and cross-lane
   yaw, fleet retirement, clear/recall, HUD district filtering, and main-scene gunshot,
   pedestrian-assault, officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
-- The dedicated economy acceptance scene adds 413 checks: walk-up range and prompt precedence,
+- The dedicated economy acceptance scene adds 558 checks: walk-up range and prompt precedence,
   source-keyed override ownership, whole-pack ammo pricing and reserve cap, insufficient-cash
   refusal, HUD ammo/toast feedback, scaled and rounded repair quotes, on-foot and clean-car
   refusals, paid repair, crash-condition clamps, used-car pricing and purchase refusals, owned-car
@@ -764,9 +764,12 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   return, courier board range and prompt, random drops clear of buildings,
   start/timer/marker/objective, duplicate-run and off-drop refusals, single payout, back-to-back
   drop variation, expiry and knockout drops, delivery save/load and legacy fallback, chop-shop
-  range and spawns, target marker and alarm heat, lock-up hand-over, courier/theft exclusion,
-  theft expiry/knockout/lost-car drops, theft save/load with corrupt and legacy fallback, safehouse
-  health/heat rest, and firearm save/load including the legacy default block.
+  range and spawns, target marker and alarm heat, lock-up hand-over, courier/theft/shakedown
+  exclusion, theft expiry/knockout/lost-car drops, theft save/load with corrupt and legacy
+  fallback, shakedown board range and debtor spawns, pressure build/decay, marker and objective,
+  duplicate/off-debtor refusals, payout, back-to-back debtor variation, shot/violence/expiry/
+  knockout drops, shakedown save/load with corrupt and legacy fallback, safehouse health/heat
+  rest, and firearm save/load including the legacy default block.
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.

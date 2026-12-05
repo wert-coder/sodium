@@ -8,6 +8,7 @@ const ServicePointScript := preload("res://scripts/world/service_point.gd")
 const VehicleGarageScript := preload("res://scripts/vehicles/vehicle_garage.gd")
 const DeliveryJobScript := preload("res://scripts/jobs/delivery_job.gd")
 const TheftJobScript := preload("res://scripts/jobs/theft_job.gd")
+const IntimidationJobScript := preload("res://scripts/jobs/intimidation_job.gd")
 const TrainingDummyScript := preload("res://scripts/combat/training_dummy.gd")
 const CoverDrillScript := preload("res://scripts/combat/cover_drill.gd")
 const MissionManagerScript := preload("res://scripts/missions/mission_manager.gd")
@@ -27,6 +28,7 @@ const CAR_LOT_POSITION := Vector3(-15.5, 0.13, 47.5)
 const OWNED_CAR_POSITION := Vector3(-15.5, 0.15, 43.0)
 const COURIER_BOARD_POSITION := Vector3(8.0, 0.13, 48.0)
 const CHOP_SHOP_POSITION := Vector3(18.5, 0.13, 60.0)
+const SHAKEDOWN_BOARD_POSITION := Vector3(-18.5, 0.13, 60.0)
 
 var police: PoliceDirector = null
 var hud: HUD = null
@@ -35,6 +37,7 @@ var city: CityGenerator = null
 var vehicle_garage: VehicleGarage = null
 var delivery_job: DeliveryJob = null
 var theft_job: TheftJob = null
+var intimidation_job: IntimidationJob = null
 
 
 func _ready() -> void:
@@ -169,6 +172,14 @@ func _ready() -> void:
 	add_child(theft_job)
 	theft_job.position = CHOP_SHOP_POSITION
 	theft_job.setup(player, hud, police)
+
+	# The collection board on the west sidewalk sends the player to lean on a
+	# debtor. Like the other side jobs it owns its run, marker, and HUD text.
+	intimidation_job = IntimidationJobScript.new()
+	intimidation_job.name = "ShakedownBoard"
+	add_child(intimidation_job)
+	intimidation_job.position = SHAKEDOWN_BOARD_POSITION
+	intimidation_job.setup(player, hud, police)
 
 	hud.toast("Welcome to Nightfall City")
 	print("[Main] Sodium ready")

@@ -111,6 +111,10 @@ func start_job() -> bool:
 		if node != self and bool(node.get("active")):
 			_deny("Finish the theft job first")
 			return false
+	for node in get_tree().get_nodes_in_group("intimidation_job"):
+		if node != self and bool(node.get("active")):
+			_deny("Finish the shakedown first")
+			return false
 	active = true
 	destination_index = _choose_destination()
 	time_left = TIME_LIMIT

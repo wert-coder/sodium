@@ -105,6 +105,16 @@ func _draw() -> void:
 			theft_color.a = 0.68
 		CityMap.draw_objective(self, theft_clamped, theft_color, 5.0)
 
+	var shakedown := _intimidation_marker()
+	if not shakedown.is_empty():
+		var shakedown_world: Vector3 = shakedown["position"]
+		var shakedown_point := world_to_local(shakedown_world)
+		var shakedown_clamped := CityMap.clamp_to_rect(shakedown_point, inner)
+		var shakedown_color: Color = shakedown.get("color", CityMap.OBJECTIVE)
+		if shakedown_clamped != shakedown_point:
+			shakedown_color.a = 0.68
+		CityMap.draw_objective(self, shakedown_clamped, shakedown_color, 5.0)
+
 	for node in get_tree().get_nodes_in_group("cars"):
 		var car := node as Node3D
 		if car == null or not is_instance_valid(car):
@@ -152,6 +162,14 @@ func _job_marker() -> Dictionary:
 ## Theft target marker. It follows the stolen car until the job ends.
 func _theft_marker() -> Dictionary:
 	var job := get_tree().get_first_node_in_group("theft_job")
+	if job == null or not job.has_method("get_active_marker"):
+		return {}
+	return job.get_active_marker()
+
+
+## Shakedown debtor marker. It follows the mark until the job ends.
+func _intimidation_marker() -> Dictionary:
+	var job := get_tree().get_first_node_in_group("intimidation_job")
 	if job == null or not job.has_method("get_active_marker"):
 		return {}
 	return job.get_active_marker()

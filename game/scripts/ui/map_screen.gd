@@ -182,6 +182,17 @@ func draw_map(canvas: Control) -> void:
 				7.0
 			)
 
+	var shakedown := _intimidation_marker()
+	if not shakedown.is_empty():
+		var shakedown_point := world_to_screen(shakedown["position"])
+		if inner.has_point(shakedown_point):
+			CityMap.draw_objective(
+				canvas,
+				shakedown_point,
+				shakedown.get("color", CityMap.OBJECTIVE),
+				7.0
+			)
+
 	for node in get_tree().get_nodes_in_group("cars"):
 		var car := node as Node3D
 		if car == null or not is_instance_valid(car):
@@ -309,6 +320,13 @@ func _job_marker() -> Dictionary:
 
 func _theft_marker() -> Dictionary:
 	var job := get_tree().get_first_node_in_group("theft_job")
+	if job == null or not job.has_method("get_active_marker"):
+		return {}
+	return job.get_active_marker()
+
+
+func _intimidation_marker() -> Dictionary:
+	var job := get_tree().get_first_node_in_group("intimidation_job")
 	if job == null or not job.has_method("get_active_marker"):
 		return {}
 	return job.get_active_marker()

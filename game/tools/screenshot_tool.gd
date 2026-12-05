@@ -24,6 +24,7 @@ extends Node
 ##   Godot --path game -- --screenshot=carlot
 ##   Godot --path game -- --screenshot=courier
 ##   Godot --path game -- --screenshot=theft
+##   Godot --path game -- --screenshot=intimidation
 ##   Godot --path game -- --screenshot=downtown
 ##   Godot --path game -- --screenshot=skyline
 ##   Godot --path game -- --screenshot=park
@@ -444,6 +445,27 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				if theft_arm:
 					theft_arm.spring_length = 4.6
 					theft_arm.rotation.x = -0.06
+				camera_rig.set_process(false)
+		"intimidation":
+			# An active shakedown with the debtor staged beside the board. The
+			# frame shows the sign, the violet mark, and the live objective.
+			SaveManager.autosave_enabled = false
+			var shakedown := player.get_parent().get_node_or_null("ShakedownBoard") as IntimidationJob
+			if shakedown != null:
+				shakedown.start_job()
+				if shakedown.target != null:
+					shakedown.target.global_position = Vector3(-16.8, 0.13, 58.2)
+					shakedown.target.rotation.y = PI
+			else:
+				push_warning("[Screenshot] ShakedownBoard not found")
+			GameState.set_money(750)
+			player.global_position = Vector3(-14.0, 0.2, 62.0)
+			if camera_rig:
+				camera_rig.rotation.y = 1.15
+				var shakedown_arm := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
+				if shakedown_arm:
+					shakedown_arm.spring_length = 4.8
+					shakedown_arm.rotation.x = -0.12
 				camera_rig.set_process(false)
 		"downtown":
 			# Stand west of the landmark tower and look east down the avenue.

@@ -33,6 +33,7 @@ The slice implements **cash only**.
 | Garage repair | $1.50 per missing condition point, $40 minimum, rounded up to $10; a wreck is $150 | A normal crash costs one ammo pack; a wreck costs most of a mission payout |
 | Used car | $600 | Affordable after First Job ($750); the full-game target is $1,500 once payouts grow |
 | Courier run | $200 per delivery | Repeatable side income; three runs buy the used car, one run covers a repair |
+| Shakedown | $300 per debtor | Faster, higher-risk side income that draws police heat |
 | Safehouse rest | Free | Heals to full, clears heat, and autosaves |
 | Shops | 3 walk-up services | Ammo counter, garage repair bay, and used-car lot |
 
@@ -72,6 +73,17 @@ timer, alarm, condition, position, and counters are saved, so quitting mid-run d
 cancel or pay it. Two thefts cover the $600 used car. Like the courier payout, $350 and four
 minutes are slice values to retune when authored missions raise income in 0.5.
 
+E4-5 adds a repeatable shakedown board on the west sidewalk at `(-18.5, 60)`. The board pays **$300**
+to hold one of six sidewalk debtors at gunpoint for **three seconds** within **5 m**, with a
+**150-second** limit. Pressure builds only while the pistol is drawn and aimed; lowering it or
+stepping away lets the debtor recover courage at 1.5× the fill rate. Completion pays once and
+reports **20 heat** after the debtor calls the police. Shots, hurting the debtor, expiry, or a lost
+mark cancel without pay; a knockout also pays nothing but does not count as a failed run. The
+shakedown, courier, and theft boards are mutually exclusive. The active debtor, timer, pressure,
+and completed/failed counters are saved, so quitting mid-run does not silently cancel or pay it.
+The $300 payout sits between the courier and theft payouts: faster than a delivery, but it leaves
+the player wanted in the district.
+
 ## Full-game economy targets
 
 ### Early game (hours 0–2)
@@ -100,7 +112,7 @@ minutes are slice values to retune when authored missions raise income in 0.5.
 | Source | Frequency | Risk | Payout |
 | --- | --- | --- | --- |
 | Story mission | Scripted | Medium | High |
-| Side job (delivery, theft) | Repeatable | Low–medium | Medium |
+| Side job (delivery, theft, shakedown) | Repeatable | Low–medium | Medium |
 | Ambient event | Random | Variable | Small–medium |
 | Street race | Optional | Medium | Medium |
 | Selling a stolen car | Player-initiated | Medium | Low–medium |

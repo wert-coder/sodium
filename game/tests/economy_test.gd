@@ -1,10 +1,10 @@
 extends Node
-## Economy acceptance probe for E4-1 through E4-4.
+## Economy acceptance probe for E4-1 through E4-5.
 ##
 ## Exercises the walk-up ammo shop, garage repair quotes and transactions,
 ## safehouse rest, vehicle condition, the used-car lot, owned-vehicle save
-## persistence, courier runs, car theft, prompt precedence, HUD feedback, and
-## firearm-ammo save persistence. Run:
+## persistence, courier runs, car theft, intimidation, prompt precedence, HUD
+## feedback, and firearm-ammo save persistence. Run:
 ##   Godot --headless --path game res://tests/economy_test.tscn
 ## Exits non-zero on failure so CI can gate on it.
 
@@ -20,6 +20,7 @@ var police: PoliceDirector = null
 var vehicle_garage: VehicleGarage = null
 var delivery_job: DeliveryJob = null
 var theft_job: TheftJob = null
+var intimidation_job: IntimidationJob = null
 var car: Vehicle = null
 var purchased_kind := -1
 var purchased_cost := 0
@@ -33,6 +34,11 @@ var stolen_payout := 0
 var stolen_count := 0
 var theft_expired_count := 0
 var alarm_count := 0
+var collected_payout := 0
+var collected_count := 0
+var intimidation_expired_count := 0
+var intimidation_failed_count := 0
+var intimidation_failed_reason := ""
 
 
 func _ready() -> void:
@@ -53,6 +59,7 @@ func _ready() -> void:
 	vehicle_garage = scene.get_node_or_null("VehicleGarage") as VehicleGarage
 	delivery_job = scene.get_node_or_null("CourierBoard") as DeliveryJob
 	theft_job = scene.get_node_or_null("ChopShop") as TheftJob
+	intimidation_job = scene.get_node_or_null("ShakedownBoard") as IntimidationJob
 	if (
 		player == null
 		or hud == null
@@ -63,8 +70,9 @@ func _ready() -> void:
 		or vehicle_garage == null
 		or delivery_job == null
 		or theft_job == null
+		or intimidation_job == null
 	):
-		_fail("main scene did not expose player, HUD, services, safehouse, vehicles, courier board, and chop shop")
+		_fail("main scene did not expose player, HUD, services, safehouse, vehicles, courier board, chop shop, and shakedown board")
 		_finish()
 		return
 
@@ -82,6 +90,10 @@ func _ready() -> void:
 	theft_job.delivered.connect(_on_stolen)
 	theft_job.run_expired.connect(_on_theft_expired)
 	theft_job.alarm_triggered.connect(_on_alarm)
+	intimidation_job.interaction_denied.connect(_on_denied)
+	intimidation_job.collected.connect(_on_collected)
+	intimidation_job.run_expired.connect(_on_intimidation_expired)
+	intimidation_job.run_failed.connect(_on_intimidation_failed)
 	car = _find_car()
 
 	_check_setup()
@@ -96,6 +108,8 @@ func _ready() -> void:
 	await _check_delivery_persistence()
 	await _check_theft_job()
 	await _check_theft_persistence()
+	await _check_intimidation_job()
+	await _check_intimidation_persistence()
 	await _check_safehouse()
 	await _check_ammo_persistence()
 	await _cleanup()
@@ -169,6 +183,38 @@ func _check_setup() -> void:
 			distant_targets = false
 	_check(clear_targets, "every theft target sits on a clear road")
 	_check(distant_targets, "every theft target is a real trip from the lock-up")
+	_check(intimidation_job.is_in_group("intimidation_job"), "the shakedown board registers for saving")
+	_check(IntimidationJob.PAYOUT == 300, "a shakedown pays $300")
+	_check(is_equal_approx(IntimidationJob.TIME_LIMIT, 150.0), "a shakedown allows two and a half minutes")
+	_check(IntimidationJob.BOARD_RADIUS == 3.0, "the shakedown board uses a walk-up radius")
+	_check(IntimidationJob.PRESSURE_RADIUS == 5.0, "a debtor must be held at close range")
+	_check(is_equal_approx(IntimidationJob.PRESSURE_TIME, 3.0), "a shakedown needs three seconds of pressure")
+	_check(is_equal_approx(IntimidationJob.HEAT, 20.0), "a completed shakedown reports 20 heat")
+	_check(IntimidationJob.VICTIM_NAME == "Debtor", "the shakedown target has a display name")
+	_check(IntimidationJob.VICTIM_SPOTS.size() >= 5, "the board varies debtor spots")
+	_check(intimidation_job.target == null, "an idle shakedown board has no debtor")
+	_check(intimidation_job.target_position() == Vector3.ZERO, "an idle shakedown exposes no target position")
+	_check(intimidation_job.get_active_marker().is_empty(), "an idle shakedown exposes no map marker")
+	_check(
+		city != null and not city.is_inside_building(intimidation_job.global_position),
+		"the shakedown board sits outside a building"
+	)
+	var clear_victims := true
+	var distant_victims := true
+	var on_sidewalk := true
+	for spot in IntimidationJob.VICTIM_SPOTS:
+		var point: Vector3 = (spot as Dictionary)["position"]
+		if city != null and city.is_inside_building(point):
+			clear_victims = false
+		if point.distance_to(intimidation_job.global_position) < 30.0:
+			distant_victims = false
+		if city != null and city.sidewalk_graph != null:
+			var surface := city.sidewalk_graph.sidewalk_height(point)
+			if not is_equal_approx(surface, SidewalkGraph.SIDEWALK_Y):
+				on_sidewalk = false
+	_check(clear_victims, "every debtor spot sits outside a building")
+	_check(distant_victims, "every debtor spot is a real trip from the board")
+	_check(on_sidewalk, "every debtor spot sits on a raised sidewalk slab")
 	_check(car != null, "a drivable car is available for the garage pass")
 	var sign_label: Label3D = null
 	for child in safehouse.get_children():
@@ -227,9 +273,15 @@ func _check_prompt_precedence() -> void:
 	)
 	hud.set_objective_override("Courier run", delivery_job)
 	hud.set_objective_override("Theft run", theft_job)
+	hud.set_objective_override("Shakedown run", intimidation_job)
+	_check(
+		hud.objective_label.text == "Shakedown run",
+		"the newest job objective wins"
+	)
+	hud.set_objective_override("", intimidation_job)
 	_check(
 		hud.objective_label.text == "Theft run",
-		"the newest job objective wins"
+		"clearing the shakedown objective restores the theft objective"
 	)
 	hud.set_objective_override("", theft_job)
 	_check(
@@ -239,8 +291,22 @@ func _check_prompt_precedence() -> void:
 	hud.set_objective_override("", delivery_job)
 	_check(
 		hud.objective_label.text == "Mission objective",
-		"clearing both job objectives restores the mission objective"
+		"clearing all job objectives restores the mission objective"
 	)
+	hud.set_prompt_override("Courier prompt", delivery_job)
+	hud.set_prompt_override("Theft prompt", theft_job)
+	hud.set_prompt_override("Shakedown prompt", intimidation_job)
+	_check(
+		hud.prompt_label.text == "Shakedown prompt",
+		"the newest shakedown prompt wins"
+	)
+	hud.set_prompt_override("", intimidation_job)
+	_check(
+		hud.prompt_label.text == "Theft prompt",
+		"clearing the shakedown prompt restores the theft prompt"
+	)
+	hud.set_prompt_override("", theft_job)
+	hud.set_prompt_override("", delivery_job)
 	hud.set_objective("")
 	player.global_position = ammo_shop.global_position + Vector3(0.0, 0.2, 1.0)
 	await _wait_frames(3)
@@ -1382,6 +1448,473 @@ func _check_theft_persistence() -> void:
 	await _wait_frames(2)
 
 
+func _check_intimidation_job() -> void:
+	if player.in_vehicle:
+		player.exit_vehicle()
+	player.restore_health()
+	intimidation_job.load_save_data({})
+	delivery_job.load_save_data({})
+	theft_job.load_save_data({})
+	police.clear_heat()
+	GameState.set_money(500)
+	denial_count = 0
+	collected_count = 0
+	collected_payout = 0
+	intimidation_expired_count = 0
+	intimidation_failed_count = 0
+	intimidation_failed_reason = ""
+	player.global_position = intimidation_job.global_position + Vector3(1.0, 0.2, 1.0)
+	await _wait_frames(3)
+	_check(intimidation_job.is_board_in_range(), "the player enters the shakedown board radius")
+	_check(
+		hud.prompt_label.text.contains("Start shakedown")
+		and hud.prompt_label.text.contains("$300"),
+		"the shakedown prompt names the job and payout"
+	)
+	_check(not intimidation_job.active, "a new session starts with no shakedown")
+
+	_send_interact()
+	await _wait_frames(3)
+	_check(intimidation_job.active, "the shakedown board starts a run")
+	_check(intimidation_job.completed_runs == 0, "starting a shakedown does not count as a collection")
+	_check(
+		intimidation_job.time_left > IntimidationJob.TIME_LIMIT - 5.0,
+		"a new shakedown starts with nearly the full timer"
+	)
+	_check(
+		intimidation_job.victim_index >= 0
+		and intimidation_job.victim_index < IntimidationJob.VICTIM_SPOTS.size(),
+		"the shakedown picks a valid debtor"
+	)
+	var first_target := intimidation_job.target
+	_check(first_target != null, "the debtor spawns")
+	_check(first_target != null and first_target.is_in_group("pedestrians"), "the debtor is a pedestrian")
+	_check(first_target != null and first_target.is_in_group("melee_targets"), "the debtor can be targeted")
+	_check(first_target != null and first_target.display_name == "Debtor", "the debtor has a display name")
+	_check(
+		first_target != null and not first_target.is_physics_processing(),
+		"the debtor holds still for the shakedown"
+	)
+	_check(
+		first_target != null and first_target.state == Pedestrian.State.IDLE,
+		"the debtor starts in the idle state"
+	)
+	var first_index := intimidation_job.victim_index
+	var first_spot: Vector3 = (IntimidationJob.VICTIM_SPOTS[first_index] as Dictionary)["position"]
+	_check(
+		first_target != null and first_target.global_position.distance_to(first_spot) < 0.5,
+		"the debtor stands on the chosen sidewalk spot"
+	)
+	var first_position := intimidation_job.target_position()
+	_check(first_position != Vector3.ZERO, "the active shakedown exposes its target position")
+	var marker := intimidation_job.get_active_marker()
+	_check(not marker.is_empty(), "the active shakedown exposes a map marker")
+	if not marker.is_empty():
+		_check(
+			(marker["position"] as Vector3).distance_to(first_position) < 0.01,
+			"the shakedown map marker matches the debtor"
+		)
+		_check(
+			(marker["color"] as Color).is_equal_approx(IntimidationJob.TARGET_COLOR),
+			"the shakedown map marker uses its own colour"
+		)
+	var target_marker := intimidation_job.get_node_or_null("TargetMarker") as Node3D
+	_check(target_marker != null and target_marker.visible, "the world debtor marker appears")
+	if target_marker != null:
+		_check(
+			target_marker.global_position.distance_to(first_position) < 0.1,
+			"the world debtor marker sits on the debtor"
+		)
+	_check(
+		hud.objective_label.text.contains("Shakedown — $300")
+		and hud.objective_label.text.contains("Reach the debtor"),
+		"the objective names the shakedown and debtor"
+	)
+	_check(
+		hud.objective_label.text.contains(" s left"),
+		"the objective shows the shakedown timer"
+	)
+	_check(
+		hud.prompt_label.text == "Shakedown — the debtor is waiting",
+		"the board warns that the debtor is still waiting"
+	)
+
+	# A second board interact neither rerolls the debtor nor starts a new run.
+	denial_count = 0
+	_send_interact()
+	await _wait_frames(2)
+	_check(intimidation_job.active, "a repeat board interact keeps the shakedown active")
+	_check(
+		intimidation_job.victim_index == first_index,
+		"a repeat board interact does not reroll the debtor"
+	)
+	_check(denial_count == 1, "a repeat board interact emits the denial signal")
+	_check(denied_reason.contains("debtor"), "the repeat refusal says the debtor is waiting")
+	_check(GameState.money == 500, "a repeat board interact costs nothing")
+
+	# The courier board and chop shop both refuse while a shakedown is active.
+	player.global_position = delivery_job.global_position + Vector3(0.0, 0.2, 1.0)
+	await _wait_frames(3)
+	denial_count = 0
+	_send_interact()
+	await _wait_frames(2)
+	_check(not delivery_job.active, "the courier board refuses during a shakedown")
+	_check(denial_count == 1, "the courier refusal emits a denial")
+	_check(denied_reason.contains("shakedown"), "the courier refusal names the shakedown")
+	player.global_position = theft_job.global_position + Vector3(-1.5, 0.2, 0.0)
+	await _wait_frames(3)
+	denial_count = 0
+	_send_interact()
+	await _wait_frames(2)
+	_check(not theft_job.active, "the chop shop refuses during a shakedown")
+	_check(denial_count == 1, "the chop-shop refusal emits a denial")
+	_check(denied_reason.contains("shakedown"), "the chop-shop refusal names the shakedown")
+	player.global_position = first_position + Vector3(0.0, 0.2, 12.0)
+	await _wait_frames(3)
+	var money_before := GameState.money
+	_send_interact()
+	await _wait_frames(2)
+	_check(intimidation_job.active, "an off-debtor interact leaves the shakedown active")
+	_check(GameState.money == money_before, "an off-debtor interact does not pay")
+
+	# Drawing and aiming the pistol builds pressure; lowering it lets courage
+	# recover. The prompt and objective expose the percentage.
+	player.global_position = first_position + Vector3(0.0, 0.2, 2.0)
+	await _wait_frames(3)
+	_check(intimidation_job.is_victim_in_range(), "the player reaches the debtor")
+	_check(
+		hud.prompt_label.text.contains("Draw the pistol"),
+		"the close-range prompt tells the player to draw"
+	)
+	player.firearm.set_armed(true)
+	player.firearm.debug_set_ammo(12, 48)
+	Input.action_press("block")
+	await _wait_physics(8)
+	_check(player.firearm.is_aiming(), "the player aims the pistol at the debtor")
+	await _wait_physics(30)
+	var pressure_before := intimidation_job.pressure
+	_check(pressure_before > 0.0, "holding the debtor at gunpoint builds pressure")
+	_check(pressure_before < IntimidationJob.PRESSURE_TIME, "pressure does not complete instantly")
+	_check(
+		hud.prompt_label.text.contains("Hold at gunpoint"),
+		"the pressure prompt tracks the hold"
+	)
+	_check(
+		hud.objective_label.text.contains("%"),
+		"the objective shows the pressure percentage"
+	)
+	Input.action_release("block")
+	await _wait_physics(12)
+	_check(
+		intimidation_job.pressure < pressure_before,
+		"lowering the pistol lets the debtor recover courage"
+	)
+	_check(intimidation_job.active, "lowering the pistol does not cancel the shakedown")
+
+	# Finish the hold. The payout lands once, the debtor leaves, and the police
+	# are called.
+	Input.action_press("block")
+	await _wait_physics(5)
+	intimidation_job.pressure = IntimidationJob.PRESSURE_TIME - 0.05
+	await _wait_physics(6)
+	await _wait_frames(3)
+	_check(not intimidation_job.active, "a completed hold closes the shakedown")
+	_check(collected_count == 1, "the shakedown emits the collected signal")
+	_check(collected_payout == IntimidationJob.PAYOUT, "the shakedown reports its payout")
+	_check(GameState.money == 800, "the shakedown pays exactly $300")
+	_check(intimidation_job.completed_runs == 1, "the board records the completed shakedown")
+	_check(intimidation_job.target == null, "the paid debtor leaves the job")
+	_check(intimidation_job.get_active_marker().is_empty(), "a finished shakedown clears its map marker")
+	_check(
+		target_marker != null and not target_marker.visible,
+		"a finished shakedown hides the world marker"
+	)
+	_check(
+		not hud.objective_label.text.contains("Shakedown"),
+		"a finished shakedown clears the objective override"
+	)
+	_check(
+		hud.toast_label.text.contains("$300")
+		and hud.toast_label.text.contains("police"),
+		"the payout toast warns that the police were called"
+	)
+	_check(
+		police.total_heat() >= IntimidationJob.HEAT - 1.0,
+		"the completed shakedown reports police heat"
+	)
+	Input.action_release("block")
+	player.firearm.set_armed(false)
+	player.firearm.debug_clear_aim()
+	await _wait_frames(2)
+	player.global_position = intimidation_job.global_position + Vector3(1.0, 0.2, 1.0)
+	await _wait_frames(3)
+	_send_interact()
+	await _wait_frames(2)
+	_check(GameState.money == 800, "a repeat payout interact pays nothing")
+
+	# Back-to-back runs choose a different debtor.
+	_send_interact()
+	await _wait_frames(3)
+	_check(intimidation_job.active, "a second shakedown starts")
+	_check(intimidation_job.completed_runs == 1, "a second shakedown keeps the completion count")
+	_check(
+		intimidation_job.victim_index != first_index,
+		"back-to-back shakedowns choose different debtors"
+	)
+	var second_target := intimidation_job.target
+	_check(second_target != null, "the second debtor spawns")
+	if second_target != null:
+		player.global_position = second_target.global_position + Vector3(0.0, 0.2, 2.0)
+		await _wait_frames(3)
+		player.firearm.set_armed(true)
+		Input.action_press("block")
+		await _wait_physics(5)
+		player.firearm.debug_aim_at(second_target.global_position + Vector3(0.0, 1.0, 0.0))
+		var failed_before := intimidation_failed_count
+		_check(player.firearm.try_fire(), "a shot fires during the shakedown")
+		await _wait_frames(3)
+		_check(not intimidation_job.active, "a shot fails the shakedown")
+		_check(
+			intimidation_failed_count == failed_before + 1,
+			"a shot emits the failure signal"
+		)
+		_check(
+			intimidation_failed_reason.contains("Shots"),
+			"the failure names the shot"
+		)
+		_check(GameState.money == 800, "a failed shakedown pays nothing")
+		_check(intimidation_job.completed_runs == 1, "a failed shakedown does not count as a collection")
+		_check(intimidation_job.target == null, "a failed shakedown removes the debtor")
+		_check(
+			hud.toast_label.text.contains("shots"),
+			"the failure toast explains the shot"
+		)
+		player.firearm.debug_clear_aim()
+		Input.action_release("block")
+		player.firearm.set_armed(false)
+		await _wait_frames(2)
+
+	# The timer fails a run without pay.
+	player.global_position = intimidation_job.global_position + Vector3(1.0, 0.2, 1.0)
+	await _wait_frames(3)
+	_send_interact()
+	await _wait_frames(3)
+	_check(intimidation_job.active, "a third shakedown starts for the timer check")
+	intimidation_job.time_left = 0.01
+	await _wait_frames(4)
+	_check(not intimidation_job.active, "the shakedown timer expires the run")
+	_check(intimidation_expired_count == 1, "an expired shakedown emits the expiry signal")
+	_check(intimidation_job.completed_runs == 1, "an expired shakedown does not count as a collection")
+	_check(GameState.money == 800, "an expired shakedown pays nothing")
+	_check(intimidation_job.target == null, "an expired shakedown removes the debtor")
+	_check(
+		hud.toast_label.text.contains("debtor walked"),
+		"the expiry toast explains the lost debtor"
+	)
+
+	# Hurting the debtor fails the run.
+	player.global_position = intimidation_job.global_position + Vector3(1.0, 0.2, 1.0)
+	await _wait_frames(3)
+	_send_interact()
+	await _wait_frames(3)
+	_check(intimidation_job.active, "a fourth shakedown starts for the violence check")
+	var hurt_target := intimidation_job.target
+	var hurt_failed_before := intimidation_failed_count
+	if hurt_target != null:
+		hurt_target.take_melee_hit(5.0, Vector3.FORWARD, hurt_target.global_position)
+	await _wait_frames(3)
+	_check(not intimidation_job.active, "hurting the debtor fails the shakedown")
+	_check(
+		intimidation_failed_count == hurt_failed_before + 1,
+		"hurting the debtor emits the failure signal"
+	)
+	_check(GameState.money == 800, "hurting the debtor pays nothing")
+	_check(intimidation_job.completed_runs == 1, "hurting the debtor does not count as a collection")
+	_check(intimidation_job.target == null, "hurting the debtor removes the mark")
+
+	# A knockout drops the run without pay or a completed-run count.
+	player.global_position = intimidation_job.global_position + Vector3(1.0, 0.2, 1.0)
+	await _wait_frames(3)
+	_send_interact()
+	await _wait_frames(3)
+	_check(intimidation_job.active, "a fifth shakedown starts for the knockout check")
+	var knockout_completed := intimidation_job.completed_runs
+	var knockout_failed := intimidation_job.failed_runs
+	var knockout_money := GameState.money
+	intimidation_job._on_player_died()
+	await _wait_frames(2)
+	_check(not intimidation_job.active, "a knockout drops the shakedown")
+	_check(
+		intimidation_job.completed_runs == knockout_completed,
+		"a knockout does not count as a collection"
+	)
+	_check(intimidation_job.failed_runs == knockout_failed, "a knockout does not count as a failed run")
+	_check(GameState.money == knockout_money, "a knockout pays nothing")
+	_check(intimidation_job.target == null, "a knockout removes the debtor")
+	_check(intimidation_job.get_active_marker().is_empty(), "a knockout clears the map marker")
+	_check(
+		hud.toast_label.text.contains("knocked out"),
+		"the knockout toast explains the lost shakedown"
+	)
+
+	intimidation_job.load_save_data({})
+	player.teleport_to(PlayerController.SPAWN_POSITION)
+	await _wait_frames(2)
+
+
+func _check_intimidation_persistence() -> void:
+	if player.in_vehicle:
+		player.exit_vehicle()
+	player.restore_health()
+	intimidation_job.load_save_data({})
+	delivery_job.load_save_data({})
+	theft_job.load_save_data({})
+	police.clear_heat()
+	GameState.set_money(700)
+	player.global_position = intimidation_job.global_position + Vector3(1.0, 0.2, 1.0)
+	await _wait_frames(3)
+	_send_interact()
+	await _wait_frames(3)
+	_check(intimidation_job.active, "a shakedown starts for the save check")
+	var saved_index := intimidation_job.victim_index
+	var saved_completed := intimidation_job.completed_runs
+	var saved_failed := intimidation_job.failed_runs
+	intimidation_job.time_left = 95.5
+	intimidation_job.pressure = 1.25
+	_check(SaveManager.save_game(1), "a save during a shakedown writes slot 1")
+	var saved: Dictionary = SaveManager._read_json_file(SaveManager.get_slot_path(1))
+	var intimidation_data: Dictionary = saved.get("intimidation", {})
+	_check(bool(intimidation_data.get("active", false)), "the save records the active shakedown")
+	_check(
+		int(intimidation_data.get("victim", -1)) == saved_index,
+		"the save records the debtor spot"
+	)
+	_check(
+		is_equal_approx(float(intimidation_data.get("time_left", 0.0)), 95.5),
+		"the save records the shakedown timer"
+	)
+	_check(
+		is_equal_approx(float(intimidation_data.get("pressure", 0.0)), 1.25),
+		"the save records the shakedown pressure"
+	)
+	_check(
+		int(intimidation_data.get("completed", 0)) == saved_completed,
+		"the save records completed shakedowns"
+	)
+	_check(
+		int(intimidation_data.get("failed", 0)) == saved_failed,
+		"the save records failed shakedowns"
+	)
+
+	# A fresh session has an idle board, then the save restores the live run.
+	intimidation_job.load_save_data({})
+	_check(not intimidation_job.active, "an empty intimidation block clears the run")
+	_check(intimidation_job.target == null, "an empty intimidation block removes the debtor")
+	_check(SaveManager.load_game(1), "the shakedown save loads")
+	await _wait_frames(3)
+	_check(intimidation_job.active, "loading restores the active shakedown")
+	_check(intimidation_job.victim_index == saved_index, "loading restores the debtor spot")
+	_check(
+		absf(intimidation_job.time_left - 95.5) < 1.0,
+		"loading restores the shakedown timer"
+	)
+	_check(
+		absf(intimidation_job.pressure - 1.25) < 0.25,
+		"loading restores the shakedown pressure"
+	)
+	_check(
+		intimidation_job.completed_runs == saved_completed,
+		"loading restores completed shakedowns"
+	)
+	_check(intimidation_job.failed_runs == saved_failed, "loading restores failed shakedowns")
+	_check(not player.in_vehicle, "loading a shakedown save leaves the player on foot")
+	var loaded_target := intimidation_job.target
+	_check(loaded_target != null, "loading spawns the debtor")
+	var loaded_spot: Vector3 = (IntimidationJob.VICTIM_SPOTS[saved_index] as Dictionary)["position"]
+	if loaded_target != null:
+		_check(
+			loaded_target.global_position.distance_to(loaded_spot) < 0.5,
+			"the loaded debtor returns to the saved spot"
+		)
+	var loaded_marker := intimidation_job.get_node_or_null("TargetMarker") as Node3D
+	_check(
+		loaded_marker != null and loaded_marker.visible,
+		"loading shows the shakedown marker"
+	)
+	_check(
+		hud.objective_label.text.contains("Shakedown — $300"),
+		"loading restores the shakedown objective"
+	)
+	var loaded_money := GameState.money
+	_check(loaded_money == 700, "loading a shakedown save restores cash without paying")
+	if loaded_target != null:
+		player.global_position = loaded_target.global_position + Vector3(0.0, 0.2, 2.0)
+		await _wait_frames(3)
+		player.firearm.set_armed(true)
+		Input.action_press("block")
+		await _wait_physics(5)
+		intimidation_job.pressure = IntimidationJob.PRESSURE_TIME - 0.05
+		await _wait_physics(6)
+		await _wait_frames(3)
+		_check(
+			GameState.money == loaded_money + IntimidationJob.PAYOUT,
+			"the restored shakedown pays on completion"
+		)
+		_check(
+			intimidation_job.completed_runs == saved_completed + 1,
+			"the restored shakedown completes once"
+		)
+		Input.action_release("block")
+		player.firearm.set_armed(false)
+
+	# Older saves have no intimidation block and must leave the board idle.
+	var legacy: Dictionary = SaveManager._read_json_file(SaveManager.get_slot_path(1))
+	legacy.erase("intimidation")
+	_check(
+		SaveManager._write_slot(1, legacy),
+		"an older save without an intimidation block writes slot 1"
+	)
+	_check(SaveManager.load_game(1), "the older shakedown save loads")
+	await _wait_frames(2)
+	_check(not intimidation_job.active, "an older save leaves the shakedown board idle")
+	_check(intimidation_job.target == null, "an older save leaves no debtor")
+	_check(intimidation_job.get_active_marker().is_empty(), "an older save leaves no shakedown marker")
+	_check(
+		not hud.objective_label.text.contains("Shakedown"),
+		"an older save clears the shakedown objective"
+	)
+
+	# Corrupt victim and timer values cannot leave an unreachable debtor.
+	intimidation_job.load_save_data({
+		"active": true,
+		"victim": 999,
+		"time_left": 60.0,
+		"completed": 4,
+	})
+	_check(not intimidation_job.active, "an invalid debtor spot clears the run")
+	_check(intimidation_job.target == null, "an invalid debtor spot spawns nobody")
+	intimidation_job.load_save_data({
+		"active": true,
+		"victim": 0,
+		"time_left": 0.0,
+	})
+	_check(not intimidation_job.active, "a zero shakedown timer clears the run")
+	intimidation_job.load_save_data({
+		"active": true,
+		"victim": 0,
+		"time_left": 60.0,
+		"pressure": 99.0,
+	})
+	_check(intimidation_job.active, "a valid debtor restores the run")
+	_check(
+		is_equal_approx(intimidation_job.pressure, IntimidationJob.PRESSURE_TIME),
+		"loaded pressure clamps to the hold time"
+	)
+	intimidation_job.load_save_data({})
+	player.teleport_to(PlayerController.SPAWN_POSITION)
+	await _wait_frames(2)
+
+
 func _check_safehouse() -> void:
 	if player.in_vehicle:
 		player.exit_vehicle()
@@ -1495,6 +2028,20 @@ func _on_alarm() -> void:
 	alarm_count += 1
 
 
+func _on_collected(payout: int) -> void:
+	collected_payout = payout
+	collected_count += 1
+
+
+func _on_intimidation_expired() -> void:
+	intimidation_expired_count += 1
+
+
+func _on_intimidation_failed(reason: String) -> void:
+	intimidation_failed_reason = reason
+	intimidation_failed_count += 1
+
+
 func _cleanup() -> void:
 	if player.in_vehicle:
 		player.exit_vehicle()
@@ -1504,6 +2051,12 @@ func _cleanup() -> void:
 		delivery_job.load_save_data({})
 	if theft_job != null:
 		theft_job.load_save_data({})
+	if intimidation_job != null:
+		intimidation_job.load_save_data({})
+	Input.action_release("block")
+	if player != null and player.firearm != null:
+		player.firearm.debug_clear_aim()
+		player.firearm.set_armed(false)
 	if car != null:
 		car.repair_vehicle()
 	player.restore_health()

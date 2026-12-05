@@ -250,11 +250,13 @@ Start with **$250**. One mission pays **$500**. The 0.4 slice adds a walk-up amm
 ($80 for 24 rounds, 240-round shop cap), instant garage repairs scaled to vehicle condition,
 a free safehouse rest that restores health, clears heat, and autosaves, a $600 used car sold
 from the lot beside the garage, a repeatable courier board paying $200 for a three-minute
-delivery, and a gold chop-shop shutter paying $350 for a marked car delivered within four
-minutes. The car's ownership, paint, and condition are saved; loading returns it to the lot. An
-active courier or theft run also survives save/load, while expiry or death loses the parcel or car
-without pay. Shop menus, intimidation jobs, and deeper vehicle damage are next. Numbers are
-placeholders for testing feedback and save persistence. See [economy.md](economy.md).
+delivery, a gold chop-shop shutter paying $350 for a marked car delivered within four minutes,
+and a violet shakedown board paying $300 for a three-second gunpoint hold within 150 seconds.
+The car's ownership, paint, and condition are saved; loading returns it to the lot. An active
+courier, theft, or shakedown run also survives save/load, while expiry or death loses the parcel,
+car, or debtor without pay. Shop menus, ambient events, and deeper vehicle damage are next.
+Numbers are placeholders for testing feedback and save persistence. See
+[economy.md](economy.md).
 
 ## 10. UI and UX
 
