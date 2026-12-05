@@ -63,6 +63,9 @@ func _scan() -> void:
 	if hud != null and hud.has_prompt_override(self):
 		_clear_prompt()
 		return
+	if _mission_owns_interaction():
+		_clear_prompt()
+		return
 
 	var best_distance := 1.0e9
 	var best_transform := Transform3D()
@@ -121,6 +124,23 @@ func _scan() -> void:
 			_clear_prompt()
 
 
+## The mission runner handles `interact` directly and does not publish a HUD
+## prompt, so a bench beside a pickup would otherwise steal the button. Yield
+## whenever an active step is inside its own trigger radius.
+func _mission_owns_interaction() -> bool:
+	if player == null:
+		return false
+	var mission_node := get_tree().get_first_node_in_group("mission")
+	if mission_node == null or not mission_node.has_method("current_step"):
+		return false
+	var step: Dictionary = mission_node.current_step()
+	if step.is_empty():
+		return false
+	var target: Vector3 = step.get("position", Vector3.ZERO)
+	var radius := float(step.get("radius", 3.0)) + 0.5
+	return player.global_position.distance_to(target) <= radius
+
+
 func _set_prompt(text: String) -> void:
 	if hud == null:
 		return
@@ -135,9 +155,13 @@ func _clear_prompt() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if get_viewport().is_input_handled():
+		return
 	if player == null or player.dead or not event.is_action_pressed("interact"):
 		return
 	if hud != null and hud.has_prompt_override(self):
+		return
+	if _mission_owns_interaction():
 		return
 	if player.seated:
 		player.stand_up()

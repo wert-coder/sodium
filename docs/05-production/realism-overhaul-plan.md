@@ -141,14 +141,14 @@ Status values: `todo`, `active`, `blocked`, `done`.
 | R2-2 | Curbs, gutters, sidewalks, crossings, tactile edges | city generator/city cell | Real 12–15 cm curb profile; crossings align to lanes; no z-fighting | done |
 | R2-3 | Building massing with setbacks, parapets, roof volumes | city generator | Skyline reads as buildings, not extruded boxes | done |
 | R2-4 | Facade system: windows, mullions, ledges, entrances, awnings | city generator | Ground floor is storefront-readable; upper floors have depth | done |
-| R2-5 | Roof clutter: HVAC, vents, antennas, water tanks, stair housings | city generator | Roofs hold up from street and elevated camera views | todo |
+| R2-5 | Roof clutter: HVAC, vents, antennas, water tanks, stair housings | city generator | Roofs hold up from street and elevated camera views | done |
 | R2-6 | Street furniture: lamps, signals, hydrants, bins, benches, bollards, bus stops | city generator/props | Playable blocks feel inhabited and navigable | active |
 | R2-7 | Parking lots, service lanes, garage entrances, loading bays | city generator/main | Vehicle routes are plausible and visually marked | done |
 | R2-8 | Trees, planters, grass, park furniture with PBR foliage | city generator | Vegetation reads as vegetation, not spheres | active |
 | R2-9 | Signage and wayfinding: street names, shop signs, service signs | city generator | Player can identify districts and services without debug text | active |
 | R2-10 | District identity pass: downtown, commercial, residential, industrial | city generator | Four districts read differently in massing, materials, and props | todo |
 
-| R2-11 | Natural terrain and city edge: rolling ground, shoreline/hills, road-to-terrain blend | city generator/world | The city sits in terrain, not on an infinite flat plane | todo |
+| R2-11 | Natural terrain and city edge: rolling ground, shoreline/hills, road-to-terrain blend | city generator/world | The city sits in terrain, not on an infinite flat plane | done |
 | R2-12 | Building archetypes and floor plans: shops, homes, offices, mixed-use | city generator | Buildings differ inside and out; floor heights and cores are plausible | active |
 | R2-13 | Enterable building shells, doors, stairs, and interior transitions | city generator/player | Shops and homes can be entered without a loading-screen seam | todo |
 | R2-14 | Interactable street furniture and practicals: benches, bins, hydrants, lamps | city generator/interaction | Context prompts and physical responses work on street hardware | done |
@@ -182,7 +182,7 @@ Status values: `todo`, `active`, `blocked`, `done`.
 | R4-6 | Hit reactions, knockdowns, ragdolls or authored falls | combat, characters | Impacts read physically and recover cleanly | active |
 | R4-7 | Crowd variation: body, clothing, hair, accessories | pedestrian spawner | No obvious clone army in the foreground | done |
 | R4-8 | Character LODs and crowd visibility rules | crowd manager | 24 foreground walkers hold up; distant crowd stays cheap | done |
-| R4-9 | First-person arms/viewmodel aligned to the new rig | firearm/player | Weapon pose, recoil, reload, and hand animation still pass | active |
+| R4-9 | First-person arms/viewmodel aligned to the new rig | firearm/player | Weapon pose, recoil, reload, and hand animation still pass | done |
 
 | R4-10 | Locomotion feel: acceleration, turn lean, sprint/crouch, slopes, stairs, landing | player controller/motion | Movement has weight and readable speed changes on foot | done |
 | R4-11 | First/third-person camera switching, shoulder swap, spring collision, aim blending | camera rig | Toggle is seamless, collision-safe, and preserves aim/fire feedback | done |
@@ -314,10 +314,15 @@ If a later task reveals a base problem, reopen the base task and fix it before c
 | 2026-12-05 | R7-7/R8-2 | Added the contract desk (`J`): categorised mission, courier, theft, and shakedown cards with live status, distance, reward, detail panel, tracked badge, side-job/mission filters, show-on-map focus, and a categorised notification log. HUD toasts now carry domain tags while preserving exact message text; pause menu exposes the desk for controller use; world suite grew to 90 checks | [jobs](media/screenshot-jobs.png), [pause](media/screenshot-pause.png), `/tmp/world_joblog2.log` |
 | 2026-12-05 | R2-14/R2-16 | Made streamed street hardware interactive without adding per-prop nodes: cells expose world-space bench, lamp, bin, and hydrant caches; one global interactor picks the nearest fixture, yields to boards/services, seats the player with a bent-leg walker pose and lowered camera, restores 3 health/s once bandaged, and toggles each lamp's real OmniLight plus its own fixture emission. World clock respects player-disabled lamps; bins and hydrants return deterministic flavour lines. World suite grew to 110 checks; full gate green sequentially | [bench](media/screenshot-bench.png), `/tmp/world_bins.log`, `/tmp/gate_world_furniture.log` |
 
+| 2026-12-05 | R2-11 | Put the city in natural terrain: flat urban slab, grass verge, rolling hills, western bay with shoreline and sand shelf, horizon mountains, a 3,000-tree grove belt, a perimeter ring road, and stubs from every grid road. Urban ground stays flat; collision is a coarse trimesh. | [edge](media/screenshot-edge.png), [coast](media/screenshot-coast.png), `/tmp/world_terrain*.log` |
+| 2026-12-05 | R2-5/R2-9/R2-12 | Articulated the real buildings: podium/tower massing with setbacks, corner quoins, floor belts, cornices, pilasters, balconies, lintels, roof caps, vents, water tanks, antennas, and landmark spires. Storefront glazing now sits on the cladding band instead of inside it, with batched pilasters, a fascia, procedural sign lettering, and daylight glass reflection. | [facade](media/screenshot-facade.png), [day](media/screenshot-day.png), [downtown](media/screenshot-downtown.png) |
+| 2026-12-05 | R4-9/R8-1 | Rebuilt the pistol sight plane so the rear/front sights sit on the reticle, fixed the muzzle-flash cone to point forward, and replaced the screen-crossing tracer with a thin, short-lived streak that starts ahead of the viewmodel. | [first person](media/screenshot-first_person.png), [shoot](media/screenshot-shoot.png), `/tmp/firearm_tracer.log` |
+| 2026-12-05 | R8-1/R8-3 | Removed the grainy/shiny look: SSIL and SSR off, calmer SSAO and glow, 4x MSAA, 16x anisotropic filtering, 4096 soft shadows, matte ground/facade roughness, and less mirror-like window glass. Replaced the exposed-aggregate Concrete049 paving with the smooth Concrete042A scan at a finer tile so sidewalks read as poured concrete instead of speckled gravel. | [spawn](media/screenshot-spawn.png), [sidewalk](media/screenshot-sidewalk.png), [day](media/screenshot-day.png) |
+
 ## 11. Immediate next actions
 
-1. Finish R9-2/R9-3: wet-grip handling, puddle dressing, and weather-aware crowd/traffic schedules.
-2. Start R2-11/R2-12/R2-13: terrain edge, building archetypes, and enterable shells.
+1. Finish R2-12/R2-13: enterable shop/home shells, doors, stairs, and interior transitions.
+2. Finish R9-2/R9-3: wet-grip handling, puddle dressing, and weather-aware crowd/traffic schedules.
 3. Finish R2-15/R2-16: scale/texel audit and the remaining lighting network (flicker, broken lamps).
-4. Finish R4-9 and R4-4: viewmodel polish and the animation state machine.
+4. Finish R4-4: the pedestrian/player animation state machine.
 5. Re-run the full gate and update evidence after each phase gate.

@@ -49,17 +49,20 @@ const IMPULSE := 4.5
 const HEADSHOT_IMPULSE := 7.0
 const DEFAULT_HEAD_HEIGHT := 1.35
 const MUZZLE_TIME := 0.06
-const TRACER_TIME := 0.08
+const TRACER_TIME := 0.05
 const SLIDE_TIME := 0.055
 const SHELL_TIME := 0.7
 const VIEW_ENTER := 0.65
 const VIEW_EXIT := 0.35
 const VIEWMODEL_SCALE := 0.52
 ## Hip pose sits low-right; the aim pose centres the sights on the camera ray.
-const VIEW_BASE := Vector3(0.145, -0.145, -0.390)
-const VIEW_AIM := Vector3(0.0, -0.025, -0.440)
-const VIEWMODEL_YAW := 0.24
-const VIEW_FLASH_SCALE := 0.35
+const VIEW_BASE := Vector3(0.155, -0.132, -0.395)
+## The rear and front sight tops sit 0.073 m above the pistol origin;
+## at 0.52 scale that is 0.038 m. Placing the aim root exactly that
+## far below the eye puts the whole sight plane on the reticle.
+const VIEW_AIM := Vector3(0.0, -0.038, -0.440)
+const VIEWMODEL_YAW := 0.16
+const VIEW_FLASH_SCALE := 0.12
 const VIEW_MUZZLE_ENERGY := 0.5
 const VIEW_MUZZLE_RANGE := 3.0
 
@@ -545,7 +548,7 @@ func _show_muzzle_flash() -> void:
 	_muzzle_time = MUZZLE_TIME
 	if _muzzle_flash != null:
 		_muzzle_flash.visible = true
-		_muzzle_flash.rotation.z = _spread_rng.randf_range(0.0, TAU)
+		_muzzle_flash.rotation.y = _spread_rng.randf_range(0.0, TAU)
 		var flash_scale := VIEW_FLASH_SCALE if _view_active else 1.0
 		_muzzle_flash.scale = Vector3.ONE * _spread_rng.randf_range(0.8, 1.3) * flash_scale
 	if _muzzle_light != null:
@@ -567,25 +570,33 @@ func _spawn_tracer(from: Vector3, to: Vector3) -> void:
 	var root: Node = player.get_parent() if player != null else null
 	if root == null:
 		return
-	var length := from.distance_to(to)
+	var total := from.distance_to(to)
+	if total < 1.0:
+		return
+	var direction := (to - from) / total
+	# Start the visible streak a little ahead of the muzzle so it does not
+	# paint a bright line across the first-person viewmodel. A real tracer is
+	# a distant round, not a laser attached to the gun.
+	var start := from + direction * minf(1.4, total * 0.35)
+	var length := start.distance_to(to)
 	if length < 0.05:
 		return
 	var tracer := MeshInstance3D.new()
 	tracer.name = "Tracer"
 	tracer.add_to_group("gun_fx")
 	var box := BoxMesh.new()
-	box.size = Vector3(0.018, 0.018, length)
+	box.size = Vector3(0.008, 0.008, length)
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(1.0, 0.82, 0.45, 1.0)
+	material.albedo_color = Color(1.0, 0.86, 0.58, 0.55)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.emission_enabled = true
-	material.emission = Color(1.0, 0.74, 0.28, 1.0)
-	material.emission_energy_multiplier = 5.0
+	material.emission = Color(1.0, 0.78, 0.36, 1.0)
+	material.emission_energy_multiplier = 2.2
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	box.material = material
 	tracer.mesh = box
 	root.add_child(tracer)
-	tracer.global_position = (from + to) * 0.5
-	var direction := (to - from).normalized()
+	tracer.global_position = (start + to) * 0.5
 	if absf(direction.dot(Vector3.UP)) < 0.999:
 		tracer.look_at(to, Vector3.UP)
 	get_tree().create_timer(TRACER_TIME).timeout.connect(tracer.queue_free)
@@ -934,15 +945,15 @@ func _build_gun() -> void:
 	var flash_material := StandardMaterial3D.new()
 	flash_material.albedo_color = Color(1.0, 0.86, 0.44, 1.0)
 	flash_material.emission_enabled = true
-	flash_material.emission = Color(1.0, 0.62, 0.18, 1.0)
-	flash_material.emission_energy_multiplier = 4.0
+	flash_material.emission = Color(1.0, 0.55, 0.14, 1.0)
+	flash_material.emission_energy_multiplier = 1.15
 	flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 	var core := MeshInstance3D.new()
 	core.name = "FlashCore"
 	var core_mesh := SphereMesh.new()
-	core_mesh.radius = 0.038
-	core_mesh.height = 0.076
+	core_mesh.radius = 0.014
+	core_mesh.height = 0.028
 	core.mesh = core_mesh
 	core.material_override = flash_material
 	_muzzle_flash.add_child(core)
@@ -953,20 +964,23 @@ func _build_gun() -> void:
 	cone.name = "FlashCone"
 	var cone_mesh := CylinderMesh.new()
 	cone_mesh.top_radius = 0.002
-	cone_mesh.bottom_radius = 0.040
-	cone_mesh.height = 0.16
+	cone_mesh.bottom_radius = 0.018
+	cone_mesh.height = 0.08
 	cone_mesh.radial_segments = 8
 	cone.mesh = cone_mesh
 	cone.material_override = flash_material
-	cone.position = Vector3(0.0, -0.08, 0.0)
+	# CylinderMesh points along +Y; rotate it so the tip faces the muzzle's
+	# forward axis (-Z) instead of hanging below the gun.
+	cone.rotation.x = -PI * 0.5
+	cone.position = Vector3(0.0, 0.0, -0.055)
 	_muzzle_flash.add_child(cone)
 	for index in 4:
 		var angle := index * PI * 0.5 + PI * 0.25
 		_add_gun_box(
 			_muzzle_flash,
 			"FlashSpike",
-			Vector3(0.115, 0.011, 0.011),
-			Vector3(cos(angle) * 0.055, -0.012, sin(angle) * 0.055),
+			Vector3(0.060, 0.006, 0.006),
+			Vector3(cos(angle) * 0.030, -0.006, sin(angle) * 0.030),
 			flash_material,
 			Vector3(0.0, angle, 0.0)
 		)
@@ -1127,7 +1141,7 @@ func _build_viewmodel() -> void:
 		# the whole weapon to giant proportions.
 		var hand_root := Node3D.new()
 		hand_root.name = "ViewHandRoot"
-		hand_root.scale = Vector3.ONE * 1.5
+		hand_root.scale = Vector3.ONE * 1.35
 		_grip.add_child(hand_root)
 
 		# Palm covers the back strap and the right panel, which is the side the

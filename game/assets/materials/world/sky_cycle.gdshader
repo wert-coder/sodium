@@ -72,7 +72,10 @@ void sky() {
 	if (dir.y < 0.0) {
 		gradient = mix(horizon_color, ground_color, clamp(-dir.y * 3.5, 0.0, 1.0));
 	}
-	float pano_weight = panorama_mix * smoothstep(0.015, 0.42, dir.y);
+	// The panorama is a city photograph. Keep it above the skyline band so a
+	// player standing at the city edge sees open sky and hills rather than a
+	// second, ghost city pasted on the horizon.
+	float pano_weight = panorama_mix * smoothstep(0.30, 0.68, dir.y);
 	vec3 color = mix(gradient, pano, pano_weight);
 
 	// Sun disc and atmospheric glow.

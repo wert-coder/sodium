@@ -93,7 +93,7 @@ The first launch imports assets and may take a few seconds.
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
 `traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `police`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
 `economy`, `carlot`, `courier`, `theft`, `intimidation`, `dawn`, `day`, `dusk`, `rain`, `storm`,
-`first_person`, `crouch`, `jobs`, and `bench`.
+`first_person`, `crouch`, `jobs`, `bench`, `facade`, `edge`, and `coast`.
 Images are written to
 `~/Library/Application Support/Godot/app_userdata/Sodium/`
 on macOS (`user://sodium_screenshot_<scenario>.png` in Godot paths). On macOS,

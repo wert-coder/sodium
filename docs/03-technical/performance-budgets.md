@@ -100,8 +100,11 @@ V-Sync disabled. Debug build, so treat these as upper bounds.
 | Driving through centre | TBD | TBD | TBD | TBD | Measure on dev machine |
 | Looking at skyline | TBD | TBD | TBD | TBD | Worst-case draw distance |
 
-Render baseline for these numbers: 3D MSAA disabled, FXAA enabled, debanding enabled, 2048 px
-directional shadow map with a 120 m shadow distance, no TAA or FSR, native 1080p. E2-8 measured
+Render baseline for the FPS table above: 3D MSAA disabled, FXAA enabled, debanding enabled,
+2048 px directional shadow map with a 120 m shadow distance, no TAA or FSR, native 1080p. The
+current visual pass runs 4x MSAA, 16x anisotropic filtering, 4096 px soft shadows, reduced
+SSAO/glow, and SSIL/SSR off; the table is a floor until a fresh 600-frame run is captured.
+E2-8 measured
 15.3–15.9 ms gameplay and 16.2–16.7 ms map. E2-9 added 14 graph-navigating pedestrians; a
 back-to-back A/B in the same session measured 14.3 ms gameplay with pedestrians versus 15.8 ms
 with `PEDESTRIAN_COUNT = 0`, and 15.8 ms versus 16.4 ms for the map. Pedestrian cost is therefore

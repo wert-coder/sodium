@@ -11,6 +11,9 @@ var coord := Vector2i.ZERO
 var rect := Rect2()
 
 const WorldMaterialsScript := preload("res://scripts/world/world_materials.gd")
+const SHOP_SIGN_SHADER := preload(
+	"res://assets/materials/world/shop_sign.gdshader"
+)
 
 var _materials: Dictionary = {}
 var _building_materials: Dictionary = {}
@@ -61,6 +64,7 @@ func build(plan: CityCellPlan) -> void:
 	_create_facade_trims()
 	_create_window_sills(plan)
 	_create_awnings(plan.awnings)
+	_create_shop_signs(plan.shop_signs)
 	_create_windows(plan.windows_warm, "WindowsWarm", "window_warm")
 	_create_windows(plan.windows_cool, "WindowsCool", "window_cool")
 	_create_windows(plan.windows_dark, "WindowsDark", "window_dark")
@@ -69,8 +73,7 @@ func build(plan: CityCellPlan) -> void:
 	if not plan.curbs.is_empty():
 		_create_curbs(plan.curbs)
 	_create_street_furniture(plan)
-	for streetlight in plan.streetlights:
-		_create_streetlight(streetlight)
+	_create_streetlights(plan.streetlights)
 	for band in plan.neon:
 		_create_neon(band)
 	_create_trees(plan.trees)
@@ -183,6 +186,19 @@ func _create_building(spec: Dictionary) -> void:
 			Vector3(0.32, 0.72, top_size.z + 0.4),
 			material
 		)
+		# A dark roof cap separates the top of the wall from the sky and gives
+		# rooftop plant something to sit on.
+		var roof_cap := MeshInstance3D.new()
+		var cap_box := BoxMesh.new()
+		cap_box.size = Vector3(top_size.x + 0.16, 0.16, top_size.z + 0.16)
+		roof_cap.mesh = cap_box
+		roof_cap.material_override = _roof_material(color.darkened(0.42))
+		roof_cap.position = Vector3(
+			top_center.x,
+			top_center.y + top_size.y * 0.5 + 0.08,
+			top_center.z
+		) - body.position
+		body.add_child(roof_cap)
 
 	var storefront: Dictionary = spec.get("storefront", {})
 	if not storefront.is_empty():
@@ -224,6 +240,13 @@ func _append_facade_relief(
 ) -> void:
 	var window_spec: Dictionary = spec.get("windows", {})
 	var floor_height: float = float(window_spec.get("floor_height", 3.2))
+	var balcony_chance: float = float(window_spec.get("balcony_chance", 0.0))
+	var detail_rng := RandomNumberGenerator.new()
+	detail_rng.seed = (
+		int(window_spec.get("seed", 0))
+		^ int(absf(base_center.x) * 17.0)
+		^ int(absf(base_center.z) * 31.0)
+	)
 	var half_w := size.x * 0.5
 	var half_d := size.z * 0.5
 
@@ -245,6 +268,41 @@ func _append_facade_relief(
 		Vector3(base_center.x - half_w - 0.13, plinth_y, base_center.z),
 		Vector3(0.26, 0.72, size.z + 0.6)
 	)
+
+	# Storefront pilasters sit in the gaps between shop bays. They give the
+	# dark ground-floor band a masonry rhythm and frame each glazed opening.
+	var storefront_spec: Dictionary = spec.get("storefront", {})
+	if not storefront_spec.is_empty():
+		var band_height: float = float(storefront_spec["height"])
+		var band_y := base_center.y + band_height * 0.5
+		var band_pilaster_h := maxf(1.6, band_height - 0.35)
+		var bays_x := maxi(2, int(size.x / 4.2))
+		var step_x := (size.x - 3.2) / float(bays_x)
+		for index in range(bays_x + 1):
+			var x := base_center.x - half_w + 1.6 + index * step_x
+			for side: float in [-1.0, 1.0]:
+				_push_facade_trim(
+					Vector3(x, band_y, base_center.z + side * (half_d + 0.30)),
+					Vector3(0.38, band_pilaster_h, 0.16)
+				)
+		var bays_z := maxi(2, int(size.z / 4.2))
+		var step_z := (size.z - 3.2) / float(bays_z)
+		for index in range(bays_z + 1):
+			var z := base_center.z - half_d + 1.6 + index * step_z
+			for side: float in [-1.0, 1.0]:
+				_push_facade_trim(
+					Vector3(base_center.x + side * (half_w + 0.30), band_y, z),
+					Vector3(0.16, band_pilaster_h, 0.38)
+				)
+		# A fascia just under the cornice ties the bays together.
+		var fascia_y := base_center.y + band_height - 0.30
+		_push_facade_belt(
+			Vector3(base_center.x, 0.0, base_center.z),
+			Vector3(size.x + 0.35, 0.0, size.z + 0.35),
+			fascia_y,
+			0.18,
+			0.14
+		)
 
 	for tier in tiers:
 		var center: Vector3 = tier["center"]
@@ -273,6 +331,94 @@ func _append_facade_relief(
 			belt_y += belt_step
 		# A stronger cornice caps each setback.
 		_push_facade_belt(center, tier_size, top - 0.22, 0.26, 0.24)
+
+		# Vertical pilasters give long faces a bay rhythm and catch raking
+		# light. They are the cheapest way to make a box read as masonry.
+		if tier_size.y > 7.0:
+			var pilaster_step := 4.8 if tier_size.x > 18.0 else 3.9
+			var columns := maxi(2, int(tier_size.x / pilaster_step))
+			for index in range(1, columns):
+				var x := center.x - half_tw + tier_size.x * float(index) / float(columns)
+				for side in [-1.0, 1.0]:
+					_push_facade_trim(
+						Vector3(x, center.y, center.z + side * (half_td + 0.09)),
+						Vector3(0.18, tier_size.y - 0.5, 0.20)
+					)
+			var rows := maxi(2, int(tier_size.z / pilaster_step))
+			for index in range(1, rows):
+				var z := center.z - half_td + tier_size.z * float(index) / float(rows)
+				for side in [-1.0, 1.0]:
+					_push_facade_trim(
+						Vector3(center.x + side * (half_tw + 0.09), center.y, z),
+						Vector3(0.20, tier_size.y - 0.5, 0.18)
+					)
+
+		# Balconies are deliberately sparse and only on the lower floors,
+		# where they read from the sidewalk instead of becoming noise.
+		if (
+			balcony_chance > 0.0
+			and tier_size.y > 7.0
+			and not bool(tier.get("podium", false))
+		):
+			var floors := maxi(1, int((tier_size.y - 2.0) / floor_height))
+			var balcony_count := clampi(int(floors * balcony_chance), 0, 4)
+			for _balcony in balcony_count:
+				var face := detail_rng.randi_range(0, 3)
+				var floor_index := detail_rng.randi_range(0, mini(floors - 1, 8))
+				var y := bottom + floor_height * 0.75 + floor_index * floor_height
+				if y > top - 2.0:
+					continue
+				var along := detail_rng.randf_range(0.22, 0.78)
+				if face < 2:
+					var side := -1.0 if face == 0 else 1.0
+					var x := lerpf(center.x - half_tw + 1.4, center.x + half_tw - 1.4, along)
+					_push_balcony(
+						Vector3(x, y, center.z + side * (half_td + 0.55)),
+						Vector3(2.2, 0.14, 1.1),
+						Vector3(0.0, 0.0, side)
+					)
+				else:
+					var side := -1.0 if face == 2 else 1.0
+					var z := lerpf(center.z - half_td + 1.4, center.z + half_td - 1.4, along)
+					_push_balcony(
+						Vector3(center.x + side * (half_tw + 0.55), y, z),
+						Vector3(1.1, 0.14, 2.2),
+						Vector3(side, 0.0, 0.0)
+					)
+
+
+func _push_balcony(center: Vector3, slab_size: Vector3, outward: Vector3) -> void:
+	_push_facade_trim(center, slab_size)
+	var rail_y := center.y + 0.52
+	var rail_height := 0.86
+	if absf(outward.z) > 0.5:
+		_push_facade_trim(
+			Vector3(center.x, rail_y, center.z + outward.z * slab_size.z * 0.5),
+			Vector3(slab_size.x, rail_height, 0.06)
+		)
+		for side in [-1.0, 1.0]:
+			_push_facade_trim(
+				Vector3(
+					center.x + side * slab_size.x * 0.5,
+					rail_y,
+					center.z + outward.z * slab_size.z * 0.25
+				),
+				Vector3(0.06, rail_height, slab_size.z * 0.5)
+			)
+	else:
+		_push_facade_trim(
+			Vector3(center.x + outward.x * slab_size.x * 0.5, rail_y, center.z),
+			Vector3(0.06, rail_height, slab_size.z)
+		)
+		for side in [-1.0, 1.0]:
+			_push_facade_trim(
+				Vector3(
+					center.x + outward.x * slab_size.x * 0.25,
+					rail_y,
+					center.z + side * slab_size.z * 0.5
+				),
+				Vector3(slab_size.x * 0.5, rail_height, 0.06)
+			)
 
 
 func _push_facade_belt(
@@ -323,6 +469,7 @@ func _create_facade_trims() -> void:
 ## triangles.
 func _create_window_sills(plan: CityCellPlan) -> void:
 	var sills: Array[Transform3D] = []
+	var lintels: Array[Transform3D] = []
 	for source in [
 		plan.windows_warm,
 		plan.windows_cool,
@@ -348,6 +495,16 @@ func _create_window_sills(plan: CityCellPlan) -> void:
 				+ Vector3(0.0, -scale_y * 0.5 - 0.035, 0.0)
 			)
 			sills.append(Transform3D(Basis.IDENTITY.scaled(sill_size), position))
+			var lintel_size := sill_size
+			lintel_size.y = 0.08
+			if lintel_size.x < 0.5:
+				lintel_size.x = 0.24
+			else:
+				lintel_size.z = 0.24
+			lintels.append(Transform3D(
+				Basis.IDENTITY.scaled(lintel_size),
+				window_transform.origin + Vector3(0.0, scale_y * 0.5 + 0.035, 0.0)
+			))
 	var instance := _add_multimesh(
 		sills,
 		BoxMesh.new(),
@@ -357,6 +514,39 @@ func _create_window_sills(plan: CityCellPlan) -> void:
 	)
 	if instance != null:
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var lintel_instance := _add_multimesh(
+		lintels,
+		BoxMesh.new(),
+		_materials["trim"],
+		"WindowLintels",
+		false
+	)
+	if lintel_instance != null:
+		lintel_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _create_shop_signs(specs: Array[Dictionary]) -> void:
+	if specs.is_empty():
+		return
+	var groups := {}
+	for spec in specs:
+		var color: Color = spec["color"]
+		var key := color.to_html()
+		if not groups.has(key):
+			groups[key] = {"color": color, "transforms": []}
+		(groups[key]["transforms"] as Array).append(spec["transform"])
+	for key in groups:
+		var group: Dictionary = groups[key]
+		var transforms: Array[Transform3D] = []
+		for raw in group["transforms"]:
+			transforms.append(raw as Transform3D)
+		_add_multimesh(
+			transforms,
+			BoxMesh.new(),
+			_sign_material(group["color"]),
+			"ShopSigns_%s" % key,
+			false
+		)
 
 
 func _create_awnings(specs: Array[Dictionary]) -> void:
@@ -400,35 +590,116 @@ func _add_trim_box(
 
 
 func _create_roof(spec: Dictionary) -> void:
+	# Roof plant is batched by kind and colour. A tower can carry six props,
+	# and one node per vent was the single largest node-count regression in
+	# the building-detail pass.
+	var groups := {}
+	var tips: Array[Transform3D] = []
 	for prop in spec.get("roof", []):
 		var kind: String = prop.get("kind", "box")
 		var position: Vector3 = prop["position"]
 		var color: Color = prop.get("color", Color(0.42, 0.44, 0.47))
-		var mesh := MeshInstance3D.new()
-		if kind == "antenna":
-			var cylinder := CylinderMesh.new()
-			cylinder.top_radius = 0.12
-			cylinder.bottom_radius = 0.2
-			cylinder.height = float(prop.get("height", 8.0))
-			cylinder.radial_segments = 6
-			mesh.mesh = cylinder
-			mesh.position = position + Vector3(0, cylinder.height * 0.5, 0)
-		elif kind == "tank":
-			var cylinder := CylinderMesh.new()
-			var size: Vector3 = prop.get("size", Vector3(2.2, 2.6, 2.2))
-			cylinder.top_radius = size.x * 0.5
-			cylinder.bottom_radius = size.z * 0.5
-			cylinder.height = size.y
-			cylinder.radial_segments = 10
-			mesh.mesh = cylinder
-			mesh.position = position + Vector3(0, size.y * 0.5, 0)
-		else:
+		var key := "%s_%s" % [kind, color.to_html()]
+		if not groups.has(key):
+			groups[key] = {"kind": kind, "color": color, "transforms": []}
+		var transform := Transform3D()
+		match kind:
+			"antenna":
+				var height := float(prop.get("height", 8.0))
+				transform = Transform3D(
+					Basis.IDENTITY.scaled(Vector3(1.0, height, 1.0)),
+					position + Vector3(0, height * 0.5, 0)
+				)
+			"tank":
+				var tank_size: Vector3 = prop.get("size", Vector3(2.2, 2.6, 2.2))
+				transform = Transform3D(
+					Basis.IDENTITY.scaled(tank_size),
+					position + Vector3(0, tank_size.y * 0.5, 0)
+				)
+			"vent":
+				transform = Transform3D(
+					Basis.IDENTITY.scaled(Vector3(1.0, 1.25, 1.0)),
+					position + Vector3(0, 0.625, 0)
+				)
+			"spire":
+				var spire_height := float(prop.get("height", 22.0))
+				transform = Transform3D(
+					Basis.IDENTITY.scaled(Vector3(1.0, spire_height, 1.0)),
+					position + Vector3(0, spire_height * 0.5, 0)
+				)
+				tips.append(Transform3D(
+					Basis.IDENTITY,
+					position + Vector3(0, spire_height + 0.15, 0)
+				))
+			_:
+				var box_size: Vector3 = prop.get("size", Vector3(2.4, 1.2, 2.4))
+				transform = Transform3D(
+					Basis.IDENTITY.scaled(box_size),
+					position + Vector3(0, box_size.y * 0.5, 0)
+				)
+		(groups[key]["transforms"] as Array).append(transform)
+
+	for key in groups:
+		var group: Dictionary = groups[key]
+		var transforms: Array[Transform3D] = []
+		for raw in group["transforms"]:
+			transforms.append(raw as Transform3D)
+		_add_multimesh(
+			transforms,
+			_roof_mesh(group["kind"]),
+			_roof_material(group["color"]),
+			"Roof_%s" % key,
+			true
+		)
+	if not tips.is_empty():
+		_add_multimesh(
+			tips,
+			_roof_mesh("spire_tip"),
+			_neon_material(Color("#FF7048"), 1.6),
+			"RoofSpireTips",
+			false
+		)
+
+
+func _roof_mesh(kind: String) -> Mesh:
+	match kind:
+		"antenna":
+			var antenna := CylinderMesh.new()
+			antenna.top_radius = 0.12
+			antenna.bottom_radius = 0.2
+			antenna.height = 1.0
+			antenna.radial_segments = 6
+			return antenna
+		"tank":
+			var tank := CylinderMesh.new()
+			tank.top_radius = 0.5
+			tank.bottom_radius = 0.5
+			tank.height = 1.0
+			tank.radial_segments = 10
+			return tank
+		"vent":
+			var vent := CylinderMesh.new()
+			vent.top_radius = 0.42
+			vent.bottom_radius = 0.54
+			vent.height = 1.0
+			vent.radial_segments = 8
+			return vent
+		"spire":
+			var spire := CylinderMesh.new()
+			spire.top_radius = 0.08
+			spire.bottom_radius = 1.5
+			spire.height = 1.0
+			spire.radial_segments = 8
+			return spire
+		"spire_tip":
+			var tip := SphereMesh.new()
+			tip.radius = 0.34
+			tip.height = 0.68
+			return tip
+		_:
 			var box := BoxMesh.new()
-			box.size = prop.get("size", Vector3(2.4, 1.2, 2.4))
-			mesh.mesh = box
-			mesh.position = position + Vector3(0, box.size.y * 0.5, 0)
-		mesh.material_override = _roof_material(color)
-		add_child(mesh)
+			box.size = Vector3.ONE
+			return box
 
 
 func _create_windows(
@@ -487,27 +758,32 @@ func _create_curbs(transforms: Array[Transform3D]) -> void:
 	add_child(instance)
 
 
-func _create_streetlight(spec: Dictionary) -> void:
+## Poles and arms are identical, so each cell draws them as two MultiMeshes.
+## Only the head, its toggleable material, and the OmniLight stay per fixture.
+func _create_streetlights(specs: Array[Dictionary]) -> void:
+	if specs.is_empty():
+		return
+	var poles: Array[Transform3D] = []
+	var arms: Array[Transform3D] = []
+	for spec in specs:
+		var position: Vector3 = spec["position"]
+		poles.append(Transform3D(Basis.IDENTITY, position + Vector3(0, 2.75, 0)))
+		arms.append(Transform3D(Basis.IDENTITY, position + Vector3(0.62, 5.38, 0)))
+	var pole_mesh := CylinderMesh.new()
+	pole_mesh.top_radius = 0.07
+	pole_mesh.bottom_radius = 0.11
+	pole_mesh.height = 5.5
+	pole_mesh.radial_segments = 8
+	_add_multimesh(poles, pole_mesh, _materials["metal"], "StreetlightPoles")
+	var arm_mesh := BoxMesh.new()
+	arm_mesh.size = Vector3(1.35, 0.09, 0.09)
+	_add_multimesh(arms, arm_mesh, _materials["metal"], "StreetlightArms")
+	for spec in specs:
+		_create_streetlight_fixture(spec)
+
+
+func _create_streetlight_fixture(spec: Dictionary) -> void:
 	var position: Vector3 = spec["position"]
-	var pole := MeshInstance3D.new()
-	var cylinder := CylinderMesh.new()
-	cylinder.top_radius = 0.07
-	cylinder.bottom_radius = 0.11
-	cylinder.height = 5.5
-	cylinder.radial_segments = 8
-	pole.mesh = cylinder
-	pole.material_override = _materials["metal"]
-	pole.position = position + Vector3(0, 2.75, 0)
-	add_child(pole)
-
-	var arm := MeshInstance3D.new()
-	var arm_box := BoxMesh.new()
-	arm_box.size = Vector3(1.35, 0.09, 0.09)
-	arm.mesh = arm_box
-	arm.material_override = _materials["metal"]
-	arm.position = position + Vector3(0.62, 5.38, 0)
-	add_child(arm)
-
 	var lamp := MeshInstance3D.new()
 	var lamp_box := BoxMesh.new()
 	lamp_box.size = Vector3(0.46, 0.14, 0.3)
@@ -1015,6 +1291,15 @@ func _roof_material(color: Color) -> StandardMaterial3D:
 		return _building_materials[key]
 	var material := WorldMaterialsScript.roof(color)
 	_building_materials[key] = material
+	return material
+
+
+## A sign board: painted metal in daylight, lit lettering at night. The
+## shader draws the frame and letter rhythm so the batch stays one draw call.
+func _sign_material(color: Color) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = SHOP_SIGN_SHADER
+	material.set_shader_parameter("sign_color", color)
 	return material
 
 

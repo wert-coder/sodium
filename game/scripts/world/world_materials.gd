@@ -17,17 +17,35 @@ const ASPHALT_ROUGHNESS := preload(
 	"res://assets/third_party/ambientcg/asphalt031_1k/Asphalt031_1K-JPG_Roughness.jpg"
 )
 const CONCRETE_COLOR := preload(
-	"res://assets/third_party/ambientcg/concrete049_1k/Concrete049_1K-JPG_Color.jpg"
+	"res://assets/third_party/ambientcg/concrete042a_1k/Concrete042A_1K-JPG_Color.jpg"
 )
 const CONCRETE_NORMAL := preload(
-	"res://assets/third_party/ambientcg/concrete049_1k/Concrete049_1K-JPG_NormalGL.jpg"
+	"res://assets/third_party/ambientcg/concrete042a_1k/Concrete042A_1K-JPG_NormalGL.jpg"
 )
 const CONCRETE_ROUGHNESS := preload(
-	"res://assets/third_party/ambientcg/concrete049_1k/Concrete049_1K-JPG_Roughness.jpg"
+	"res://assets/third_party/ambientcg/concrete042a_1k/Concrete042A_1K-JPG_Roughness.jpg"
+)
+const GRASS_COLOR := preload(
+	"res://assets/third_party/ambientcg/grass004_1k/Grass004_1K-JPG_Color.jpg"
+)
+const GRASS_NORMAL := preload(
+	"res://assets/third_party/ambientcg/grass004_1k/Grass004_1K-JPG_NormalGL.jpg"
+)
+const GRASS_ROUGHNESS := preload(
+	"res://assets/third_party/ambientcg/grass004_1k/Grass004_1K-JPG_Roughness.jpg"
+)
+const SAND_COLOR := preload(
+	"res://assets/third_party/ambientcg/ground054_1k/Ground054_1K-JPG_Color.jpg"
+)
+const SAND_NORMAL := preload(
+	"res://assets/third_party/ambientcg/ground054_1k/Ground054_1K-JPG_NormalGL.jpg"
+)
+const SAND_ROUGHNESS := preload(
+	"res://assets/third_party/ambientcg/ground054_1k/Ground054_1K-JPG_Roughness.jpg"
 )
 
 const ASPHALT_TILE := 0.34
-const CONCRETE_TILE := 0.42
+const CONCRETE_TILE := 0.22
 const FACADE_TILE := 0.22
 
 ## Street surfaces register here so the weather director can darken and slick
@@ -44,7 +62,7 @@ static func build() -> Dictionary:
 		ASPHALT_NORMAL,
 		ASPHALT_ROUGHNESS,
 		Color(0.46, 0.48, 0.52),
-		0.82,
+		0.94,
 		0.0,
 		ASPHALT_TILE
 	)
@@ -52,8 +70,8 @@ static func build() -> Dictionary:
 		CONCRETE_COLOR,
 		CONCRETE_NORMAL,
 		CONCRETE_ROUGHNESS,
-		Color(0.58, 0.59, 0.58),
-		0.88,
+		Color(0.82, 0.82, 0.80),
+		0.92,
 		0.0,
 		CONCRETE_TILE
 	)
@@ -61,8 +79,8 @@ static func build() -> Dictionary:
 		CONCRETE_COLOR,
 		CONCRETE_NORMAL,
 		CONCRETE_ROUGHNESS,
-		Color(0.66, 0.66, 0.62),
-		0.82,
+		Color(0.92, 0.92, 0.88),
+		0.90,
 		0.0,
 		CONCRETE_TILE * 1.6
 	)
@@ -70,8 +88,8 @@ static func build() -> Dictionary:
 		CONCRETE_COLOR,
 		CONCRETE_NORMAL,
 		CONCRETE_ROUGHNESS,
-		Color(0.52, 0.50, 0.46),
-		0.84,
+		Color(0.74, 0.71, 0.66),
+		0.92,
 		0.0,
 		CONCRETE_TILE * 0.72
 	)
@@ -79,10 +97,32 @@ static func build() -> Dictionary:
 		CONCRETE_COLOR,
 		CONCRETE_NORMAL,
 		CONCRETE_ROUGHNESS,
-		Color(0.62, 0.59, 0.52),
-		0.86,
+		Color(0.86, 0.82, 0.74),
+		0.93,
 		0.0,
 		CONCRETE_TILE * 0.9
+	)
+	# Terrain outside the city footprint. The grass is a 1K lawn scan; the
+	# shoreline uses a separate beach scan so the waterline does not look like
+	# painted asphalt. Both are triplanar so the heightfield needs no UVs.
+	materials["grass"] = _surfaced(
+		GRASS_COLOR,
+		GRASS_NORMAL,
+		GRASS_ROUGHNESS,
+		Color(0.80, 0.86, 0.66),
+		1.0,
+		0.0,
+		0.15
+	)
+	materials["grass"].normal_scale = 0.20
+	materials["sand"] = _surfaced(
+		SAND_COLOR,
+		SAND_NORMAL,
+		SAND_ROUGHNESS,
+		Color(0.86, 0.80, 0.66),
+		0.98,
+		0.0,
+		0.16
 	)
 	# Belt courses, corner quoins, and sills. A darker stone than the curb so
 	# the facade relief reads without turning the tower into a white stripe.
@@ -90,8 +130,8 @@ static func build() -> Dictionary:
 		CONCRETE_COLOR,
 		CONCRETE_NORMAL,
 		CONCRETE_ROUGHNESS,
-		Color(0.54, 0.53, 0.49),
-		0.82,
+		Color(0.80, 0.79, 0.74),
+		0.90,
 		0.0,
 		CONCRETE_TILE * 1.4
 	)
@@ -103,13 +143,11 @@ static func build() -> Dictionary:
 static func facade(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.roughness = 0.82
-	material.metallic = 0.02
+	material.roughness = 0.90
+	material.metallic = 0.0
 	material.normal_enabled = true
 	material.normal_texture = CONCRETE_NORMAL
-	material.normal_scale = 0.45
-	material.roughness_texture = CONCRETE_ROUGHNESS
-	material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	material.normal_scale = 0.28
 	_configure_triplanar(material, FACADE_TILE)
 	return material
 
@@ -117,11 +155,11 @@ static func facade(color: Color) -> StandardMaterial3D:
 static func roof(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.roughness = 0.74
-	material.metallic = 0.18
+	material.roughness = 0.86
+	material.metallic = 0.04
 	material.normal_enabled = true
 	material.normal_texture = CONCRETE_NORMAL
-	material.normal_scale = 0.3
+	material.normal_scale = 0.24
 	_configure_triplanar(material, FACADE_TILE * 1.4)
 	return material
 
@@ -142,9 +180,10 @@ static func _surfaced(
 	material.metallic = metallic
 	material.normal_enabled = true
 	material.normal_texture = normal_texture
-	material.normal_scale = 0.65
-	material.roughness_texture = roughness_texture
-	material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	# A 1K scan multiplied by a low roughness value was producing bright
+	# sub-pixel glints on every paving stone. Keep the albedo and normal detail,
+	# but author a matte roughness so dry streets read as stone, not chrome.
+	material.normal_scale = 0.18
 	_configure_triplanar(material, tile_scale)
 	material.set_meta("base_roughness", material.roughness)
 	material.set_meta("base_metallic", material.metallic)

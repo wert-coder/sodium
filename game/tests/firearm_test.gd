@@ -173,17 +173,29 @@ func _check_equip_and_aim() -> void:
 	if front_dot != null:
 		var front_px := player.camera_rig.camera.unproject_position(front_dot.global_position)
 		_check(
-			front_px.distance_to(center) < 20.0,
+			front_px.distance_to(center) < 4.0,
 			"the front sight settles on the reticle when aiming"
 		)
+	var rear_offsets: Array[float] = []
 	for node in rear_dots:
 		var dot := node as Node3D
 		if dot == null:
 			continue
 		var dot_px := player.camera_rig.camera.unproject_position(dot.global_position)
+		# The notch necessarily straddles the reticle. What matters is that both
+		# lamps sit on the same horizontal line through the centre and mirror
+		# each other, not that each lamp covers the centre pixel.
 		_check(
-			dot_px.distance_to(center) < 28.0,
-			"a rear sight lamp lines up around the reticle"
+			absf(dot_px.y - center.y) < 5.0,
+			"a rear sight lamp sits on the reticle line"
+		)
+		rear_offsets.append(dot_px.x - center.x)
+	if rear_offsets.size() == 2:
+		_check(
+			absf(rear_offsets[0] + rear_offsets[1]) < 3.0
+			and absf(rear_offsets[0]) > 8.0
+			and absf(rear_offsets[0]) < 26.0,
+			"the rear sight lamps mirror around the reticle"
 		)
 	_check(
 		animator.right_rotation().x > hip_rotation + 0.3,

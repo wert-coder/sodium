@@ -30,8 +30,10 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; the live-clock, weather, view-mode, crouch,
-   sprint-stamina, bleeding/bandage, and save round-trip checks cover R1-8, R1-9, R4-10, and R4-12.
+8. Runs `res://tests/world_test.tscn` headlessly; 110 acceptance checks cover the live clock,
+   weather, view-mode, crouch, sprint-stamina, bleeding/bandage, save round-trip, street-furniture
+   interaction, job/notification log, and the new terrain and building contracts (R1-8, R1-9,
+   R2-11–R2-14, R4-10, R4-12, R7-7).
 9. Runs `res://tests/police_test.tscn` headlessly; 190 acceptance checks cover E3-5 through E3-7,
    including the aim wind-up, accuracy model, pursuit cruisers, siren lifecycle, and roadblock.
 10. Runs `res://tests/economy_test.tscn` headlessly; 567 acceptance checks cover E4-1 through E4-5
@@ -217,10 +219,13 @@ Run from the editor with F5.
 
 | ID | Steps | Expected |
 | --- | --- | --- |
-| WT1 | Launch `--screenshot=spawn` | Towers with lit window grids, ground-floor storefronts, neon, signals, and a minimap showing more than the immediate 3 × 3 blocks |
-| WT2 | Launch `--screenshot=downtown` | A deep street canyon of 45–110 m towers with dense windows and neon strips |
+| WT1 | Launch `--screenshot=spawn` | Towers with lit window grids, articulated facades, ground-floor storefront glazing and signs, neon, signals, and a minimap showing more than the immediate 3 × 3 blocks |
+| WT2 | Launch `--screenshot=downtown` | A deep street canyon of 45–110 m towers with dense windows, setbacks, pilasters, balconies, and neon strips |
 | WT3 | Launch `--screenshot=skyline` | A long avenue with layered mid-rise buildings and the downtown towers in the distance |
 | WT4 | Launch `--screenshot=park` | Grass, crossed paths, trees, benches, planters, and a fountain framed by the surrounding district |
+| WT4a | Launch `--screenshot=facade` | Storefront glazing, sign lettering, awnings, pilasters, sills, and cornices read on the wall opposite the camera |
+| WT4b | Launch `--screenshot=edge` | The urban slab meets grass, the perimeter ring road, and the tree belt without a hard seam |
+| WT4c | Launch `--screenshot=coast` | The western bay, shoreline, sand shelf, water plane, and horizon hills read as one landscape |
 | WT5 | Walk or drive from downtown to the outer ring | Building heights drop, palettes shift, storefronts disappear, and industrial sheds replace towers |
 | WT6 | Open `M` and the minimap | The full map fits the 1.66 km city; parks are green, plazas grey, and the player/objective/car/police icons stay on their world positions |
 | WT7 | Run `--perf` at 1080p in each district | Record avg/p95/max; investigate anything above the 16.7 ms budget before the next milestone |

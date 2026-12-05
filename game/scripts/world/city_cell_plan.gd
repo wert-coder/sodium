@@ -41,6 +41,8 @@ var windows_shop: Array[Transform3D] = []
 ## Tilted canvas awnings over some shop windows:
 ## {transform: Transform3D, color: Color}.
 var awnings: Array[Dictionary] = []
+## Illuminated shop sign boxes: {transform: Transform3D, color: Color}.
+var shop_signs: Array[Dictionary] = []
 
 ## Park furniture. Trees carry a uniform scale in their transform.
 var trees: Array[Transform3D] = []

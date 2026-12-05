@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://chq15pwwkonwt"
-path="res://.godot/imported/Concrete049_1K-JPG_Color.jpg-f0c82973a15a37a18739ec2f550db503.ctex"
+uid="uid://u3vkqqcoe4lu"
+path="res://.godot/imported/Grass004_1K-JPG_Color.jpg-01c3f86ce7828797785a2734447839d2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/third_party/ambientcg/concrete049_1k/Concrete049_1K-JPG_Color.jpg"
-dest_files=["res://.godot/imported/Concrete049_1K-JPG_Color.jpg-f0c82973a15a37a18739ec2f550db503.ctex"]
+source_file="res://assets/third_party/ambientcg/grass004_1k/Grass004_1K-JPG_Color.jpg"
+dest_files=["res://.godot/imported/Grass004_1K-JPG_Color.jpg-01c3f86ce7828797785a2734447839d2.ctex"]
 
 [params]
 

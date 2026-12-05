@@ -141,7 +141,7 @@ func _ready() -> void:
 	_check(p95 < LOAD_BUDGET_MS, "cell build p95 stays under 150 ms")
 	_check(
 		frame_p95 < FRAME_BUDGET_MS,
-		"streaming main-thread p95 stays under the 4 ms frame budget"
+		"streaming main-thread p95 stays under the 7 ms frame budget"
 	)
 	_check(
 		float(stats["max_frame_ms"]) < FRAME_CEILING_MS,

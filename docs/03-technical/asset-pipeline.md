@@ -64,7 +64,9 @@ Status values: `candidate`, `probe`, `imported`, `rejected`.
 | Road Worker LOD1/LOD2 | Pedestrian variant | tevy.dev | CC0 1.0 | [`road-worker/v1/lod0.glb`](https://tevy.dev/models/road-worker/v1/lod0.glb), `lod1`, `lod2` | `0808543e40309ec2451d0f1ef8ba0dd19eaeeb5ec6f05c9adaf4e40991854c54` (lod1) | imported |
 | Race Marshal LOD1/LOD2 | Pedestrian/officer variant base | tevy.dev | CC0 1.0 | [`race-marshal/v1/lod0.glb`](https://tevy.dev/models/race-marshal/v1/lod0.glb), `lod1`, `lod2` | `57dadb80176cb4ca55ca1e6e5125e012ba32e1168c0832f613b52e4191b8db29` (lod1) | imported |
 | Asphalt 031 1K | Road surface | ambientCG | CC0 1.0 | `https://ambientCG.com/get?file=Asphalt031_1K-JPG.zip` | `d8301ee35f486ba073bdd5fda3ea9ed7e40f768aa1def75c420bcc5c055e3534` (Color) | imported |
-| Concrete 049 1K | Sidewalk/plaza | ambientCG | CC0 1.0 | `https://ambientCG.com/get?file=Concrete049_1K-JPG.zip` | `23a477f55b07c12be10eac862a84b7287ad74133f3c3dc640e8e604dc9fde797` (Color) | imported |
+| Concrete 042 A 1K | Sidewalk/plaza/curb/path | ambientCG | CC0 1.0 | `https://ambientCG.com/get?file=Concrete042A_1K-JPG.zip` | `22986233ff2b78703bc6808a351cafea0da80bfb76a932675034722a356f691c` (Color) | imported |
+| Grass 004 1K | Verge, park, tree belt | ambientCG | CC0 1.0 | `https://ambientCG.com/get?file=Grass004_1K-JPG.zip` | `9e1c60da44b34a9738b1256ba827541f097dc583521b1d281e61b5f4b4217bc5` (Color) | imported |
+| Ground 054 1K | Bay shore and sand shelf | ambientCG | CC0 1.0 | `https://ambientCG.com/get?file=Ground054_1K-JPG.zip` | `77c0b5ac13eead1420887c608b2c28209a1ae5ba70761bf29953aa23cf3dc31b` (Color) | imported |
 | Shanghai Bund night HDRI 1K | Sky/lighting | Poly Haven | CC0 1.0 | `https://polyhaven.com/a/shanghai_bund` | `77276a6b67cbf09611efc46e55871eead34e1fc6fa107db412207b91cf74697e` | imported |
 
 Texture maps are the four ambientCG channels (Color, NormalGL, Roughness, AmbientOcclusion) for
@@ -87,6 +89,14 @@ files above; derivatives are rebuilt with `@gltf-transform/cli` `copy` + `dequan
 | `traffic_gold.glb` | Family Sedan LOD2, joined/palette | `693f5124b9f4576f89bdad72222d8d313e747e56043e42747753fe608b076107` |
 
 ## Import settings
+
+### World surfaces
+
+- Asphalt, concrete, grass, and sand use world-space triplanar PBR so one material works on
+  grounds, slabs, curbs, and props without per-mesh UV work.
+- Texture tiling is in metres; keep 1K source maps and rely on anisotropy instead of 2K tiling.
+- The current render preset is 4x MSAA, 16x anisotropic filtering, 4096 px soft shadows, reduced
+  SSAO/glow, SSIL/SSR off, ACES tonemapping. Re-measure the frame-time table after visual passes.
 
 ### Textures
 

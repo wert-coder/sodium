@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://xnbc70psqebq"
-path="res://.godot/imported/Concrete049_1K-JPG_AmbientOcclusion.jpg-6ba4a69a3dec0e5b5ec31e56e348ddb3.ctex"
+uid="uid://cob54o8klilu6"
+path="res://.godot/imported/Concrete042A_1K-JPG_AmbientOcclusion.jpg-2ce218ef7347ff9b6ef64243b0005594.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/third_party/ambientcg/concrete049_1k/Concrete049_1K-JPG_AmbientOcclusion.jpg"
-dest_files=["res://.godot/imported/Concrete049_1K-JPG_AmbientOcclusion.jpg-6ba4a69a3dec0e5b5ec31e56e348ddb3.ctex"]
+source_file="res://assets/third_party/ambientcg/concrete042a_1k/Concrete042A_1K-JPG_AmbientOcclusion.jpg"
+dest_files=["res://.godot/imported/Concrete042A_1K-JPG_AmbientOcclusion.jpg-2ce218ef7347ff9b6ef64243b0005594.ctex"]
 
 [params]
 

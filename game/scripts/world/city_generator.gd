@@ -72,7 +72,10 @@ const SPAWN_PEDESTRIAN_NODES := [
 ## Streaming grid. The city footprint is 14×14 cells.
 const CELL_SIZE := 128.0
 const CITY_EXTENT := CENTER_INDEX * PITCH + BLOCK_SIZE * 0.5
-const GROUND_SIZE := 3000.0
+## The asphalt slab only needs to cover the playable grid; natural terrain
+## takes over immediately outside it.
+const GROUND_SIZE := (CITY_EXTENT + 4.0) * 2.0
+const RING_ROAD_OFFSET := 24.0
 
 const CarScene := preload("res://scenes/vehicles/car.tscn")
 const TrafficCarScript := preload("res://scripts/ai/traffic_car.gd")
@@ -82,6 +85,7 @@ const TrafficDebugScript := preload("res://scripts/ai/traffic_debug.gd")
 const SidewalkGraphScript := preload("res://scripts/ai/sidewalk_graph.gd")
 const PedestrianScript := preload("res://scripts/ai/pedestrian.gd")
 const CityStreamerScript := preload("res://scripts/world/city_streamer.gd")
+const CityTerrainScript := preload("res://scripts/world/city_terrain.gd")
 const WorldMaterialsScript := preload("res://scripts/world/world_materials.gd")
 const WINDOW_SHADER := preload(
 	"res://assets/materials/world/window_facade.gdshader"
@@ -173,6 +177,7 @@ var _crowd_timer := 0.0
 var _player_ref: Node3D = null
 var cells: Node3D = null
 var streamer: CityStreamer = null
+var terrain: CityTerrain = null
 
 var _materials: Dictionary = {}
 var _building_materials: Dictionary = {}
@@ -195,6 +200,8 @@ func generate() -> void:
 	sidewalk_graph.build(road_centers, GRID_SIZE, BLOCK_SIZE, PITCH)
 
 	_create_ground()
+	_create_terrain()
+	_create_city_edge()
 	cells = Node3D.new()
 	cells.name = "Cells"
 	add_child(cells)
@@ -851,38 +858,60 @@ func _make_building(
 	landmark: bool
 ) -> Dictionary:
 	var size := Vector3(width, height, depth)
-	var tier_count := 1
-	if height > 80.0:
-		tier_count = 3
-	elif height > 32.0:
-		tier_count = 2
-
 	var tiers: Array[Dictionary] = []
-	for tier in tier_count:
-		var fraction := 1.0 - tier * 0.16
-		var tier_height := height / tier_count
-		var tier_width := width * fraction
-		var tier_depth := depth * fraction
-		var tier_center := base_center + Vector3(
-			0.0,
-			tier * tier_height + tier_height * 0.5,
-			0.0
-		)
+	if height > 32.0:
+		# A readable podium and a slimmer tower. Real downtown blocks are a
+		# stack of different footprints, not one prism with a stripe.
+		var podium_height := clampf(6.0 + block_rng.randf_range(0.0, 4.0), 6.0, 10.0)
 		tiers.append({
-			"center": tier_center,
-			"size": Vector3(tier_width, tier_height, tier_depth),
+			"center": base_center + Vector3(0.0, podium_height * 0.5, 0.0),
+			"size": Vector3(width, podium_height, depth),
+			"podium": true,
+		})
+		var tower_height := height - podium_height
+		var tower_count := 2 if height > 80.0 else 1
+		for tower in tower_count:
+			var fraction := 0.88 - tower * 0.12
+			var tier_height := tower_height / tower_count
+			var tier_width := width * fraction
+			var tier_depth := depth * fraction
+			# A small, bounded offset makes the upper floors feel designed
+			# rather than perfectly concentric. It stays inside the footprint.
+			var shift := Vector3(
+				block_rng.randf_range(-0.5, 0.5) * (width - tier_width),
+				0.0,
+				block_rng.randf_range(-0.5, 0.5) * (depth - tier_depth)
+			)
+			tiers.append({
+				"center": base_center + shift + Vector3(
+					0.0,
+					podium_height + tower * tier_height + tier_height * 0.5,
+					0.0
+				),
+				"size": Vector3(tier_width, tier_height, tier_depth),
+			})
+	else:
+		tiers.append({
+			"center": base_center + Vector3(0.0, height * 0.5, 0.0),
+			"size": size,
 		})
 
 	var roof: Array[Dictionary] = []
-	var top := base_center + Vector3(0, height, 0)
-	var props := 1 if height < 25.0 else 2
+	var top_tier: Dictionary = tiers[tiers.size() - 1]
+	var top_center: Vector3 = top_tier["center"]
+	var top_size: Vector3 = top_tier["size"]
+	var top := Vector3(top_center.x, base_center.y + height, top_center.z)
+	var props := 2 if height < 25.0 else (3 if height < 80.0 else 4)
 	for _prop in props:
+		var kind := "box"
+		if block_rng.randf() < 0.28:
+			kind = "vent"
 		roof.append({
-			"kind": "box",
+			"kind": kind,
 			"position": top + Vector3(
-				block_rng.randf_range(-width * 0.24, width * 0.24),
+				block_rng.randf_range(-top_size.x * 0.28, top_size.x * 0.28),
 				0.0,
-				block_rng.randf_range(-depth * 0.24, depth * 0.24)
+				block_rng.randf_range(-top_size.z * 0.28, top_size.z * 0.28)
 			),
 			"size": Vector3(
 				block_rng.randf_range(1.8, 3.8),
@@ -894,16 +923,31 @@ func _make_building(
 	if height > 60.0 and block_rng.randf() < 0.72:
 		roof.append({
 			"kind": "antenna",
-			"position": top + Vector3(block_rng.randf_range(-3.0, 3.0), 0.0, block_rng.randf_range(-3.0, 3.0)),
+			"position": top + Vector3(
+				block_rng.randf_range(-top_size.x * 0.18, top_size.x * 0.18),
+				0.0,
+				block_rng.randf_range(-top_size.z * 0.18, top_size.z * 0.18)
+			),
 			"height": block_rng.randf_range(8.0, 20.0),
 			"color": Color(0.48, 0.50, 0.54),
 		})
-	elif district == District.RESIDENTIAL and block_rng.randf() < 0.55:
+	elif district == District.RESIDENTIAL and block_rng.randf() < 0.62:
 		roof.append({
 			"kind": "tank",
-			"position": top + Vector3(block_rng.randf_range(-3.0, 3.0), 0.0, block_rng.randf_range(-3.0, 3.0)),
+			"position": top + Vector3(
+				block_rng.randf_range(-top_size.x * 0.18, top_size.x * 0.18),
+				0.0,
+				block_rng.randf_range(-top_size.z * 0.18, top_size.z * 0.18)
+			),
 			"size": Vector3(2.2, 2.8, 2.2),
 			"color": Color(0.40, 0.34, 0.28),
+		})
+	if landmark:
+		roof.append({
+			"kind": "spire",
+			"position": top,
+			"height": 28.0,
+			"color": Color(0.42, 0.50, 0.60),
 		})
 
 	# Facade styles keep the skyline from reading as one repeated punched-window
@@ -945,6 +989,15 @@ func _make_building(
 		window_height = 1.32
 		spacing = 2.95
 
+	var balcony_chance := 0.0
+	match district:
+		District.RESIDENTIAL:
+			balcony_chance = 0.24
+		District.COMMERCIAL:
+			balcony_chance = 0.10
+		District.DOWNTOWN:
+			balcony_chance = 0.02
+
 	var windows := {
 		"seed": block_rng.randi(),
 		"spacing": spacing,
@@ -955,6 +1008,7 @@ func _make_building(
 		"width": window_width,
 		"height": window_height,
 		"style": window_style,
+		"balcony_chance": balcony_chance,
 	}
 
 	# Street-level storefronts break up the tower bases and give the sidewalk
@@ -1171,7 +1225,6 @@ func _create_materials() -> void:
 	_materials["lane"] = _make_material(Color("#DCD8CB"), 0.75, 0.0)
 	_materials["centerline"] = _make_material(Color("#D8A63A"), 0.75, 0.0)
 	_materials["metal"] = _make_material(Color("#43505A"), 0.4, 0.7)
-	_materials["grass"] = _make_material(Color("#334A2B"), 0.95, 0.0)
 	_materials["trunk"] = _make_material(Color("#4A3728"), 0.95, 0.0)
 	_materials["canopy"] = _make_material(Color("#2A3D22"), 0.95, 0.0)
 	_materials["bench_wood"] = _make_material(Color("#6A4A32"), 0.9, 0.0)
@@ -1421,7 +1474,7 @@ func _append_windows(plan: CityCellPlan, building: Dictionary) -> void:
 				for side: float in [-1.0, 1.0]:
 					if window_rng.randf() > density:
 						continue
-					var z := center.z + side * (half_d + 0.04)
+					var z := center.z + side * (half_d - 0.025)
 					var transform := Transform3D(
 						Basis.IDENTITY.scaled(Vector3(window_width, window_height, 0.06)),
 						Vector3(x, y, z)
@@ -1432,7 +1485,7 @@ func _append_windows(plan: CityCellPlan, building: Dictionary) -> void:
 				for side: float in [-1.0, 1.0]:
 					if window_rng.randf() > density:
 						continue
-					var x := center.x + side * (half_w + 0.04)
+					var x := center.x + side * (half_w - 0.025)
 					var transform := Transform3D(
 						Basis.IDENTITY.scaled(Vector3(0.06, window_height, window_width)),
 						Vector3(x, y, z)
@@ -1466,7 +1519,7 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 			var shop_position := Vector3(
 				base.x + x,
 				y,
-				base.z + side * (half_d + 0.3)
+				base.z + side * (half_d + 0.29)
 			)
 			plan.windows_shop.append(Transform3D(
 				Basis.IDENTITY.scaled(Vector3(2.1, 1.5, 0.08)),
@@ -1479,13 +1532,19 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 				2.1,
 				shop_rng
 			)
+			_maybe_add_shop_sign(
+				plan,
+				shop_position,
+				Vector3(0.0, 0.0, side),
+				shop_rng
+			)
 	for side: float in [-1.0, 1.0]:
 		for column in cols_z:
 			if shop_rng.randf() < 0.18:
 				continue
 			var z := -half_d + 1.6 + (column + 0.5) * ((size.z - 3.2) / cols_z)
 			var shop_position := Vector3(
-				base.x + side * (half_w + 0.3),
+				base.x + side * (half_w + 0.29),
 				y,
 				base.z + z
 			)
@@ -1498,6 +1557,12 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 				shop_position,
 				Vector3(side, 0.0, 0.0),
 				2.1,
+				shop_rng
+			)
+			_maybe_add_shop_sign(
+				plan,
+				shop_position,
+				Vector3(side, 0.0, 0.0),
 				shop_rng
 			)
 
@@ -1525,6 +1590,30 @@ func _maybe_add_awning(
 	plan.awnings.append({
 		"transform": Transform3D(basis, center),
 		"color": AWNING_COLORS[rng.randi_range(0, AWNING_COLORS.size() - 1)],
+	})
+
+
+## A shallow illuminated sign box over the shop glazing. It gives the street
+## wall a second scale of detail and a few coloured points at night without a
+## texture or a per-sign node.
+func _maybe_add_shop_sign(
+	plan: CityCellPlan,
+	window_center: Vector3,
+	outward: Vector3,
+	rng: RandomNumberGenerator
+) -> void:
+	if rng.randf() > 0.58:
+		return
+	var yaw := 0.0
+	if absf(outward.z) > 0.5:
+		yaw = 0.0 if outward.z > 0.0 else PI
+	else:
+		yaw = PI * 0.5 if outward.x > 0.0 else -PI * 0.5
+	var basis := Basis(Vector3.UP, yaw).scaled(Vector3(2.0, 0.52, 0.14))
+	var center := window_center + outward * 0.10 + Vector3(0.0, 1.12, 0.0)
+	plan.shop_signs.append({
+		"transform": Transform3D(basis, center),
+		"color": AWNING_COLORS[rng.randi_range(0, AWNING_COLORS.size() - 1)].lightened(0.10),
 	})
 
 
@@ -1615,6 +1704,99 @@ func _curb_transform(rect: Rect2) -> Transform3D:
 
 
 ## Static world
+
+func _create_terrain() -> void:
+	terrain = CityTerrainScript.new()
+	terrain.name = "Terrain"
+	add_child(terrain)
+	terrain.build(_materials, CITY_EXTENT)
+
+
+## The flat city ends at a grass verge, but the street grid does not dead-end
+## into it. Short stubs carry each avenue to a perimeter boulevard, which also
+## gives the streaming boundary a plausible piece of civil engineering.
+func _create_city_edge() -> void:
+	var edge := CITY_EXTENT
+	var ring := edge + RING_ROAD_OFFSET
+	var width := ROAD_WIDTH
+	var half_width := width * 0.5
+	var stub_length := ring - edge
+	var strip_length := (ring + half_width) * 2.0
+	var strips: Array[Transform3D] = [
+		_box_transform(Vector3(0.0, 0.02, ring), Vector3(strip_length, 0.04, width)),
+		_box_transform(Vector3(0.0, 0.02, -ring), Vector3(strip_length, 0.04, width)),
+		_box_transform(Vector3(ring, 0.02, 0.0), Vector3(width, 0.04, strip_length)),
+		_box_transform(Vector3(-ring, 0.02, 0.0), Vector3(width, 0.04, strip_length)),
+	]
+	var stubs: Array[Transform3D] = []
+	var dashes: Array[Transform3D] = []
+	for center in road_centers:
+		if absf(center) > edge:
+			continue
+		var stub_center := edge + stub_length * 0.5
+		stubs.append(_box_transform(
+			Vector3(stub_center, 0.02, center),
+			Vector3(stub_length, 0.04, width)
+		))
+		stubs.append(_box_transform(
+			Vector3(-stub_center, 0.02, center),
+			Vector3(stub_length, 0.04, width)
+		))
+		stubs.append(_box_transform(
+			Vector3(center, 0.02, stub_center),
+			Vector3(width, 0.04, stub_length)
+		))
+		stubs.append(_box_transform(
+			Vector3(center, 0.02, -stub_center),
+			Vector3(width, 0.04, stub_length)
+		))
+		for side in [-1.0, 1.0]:
+			for step in range(0, 3):
+				var along := edge + 4.0 + step * 8.0
+				dashes.append(_box_transform(
+					Vector3(side * along, 0.045, center),
+					Vector3(3.0, 0.02, 0.14)
+				))
+				dashes.append(_box_transform(
+					Vector3(center, 0.045, side * along),
+					Vector3(0.14, 0.02, 3.0)
+				))
+	for side in [-1.0, 1.0]:
+		for along in range(-int(ring) + 8, int(ring) - 4, 8):
+			dashes.append(_box_transform(
+				Vector3(float(along), 0.045, side * ring),
+				Vector3(3.0, 0.02, 0.14)
+			))
+			dashes.append(_box_transform(
+				Vector3(side * ring, 0.045, float(along)),
+				Vector3(0.14, 0.02, 3.0)
+			))
+	_add_world_multimesh(strips, BoxMesh.new(), _materials["asphalt"], "RingRoad")
+	_add_world_multimesh(stubs, BoxMesh.new(), _materials["asphalt"], "EdgeRoadStubs")
+	_add_world_multimesh(dashes, BoxMesh.new(), _materials["centerline"], "RingRoadDashes")
+
+
+func _add_world_multimesh(
+	transforms: Array[Transform3D],
+	mesh: Mesh,
+	material: Material,
+	node_name: String
+) -> void:
+	if transforms.is_empty():
+		return
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = mesh
+	multimesh.instance_count = transforms.size()
+	for index in transforms.size():
+		multimesh.set_instance_transform(index, transforms[index])
+	var instance := MultiMeshInstance3D.new()
+	instance.name = node_name
+	instance.multimesh = multimesh
+	instance.material_override = material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(instance)
+
 
 func _create_ground() -> void:
 	var body := StaticBody3D.new()

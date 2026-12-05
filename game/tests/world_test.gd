@@ -278,11 +278,22 @@ func _check_street_furniture() -> void:
 	var bench := Transform3D()
 	var lamp: Dictionary = {}
 	var benches: Array[Transform3D] = []
+	var other_furniture: Array[Transform3D] = []
+	# A streetlight on the active mission marker is not a valid isolation
+	# probe: the mission deliberately owns the interact button there.
+	var mission_step: Dictionary = {}
+	var mission_node := get_tree().get_first_node_in_group("mission")
+	if mission_node != null and mission_node.has_method("current_step"):
+		mission_step = mission_node.current_step()
+	var mission_target: Vector3 = mission_step.get("position", Vector3.ZERO)
+	var mission_active := not mission_step.is_empty()
 	for node in get_tree().get_nodes_in_group("city_cells"):
 		var cell := node as CityCell
 		if cell == null:
 			continue
 		benches.append_array(cell.interactable_benches)
+		other_furniture.append_array(cell.interactable_bins)
+		other_furniture.append_array(cell.interactable_hydrants)
 	var best_bench := 1.0e9
 	for transform in benches:
 		var distance := player.global_position.distance_to(transform.origin)
@@ -306,6 +317,13 @@ func _check_street_furniture() -> void:
 				if base.distance_to(transform.origin) < 4.0:
 					clear = false
 					break
+			if clear:
+				for transform in other_furniture:
+					if base.distance_to(transform.origin) < 3.0:
+						clear = false
+						break
+			if mission_active and base.distance_to(mission_target) < 6.0:
+				clear = false
 			if not clear:
 				continue
 			var distance := player.global_position.distance_to(base)

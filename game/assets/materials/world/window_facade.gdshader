@@ -42,7 +42,16 @@ void fragment() {
 			1.0 - smoothstep(0.012, 0.030, abs(uv.x - 0.5)),
 			1.0 - smoothstep(0.008, 0.020, abs(uv.y - 0.72))
 		);
+	} else {
+		// Shopfronts get a centre mullion, a transom, and a dark kickplate so
+		// each bay reads as glazing instead of one flat lit panel.
+		mullion = max(
+			1.0 - smoothstep(0.008, 0.020, abs(uv.x - 0.5)),
+			1.0 - smoothstep(0.006, 0.016, abs(uv.y - 0.78))
+		);
 	}
+	float kick = shopfront * (1.0 - smoothstep(0.10, 0.13, uv.y));
+	frame = max(frame, kick);
 	float pane = (1.0 - frame) * (1.0 - mullion);
 
 	float seed = hash21(instance_origin.xz * 0.37 + vec2(instance_origin.y * 0.11));
@@ -61,12 +70,27 @@ void fragment() {
 	float interior = max(0.0, 0.58 + ceiling - curtain) * brightness;
 	vec3 interior_color = pane_color * interior;
 	float emission = pane * pane_energy * (1.0 - blinds * 0.78);
-	emission *= mix(0.16, 1.0, world_window_glow);
+	// By day the glass is mostly reflection, not interior light. A few rooms
+	// keep a faint glow; the rest read as dark panes under the sky.
+	float day_floor = mix(0.035, 0.07, 1.0 - shopfront);
+	emission *= mix(day_floor, 1.0, world_window_glow);
 
-	ALBEDO = mix(frame_color, vec3(0.012, 0.018, 0.026), pane);
-	METALLIC = mix(0.55, 0.18, pane);
-	ROUGHNESS = mix(0.44, 0.075, pane);
+	// Glass is not a black hole in daylight. Upper panes pick up a faint cool
+	// sky sheen; shopfronts reflect more of the street and read as glazing.
+	vec3 glass = mix(
+		vec3(0.022, 0.030, 0.042),
+		vec3(0.032, 0.041, 0.055),
+		shopfront
+	);
+	ALBEDO = mix(frame_color, glass, pane);
+	METALLIC = mix(0.0, mix(0.18, 0.40, shopfront), pane);
+	ROUGHNESS = mix(0.58, mix(0.16, 0.12, shopfront), pane);
+	// Shop ceilings are usually lit during trading hours; a small warm fill
+	// keeps the glazing from reading as flat grey in daylight.
+	float shop_day = pane * shopfront * (1.0 - world_window_glow);
 	EMISSION = interior_color * emission;
+	EMISSION += shop_day * pane_color * 0.018;
+	EMISSION += pane * glass * (1.0 - world_window_glow) * 0.10;
 	AO = mix(0.58, 1.0, pane);
 	AO_LIGHT_AFFECT = 0.30;
 }

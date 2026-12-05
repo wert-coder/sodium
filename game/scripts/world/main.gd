@@ -353,33 +353,28 @@ func _setup_environment() -> void:
 	environment.tonemap_exposure = 0.98
 	environment.tonemap_white = 1.05
 
+	# A restrained bloom keeps practicals readable without turning every lit
+	# window and wet patch into a smear. Screen-space reflections and SSIL are
+	# deliberately off: both are noisy at this resolution and the wet-street
+	# pass already supplies the reflected-sky look when rain arrives.
 	environment.glow_enabled = true
-	environment.glow_intensity = 0.48
+	environment.glow_intensity = 0.34
 	environment.glow_strength = 1.0
-	environment.glow_bloom = 0.035
-	environment.glow_hdr_threshold = 1.12
+	environment.glow_bloom = 0.012
+	environment.glow_hdr_threshold = 1.24
 	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 
 	environment.ssao_enabled = true
-	environment.ssao_radius = 2.2
-	environment.ssao_intensity = 1.7
-	environment.ssao_power = 1.5
-	environment.ssao_detail = 0.55
-	environment.ssao_horizon = 0.06
-	environment.ssao_sharpness = 0.98
-	environment.ssao_light_affect = 0.16
+	environment.ssao_radius = 1.7
+	environment.ssao_intensity = 0.72
+	environment.ssao_power = 1.15
+	environment.ssao_detail = 0.32
+	environment.ssao_horizon = 0.02
+	environment.ssao_sharpness = 0.62
+	environment.ssao_light_affect = 0.0
 
-	environment.ssil_enabled = true
-	environment.ssil_radius = 28.0
-	environment.ssil_intensity = 0.65
-	environment.ssil_sharpness = 0.98
-	environment.ssil_normal_rejection = 1.0
-
-	environment.ssr_enabled = true
-	environment.ssr_max_steps = 48
-	environment.ssr_fade_in = 0.15
-	environment.ssr_fade_out = 2.0
-	environment.ssr_depth_tolerance = 0.2
+	environment.ssil_enabled = false
+	environment.ssr_enabled = false
 
 	environment.fog_enabled = true
 	environment.fog_light_color = Color("#1B2434")
@@ -399,9 +394,9 @@ func _setup_environment() -> void:
 	sun.light_color = Color("#B9C9F2")
 	sun.light_energy = 0.68
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 150.0
-	sun.shadow_bias = 0.03
-	sun.shadow_normal_bias = 1.2
+	sun.directional_shadow_max_distance = 190.0
+	sun.shadow_bias = 0.018
+	sun.shadow_normal_bias = 0.9
 	add_child(sun)
 
 	# A cool, shadowless fill lifts the sides of buildings that face away from the sun.
@@ -409,7 +404,7 @@ func _setup_environment() -> void:
 	fill.name = "SkyFill"
 	fill.rotation_degrees = Vector3(-28.0, 145.0, 0.0)
 	fill.light_color = Color("#52698F")
-	fill.light_energy = 0.34
+	fill.light_energy = 0.28
 	fill.shadow_enabled = false
 	add_child(fill)
 

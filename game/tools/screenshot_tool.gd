@@ -203,6 +203,21 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.global_position = Vector3(18.6, 0.32, -16.5)
 			if camera_rig:
 				camera_rig.rotation.y = -PI * 0.5
+		"facade":
+			# Look straight up the storefront wall from the opposite curb so
+			# glazing, signs, awnings, pilasters, sills, and cornices read.
+			var facade_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if facade_clock != null:
+				facade_clock.set_hour(9.7, true)
+				facade_clock.set_weather("clear", true)
+				facade_clock.time_scale = 0.0
+			player.global_position = Vector3(18.6, 0.32, -16.5)
+			if camera_rig:
+				camera_rig.rotation.y = 0.0
+				camera_rig.set("pitch", 0.26)
+				var spring := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
+				if spring:
+					spring.rotation.x = 0.26
 		"pause":
 			var menu := player.get_parent().get_node_or_null("PauseMenu") as PauseMenu
 			if menu != null:
@@ -221,6 +236,26 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				job_log.open()
 			else:
 				push_warning("[Screenshot] JobLog not found")
+		"edge", "coast":
+			var clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if clock != null:
+				clock.set_hour(15.6, true)
+				clock.set_weather("clear", true)
+				clock.time_scale = 0.0
+			if scenario == "edge":
+				player.global_position = Vector3(846.0, 0.2, 36.0)
+				if camera_rig != null:
+					camera_rig.rotation.y = -PI * 0.5
+					camera_rig.set("pitch", -0.03)
+			else:
+				var terrain := player.get_parent().get_node_or_null("Terrain") as CityTerrain
+				var shore_y := 0.2
+				if terrain != null:
+					shore_y = terrain.height_at(-900.0, 27.0) + 0.2
+				player.global_position = Vector3(-900.0, shore_y, 27.0)
+				if camera_rig != null:
+					camera_rig.rotation.y = PI * 0.5
+					camera_rig.set("pitch", -0.03)
 		"bench":
 			var main := player.get_parent()
 			var clock := main.get_node_or_null("WorldClock") as WorldClock
