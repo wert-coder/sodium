@@ -260,6 +260,7 @@ func _run() -> void:
 
 	var ammo_shop := scene.get_node_or_null("AmmoShop") as ServicePoint
 	var garage := scene.get_node_or_null("Garage") as ServicePoint
+	var service_driveway := scene.get_node_or_null("ServiceDriveway") as ServiceDriveway
 	var car_lot := scene.get_node_or_null("CarLot") as ServicePoint
 	var vehicle_garage := scene.get_node_or_null("VehicleGarage") as VehicleGarage
 	var delivery_job := scene.get_node_or_null("CourierBoard") as DeliveryJob
@@ -267,6 +268,7 @@ func _run() -> void:
 	var intimidation_job := scene.get_node_or_null("ShakedownBoard") as IntimidationJob
 	_check(ammo_shop != null, "ammo shop exists in the city")
 	_check(garage != null, "garage exists in the city")
+	_check(service_driveway != null, "service driveway exists in the city")
 	_check(car_lot != null, "used-car lot exists in the city")
 	_check(vehicle_garage != null, "vehicle garage manager exists in the city")
 	_check(delivery_job != null, "courier board exists in the city")

@@ -4,6 +4,7 @@ extends Node3D
 const PlayerScene := preload("res://scenes/player/player.tscn")
 const CityGeneratorScript := preload("res://scripts/world/city_generator.gd")
 const SafehouseScript := preload("res://scripts/world/safehouse.gd")
+const ServiceDrivewayScript := preload("res://scripts/world/service_driveway.gd")
 const ServicePointScript := preload("res://scripts/world/service_point.gd")
 const VehicleGarageScript := preload("res://scripts/vehicles/vehicle_garage.gd")
 const DeliveryJobScript := preload("res://scripts/jobs/delivery_job.gd")
@@ -23,6 +24,7 @@ const SAFEHOUSE_POSITION := Vector3(0.0, 0.13, 36.0)
 const TRAINING_DUMMY_POSITION := Vector3(7.0, 0.13, 36.0)
 const COVER_DRILL_POSITION := Vector3(12.0, 0.13, 42.0)
 const AMMO_SHOP_POSITION := Vector3(-8.0, 0.13, 36.0)
+const SERVICE_DRIVEWAY_POSITION := Vector3(-20.0, 0.0, 45.0)
 const GARAGE_POSITION := Vector3(-8.0, 0.13, 44.0)
 const CAR_LOT_POSITION := Vector3(-15.5, 0.13, 47.5)
 const OWNED_CAR_POSITION := Vector3(-15.5, 0.15, 43.0)
@@ -58,6 +60,14 @@ func _ready() -> void:
 	# Static block content is streamed per 128 m cell; the initial resident set
 	# loads synchronously so the first frame is never empty.
 	city.start_streaming(player)
+
+	# The plaza is a raised pedestrian slab. A marked curb cut on the west road
+	# is the vehicle entrance to the garage and used-car lot; the rest of the
+	# plaza edge stays a solid curb.
+	var service_driveway: ServiceDriveway = ServiceDrivewayScript.new()
+	service_driveway.name = "ServiceDriveway"
+	add_child(service_driveway)
+	service_driveway.position = SERVICE_DRIVEWAY_POSITION
 
 	var safehouse: Safehouse = SafehouseScript.new()
 	safehouse.name = "Safehouse"

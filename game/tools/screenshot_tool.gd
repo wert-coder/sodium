@@ -21,6 +21,7 @@ extends Node
 ##   Godot --path game -- --screenshot=pursuit
 ##   Godot --path game -- --screenshot=loot
 ##   Godot --path game -- --screenshot=economy
+##   Godot --path game -- --screenshot=driveway
 ##   Godot --path game -- --screenshot=carlot
 ##   Godot --path game -- --screenshot=courier
 ##   Godot --path game -- --screenshot=theft
@@ -387,6 +388,32 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			if camera_rig:
 				camera_rig.rotation.y = -PI * 0.46
 				camera_rig.set("pitch", 0.04)
+		"driveway":
+			# A car on the marked service driveway, seen from the west road.
+			# This is the approach a driver takes to the garage and used-car lot.
+			var approach_garage := player.get_parent().get_node_or_null("VehicleGarage") as VehicleGarage
+			if approach_garage != null:
+				approach_garage.purchase()
+			else:
+				push_warning("[Screenshot] VehicleGarage not found")
+			GameState.set_money(150)
+			var approach_visual := player.get_node_or_null("Visual") as Node3D
+			if approach_visual:
+				approach_visual.visible = false
+			player.global_position = Vector3(-25.0, 0.2, 45.0)
+			if approach_garage != null and approach_garage.owned_car != null:
+				var approach_car := approach_garage.owned_car
+				approach_car.global_position = Vector3(-21.0, 0.2, 45.0)
+				approach_car.rotation.y = -PI * 0.5
+				approach_car.speed = 0.0
+				approach_car.set_physics_process(false)
+			if camera_rig:
+				camera_rig.rotation.y = -PI * 0.5
+				var approach_arm := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
+				if approach_arm:
+					approach_arm.spring_length = 4.2
+					approach_arm.rotation.x = -0.16
+				camera_rig.set_process(false)
 		"carlot":
 			# Buy the sedan so the capture shows the lot sign, painted stall,
 			# spawned car, and the blue repair bay in one frame.

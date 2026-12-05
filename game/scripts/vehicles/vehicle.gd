@@ -15,6 +15,10 @@ const TURN_SPEED := 1.8
 ## what keeps a parked or stopped car from hurting someone who walks into it.
 const PEDESTRIAN_IMPACT_SPEED := 3.2
 const VEHICLE_CRASH_SPEED := 5.0
+## A wall or curb hit needs real closing speed. The vertical curb lip is a
+## static body, so this is also what stops a car from taking damage while it
+## rolls over the marked service driveway.
+const WORLD_CRASH_SPEED := 5.0
 const PEDESTRIAN_LAYER := 16
 const PEDESTRIAN_HIT_COOLDOWN_MS := 1400
 ## The slice tracks body condition so the garage has something to sell. Full
@@ -29,6 +33,7 @@ var crashes := 0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _pedestrian_hits: Dictionary = {}
 var _crash_cooldown := 0.0
+var _pre_move_velocity := Vector3.ZERO
 var _ped_shape: BoxShape3D = null
 var _ped_query: PhysicsShapeQueryParameters3D = null
 
@@ -72,6 +77,7 @@ func _drive(delta: float) -> void:
 	velocity.x = forward.x * speed
 	velocity.z = forward.z * speed
 	velocity.y -= gravity * delta
+	_pre_move_velocity = velocity
 	move_and_slide()
 	_after_move(delta)
 	Sfx.update_engine(clampf(absf(speed) / TOP_SPEED, 0.0, 1.0))
@@ -86,6 +92,7 @@ func _after_move(delta: float) -> void:
 		return
 	_check_pedestrian_impact()
 	_check_vehicle_crash()
+	_check_world_crash()
 
 
 func _prune_pedestrian_hits() -> void:
@@ -159,6 +166,35 @@ func _check_vehicle_crash() -> void:
 		apply_crash_damage(impact_speed)
 		var point := collision.get_position()
 		_spawn_crash_fx(point, maxf(absf(speed), VEHICLE_CRASH_SPEED))
+		Sfx.play("impact", -2.0, 0.82)
+		break
+
+
+## Walls, buildings, and unreached curbs are static bodies, not Vehicles. A
+## driven car that hits one at speed loses condition and sparks just like a
+## car-to-car crash. Floor contacts and shallow ramp normals are ignored so
+## ordinary driving and the service driveway never tick damage.
+func _check_world_crash() -> void:
+	if _crash_cooldown > 0.0:
+		return
+	for index in get_slide_collision_count():
+		var collision := get_slide_collision(index)
+		var other := collision.get_collider()
+		# Only world geometry damages the car. Hitting the player or a
+		# pedestrian is handled elsewhere and should not count as a wall crash.
+		if not (other is StaticBody3D):
+			continue
+		var normal := collision.get_normal()
+		if normal.y > 0.55:
+			continue
+		var closing := -normal.dot(_pre_move_velocity)
+		if closing < WORLD_CRASH_SPEED:
+			continue
+		_crash_cooldown = 0.7
+		crashes += 1
+		apply_crash_damage(closing)
+		var point := collision.get_position()
+		_spawn_crash_fx(point, closing)
 		Sfx.play("impact", -2.0, 0.82)
 		break
 

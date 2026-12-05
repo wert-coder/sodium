@@ -338,6 +338,13 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Fixed
 
+- The garage and used-car lot were unreachable by car: the safehouse plaza is a raised slab with a
+  0.12 m sidewalk lip and no vehicle entrance. A marked service driveway now ramps from the west
+  road to the plaza at `(-20, 45)`, with a lit sign and painted arrow. The economy suite drives a
+  car through it from the road instead of teleporting into the bay.
+- Vehicle condition only dropped in car-to-car collisions. Walls, buildings, and unreached curbs
+  now apply the same crash damage, cooldown, sparks, and impact cue, while floor and driveway-ramp
+  contacts are ignored. The economy suite adds a wall-impact check and a driveway-clearance check.
 - The opening safehouse view had no pedestrians because all 64 walkers were distributed across the
   full 31 × 31-block city; the nearest could be about 90 m away. Twelve now start on the centre
   block and its four neighbours, and the smoke suite checks that at least six remain within 55 m

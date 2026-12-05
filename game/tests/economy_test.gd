@@ -8,12 +8,15 @@ extends Node
 ##   Godot --headless --path game res://tests/economy_test.tscn
 ## Exits non-zero on failure so CI can gate on it.
 
+const CarScene := preload("res://scenes/vehicles/car.tscn")
+
 var failures := 0
 var scene: Node = null
 var player: PlayerController = null
 var hud: HUD = null
 var ammo_shop: ServicePoint = null
 var garage: ServicePoint = null
+var service_driveway: ServiceDriveway = null
 var car_lot: ServicePoint = null
 var safehouse: Safehouse = null
 var police: PoliceDirector = null
@@ -53,6 +56,7 @@ func _ready() -> void:
 	hud = scene.get_node_or_null("HUD") as HUD
 	ammo_shop = scene.get_node_or_null("AmmoShop") as ServicePoint
 	garage = scene.get_node_or_null("Garage") as ServicePoint
+	service_driveway = scene.get_node_or_null("ServiceDriveway") as ServiceDriveway
 	car_lot = scene.get_node_or_null("CarLot") as ServicePoint
 	safehouse = scene.get_node_or_null("Safehouse") as Safehouse
 	police = scene.get_node_or_null("Police") as PoliceDirector
@@ -65,6 +69,7 @@ func _ready() -> void:
 		or hud == null
 		or ammo_shop == null
 		or garage == null
+		or service_driveway == null
 		or car_lot == null
 		or safehouse == null
 		or vehicle_garage == null
@@ -102,6 +107,7 @@ func _ready() -> void:
 	_check_repair_math()
 	await _check_garage()
 	_check_vehicle_condition()
+	await _check_world_crash_damage()
 	await _check_car_lot()
 	await _check_vehicle_persistence()
 	await _check_delivery_job()
@@ -122,6 +128,18 @@ func _check_setup() -> void:
 	_check(car_lot.kind == ServicePoint.Kind.CAR_LOT, "the used-car sign is a car lot service")
 	_check(ammo_shop.is_in_group("service_points"), "the ammo counter joins the service group")
 	_check(garage.is_in_group("service_points"), "the garage joins the service group")
+	_check(
+		service_driveway.is_in_group("service_driveways"),
+		"the plaza has a marked service driveway"
+	)
+	_check(
+		service_driveway.global_position.distance_to(garage.global_position) < 20.0,
+		"the service driveway leads to the garage"
+	)
+	_check(
+		ServiceDriveway.RISE >= SidewalkGraph.SIDEWALK_Y,
+		"the driveway covers the raised sidewalk curb"
+	)
 	_check(car_lot.is_in_group("service_points"), "the car lot joins the service group")
 	_check(car_lot.vehicle_garage == vehicle_garage, "the car lot sells through the vehicle garage")
 	_check(vehicle_garage.is_in_group("vehicle_garage"), "the vehicle garage registers for saving")
@@ -427,12 +445,10 @@ func _check_garage() -> void:
 	_check(GameState.money == money_before, "an on-foot garage visit costs nothing")
 	_check(denied_reason.contains("Drive a vehicle"), "the garage refusal asks for a vehicle")
 
-	# Park the car in the bay and enter it.
-	car.global_position = garage.global_position + Vector3(0.0, 0.0, 1.0)
-	car.rotation = Vector3.ZERO
-	car.speed = 0.0
-	player.enter_vehicle(car)
-	await _wait_frames(3)
+	# Drive in from the west road over the marked service driveway. The old
+	# version teleported the car into the bay, which hid the fact that the
+	# plaza curb had no vehicle entrance.
+	await _drive_into_garage()
 	_check(player.in_vehicle, "the player drives the car into the garage")
 	_check(hud.prompt_label.text == "Vehicle in good condition", "a clean car needs no repair")
 	_send_interact()
@@ -471,6 +487,61 @@ func _check_garage() -> void:
 	car.repair_vehicle()
 
 
+## Real approach path: start on the west road, drive east over the service
+## driveway, and stop as soon as the garage prompt is in range. Ambient traffic
+## is collision-muted for the run so a passing car cannot make this flaky, then
+## its layers are restored.
+func _drive_into_garage() -> void:
+	if car == null or garage == null or player == null:
+		return
+	if player.in_vehicle:
+		player.exit_vehicle()
+	var muted: Array[Dictionary] = []
+	for node in get_tree().get_nodes_in_group("traffic"):
+		var other := node as Vehicle
+		if other == null or other == car:
+			continue
+		muted.append({"vehicle": other, "layer": other.collision_layer})
+		other.collision_layer = 0
+
+	car.global_position = Vector3(-27.0, 0.2, 45.0)
+	car.rotation.y = -PI * 0.5
+	car.speed = 0.0
+	car.velocity = Vector3.ZERO
+	car.repair_vehicle()
+	player.global_position = car.global_position + Vector3.UP * 0.9
+	player.enter_vehicle(car)
+	Input.action_press("accelerate")
+	var reached := false
+	for _frame in 180:
+		await get_tree().physics_frame
+		if garage.is_player_in_range():
+			reached = true
+			break
+	Input.action_release("accelerate")
+	car.speed = 0.0
+	car.velocity = Vector3.ZERO
+	await _wait_physics(8)
+
+	_check(reached, "the car drives from the west road into the garage radius")
+	_check(
+		car.global_position.x > -18.0,
+		"the car crosses the plaza curb through the service driveway"
+	)
+	_check(
+		car.global_position.y > SidewalkGraph.SIDEWALK_Y - 0.03,
+		"the car ends on the raised plaza surface"
+	)
+	_check(
+		is_equal_approx(car.condition, Vehicle.MAX_CONDITION),
+		"the marked driveway does not count as a crash"
+	)
+	for entry in muted:
+		var other := entry["vehicle"] as Vehicle
+		if is_instance_valid(other):
+			other.collision_layer = int(entry["layer"])
+
+
 func _check_vehicle_condition() -> void:
 	if car == null:
 		return
@@ -493,6 +564,53 @@ func _check_vehicle_condition() -> void:
 	_check(is_equal_approx(car.condition, Vehicle.MAX_CONDITION), "repair restores full condition")
 	_check(not car.needs_repair(), "a repaired car no longer needs service")
 	_check(is_equal_approx(car.condition_ratio(), 1.0), "a repaired car reports full condition")
+
+
+## Static geometry used to be ignored by the crash check, so only car-to-car
+## hits removed condition. Drive a fresh car into a wall in an isolated physics
+## pocket and prove the same damage path now applies to buildings and curbs.
+func _check_world_crash_damage() -> void:
+	var world := Node3D.new()
+	world.name = "WorldCrashFixture"
+	world.position = Vector3(500.0, 0.0, 500.0)
+	add_child(world)
+	_add_test_static_box(world, Vector3(0.0, -0.1, 0.0), Vector3(60.0, 0.2, 30.0))
+	_add_test_static_box(world, Vector3(6.0, 1.5, 0.0), Vector3(0.4, 3.0, 30.0))
+	var test_car := CarScene.instantiate() as Car
+	if test_car == null:
+		world.queue_free()
+		return
+	world.add_child(test_car)
+	test_car.position = Vector3(-2.0, 0.2, 0.0)
+	test_car.rotation.y = -PI * 0.5
+	test_car.condition = Vehicle.MAX_CONDITION
+	test_car.crashes = 0
+	test_car.set_driver(true)
+	Input.action_press("accelerate")
+	await _wait_physics(90)
+	Input.action_release("accelerate")
+	test_car.speed = 0.0
+	test_car.velocity = Vector3.ZERO
+	await _wait_physics(4)
+	_check(test_car.condition < Vehicle.MAX_CONDITION, "a wall impact removes vehicle condition")
+	_check(test_car.crashes >= 1, "a wall impact counts as a crash")
+	test_car.set_driver(false)
+	test_car.queue_free()
+	world.queue_free()
+	await _wait_physics(2)
+
+
+func _add_test_static_box(parent: Node3D, position: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.position = position
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	parent.add_child(body)
 
 
 func _check_car_lot() -> void:

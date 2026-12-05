@@ -1,7 +1,7 @@
 # Economy
 
 **Status:** Draft (0.4 slice values active)
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-05
 
 ## Goals
 
@@ -43,8 +43,10 @@ screen is up, and the $500 mission payout still proves reward feedback and save 
 E4-1 adds two walk-up sinks in the safehouse plaza. The ammo counter sells only whole 24-round
 packs, so a reserve with fewer than 24 free slots reports "nearly full" rather than selling a
 partial pack. The garage reads the current vehicle's condition, quotes the scaled price in the
-prompt, and repairs instantly on interact. Car collisions remove condition, but the vehicle still
-drives; breakdowns and deeper damage belong to E4-8.
+prompt, and repairs instantly on interact. Collisions with cars, walls, and curbs remove condition,
+but the vehicle still drives; breakdowns and deeper damage belong to E4-8. The plaza is a raised
+slab, so a marked service driveway on its west edge at `z = 45` ramps up from the road; the garage
+and used-car lot are reached through that entrance, while the other curbs stay solid.
 
 E4-2 adds a used-car lot beside the repair bay. The lot sells the **Marrow 4-door** for **$600**,
 which is reachable after the $500 First Job payout; the full-game $1,500 target assumes the larger

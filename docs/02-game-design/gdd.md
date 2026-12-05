@@ -150,10 +150,12 @@ speed. A sedan is not a sports car; a sports car is not a tank. Surface and weat
 ### 6.3 Vehicle systems
 
 - Fuel: **no** (busywork without fun).
-- Damage: visual deformation and performance loss (full game); slice has none.
+- Damage: visual deformation and performance loss (full game); the slice removes condition on car,
+  wall, and curb impacts and repairs it at the garage.
 - Persistence: owned vehicles stored in garages; damaged cars can be repaired for a fee.
   Slice: one $600 Marrow 4-door is sold from the safehouse plaza lot; ownership, paint, and
-  condition are saved, and loading returns it to the lot.
+  condition are saved, and loading returns it to the lot. The raised plaza is entered by car from
+  the west road through a marked service driveway.
 - Radio: district-aware stations; off in the slice.
 - Enter/exit: anywhere, with a short animation in production. Slice: instant.
 
@@ -174,8 +176,9 @@ speed. A sedan is not a sports car; a sports car is not a tank. Surface and weat
 
 - Lane-based, right-hand traffic, intersections with right-of-way.
 - Slice: lane graph with random turns, fixed-time signals, visible masts, and cars that stop at
-  red and clear on green. Traffic wraps at the city edge. Cars collide but do not yet exchange
-  crash impulses or damage.
+  red and clear on green. Traffic wraps at the city edge. Ambient cars collide but do not yet
+  exchange crash impulses or damage; the player's driven car takes condition damage from car,
+  wall, and curb impacts.
 - Full game: demand-actuated lights, jams, pedestrians crossing on signals, police response, and
   car-to-car crash reactions.
 

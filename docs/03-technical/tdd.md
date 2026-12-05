@@ -330,10 +330,17 @@ to keep material count low.
 - `move_and_slide()` with gravity applied for ground contact.
 - Driver flag gates input; ambient traffic uses its own script, not `car.gd`.
 - Top speed 22 m/s, acceleration 12 m/s², brake 25 m/s², turn 1.8 rad/s at speed.
-- `Vehicle.condition` starts at 100 and is reduced when a driven car collides with another car.
-  Damage is 1.2 per m/s of the faster velocity, clamped to 4–28 per hit. Only a car with a driver
-  takes condition damage in this pass, so ambient traffic is unaffected. Condition is session-only
-  until E4-8; the garage can restore it to 100.
+- `Vehicle.condition` starts at 100 and is reduced when a driven car hits another car or static
+  world geometry (walls, buildings, and unreached curbs). Car hits scale with the faster velocity;
+  static hits scale with closing speed. Both use 1.2 damage per m/s, clamp to 4–28 per hit, and
+  share a 0.7 s crash cooldown. Floor and driveway-ramp contacts are ignored, and only
+  `StaticBody3D` counts as a world hit, so the player and pedestrians never apply car damage. Only
+  a car with a driver takes condition damage in this pass, so ambient traffic is unaffected.
+  Condition is session-only until E4-8; the garage can restore it to 100.
+- The safehouse plaza is a 0.12 m raised slab. A `ServiceDriveway` at `(-20, 0, 45)` covers a 9 m
+  curb cut with a 2 m ramp and 2 m apron, and carries a lit "SERVICE ENTRANCE" sign plus a painted
+  arrow. This is the only vehicle entrance to the garage and used-car lot; the other curbs stay
+  solid.
 
 ### 8.6 Ambient traffic and pedestrians
 
@@ -609,7 +616,7 @@ See [economy.md](../02-game-design/economy.md) for the prices and open design qu
   then mutate money and reserve before emitting `purchased`.
 - Garage: requires the player to be driving. The quote is `max($40, missing condition × $1.5)`
   rounded up to $10; a clean car has no quote. The transaction repairs to 100 and emits
-  `purchased`.
+  `purchased`. The bay is reached through the marked service driveway on the plaza's west edge.
 - Used car: the lot sells the Marrow 4-door for $600 to a player on foot. It charges once, calls
   `VehicleGarage.purchase()`, and spawns the car at `(-15.5, 43)` on the plaza; the owned prompt
   replaces the offer, and a repeat purchase is refused. `VehicleGarage` joins the
@@ -693,7 +700,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 | Death | `tests/death_test.tscn` | Lethal/non-lethal damage, death hold, bill cap/floor, safehouse respawn, invulnerability, mission retry, save snapshot |
 | Cover | `tests/cover_test.tscn` | Low/high classification, sight lines, scoring, agent states, drill wiring |
 | Police | `tests/police_test.tscn` | Per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, officer health/down/revive, HUD, main wiring |
-| Economy | `tests/economy_test.tscn` | Ammo packs and cap, repair quotes, garage transactions, condition, car purchase and persistence, safehouse rest, prompt precedence, ammo persistence |
+| Economy | `tests/economy_test.tscn` | Ammo packs and cap, repair quotes, garage drive-in and transactions, car/wall crash condition, car purchase and persistence, safehouse rest, prompt precedence, ammo persistence |
 | Streaming | `tests/streaming_test.tscn` | Cell coverage, budgets, entity persistence |
 | Traffic soak | `tests/traffic_soak.tscn` | Traffic deadlock/stall soak |
 
@@ -722,7 +729,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (519 checks).
+  mission fixtures, plus a simulated gamepad-only First Job run (520 checks).
 - The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   guard break and stagger recovery, grab/hold/throw/landing damage, dummy defeat and reset, input
@@ -756,12 +763,14 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   siren start/stop and carjack silencing, hard-stop tyre cue, roadblock parking and cross-lane
   yaw, fleet retirement, clear/recall, HUD district filtering, and main-scene gunshot,
   pedestrian-assault, officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
-- The dedicated economy acceptance scene adds 558 checks: walk-up range and prompt precedence,
+- The dedicated economy acceptance scene adds 567 checks: walk-up range and prompt precedence,
   source-keyed override ownership, whole-pack ammo pricing and reserve cap, insufficient-cash
-  refusal, HUD ammo/toast feedback, scaled and rounded repair quotes, on-foot and clean-car
-  refusals, paid repair, crash-condition clamps, used-car pricing and purchase refusals, owned-car
-  spawn and paint, ownership/condition save/load with missing-garage fallback, driving-save car
-  return, courier board range and prompt, random drops clear of buildings,
+  refusal, HUD ammo/toast feedback, scaled and rounded repair quotes, a real drive from the west
+  road through the marked service driveway into the garage, driveway-clearance damage checks,
+  on-foot and clean-car refusals, paid repair, car/wall crash-condition clamps, used-car pricing
+  and purchase refusals, owned-car spawn and paint, ownership/condition save/load with
+  missing-garage fallback, driving-save car return, courier board range and prompt, random drops
+  clear of buildings,
   start/timer/marker/objective, duplicate-run and off-drop refusals, single payout, back-to-back
   drop variation, expiry and knockout drops, delivery save/load and legacy fallback, chop-shop
   range and spawns, target marker and alarm heat, lock-up hand-over, courier/theft/shakedown
@@ -828,4 +837,4 @@ GitHub Releases. See the [release checklist](../07-qa-release/release-checklist.
 | 0.1 | 2026-11-14 | Initial TDD for the vertical slice. |
 | 0.2 | 2026-11-18 | Mission checkpoints/failure/retry; save v2 slots, atomic writes, migration, autosave, and safehouse. |
 | 0.3 | 2026-12-02 | District city and streaming, melee, firearms, death/respawn, cover, police heat/patrols, and foot pursuit/officer combat. |
-| 0.4 | 2026-12-04 | Safehouse plaza ammo/garage services, vehicle condition and repair, safehouse rest, and firearm-ammo persistence. |
+| 0.4 | 2026-12-05 | Safehouse plaza ammo/garage services, marked service driveway, car/wall crash condition and repair, safehouse rest, and firearm-ammo persistence. |

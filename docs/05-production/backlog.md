@@ -1,7 +1,7 @@
 # Backlog
 
 **Status:** Active
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-05
 
 The backlog is ordered by value, not by ease. Priority: **P0** blocks the current milestone,
 **P1** required for the next milestone, **P2** valuable but deferrable, **P3** idea parking lot.
@@ -154,21 +154,25 @@ night (A12a–A12c and PL15–PL18 in [the test plan](../07-qa-release/test-plan
 
 **E4-1 QA follow-up:** the safehouse plaza now has a walk-up ammo counter ($80 for 24 rounds,
 240-round cap) and a garage repair bay ($1.50 per missing condition point with a $40 minimum,
-rounded up to $10). Car-to-car collisions remove condition, repairs are instant, the safehouse
-restores health and clears heat, and ammo now survives save/load. The rules are covered by the
-558-check economy suite (now including E4-2 through E4-5) plus the 519-check smoke suite. A manual
-pass remains for 1080p sign legibility, whether $80 per pack and $40–$150 repairs feel right against the $500
-payout, prompt readability at the plaza, and how easy the repair bay is to drive into. Shop menus,
-breakdowns and deeper damage (E4-8), and shop map icons (E5-4) remain future work.
+rounded up to $10). Collisions with cars, walls, and curbs remove condition, repairs are instant, the
+safehouse restores health and clears heat, and ammo now survives save/load. A marked service
+driveway on the plaza's west edge at `(-20, 45)` is the only vehicle entrance; the economy suite
+drives a car through it from the road into the bay instead of teleporting. The rules are covered by
+the 567-check economy suite (now including E4-2 through E4-5) plus the 520-check smoke suite. A
+manual pass remains for 1080p sign legibility, whether $80 per pack and $40–$150 repairs feel right
+against the $500 payout, prompt readability at the plaza, whether the service entrance reads from
+the west road, and how easy the repair bay is to drive into. Shop menus, breakdowns and deeper
+damage (E4-8), and shop map icons (E5-4) remain future work.
 
 **E4-2 QA follow-up:** the used-car lot at `(-15.5, 47.5)` sells the Marrow 4-door for $600 to a
 player on foot and spawns it at `(-15.5, 43)`. Ownership, paint, and condition are saved in a root
 `garage` block; older saves without the block load with an empty lot. Loading always returns the
 owned car to the lot, including after a save taken while driving, and the player still restores on
-foot at the saved position. The rules are covered by the 558-check economy suite and the 519-check
-smoke suite. A manual pass remains for whether $600 feels right after the First Job payout, lot and
-sign legibility at 1080p, whether the spawned car is easy to find and enter, and whether returning
-the car to the lot on load reads clearly (EC12–EC17 in
+foot at the saved position. The lot is reached through the marked service driveway on the plaza's
+west edge. The rules are covered by the 567-check economy suite and the 520-check smoke suite. A
+manual pass remains for whether $600 feels right after the First Job payout, lot and sign legibility
+at 1080p, whether the spawned car is easy to find and enter, and whether returning the car to the
+lot on load reads clearly (EC12–EC17 in
 [the test plan](../07-qa-release/test-plan.md)).
 
 **E4-3 QA follow-up:** an amber courier board at `(8, 48)` on the east side of the safehouse plaza
@@ -177,7 +181,7 @@ the centre. The board refuses a second run while a parcel is held, the objective
 by a live drop/distance/countdown readout, and the world marker plus minimap/full-map blips follow
 the drop. Delivery pays once; expiry or death loses the parcel. The active run, remaining time,
 destination, and completed/expired counters are saved in a root `delivery` block, and older saves
-load with an idle board. The rules are covered by the 558-check economy suite and the 519-check
+load with an idle board. The rules are covered by the 567-check economy suite and the 520-check
 smoke suite. A manual pass remains for whether $200 and three minutes feel right, whether the six
 drops are readable and reachable on foot or by car, board and marker legibility at 1080p, and
 whether the objective override reads clearly beside the mission objective (EC19–EC25 in
@@ -187,8 +191,8 @@ whether the objective override reads clearly beside the mission objective (EC19�
 with a 240-second limit and six curb spawns around the centre. Entering the marked Vulture GT trips
 a 25-heat alarm; the player must drive it into the 7 m lock-up and hand it over. Expiry, a lost car,
 or a knockout drops the run without pay, and the active target, timer, alarm, condition, and
-position are saved in a root `theft` block. The rules are covered by the 558-check economy suite and
-the 519-check smoke suite. A manual pass remains for whether $350 and four minutes feel right,
+position are saved in a root `theft` block. The rules are covered by the 567-check economy suite and
+the 520-check smoke suite. A manual pass remains for whether $350 and four minutes feel right,
 curb-spawn visibility, alarm pressure at 25 heat, lock-up and sign legibility at 1080p, and
 objective/marker clarity (EC26–EC33 in [the test plan](../07-qa-release/test-plan.md)).
 
@@ -199,7 +203,7 @@ range breaks. Completion pays once, reports 20 heat, and the debtor leaves. Shot
 debtor, expiry, or a lost mark cancel without pay; a knockout also pays nothing but does not count
 as a failed run. The shakedown, courier, and theft boards are mutually exclusive. The active debtor,
 timer, pressure, and counters are saved in a root `intimidation` block, and older saves load with an
-idle board. The rules are covered by the 558-check economy suite and the 519-check smoke suite. A
+idle board. The rules are covered by the 567-check economy suite and the 520-check smoke suite. A
 manual pass remains for whether $300 and 150 seconds feel right, whether the three-second hold and
 5 m radius are readable, debtor and board legibility at 1080p, the 20-heat police pressure, and
 whether the violet marker reads distinctly from the courier and theft markers (EC34–EC42 in
