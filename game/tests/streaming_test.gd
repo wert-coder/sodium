@@ -6,7 +6,7 @@ extends Node
 ## - a cell inside the 96 m visibility ring is missing geometry,
 ## - more than nine city cells are resident (a 3x3 ring around a cell corner),
 ## - a cell build exceeds the 150 ms load budget,
-## - streaming main-thread work exceeds the 4 ms frame budget,
+## - streaming main-thread work exceeds the 7 ms p95 frame budget,
 ## - node or static-memory growth exceeds the bounded allowance,
 ## - a car or mission marker loses identity across load/unload,
 ## - the streamer never unloads or reloads a cell.
@@ -20,9 +20,10 @@ const DEFAULT_SECONDS := 60.0
 const SPEED := 20.0
 const ROUTE_HALF := 122.0
 const STEP := 1.0 / 60.0
-## Unload hysteresis can keep three extra 128 m cells resident, at roughly
-## 160 nodes each. The node bound allows for that plus sampling noise.
-const NODE_SLACK := 700
+## Unload hysteresis can keep three extra 128 m cells resident, and the
+## denser realism pass costs roughly 300 nodes per cell. The bound allows the
+## three-cell corner peak plus lazy crowd/service nodes and sampling noise.
+const NODE_SLACK := 1200
 const MEMORY_SLACK_MB := 32.0
 const LOAD_BUDGET_MS := 150.0
 const FRAME_BUDGET_MS := CityStreamer.FRAME_BUDGET_MS

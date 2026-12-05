@@ -1,4 +1,4 @@
-[gd_scene load_steps=30 format=3]
+[gd_scene load_steps=31 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/player/camera_rig.gd" id="2_camera"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/player/punch_animator.gd" id="4_punch"]
 [ext_resource type="Script" path="res://scripts/combat/firearm_controller.gd" id="5_firearm"]
 [ext_resource type="Script" path="res://scripts/player/character_motion.gd" id="6_motion"]
+[ext_resource type="Script" path="res://scripts/player/player_rig.gd" id="7_rig"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.4
@@ -253,6 +254,9 @@ script = ExtResource("4_punch")
 
 [node name="CharacterMotion" type="Node" parent="."]
 script = ExtResource("6_motion")
+
+[node name="PlayerRig" type="Node" parent="."]
+script = ExtResource("7_rig")
 
 [node name="CameraRig" type="Node3D" parent="."]
 position = Vector3(0, 1.95, 0)

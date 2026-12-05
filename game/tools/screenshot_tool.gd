@@ -29,6 +29,7 @@ extends Node
 ##   Godot --path game -- --screenshot=downtown
 ##   Godot --path game -- --screenshot=skyline
 ##   Godot --path game -- --screenshot=park
+##   Godot --path game -- --screenshot=furniture
 ##
 ## Output: user://sodium_screenshot_<scenario>.png
 
@@ -135,7 +136,11 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 
 	match scenario:
 		"spawn":
-			pass
+			# Fixed south-facing hero view of the plaza and service row. Without
+			# an explicit yaw a drifting gamepad can slowly spin the capture.
+			if camera_rig:
+				camera_rig.rotation.y = PI
+				camera_rig.set("pitch", -0.2)
 		"pickup":
 			# Stand just south of the pickup marker, angled so marker and player
 			# do not overlap in the capture.
@@ -382,12 +387,20 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			else:
 				push_warning("[Screenshot] Police director not found")
 		"economy":
-			# Stand at the ammo counter's west edge looking east so the service
-			# prompt, both signs, and the safehouse ring read in one frame.
-			player.global_position = Vector3(-10.6, 0.2, 36.8)
+			# Stand on the plaza side of the ammo kiosk so its open counter,
+			# awning, AMMO sign, and price board are all readable.
+			var economy_visual := player.get_node_or_null("Visual") as Node3D
+			if economy_visual:
+				economy_visual.visible = false
+			player.global_position = Vector3(-8.0, 0.2, 33.15)
 			if camera_rig:
-				camera_rig.rotation.y = -PI * 0.46
-				camera_rig.set("pitch", 0.04)
+				camera_rig.rotation.y = PI
+				camera_rig.set("pitch", 0.0)
+				var economy_arm := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
+				if economy_arm:
+					economy_arm.spring_length = 3.0
+					economy_arm.rotation.x = 0.0
+				camera_rig.set_process(false)
 		"driveway":
 			# A car on the marked service driveway, seen from the west road.
 			# This is the approach a driver takes to the garage and used-car lot.
@@ -414,6 +427,33 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 					approach_arm.spring_length = 4.2
 					approach_arm.rotation.x = -0.16
 				camera_rig.set_process(false)
+		"garage":
+			# The owned car sits in the repair bay, framed by the canopy, work
+			# wall, tire stack, and lit GARAGE sign from the plaza approach.
+			var garage_shop := player.get_parent().get_node_or_null("VehicleGarage") as VehicleGarage
+			if garage_shop != null:
+				garage_shop.purchase()
+			else:
+				push_warning("[Screenshot] VehicleGarage not found")
+			GameState.set_money(150)
+			var garage_visual := player.get_node_or_null("Visual") as Node3D
+			if garage_visual:
+				garage_visual.visible = false
+			player.global_position = Vector3(-8.0, 0.2, 38.6)
+			if garage_shop != null and garage_shop.owned_car != null:
+				var bay_car := garage_shop.owned_car
+				bay_car.global_position = Vector3(-8.0, 0.2, 43.7)
+				bay_car.rotation.y = 0.0
+				bay_car.speed = 0.0
+				bay_car.set_physics_process(false)
+			if camera_rig:
+				camera_rig.rotation.y = PI
+				camera_rig.set("pitch", -0.06)
+				var garage_arm := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
+				if garage_arm:
+					garage_arm.spring_length = 4.4
+					garage_arm.rotation.x = -0.06
+				camera_rig.set_process(false)
 		"carlot":
 			# Buy the sedan so the capture shows the lot sign, painted stall,
 			# spawned car, and the blue repair bay in one frame.
@@ -429,13 +469,13 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			var visual := player.get_node_or_null("Visual") as Node3D
 			if visual:
 				visual.visible = false
-			player.global_position = Vector3(-16.2, 0.2, 49.6)
+			player.global_position = Vector3(-18.8, 0.2, 50.6)
 			if camera_rig:
-				camera_rig.rotation.y = -0.12
+				camera_rig.rotation.y = -0.55
 				var arm := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
 				if arm:
-					arm.spring_length = 3.2
-					arm.rotation.x = -0.14
+					arm.spring_length = 3.6
+					arm.rotation.x = -0.12
 				camera_rig.set_process(false)
 		"courier":
 			# Stand just south of the board, looking north across the plaza.
@@ -525,6 +565,36 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.global_position = best + Vector3(0.0, 0.2, 15.0)
 			if camera_rig:
 				camera_rig.rotation.y = 0.0
+		"furniture":
+			# Find the hydrant closest to spawn and stand on the sidewalk just
+			# inside it. The slight yaw offset keeps the player silhouette from
+			# hiding the hardware while the curb, drains, and bins read behind.
+			var city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var target := Vector3.ZERO
+			var found := false
+			var best_distance := INF
+			if city != null:
+				for i in CityGenerator.GRID_SIZE:
+					for j in CityGenerator.GRID_SIZE:
+						var furniture := city.block_furniture(i, j)
+						if furniture.is_empty():
+							continue
+						for raw_transform in furniture["hydrants"]:
+							var hydrant: Transform3D = raw_transform
+							var distance := hydrant.origin.length()
+							if distance < best_distance:
+								best_distance = distance
+								target = hydrant.origin
+								found = true
+			if found:
+				var inward := -Vector3(target.x, 0.0, target.z).normalized()
+				player.global_position = target + inward * 2.7 + Vector3(0.0, 0.2, 0.0)
+				var to_target := target - player.global_position
+				if camera_rig:
+					camera_rig.rotation.y = atan2(-to_target.x, -to_target.z) + 0.26
+					camera_rig.set("pitch", -0.4)
+			else:
+				push_warning("[Screenshot] No hydrant planned near spawn")
 		"gamepad":
 			# Stand inside the pickup prompt with the gamepad glyph set active,
 			# so the capture shows the controller hint, prompt, and HUD together.

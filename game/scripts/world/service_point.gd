@@ -235,48 +235,368 @@ func _build_visuals() -> void:
 		_build_ammo_counter(AMMO_COLOR)
 
 
-func _build_ammo_counter(color: Color) -> void:
-	var material := _emissive_material(color, 0.45)
-	_add_box("Counter", Vector3(3.0, 1.0, 1.2), Vector3(0.0, 0.5, 0.0), material)
-	_add_box("CounterTop", Vector3(3.3, 0.12, 1.45), Vector3(0.0, 1.06, 0.0), material)
-	_add_box("Post", Vector3(0.12, 2.4, 0.12), Vector3(-1.3, 1.2, 0.45), material)
-	_add_box("Sign", Vector3(2.8, 0.8, 0.12), Vector3(0.0, 2.25, 0.45), material)
-	_add_label("AMMO\n24 rounds — $%d" % AMMO_PRICE, color, Vector3(0.0, 2.9, 0.45))
-	_add_light(color)
+## All three service points are diegetic now: a sidewalk ammo kiosk, an open
+## repair canopy with tools and oil-stained concrete, and a used-car lot with
+## painted stalls and lit signage. The purchase logic above is untouched.
+
+func _build_ammo_counter(_color: Color) -> void:
+	var concrete := _material(Color("#6F6A5F"), 0.94, 0.0)
+	var brick := _material(Color("#463A32"), 0.9, 0.0)
+	var paint := _material(Color("#28362F"), 0.52, 0.32)
+	var steel := _material(Color("#3B4247"), 0.44, 0.62)
+	var wood := _material(Color("#68482C"), 0.74, 0.0)
+	var canvas := _material(Color("#314A3C"), 0.95, 0.0)
+	var brass := _material(Color("#B99344"), 0.34, 0.72)
+	var crate := _material(Color("#4A4A32"), 0.86, 0.0)
+	var glass := _glass_material()
+	var sign_panel := _material(Color("#1C2721"), 0.55, 0.38)
+	var warm := _emissive_material(Color("#FFC983"), 2.2)
+	var screen := _emissive_material(Color("#8FE3B4"), 0.9)
+
+	_add_box("Pad", Vector3(4.1, 0.07, 1.85), Vector3(0, 0.035, 0), concrete)
+	_add_box("BackWall", Vector3(3.9, 2.6, 0.18), Vector3(0, 1.37, 0.78), brick)
+	_add_box("SideWallWest", Vector3(0.18, 2.6, 1.55), Vector3(-1.86, 1.37, -0.02), brick)
+	_add_box("SideWallEast", Vector3(0.18, 2.6, 1.55), Vector3(1.86, 1.37, -0.02), brick)
+	_add_box("Roof", Vector3(4.15, 0.14, 1.95), Vector3(0, 2.7, 0), steel)
+	_add_box("Fascia", Vector3(4.15, 0.44, 0.09), Vector3(0, 2.48, -0.94), paint)
+	_add_box("CounterBase", Vector3(3.2, 0.92, 0.5), Vector3(0, 0.5, -0.58), paint)
+	_add_box("CounterTop", Vector3(3.36, 0.07, 0.62), Vector3(0, 0.985, -0.58), wood)
+	_add_box("CounterKick", Vector3(3.22, 0.12, 0.06), Vector3(0, 0.12, -0.84), steel)
+
+	# Glass display case with cartridge boxes inside.
+	_add_box("DisplayBase", Vector3(2.0, 0.08, 0.34), Vector3(0, 1.06, -0.58), wood)
+	_add_box("DisplayGlass", Vector3(2.0, 0.5, 0.34), Vector3(0, 1.3, -0.58), glass, false)
+	for index in 4:
+		_add_box(
+			"AmmoBox%d" % index,
+			Vector3(0.24, 0.16, 0.2),
+			Vector3(-0.72 + index * 0.42, 1.17, -0.58),
+			brass if index % 2 == 0 else crate
+		)
+
+	# Back shelves and stock.
+	for row in 3:
+		_add_box(
+			"Shelf%d" % row,
+			Vector3(3.4, 0.05, 0.26),
+			Vector3(0, 1.42 + row * 0.44, 0.55),
+			steel
+		)
+		for column in 6:
+			_add_box(
+				"Stock%d_%d" % [row, column],
+				Vector3(0.3, 0.2, 0.2),
+				Vector3(-1.25 + column * 0.5, 1.54 + row * 0.44, 0.55),
+				crate if (row + column) % 3 else brass
+			)
+
+	# Register and card reader.
+	_add_box("Register", Vector3(0.42, 0.26, 0.32), Vector3(1.2, 1.14, -0.52), steel)
+	_add_box("RegisterScreen", Vector3(0.24, 0.14, 0.02), Vector3(1.2, 1.21, -0.69), screen)
+
+	# Canvas awning, hanging sign, and warm bulbs over the counter.
+	var awning := BoxMesh.new()
+	awning.size = Vector3(3.5, 0.05, 1.0)
+	_add_mesh_instance(
+		"Awning",
+		awning,
+		Vector3(0, 2.16, -1.34),
+		canvas,
+		Vector3(-0.27, 0, 0)
+	)
+	_add_box("SignBoard", Vector3(2.9, 0.62, 0.08), Vector3(0, 2.47, -1.0), sign_panel)
+	_add_label("AMMO", Color("#F5D79A"), Vector3(0, 2.47, -1.05), PI, 64)
+	_add_box("PriceBoard", Vector3(2.3, 0.34, 0.06), Vector3(0, 2.06, -1.0), sign_panel)
+	_add_label("24 ROUNDS  ·  $80", Color("#E9C879"), Vector3(0, 2.065, -1.04), PI, 28)
+	for index in 3:
+		_add_sphere(
+			"StringLight%d" % index,
+			0.055,
+			Vector3(-1.0 + index, 2.02, -1.2),
+			warm,
+			8,
+			4,
+			false
+		)
+	_add_light(Color("#FFC983"), 1.1, 4.5, Vector3(0, 1.85, -0.9))
+
+	# The kiosk's west wall faces the road and service driveway. A lit poster
+	# and a blade sign keep that approach from reading as a featureless black
+	# box while the counter still faces the plaza to the north.
+	_add_box("WestPoster", Vector3(0.05, 0.82, 1.18), Vector3(-1.97, 1.72, -0.12), sign_panel)
+	_add_label(
+		"AMMO\n24 ROUNDS  ·  $80",
+		Color("#F5D79A"),
+		Vector3(-2.01, 1.72, -0.12),
+		-PI * 0.5,
+		26
+	)
+	_add_box("WestLightStrip", Vector3(0.05, 0.06, 1.28), Vector3(-1.98, 2.2, -0.12), warm, false)
+	_add_box("WestBladePost", Vector3(0.07, 2.2, 0.07), Vector3(-2.28, 1.1, -1.22), steel)
+	_add_collision_box(Vector3(0.07, 2.2, 0.07), Vector3(-2.28, 1.1, -1.22))
+	_add_box("WestBlade", Vector3(0.05, 0.56, 1.0), Vector3(-2.28, 2.15, -1.22), sign_panel)
+	_add_label("AMMO", Color("#F5D79A"), Vector3(-2.32, 2.15, -1.22), -PI * 0.5, 34)
+	_add_label("AMMO", Color("#F5D79A"), Vector3(-2.24, 2.15, -1.22), PI * 0.5, 34)
+
+	# Side crates and a bench give the kiosk an occupied footprint.
+	_add_box("CrateLarge", Vector3(0.48, 0.52, 0.5), Vector3(2.2, 0.26, 0.3), crate)
+	_add_box("CrateSmall", Vector3(0.42, 0.34, 0.4), Vector3(2.2, 0.69, 0.28), wood)
+	_add_box("Stool", Vector3(0.36, 0.06, 0.36), Vector3(1.15, 0.56, -1.3), wood)
+	_add_box("StoolLeg", Vector3(0.07, 0.54, 0.07), Vector3(1.15, 0.28, -1.3), steel)
+
+	_add_collision_box(Vector3(3.9, 2.6, 0.18), Vector3(0, 1.37, 0.78))
+	_add_collision_box(Vector3(0.18, 2.6, 1.55), Vector3(-1.86, 1.37, -0.02))
+	_add_collision_box(Vector3(0.18, 2.6, 1.55), Vector3(1.86, 1.37, -0.02))
+	_add_collision_box(Vector3(3.36, 0.99, 0.62), Vector3(0, 0.5, -0.58))
 
 
-func _build_garage(color: Color) -> void:
-	var pad_material := _emissive_material(color, 0.22)
-	var frame_material := _emissive_material(color, 0.8)
-	_add_box("Pad", Vector3(5.4, 0.04, 5.4), Vector3(0.0, 0.02, 0.0), pad_material)
-	_add_box("WestPost", Vector3(0.16, 2.6, 0.16), Vector3(-2.6, 1.3, -2.6), frame_material)
-	_add_box("EastPost", Vector3(0.16, 2.6, 0.16), Vector3(2.6, 1.3, -2.6), frame_material)
-	_add_box("Header", Vector3(5.4, 0.16, 0.16), Vector3(0.0, 2.6, -2.6), frame_material)
-	_add_label("GARAGE\nvehicle repair", color, Vector3(0.0, 3.0, -2.6))
-	_add_light(color)
+func _build_garage(_color: Color) -> void:
+	var concrete := _material(Color("#66655E"), 0.93, 0.0)
+	var steel := _material(Color("#3E474C"), 0.42, 0.66)
+	var dark := _material(Color("#22282B"), 0.66, 0.45)
+	var wood := _material(Color("#5C452F"), 0.82, 0.0)
+	var tire := _material(Color("#17191A"), 0.92, 0.0)
+	var rust := _material(Color("#6E3B26"), 0.78, 0.25)
+	var oil := _material(Color("#131517"), 0.28, 0.15)
+	var accent := _material(Color("#3E7FA6"), 0.45, 0.5)
+	var red := _material(Color("#7A2E27"), 0.55, 0.35)
+	var lamp := _emissive_material(Color("#FFF0D2"), 3.0)
+
+	_add_box("BayPad", Vector3(5.9, 0.05, 5.9), Vector3(0, 0.025, 0), concrete)
+	_add_cylinder("OilStainA", 0.62, 0.006, Vector3(-0.8, 0.054, 0.9), oil, 16)
+	_add_cylinder("OilStainB", 0.38, 0.006, Vector3(0.7, 0.054, -0.6), oil, 14)
+
+	for x: float in [-2.55, 2.55]:
+		for z: float in [-2.55, 2.55]:
+			_add_box(
+				"Post%.0f_%.0f" % [x, z],
+				Vector3(0.17, 3.0, 0.17),
+				Vector3(x, 1.5, z),
+				steel
+			)
+			_add_collision_box(Vector3(0.17, 3.0, 0.17), Vector3(x, 1.5, z))
+
+	_add_box("Canopy", Vector3(5.7, 0.18, 5.7), Vector3(0, 3.1, 0), dark)
+	for side in 4:
+		var position := Vector3.ZERO
+		var size := Vector3.ZERO
+		match side:
+			0:
+				position = Vector3(0, 2.92, -2.85)
+				size = Vector3(5.7, 0.34, 0.1)
+			1:
+				position = Vector3(0, 2.92, 2.85)
+				size = Vector3(5.7, 0.34, 0.1)
+			2:
+				position = Vector3(-2.85, 2.92, 0)
+				size = Vector3(0.1, 0.34, 5.5)
+			_:
+				position = Vector3(2.85, 2.92, 0)
+				size = Vector3(0.1, 0.34, 5.5)
+		_add_box("Fascia%d" % side, size, position, steel)
+
+	_add_box("AccentNorth", Vector3(5.7, 0.06, 0.12), Vector3(0, 2.73, -2.9), accent)
+	_add_box("AccentWest", Vector3(0.12, 0.06, 5.5), Vector3(-2.9, 2.73, 0), accent)
+
+	# Lit signage on the two approaches: the service driveway arrives from the
+	# west, while the plaza walkway arrives from the north.
+	_add_box("SignNorth", Vector3(2.9, 0.58, 0.08), Vector3(0, 2.5, -2.92), dark)
+	_add_label("GARAGE", Color("#CFE8F4"), Vector3(0, 2.5, -2.97), PI, 58)
+	_add_box("SignSouth", Vector3(2.9, 0.58, 0.08), Vector3(0, 2.5, 2.92), dark)
+	_add_label("GARAGE", Color("#CFE8F4"), Vector3(0, 2.5, 2.97), 0.0, 58)
+	_add_box("SignWest", Vector3(0.08, 0.58, 2.6), Vector3(-2.92, 2.5, -0.7), dark)
+	_add_label("REPAIR", Color("#CFE8F4"), Vector3(-2.97, 2.5, -0.7), -PI * 0.5, 52)
+
+	for index in 3:
+		_add_box(
+			"BayLight%d" % index,
+			Vector3(1.25, 0.05, 0.22),
+			Vector3(-1.5 + index * 1.5, 2.98, 0),
+			lamp,
+			false
+		)
+	_add_light(Color("#FFF0D2"), 1.7, 7.5, Vector3(0, 2.72, 0))
+
+	# East work wall: bench, chest, vice, tools.
+	_add_box("Workbench", Vector3(0.55, 0.84, 1.9), Vector3(2.3, 0.45, 0.8), dark)
+	_add_box("Worktop", Vector3(0.66, 0.06, 2.0), Vector3(2.3, 0.9, 0.8), steel)
+	_add_box("Vice", Vector3(0.22, 0.24, 0.2), Vector3(2.28, 1.04, 1.35), rust)
+	_add_box("ToolChest", Vector3(0.52, 1.0, 0.78), Vector3(2.28, 0.5, -0.55), red)
+	for drawer in 3:
+		_add_box(
+			"Drawer%d" % drawer,
+			Vector3(0.02, 0.012, 0.62),
+			Vector3(2.01, 0.28 + drawer * 0.23, -0.55),
+			steel
+		)
+	_add_box("ToolTray", Vector3(0.4, 0.05, 0.3), Vector3(2.3, 1.16, 0.4), steel)
+
+	# Tire stack and oil drum in the south-east corner.
+	for index in 3:
+		_add_torus(
+			"Tire%d" % index,
+			0.17,
+			0.34,
+			Vector3(2.15, 0.33 + index * 0.28, 2.05),
+			tire
+		)
+	_add_cylinder("OilDrum", 0.3, 0.9, Vector3(-2.15, 0.47, 2.1), rust, 14)
+	for band in [-0.28, 0.28]:
+		_add_cylinder(
+			"DrumRim%.0f" % band,
+			0.305,
+			0.05,
+			Vector3(-2.15, 0.47 + band, 2.1),
+			steel,
+			14
+		)
+
+	# A pegboard with hanging tools and a coiled hose.
+	_add_box("Pegboard", Vector3(0.04, 1.2, 1.5), Vector3(2.58, 1.9, 0.8), wood)
+	for tool in 3:
+		_add_box(
+			"PegTool%d" % tool,
+			Vector3(0.05, 0.34, 0.08),
+			Vector3(2.55, 2.2 - tool * 0.18, 0.3 + tool * 0.42),
+			steel
+		)
+
+	_add_collision_box(Vector3(0.66, 0.98, 2.0), Vector3(2.3, 0.49, 0.8))
+	_add_collision_box(Vector3(0.52, 1.0, 0.78), Vector3(2.28, 0.5, -0.55))
 
 
-func _build_car_lot(color: Color) -> void:
-	var pad_material := _emissive_material(color, 0.18)
-	var frame_material := _emissive_material(color, 0.65)
-	# The flat pad and stall lines sit just above the plaza paving.
-	_add_box("LotPad", Vector3(5.0, 0.02, 6.4), Vector3(0.0, 0.005, -3.8), pad_material)
-	_add_box("StallLineWest", Vector3(0.08, 0.03, 6.0), Vector3(-2.3, 0.015, -3.8), frame_material)
-	_add_box("StallLineEast", Vector3(0.08, 0.03, 6.0), Vector3(2.3, 0.015, -3.8), frame_material)
-	_add_box("WestPost", Vector3(0.12, 2.3, 0.12), Vector3(-1.5, 1.15, 0.0), frame_material)
-	_add_box("EastPost", Vector3(0.12, 2.3, 0.12), Vector3(1.5, 1.15, 0.0), frame_material)
-	_add_box("Header", Vector3(3.2, 0.14, 0.14), Vector3(0.0, 2.3, 0.0), frame_material)
+func _build_car_lot(_color: Color) -> void:
+	var asphalt := _material(Color("#2E3032"), 0.86, 0.0)
+	var paint := _material(Color("#D8D3C2"), 0.72, 0.0)
+	var steel := _material(Color("#3A4247"), 0.46, 0.6)
+	var dark := _material(Color("#20262A"), 0.58, 0.4)
+	var sign_panel := _material(Color("#2A231C"), 0.55, 0.25)
+	var warm := _emissive_material(Color("#FFD9A0"), 2.0)
+	var trim := _material(Color("#8A6B3C"), 0.45, 0.55)
+
+	# The pad replaces the bright lot glow with worn asphalt and painted stalls.
+	_add_box("LotPad", Vector3(4.5, 0.04, 6.0), Vector3(0.35, 0.02, -3.9), asphalt)
+	# One marked bay wide enough for the sedan. Two 1.35 m lines made the car
+	# look like it was parked on top of the paint.
+	for side: float in [-1.0, 1.0]:
+		_add_box(
+			"StallLine%.0f" % side,
+			Vector3(0.07, 0.008, 5.4),
+			Vector3(side * 1.25, 0.045, -3.9),
+			paint
+		)
+	_add_box("StallFront", Vector3(2.57, 0.008, 0.07), Vector3(0, 0.045, -6.55), paint)
+
+	# Twin-post lit sign at the south edge of the lot. The header sits above the
+	# car roofline so the vehicle and the sign do not fight for the same pixels.
+	for side: float in [-1.0, 1.0]:
+		_add_box(
+			"SignPost%.0f" % side,
+			Vector3(0.16, 2.8, 0.16),
+			Vector3(side * 1.75, 1.4, 0.35),
+			steel
+		)
+		_add_collision_box(Vector3(0.16, 2.8, 0.16), Vector3(side * 1.75, 1.4, 0.35))
+		_add_sphere(
+			"LotLamp%.0f" % side,
+			0.13,
+			Vector3(side * 1.75, 2.94, 0.35),
+			warm,
+			10,
+			5,
+			false
+		)
+	_add_box("SignHeader", Vector3(3.7, 0.86, 0.12), Vector3(0, 2.35, 0.35), sign_panel)
+	_add_box("SignTrim", Vector3(3.8, 0.05, 0.14), Vector3(0, 2.8, 0.35), trim)
+	_add_box("SignTrimLow", Vector3(3.8, 0.05, 0.14), Vector3(0, 1.9, 0.35), trim)
 	_add_label(
 		"USED CARS\n%s — $%d" % [VehicleGarage.DISPLAY_NAME, VEHICLE_PRICE],
-		color,
-		Vector3(0.0, 2.75, 0.0)
+		Color("#E8D6AE"),
+		Vector3(0, 2.35, 0.28),
+		PI,
+		42
 	)
-	_add_light(color)
+	_add_label(
+		"USED CARS\n%s — $%d" % [VehicleGarage.DISPLAY_NAME, VEHICLE_PRICE],
+		Color("#E8D6AE"),
+		Vector3(0, 2.35, 0.42),
+		0.0,
+		42
+	)
+	_add_light(Color("#FFD9A0"), 0.9, 5.5, Vector3(0, 2.5, -0.4))
+
+	# A blade sign on the west edge faces the service driveway, so the lot is
+	# identifiable on the approach and not only from the plaza.
+	_add_box("BladePost", Vector3(0.09, 2.3, 0.09), Vector3(-2.25, 1.15, -1.0), steel)
+	_add_collision_box(Vector3(0.09, 2.3, 0.09), Vector3(-2.25, 1.15, -1.0))
+	_add_box("BladePanel", Vector3(0.08, 0.62, 1.9), Vector3(-2.25, 2.18, -1.0), sign_panel)
+	_add_label(
+		"USED CARS  ›",
+		Color("#E8D6AE"),
+		Vector3(-2.30, 2.18, -1.0),
+		-PI * 0.5,
+		34
+	)
+	_add_label(
+		"USED CARS  ›",
+		Color("#E8D6AE"),
+		Vector3(-2.20, 2.18, -1.0),
+		PI * 0.5,
+		34
+	)
+
+	# Low rail around the two side edges; no collision so a bought car can pull
+	# out naturally, but it frames the lot from the plaza.
+	for side: float in [-1.0, 1.0]:
+		for post in 3:
+			_add_box(
+				"RailPost%.0f_%d" % [side, post],
+				Vector3(0.08, 0.72, 0.08),
+				Vector3(side * 1.95 + 0.35, 0.36, -6.4 + post * 1.5),
+				steel
+			)
+		_add_box(
+			"Rail%.0f" % side,
+			Vector3(0.06, 0.06, 4.3),
+			Vector3(side * 1.95 + 0.35, 0.62, -3.9),
+			steel
+		)
+
+	# A small price placard and wheel chock at the front stall.
+	_add_box("PriceBoard", Vector3(1.0, 0.56, 0.05), Vector3(-2.45, 0.4, -5.9), sign_panel)
+	_add_box("PricePost", Vector3(0.07, 0.7, 0.07), Vector3(-2.45, 0.35, -5.9), steel)
+	_add_label(
+		"$%d" % VEHICLE_PRICE,
+		Color("#E8D6AE"),
+		Vector3(-2.45, 0.42, -5.86),
+		0.0,
+		36
+	)
+	_add_box("Chock", Vector3(0.5, 0.12, 0.16), Vector3(-0.6, 0.08, -6.1), dark)
+
+
+func _material(color: Color, roughness: float, metallic: float) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness
+	material.metallic = metallic
+	return material
+
+
+func _glass_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.55, 0.68, 0.7, 0.22)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.roughness = 0.08
+	material.metallic = 0.25
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return material
 
 
 func _emissive_material(color: Color, energy: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
-	material.albedo_color = color.darkened(0.65)
+	material.albedo_color = color.darkened(0.7)
+	material.roughness = 0.6
 	material.emission_enabled = true
 	material.emission = color
 	material.emission_energy_multiplier = energy
@@ -287,8 +607,9 @@ func _add_box(
 	box_name: String,
 	size: Vector3,
 	position: Vector3,
-	material: StandardMaterial3D
-) -> void:
+	material: Material,
+	cast_shadow := true
+) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
 	mesh.name = box_name
 	var box := BoxMesh.new()
@@ -296,25 +617,135 @@ func _add_box(
 	mesh.mesh = box
 	mesh.position = position
 	mesh.material_override = material
+	mesh.cast_shadow = (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if cast_shadow
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	)
 	add_child(mesh)
+	return mesh
 
 
-func _add_label(text: String, color: Color, position: Vector3) -> void:
+func _add_mesh_instance(
+	mesh_name: String,
+	mesh_resource: Mesh,
+	position: Vector3,
+	material: Material,
+	rotation := Vector3.ZERO,
+	cast_shadow := true
+) -> MeshInstance3D:
+	var mesh := MeshInstance3D.new()
+	mesh.name = mesh_name
+	mesh.mesh = mesh_resource
+	mesh.position = position
+	mesh.rotation = rotation
+	mesh.material_override = material
+	mesh.cast_shadow = (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if cast_shadow
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	)
+	add_child(mesh)
+	return mesh
+
+
+func _add_cylinder(
+	mesh_name: String,
+	radius: float,
+	height: float,
+	position: Vector3,
+	material: Material,
+	segments := 12,
+	rotation := Vector3.ZERO
+) -> MeshInstance3D:
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = radius
+	cylinder.bottom_radius = radius
+	cylinder.height = height
+	cylinder.radial_segments = segments
+	return _add_mesh_instance(mesh_name, cylinder, position, material, rotation)
+
+
+func _add_torus(
+	mesh_name: String,
+	inner_radius: float,
+	outer_radius: float,
+	position: Vector3,
+	material: Material
+) -> MeshInstance3D:
+	var torus := TorusMesh.new()
+	torus.inner_radius = inner_radius
+	torus.outer_radius = outer_radius
+	torus.rings = 14
+	torus.ring_segments = 8
+	return _add_mesh_instance(mesh_name, torus, position, material)
+
+
+func _add_sphere(
+	mesh_name: String,
+	radius: float,
+	position: Vector3,
+	material: Material,
+	segments := 10,
+	rings := 5,
+	cast_shadow := true
+) -> MeshInstance3D:
+	var sphere := SphereMesh.new()
+	sphere.radius = radius
+	sphere.height = radius * 2.0
+	sphere.radial_segments = segments
+	sphere.rings = rings
+	return _add_mesh_instance(
+		mesh_name,
+		sphere,
+		position,
+		material,
+		Vector3.ZERO,
+		cast_shadow
+	)
+
+
+func _add_collision_box(size: Vector3, position: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.position = position
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	body.add_child(collision)
+	add_child(body)
+
+
+func _add_label(
+	text: String,
+	color: Color,
+	position: Vector3,
+	yaw := 0.0,
+	font_size := 40
+) -> void:
 	var label := Label3D.new()
 	label.text = text
-	label.font_size = 40
+	label.font_size = font_size
 	label.pixel_size = 0.005
-	label.outline_size = 8
+	label.outline_size = 12
+	label.outline_modulate = Color(0.03, 0.03, 0.03, 0.9)
 	label.modulate = color
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+	label.double_sided = false
+	label.rotation.y = yaw
 	label.position = position
+	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(label)
 
 
-func _add_light(color: Color) -> void:
+func _add_light(color: Color, energy: float, range_value: float, position: Vector3) -> void:
 	var light := OmniLight3D.new()
 	light.light_color = color
-	light.light_energy = 0.65
-	light.omni_range = 6.0
-	light.position.y = 2.2
+	light.light_energy = energy
+	light.omni_range = range_value
+	light.omni_attenuation = 1.15
+	light.shadow_enabled = false
+	light.position = position
 	add_child(light)

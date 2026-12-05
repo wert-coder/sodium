@@ -82,6 +82,17 @@ const TrafficDebugScript := preload("res://scripts/ai/traffic_debug.gd")
 const SidewalkGraphScript := preload("res://scripts/ai/sidewalk_graph.gd")
 const PedestrianScript := preload("res://scripts/ai/pedestrian.gd")
 const CityStreamerScript := preload("res://scripts/world/city_streamer.gd")
+const WorldMaterialsScript := preload("res://scripts/world/world_materials.gd")
+const WINDOW_SHADER := preload(
+	"res://assets/materials/world/window_facade.gdshader"
+)
+const AWNING_COLORS := [
+	Color("#6C2620"),
+	Color("#203E36"),
+	Color("#26364F"),
+	Color("#59451D"),
+	Color("#3B263E"),
+]
 
 const BUILDING_COLORS := [
 	Color(0.34, 0.35, 0.39),
@@ -388,6 +399,14 @@ func block_kind(i: int, j: int) -> String:
 	return String(_blocks[i * GRID_SIZE + j]["kind"])
 
 
+## Read-only street hardware planned for a block. Screenshot/debug tools use
+## this to frame props without duplicating any placement logic.
+func block_furniture(i: int, j: int) -> Dictionary:
+	if i < 0 or i >= GRID_SIZE or j < 0 or j >= GRID_SIZE:
+		return {}
+	return _blocks[i * GRID_SIZE + j]["furniture"]
+
+
 func district_at(i: int, j: int) -> int:
 	return _district_for(i, j)
 
@@ -540,6 +559,110 @@ func _plan_block(i: int, j: int) -> Dictionary:
 		"benches": benches,
 		"planters": planters,
 		"fountains": fountains,
+		"furniture": _plan_street_furniture(center, block_rng),
+	}
+
+
+## Small street hardware that sells the sidewalk scale: hydrants near corners,
+## bins and bollards along the curb, and manhole/drain covers on the asphalt.
+## Everything is planned here so streaming cells only ever clip transforms.
+func _plan_street_furniture(
+	center: Vector3,
+	block_rng: RandomNumberGenerator
+) -> Dictionary:
+	# Curb line at +/-20 m, sidewalk 1.3 m deep, gutter just outside the curb.
+	var edge := BLOCK_SIZE * 0.5 - 1.3
+	var gutter := BLOCK_SIZE * 0.5 + 0.3
+
+	var hydrants: Array[Transform3D] = []
+	if block_rng.randf() < 0.58:
+		hydrants.append(Transform3D(
+			Basis(Vector3.UP, block_rng.randf_range(0.0, TAU)),
+			center + Vector3(
+				edge * (1.0 if block_rng.randf() < 0.5 else -1.0),
+				0.0,
+				edge * (1.0 if block_rng.randf() < 0.5 else -1.0)
+			)
+		))
+
+	var bins: Array[Transform3D] = []
+	for index in 2:
+		var edge_index := block_rng.randi_range(0, 3)
+		var along := block_rng.randf_range(-12.0, 12.0)
+		var offset: Vector3
+		var yaw: float
+		match edge_index:
+			0:
+				offset = Vector3(edge, 0.0, along)
+				yaw = -PI * 0.5
+			1:
+				offset = Vector3(-edge, 0.0, along)
+				yaw = PI * 0.5
+			2:
+				offset = Vector3(along, 0.0, edge)
+				yaw = PI
+			_:
+				offset = Vector3(along, 0.0, -edge)
+				yaw = 0.0
+		bins.append(Transform3D(Basis(Vector3.UP, yaw), center + offset))
+
+	var bollards: Array[Transform3D] = []
+	var bollard_edge := block_rng.randi_range(0, 3)
+	var anchor := block_rng.randf_range(-9.0, 9.0)
+	for index in 3:
+		var along := anchor + (float(index) - 1.0) * 1.7
+		var offset := Vector3.ZERO
+		match bollard_edge:
+			0:
+				offset = Vector3(edge, 0.0, along)
+			1:
+				offset = Vector3(-edge, 0.0, along)
+			2:
+				offset = Vector3(along, 0.0, edge)
+			_:
+				offset = Vector3(along, 0.0, -edge)
+		bollards.append(Transform3D(Basis.IDENTITY, center + offset))
+
+	# One cover on the eastbound road and one on the southbound road. Because
+	# adjacent blocks share those road centres, each segment gets exactly one.
+	var road := BLOCK_SIZE * 0.5 + ROAD_WIDTH * 0.5
+	var manholes: Array[Transform3D] = [
+		Transform3D(
+			Basis.IDENTITY,
+			center + Vector3(road, 0.012, block_rng.randf_range(-8.0, 8.0))
+		),
+		Transform3D(
+			Basis(Vector3.UP, PI * 0.5),
+			center + Vector3(block_rng.randf_range(-8.0, 8.0), 0.012, road)
+		),
+	]
+
+	var drains: Array[Transform3D] = []
+	for edge_index in 4:
+		var jitter := block_rng.randf_range(-6.0, 6.0)
+		var offset: Vector3
+		var yaw: float
+		match edge_index:
+			0:
+				offset = Vector3(gutter, 0.0, jitter)
+				yaw = PI * 0.5
+			1:
+				offset = Vector3(-gutter, 0.0, -jitter)
+				yaw = PI * 0.5
+			2:
+				offset = Vector3(jitter, 0.0, gutter)
+				yaw = 0.0
+			_:
+				offset = Vector3(-jitter, 0.0, -gutter)
+				yaw = 0.0
+		drains.append(Transform3D(Basis(Vector3.UP, yaw), center + offset))
+
+	return {
+		"hydrants": hydrants,
+		"bins": bins,
+		"bollards": bollards,
+		"manholes": manholes,
+		"drains": drains,
 	}
 
 
@@ -733,13 +856,55 @@ func _make_building(
 			"color": Color(0.40, 0.34, 0.28),
 		})
 
+	# Facade styles keep the skyline from reading as one repeated punched-window
+	# grid: glass-curtain towers, horizontal ribbon offices, and smaller
+	# residential windows all use the same window batches and shader.
+	var window_style := 0
+	var window_width := 1.15
+	var window_height := 1.45
+	var spacing := 2.2 if district == District.DOWNTOWN else 2.8
+	var floor_height := 3.1 if district == District.DOWNTOWN else 3.4
+	var density := (
+		0.0 if district == District.INDUSTRIAL
+		else _district_window_density(district)
+	)
+	var warm_chance := 0.34
+	var cool_chance := 0.28
+	if district == District.DOWNTOWN or district == District.COMMERCIAL:
+		var style_roll := block_rng.randf()
+		if style_roll < 0.30:
+			window_style = 2
+			spacing = 1.55
+			window_width = 1.30
+			window_height = 2.05
+			floor_height = 3.35
+			density = minf(0.94, density + 0.14)
+			warm_chance = 0.24
+			cool_chance = 0.44
+		elif style_roll < 0.62:
+			window_style = 1
+			spacing = 1.8
+			window_width = 1.55
+			window_height = 1.18
+			floor_height = 3.15
+			density = minf(0.90, density + 0.08)
+			warm_chance = 0.30
+			cool_chance = 0.36
+	elif district == District.RESIDENTIAL and block_rng.randf() < 0.5:
+		window_width = 1.02
+		window_height = 1.32
+		spacing = 2.95
+
 	var windows := {
 		"seed": block_rng.randi(),
-		"spacing": 2.2 if district == District.DOWNTOWN else 2.8,
-		"floor_height": 3.1 if district == District.DOWNTOWN else 3.4,
-		"density": 0.0 if district == District.INDUSTRIAL else _district_window_density(district),
-		"warm_chance": 0.34,
-		"cool_chance": 0.28,
+		"spacing": spacing,
+		"floor_height": floor_height,
+		"density": density,
+		"warm_chance": warm_chance,
+		"cool_chance": cool_chance,
+		"width": window_width,
+		"height": window_height,
+		"style": window_style,
 	}
 
 	# Street-level storefronts break up the tower bases and give the sidewalk
@@ -894,16 +1059,21 @@ func _bench(position: Vector3, yaw: float) -> Transform3D:
 
 
 func _plan_streetlights(center: Vector3, block_rng: RandomNumberGenerator) -> Array[Dictionary]:
-	return [
-		{
-			"position": center + Vector3(-18.5, 0.0, 18.5),
-			"lit": block_rng.randf() < 0.40,
-		},
-		{
-			"position": center + Vector3(18.5, 0.0, -18.5),
-			"lit": block_rng.randf() < 0.40,
-		},
-	]
+	# One pole at each block corner. Every street edge then has a practical
+	# close enough to lay a readable pool on the curb, while the diagonal
+	# arrangement keeps intersections from stacking four lights in one spot.
+	var lights: Array[Dictionary] = []
+	for corner in [
+		Vector3(-18.5, 0.0, 18.5),
+		Vector3(18.5, 0.0, -18.5),
+		Vector3(18.5, 0.0, 18.5),
+		Vector3(-18.5, 0.0, -18.5),
+	]:
+		lights.append({
+			"position": center + corner,
+			"lit": block_rng.randf() < 0.86,
+		})
+	return lights
 
 
 func _plan_neon(
@@ -947,24 +1117,31 @@ func _plan_neon(
 ## Materials
 
 func _create_materials() -> void:
-	_materials["asphalt"] = _make_material(Color("#23262D"), 0.65, 0.0)
-	_materials["sidewalk"] = _make_material(Color("#6A6861"), 0.9, 0.0)
-	_materials["curb"] = _make_material(Color("#8C897E"), 0.9, 0.0)
+	_materials = WorldMaterialsScript.build()
 	_materials["lane"] = _make_material(Color("#DCD8CB"), 0.75, 0.0)
 	_materials["centerline"] = _make_material(Color("#D8A63A"), 0.75, 0.0)
 	_materials["metal"] = _make_material(Color("#43505A"), 0.4, 0.7)
-	_materials["grass"] = _make_material(Color("#3E5A38"), 0.95, 0.0)
-	_materials["plaza"] = _make_material(Color("#777266"), 0.9, 0.0)
-	_materials["path"] = _make_material(Color("#9A9382"), 0.9, 0.0)
+	_materials["grass"] = _make_material(Color("#334A2B"), 0.95, 0.0)
 	_materials["trunk"] = _make_material(Color("#4A3728"), 0.95, 0.0)
-	_materials["canopy"] = _make_material(Color("#3F6B3C"), 0.95, 0.0)
+	_materials["canopy"] = _make_material(Color("#2A3D22"), 0.95, 0.0)
 	_materials["bench_wood"] = _make_material(Color("#6A4A32"), 0.9, 0.0)
 	_materials["planter"] = _make_material(Color("#6A6258"), 0.9, 0.0)
-	_materials["foliage"] = _make_material(Color("#4E7A42"), 0.95, 0.0)
-	_materials["window_warm"] = _make_unshaded(Color("#FFD7A0"), 0.55)
-	_materials["window_cool"] = _make_unshaded(Color("#A8D8FF"), 0.45)
-	_materials["window_dark"] = _make_unshaded(Color("#1A2230"), 0.0)
-	_materials["window_shop"] = _make_unshaded(Color("#FFE6BE"), 0.9)
+	_materials["foliage"] = _make_material(Color("#39532E"), 0.95, 0.0)
+	_materials["hydrant"] = _make_material(Color("#9E2B22"), 0.5, 0.3)
+	_materials["bin"] = _make_material(Color("#2C3A31"), 0.55, 0.45)
+	_materials["grate"] = _make_material(Color("#23282B"), 0.45, 0.8)
+	_materials["window_warm"] = _make_window_material(
+		Color("#FFD7A0"), 1.35, 0.60, false
+	)
+	_materials["window_cool"] = _make_window_material(
+		Color("#A8D8FF"), 1.15, 0.52, false
+	)
+	_materials["window_dark"] = _make_window_material(
+		Color("#0D1824"), 0.02, 0.30, false
+	)
+	_materials["window_shop"] = _make_window_material(
+		Color("#FFD09A"), 0.68, 0.0, true
+	)
 
 	var water := _make_material(Color("#2F6F86"), 0.2, 0.1)
 	water.emission_enabled = true
@@ -994,14 +1171,20 @@ func _make_material(color: Color, roughness: float, metallic: float) -> Standard
 	return material
 
 
-func _make_unshaded(color: Color, emission_energy: float) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = color
-	if emission_energy > 0.0:
-		material.emission_enabled = true
-		material.emission = color
-		material.emission_energy_multiplier = emission_energy
+func _make_window_material(
+	color: Color,
+	emission_energy: float,
+	blind_strength: float,
+	shop: bool
+) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = WINDOW_SHADER
+	material.set_shader_parameter("pane_color", color)
+	material.set_shader_parameter("pane_energy", emission_energy)
+	material.set_shader_parameter("frame_color", Color("#20242B"))
+	material.set_shader_parameter("frame_width", 0.038 if shop else 0.075)
+	material.set_shader_parameter("blinds_strength", blind_strength)
+	material.set_shader_parameter("shopfront", 1.0 if shop else 0.0)
 	return material
 
 
@@ -1009,7 +1192,7 @@ func _building_material(color: Color) -> StandardMaterial3D:
 	var key := color.to_html()
 	if _building_materials.has(key):
 		return _building_materials[key]
-	var material := _make_material(color, 0.85, 0.0)
+	var material := WorldMaterialsScript.facade(color)
 	_building_materials[key] = material
 	return material
 
@@ -1129,8 +1312,28 @@ func plan_cell(coord: Vector2i) -> CityCellPlan:
 			if plan.rect.has_point(Vector2(fountain_center.x, fountain_center.z)):
 				plan.fountains.append(fountain)
 
+		var furniture: Dictionary = block["furniture"]
+		_clip_furniture(plan.hydrants, furniture["hydrants"], plan.rect)
+		_clip_furniture(plan.bins, furniture["bins"], plan.rect)
+		_clip_furniture(plan.bollards, furniture["bollards"], plan.rect)
+		_clip_furniture(plan.manholes, furniture["manholes"], plan.rect)
+		_clip_furniture(plan.drains, furniture["drains"], plan.rect)
+
 	_append_paint(plan)
 	return plan
+
+
+## Appends every furniture transform whose anchor falls inside the cell. Each
+## item belongs to exactly one block, so clipped cells never duplicate props.
+func _clip_furniture(
+	target: Array[Transform3D],
+	source: Array,
+	clip: Rect2
+) -> void:
+	for raw_transform in source:
+		var transform: Transform3D = raw_transform
+		if clip.has_point(Vector2(transform.origin.x, transform.origin.z)):
+			target.append(transform)
 
 
 func _append_windows(plan: CityCellPlan, building: Dictionary) -> void:
@@ -1147,6 +1350,8 @@ func _append_windows(plan: CityCellPlan, building: Dictionary) -> void:
 	var floor_height: float = window["floor_height"]
 	var warm_chance: float = window["warm_chance"]
 	var cool_chance: float = window["cool_chance"]
+	var window_width: float = window.get("width", 1.15)
+	var window_height: float = window.get("height", 1.45)
 
 	for tier in building["tiers"]:
 		var center: Vector3 = tier["center"]
@@ -1168,7 +1373,7 @@ func _append_windows(plan: CityCellPlan, building: Dictionary) -> void:
 						continue
 					var z := center.z + side * (half_d + 0.04)
 					var transform := Transform3D(
-						Basis.IDENTITY.scaled(Vector3(1.15, 1.45, 0.06)),
+						Basis.IDENTITY.scaled(Vector3(window_width, window_height, 0.06)),
 						Vector3(x, y, z)
 					)
 					_add_window(plan, transform, window_rng, warm_chance, cool_chance)
@@ -1179,7 +1384,7 @@ func _append_windows(plan: CityCellPlan, building: Dictionary) -> void:
 						continue
 					var x := center.x + side * (half_w + 0.04)
 					var transform := Transform3D(
-						Basis.IDENTITY.scaled(Vector3(0.06, 1.45, 1.15)),
+						Basis.IDENTITY.scaled(Vector3(0.06, window_height, window_width)),
 						Vector3(x, y, z)
 					)
 					_add_window(plan, transform, window_rng, warm_chance, cool_chance)
@@ -1208,21 +1413,69 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 			if shop_rng.randf() < 0.18:
 				continue
 			var x := -half_w + 1.6 + (column + 0.5) * ((size.x - 3.2) / cols_x)
-			var transform := Transform3D(
-				Basis.IDENTITY.scaled(Vector3(2.1, 1.5, 0.08)),
-				Vector3(base.x + x, y, base.z + side * (half_d + 0.3))
+			var shop_position := Vector3(
+				base.x + x,
+				y,
+				base.z + side * (half_d + 0.3)
 			)
-			plan.windows_shop.append(transform)
+			plan.windows_shop.append(Transform3D(
+				Basis.IDENTITY.scaled(Vector3(2.1, 1.5, 0.08)),
+				shop_position
+			))
+			_maybe_add_awning(
+				plan,
+				shop_position,
+				Vector3(0.0, 0.0, side),
+				2.1,
+				shop_rng
+			)
 	for side: float in [-1.0, 1.0]:
 		for column in cols_z:
 			if shop_rng.randf() < 0.18:
 				continue
 			var z := -half_d + 1.6 + (column + 0.5) * ((size.z - 3.2) / cols_z)
-			var transform := Transform3D(
-				Basis.IDENTITY.scaled(Vector3(0.08, 1.5, 2.1)),
-				Vector3(base.x + side * (half_w + 0.3), y, base.z + z)
+			var shop_position := Vector3(
+				base.x + side * (half_w + 0.3),
+				y,
+				base.z + z
 			)
-			plan.windows_shop.append(transform)
+			plan.windows_shop.append(Transform3D(
+				Basis.IDENTITY.scaled(Vector3(0.08, 1.5, 2.1)),
+				shop_position
+			))
+			_maybe_add_awning(
+				plan,
+				shop_position,
+				Vector3(side, 0.0, 0.0),
+				2.1,
+				shop_rng
+			)
+
+
+## Adds a sloped canvas awning over roughly half of the shop bays. The awning
+## shades the glazing, gives the storefront a real shadow line, and breaks the
+## uniform band that made the ground floor read as a texture strip.
+func _maybe_add_awning(
+	plan: CityCellPlan,
+	window_center: Vector3,
+	outward: Vector3,
+	width: float,
+	rng: RandomNumberGenerator
+) -> void:
+	if rng.randf() > 0.55:
+		return
+	var yaw := 0.0
+	if absf(outward.z) > 0.5:
+		yaw = 0.0 if outward.z > 0.0 else PI
+	else:
+		yaw = PI * 0.5 if outward.x > 0.0 else -PI * 0.5
+	var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.13)
+	basis = basis.scaled(Vector3(width + 0.5, 0.09, 1.25))
+	var center := window_center + outward * 0.62 + Vector3(0.0, 0.88, 0.0)
+	plan.awnings.append({
+		"transform": Transform3D(basis, center),
+		"color": AWNING_COLORS[rng.randi_range(0, AWNING_COLORS.size() - 1)],
+	})
 
 
 func _add_window(

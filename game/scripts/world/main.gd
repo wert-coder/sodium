@@ -2,6 +2,7 @@ extends Node3D
 ## Composition root: builds the environment, city, player, HUD, and mission.
 
 const PlayerScene := preload("res://scenes/player/player.tscn")
+const NIGHT_SKY := preload("res://assets/third_party/polyhaven/shanghai_bund_1k.hdr")
 const CityGeneratorScript := preload("res://scripts/world/city_generator.gd")
 const SafehouseScript := preload("res://scripts/world/safehouse.gd")
 const ServiceDrivewayScript := preload("res://scripts/world/service_driveway.gd")
@@ -313,34 +314,60 @@ func _show_safehouse_summary(healed: bool, cleared: bool) -> void:
 
 
 func _setup_environment() -> void:
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color("#101A2B")
-	sky_material.sky_horizon_color = Color("#C4623B")
-	sky_material.ground_bottom_color = Color("#0B0E13")
-	sky_material.ground_horizon_color = Color("#3A2C45")
-	sky_material.sun_angle_max = 18.0
-	sky_material.sun_curve = 0.12
+	var sky_material := PanoramaSkyMaterial.new()
+	sky_material.panorama = NIGHT_SKY
+	sky_material.energy_multiplier = 0.48
 
 	var sky := Sky.new()
 	sky.sky_material = sky_material
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
 
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
+	environment.background_energy_multiplier = 0.58
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 2.0
-	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 1.2
+	environment.ambient_light_sky_contribution = 1.0
+	environment.ambient_light_energy = 0.58
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	environment.tonemap_mode = Environment.TONE_MAPPER_ACES
+	environment.tonemap_exposure = 0.98
+	environment.tonemap_white = 1.05
+
 	environment.glow_enabled = true
-	environment.glow_intensity = 0.9
-	environment.glow_strength = 1.1
-	environment.glow_bloom = 0.08
-	environment.glow_hdr_threshold = 0.85
+	environment.glow_intensity = 0.48
+	environment.glow_strength = 1.0
+	environment.glow_bloom = 0.035
+	environment.glow_hdr_threshold = 1.12
+	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+
+	environment.ssao_enabled = true
+	environment.ssao_radius = 2.2
+	environment.ssao_intensity = 1.7
+	environment.ssao_power = 1.5
+	environment.ssao_detail = 0.55
+	environment.ssao_horizon = 0.06
+	environment.ssao_sharpness = 0.98
+	environment.ssao_light_affect = 0.16
+
+	environment.ssil_enabled = true
+	environment.ssil_radius = 28.0
+	environment.ssil_intensity = 0.65
+	environment.ssil_sharpness = 0.98
+	environment.ssil_normal_rejection = 1.0
+
+	environment.ssr_enabled = true
+	environment.ssr_max_steps = 48
+	environment.ssr_fade_in = 0.15
+	environment.ssr_fade_out = 2.0
+	environment.ssr_depth_tolerance = 0.2
+
 	environment.fog_enabled = true
-	environment.fog_light_color = Color("#3A2C45")
-	environment.fog_light_energy = 0.7
-	environment.fog_density = 0.003
-	environment.fog_sky_affect = 0.3
+	environment.fog_light_color = Color("#1B2434")
+	environment.fog_light_energy = 0.45
+	environment.fog_sun_scatter = 0.15
+	environment.fog_density = 0.0012
+	environment.fog_sky_affect = 0.10
 
 	var world_environment := WorldEnvironment.new()
 	world_environment.name = "WorldEnvironment"
@@ -349,18 +376,20 @@ func _setup_environment() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.rotation_degrees = Vector3(-18.0, -35.0, 0.0)
-	sun.light_color = Color("#FFB27A")
-	sun.light_energy = 1.35
+	sun.rotation_degrees = Vector3(-14.0, -32.0, 0.0)
+	sun.light_color = Color("#B9C9F2")
+	sun.light_energy = 0.68
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 120.0
+	sun.directional_shadow_max_distance = 150.0
+	sun.shadow_bias = 0.03
+	sun.shadow_normal_bias = 1.2
 	add_child(sun)
 
 	# A cool, shadowless fill lifts the sides of buildings that face away from the sun.
 	var fill := DirectionalLight3D.new()
 	fill.name = "SkyFill"
 	fill.rotation_degrees = Vector3(-28.0, 145.0, 0.0)
-	fill.light_color = Color("#6C7FA8")
-	fill.light_energy = 0.55
+	fill.light_color = Color("#52698F")
+	fill.light_energy = 0.34
 	fill.shadow_enabled = false
 	add_child(fill)

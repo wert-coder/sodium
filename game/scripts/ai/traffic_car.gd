@@ -10,6 +10,31 @@ extends Vehicle
 
 const PedestrianScript := preload("res://scripts/ai/pedestrian.gd")
 
+## Pre-baked paint variants. Palette packing collapses each car to three
+## surfaces, so 48 ambient cars cost a fraction of the old box-car draw calls.
+const SEDAN_SILVER := preload(
+	"res://assets/third_party/tevy/family_sedan/traffic_silver.glb"
+)
+const SEDAN_GRAPHITE := preload(
+	"res://assets/third_party/tevy/family_sedan/traffic_graphite.glb"
+)
+const SEDAN_RED := preload(
+	"res://assets/third_party/tevy/family_sedan/traffic_red.glb"
+)
+const SEDAN_TEAL := preload(
+	"res://assets/third_party/tevy/family_sedan/traffic_teal.glb"
+)
+const SEDAN_GOLD := preload(
+	"res://assets/third_party/tevy/family_sedan/traffic_gold.glb"
+)
+const SEDAN_VARIANTS := [
+	{"color": Color(0.55, 0.55, 0.58), "scene": SEDAN_SILVER},
+	{"color": Color(0.30, 0.33, 0.40), "scene": SEDAN_GRAPHITE},
+	{"color": Color(0.48, 0.15, 0.16), "scene": SEDAN_RED},
+	{"color": Color(0.16, 0.30, 0.36), "scene": SEDAN_TEAL},
+	{"color": Color(0.58, 0.48, 0.28), "scene": SEDAN_GOLD},
+]
+
 const LANE_OFFSET := 3.0
 const SENSOR_LENGTH := 9.0
 const CRUISE_ACCELERATION := 7.0
@@ -60,6 +85,7 @@ var carjack_announced := false
 var _abandoned := false
 var _sensor: RayCast3D
 var _rear_sensor: RayCast3D
+var _visual_root: Node3D = null
 var _taillight_material: StandardMaterial3D
 var _driver_visual: Node3D = null
 var _braking := false
@@ -114,84 +140,94 @@ func _ready() -> void:
 
 
 func _build_visual() -> void:
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = body_color
-	paint.metallic = 0.35
-	paint.roughness = 0.38
+	var visual := Node3D.new()
+	visual.name = "Visual"
+	_visual_root = visual
+	add_child(visual)
 
-	var trim := StandardMaterial3D.new()
-	trim.albedo_color = Color(0.10, 0.11, 0.13)
-	trim.metallic = 0.2
-	trim.roughness = 0.7
-
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.06, 0.09, 0.12)
-	glass.metallic = 0.6
-	glass.roughness = 0.12
-
-	_add_box("Chassis", Vector3(1.8, 0.42, 4.3), Vector3(0, 0.56, 0), paint)
-	_add_box("Hood", Vector3(1.72, 0.12, 1.35), Vector3(0, 0.8, -1.35), paint)
-	_add_box("Trunk", Vector3(1.72, 0.1, 1.05), Vector3(0, 0.79, 1.55), paint)
-	_add_box("Cabin", Vector3(1.5, 0.5, 1.8), Vector3(0, 1.02, 0.05), glass)
-	_add_box("Roof", Vector3(1.44, 0.09, 1.52), Vector3(0, 1.3, 0.05), paint)
-	_add_driver_visual()
-	_add_box("BumperFront", Vector3(1.86, 0.22, 0.3), Vector3(0, 0.42, -2.13), trim)
-	_add_box("BumperRear", Vector3(1.86, 0.22, 0.3), Vector3(0, 0.42, 2.13), trim)
-	_add_box("SkirtLeft", Vector3(0.12, 0.16, 2.6), Vector3(-0.9, 0.36, 0), trim)
-	_add_box("SkirtRight", Vector3(0.12, 0.16, 2.6), Vector3(0.9, 0.36, 0), trim)
-
-	var tyre := StandardMaterial3D.new()
-	tyre.albedo_color = Color(0.025, 0.025, 0.03)
-	tyre.roughness = 0.95
-	for x in [-0.84, 0.84]:
-		for z in [-1.3, 1.3]:
-			var wheel := MeshInstance3D.new()
-			var wheel_mesh := CylinderMesh.new()
-			wheel_mesh.top_radius = 0.31
-			wheel_mesh.bottom_radius = 0.31
-			wheel_mesh.height = 0.24
-			wheel_mesh.radial_segments = 12
-			wheel.mesh = wheel_mesh
-			wheel.material_override = tyre
-			wheel.position = Vector3(x, 0.31, z)
-			wheel.rotation.z = PI * 0.5
-			add_child(wheel)
+	var sedan := _pick_sedan().instantiate() as Node3D
+	if sedan != null:
+		sedan.name = "Sedan"
+		# Source faces +Z; TrafficCar.look_at() treats -Z as forward.
+		sedan.rotation.y = PI
+		visual.add_child(sedan)
 
 	var headlight := StandardMaterial3D.new()
 	headlight.albedo_color = Color(1, 0.95, 0.8)
 	headlight.emission_enabled = true
 	headlight.emission = Color(1, 0.92, 0.7)
 	headlight.emission_energy_multiplier = 4.0
-	for x in [-0.55, 0.55]:
-		_add_box("Headlight", Vector3(0.3, 0.13, 0.06), Vector3(x, 0.68, -2.16), headlight)
+	headlight.roughness = 0.18
+	for x in [-0.63, 0.63]:
+		_add_box(
+			visual,
+			"Headlight",
+			Vector3(0.30, 0.10, 0.05),
+			Vector3(x, 0.735, -2.285),
+			headlight
+		)
 
 	_taillight_material = StandardMaterial3D.new()
 	_taillight_material.albedo_color = Color(0.55, 0.03, 0.03)
 	_taillight_material.emission_enabled = true
 	_taillight_material.emission = Color(1, 0.04, 0.02)
 	_taillight_material.emission_energy_multiplier = 2.0
-	for x in [-0.58, 0.58]:
-		_add_box("Taillight", Vector3(0.32, 0.12, 0.06), Vector3(x, 0.68, 2.16), _taillight_material)
+	_taillight_material.roughness = 0.25
+	for x in [-0.67, 0.67]:
+		_add_box(
+			visual,
+			"Taillight",
+			Vector3(0.34, 0.11, 0.05),
+			Vector3(x, 0.955, 2.365),
+			_taillight_material
+		)
+
+	_add_driver_visual(visual)
 
 	var beam := SpotLight3D.new()
-	beam.position = Vector3(0, 0.7, -2.05)
+	beam.position = Vector3(0, 0.74, -2.24)
 	beam.rotation.x = -0.06
 	beam.light_color = Color(1, 0.92, 0.76)
 	beam.light_energy = 5.0
 	beam.spot_range = 26.0
 	beam.spot_angle = 32.0
 	beam.shadow_enabled = false
-	add_child(beam)
+	# Foliage lives on visual layer 2. A beam raking a park canopy from below
+	# turns the whole crown neon, so traffic headlights skip it.
+	beam.light_cull_mask = 0xFFFFFFFF & ~(1 << 1)
+	visual.add_child(beam)
 
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(1.8, 1.2, 4.3)
+	shape.size = Vector3(2.0, 1.35, 4.7)
 	collision.shape = shape
-	collision.position.y = 0.6
+	collision.position.y = 0.675
 	add_child(collision)
 
 
-func _add_box(node_name: String, size: Vector3, box_position: Vector3, material: Material) -> MeshInstance3D:
+func _pick_sedan() -> PackedScene:
+	var best: PackedScene = SEDAN_SILVER
+	var best_distance := INF
+	for variant in SEDAN_VARIANTS:
+		var color: Color = variant["color"]
+		var distance := (
+			pow(color.r - body_color.r, 2.0)
+			+ pow(color.g - body_color.g, 2.0)
+			+ pow(color.b - body_color.b, 2.0)
+		)
+		if distance < best_distance:
+			best_distance = distance
+			best = variant["scene"] as PackedScene
+	return best
+
+
+func _add_box(
+	parent: Node,
+	node_name: String,
+	size: Vector3,
+	box_position: Vector3,
+	material: Material
+) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = size
@@ -199,13 +235,13 @@ func _add_box(node_name: String, size: Vector3, box_position: Vector3, material:
 	mesh.mesh = box
 	mesh.material_override = material
 	mesh.position = box_position
-	add_child(mesh)
+	parent.add_child(mesh)
 	return mesh
 
 
 ## A small driver silhouette inside the glass so an occupied traffic car reads
 ## as occupied. It disappears when the player pulls the driver out.
-func _add_driver_visual() -> void:
+func _add_driver_visual(parent: Node3D) -> void:
 	var coat := StandardMaterial3D.new()
 	coat.albedo_color = driver_color
 	coat.roughness = 0.9
@@ -216,8 +252,8 @@ func _add_driver_visual() -> void:
 
 	_driver_visual = Node3D.new()
 	_driver_visual.name = "DriverVisual"
-	_driver_visual.position = Vector3(-0.34, 1.0, 0.12)
-	add_child(_driver_visual)
+	_driver_visual.position = Vector3(-0.34, 1.02, 0.12)
+	parent.add_child(_driver_visual)
 
 	var torso := MeshInstance3D.new()
 	var torso_mesh := CapsuleMesh.new()

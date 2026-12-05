@@ -367,8 +367,12 @@ func _build_board() -> void:
 	face_material.albedo_color = Color("#141A21")
 	face_material.roughness = 0.92
 	_add_box("Post", Vector3(0.14, 2.4, 0.14), Vector3(0.0, 1.2, 0.0), frame_material)
-	_add_box("BoardFrame", Vector3(2.9, 1.3, 0.14), Vector3(0.0, 2.35, 0.0), frame_material)
+	_add_box("BoardFrameTop", Vector3(2.9, 0.12, 0.14), Vector3(0.0, 2.94, 0.0), frame_material)
+	_add_box("BoardFrameBottom", Vector3(2.9, 0.12, 0.14), Vector3(0.0, 1.76, 0.0), frame_material)
+	_add_box("BoardFrameLeft", Vector3(0.12, 1.06, 0.14), Vector3(-1.39, 2.35, 0.0), frame_material)
+	_add_box("BoardFrameRight", Vector3(0.12, 1.06, 0.14), Vector3(1.39, 2.35, 0.0), frame_material)
 	_add_box("BoardFace", Vector3(2.7, 1.1, 0.16), Vector3(0.0, 2.35, 0.02), face_material)
+	_add_box("BoardBack", Vector3(2.72, 1.12, 0.04), Vector3(0.0, 2.35, -0.08), face_material)
 	_add_box("Shelf", Vector3(2.2, 0.12, 0.7), Vector3(0.0, 1.1, 0.1), frame_material)
 	_add_box("Crate", Vector3(0.55, 0.5, 0.55), Vector3(-0.5, 1.38, 0.1), frame_material)
 	_add_box("CrateSmall", Vector3(0.38, 0.34, 0.38), Vector3(0.45, 1.3, 0.1), frame_material)

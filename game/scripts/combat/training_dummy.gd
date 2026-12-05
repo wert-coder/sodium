@@ -68,82 +68,100 @@ func _build_visual() -> void:
 	_visual.name = "Visual"
 	add_child(_visual)
 
-	var trim := StandardMaterial3D.new()
-	trim.albedo_color = TRIM_COLOR
-	trim.roughness = 0.8
+	var rubber := StandardMaterial3D.new()
+	rubber.albedo_color = Color("#191A1B")
+	rubber.roughness = 0.96
+
+	var steel := StandardMaterial3D.new()
+	steel.albedo_color = Color("#394146")
+	steel.roughness = 0.4
+	steel.metallic = 0.72
+
+	var tape := StandardMaterial3D.new()
+	tape.albedo_color = Color("#8B795D")
+	tape.roughness = 0.9
 
 	_padded_material = StandardMaterial3D.new()
-	_padded_material.albedo_color = DUMMY_COLOR
-	_padded_material.roughness = 0.92
+	_padded_material.albedo_color = Color("#564434")
+	_padded_material.roughness = 0.93
 	_padded_material.emission_enabled = true
-	_padded_material.emission = RING_COLOR
+	_padded_material.emission = Color("#FFB066")
 	_padded_material.emission_energy_multiplier = 0.0
 
-	var ring_material := StandardMaterial3D.new()
-	ring_material.albedo_color = RING_COLOR
-	ring_material.emission_enabled = true
-	ring_material.emission = RING_COLOR
-	ring_material.emission_energy_multiplier = 2.2
+	# Weighted rubber base and steel spine make the bag read as street-level
+	# gym equipment instead of a glowing arcade target.
+	_add_cylinder("Base", 0.46, 0.14, Vector3(0, 0.07, 0), rubber)
+	_add_cylinder("BaseRing", 0.34, 0.055, Vector3(0, 0.17, 0), steel)
+	_add_cylinder("Spine", 0.075, 0.34, Vector3(0, 0.32, 0), steel)
 
-	_add_cylinder("Base", 0.42, 0.1, Vector3(0, 0.05, 0), trim)
-	_add_cylinder("Post", 0.1, 0.36, Vector3(0, 0.28, 0), trim)
+	var bag := MeshInstance3D.new()
+	bag.name = "Bag"
+	var bag_mesh := CylinderMesh.new()
+	bag_mesh.top_radius = 0.25
+	bag_mesh.bottom_radius = 0.31
+	bag_mesh.height = 1.0
+	bag_mesh.radial_segments = 14
+	bag.mesh = bag_mesh
+	bag.material_override = _padded_material
+	bag.position.y = 1.02
+	_visual.add_child(bag)
 
-	var body := MeshInstance3D.new()
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.3
-	capsule.height = 1.05
-	body.mesh = capsule
-	body.material_override = _padded_material
-	body.position.y = 1.0
-	_visual.add_child(body)
-
-	var chest := MeshInstance3D.new()
-	var chest_mesh := BoxMesh.new()
-	chest_mesh.size = Vector3(0.5, 0.44, 0.24)
-	chest.mesh = chest_mesh
-	chest.material_override = _padded_material
-	chest.position.y = 1.1
-	_visual.add_child(chest)
+	_add_cylinder("Neck", 0.115, 0.16, Vector3(0, 1.57, 0), _padded_material)
 
 	var head := MeshInstance3D.new()
+	head.name = "Head"
 	var sphere := SphereMesh.new()
-	sphere.radius = 0.21
-	sphere.height = 0.42
+	sphere.radius = 0.205
+	sphere.height = 0.41
+	sphere.radial_segments = 12
+	sphere.rings = 6
 	head.mesh = sphere
 	head.material_override = _padded_material
-	head.position.y = 1.74
+	head.position.y = 1.78
 	_visual.add_child(head)
 
-	var visor := MeshInstance3D.new()
-	var visor_mesh := BoxMesh.new()
-	visor_mesh.size = Vector3(0.28, 0.08, 0.05)
-	visor.mesh = visor_mesh
-	visor.material_override = trim
-	visor.position = Vector3(0, 1.77, -0.19)
-	_visual.add_child(visor)
+	_add_cylinder("TopCap", 0.105, 0.07, Vector3(0, 1.985, 0), steel)
 
-	for side in [-1.0, 1.0]:
+	# Worn tape bands around the bag. Radii follow the taper so they sit on the
+	# surface rather than floating.
+	for band in [
+		[0.72, 0.297],
+		[1.02, 0.281],
+		[1.32, 0.264],
+	]:
 		var ring := MeshInstance3D.new()
 		var torus := TorusMesh.new()
-		torus.inner_radius = 0.15
-		torus.outer_radius = 0.23
+		torus.inner_radius = float(band[1]) - 0.012
+		torus.outer_radius = float(band[1]) + 0.018
 		torus.rings = 20
-		torus.ring_segments = 8
+		torus.ring_segments = 6
 		ring.mesh = torus
-		ring.material_override = ring_material
-		ring.rotation.x = PI * 0.5
-		ring.position = Vector3(0, 1.1, side * 0.27)
+		ring.material_override = tape
+		ring.position.y = float(band[0])
 		_visual.add_child(ring)
 
-	var label := Label3D.new()
-	label.text = "TRAINING DUMMY\nlight target"
-	label.font_size = 32
-	label.pixel_size = 0.005
-	label.outline_size = 7
-	label.modulate = RING_COLOR
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position.y = 2.3
-	_visual.add_child(label)
+	# A taped repair patch and steel shackle finish the silhouette.
+	var patch := MeshInstance3D.new()
+	patch.name = "Patch"
+	var patch_mesh := BoxMesh.new()
+	patch_mesh.size = Vector3(0.26, 0.18, 0.018)
+	patch.mesh = patch_mesh
+	patch.material_override = tape
+	patch.position = Vector3(0, 1.16, -0.288)
+	_visual.add_child(patch)
+
+	var shackle := MeshInstance3D.new()
+	shackle.name = "Shackle"
+	var shackle_mesh := TorusMesh.new()
+	shackle_mesh.inner_radius = 0.05
+	shackle_mesh.outer_radius = 0.085
+	shackle_mesh.rings = 14
+	shackle_mesh.ring_segments = 6
+	shackle.mesh = shackle_mesh
+	shackle.material_override = steel
+	shackle.rotation.x = PI * 0.5
+	shackle.position = Vector3(0, 0.21, 0)
+	_visual.add_child(shackle)
 
 
 func _add_cylinder(

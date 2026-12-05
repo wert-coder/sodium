@@ -10,9 +10,14 @@ extends Node3D
 var coord := Vector2i.ZERO
 var rect := Rect2()
 
+const WorldMaterialsScript := preload("res://scripts/world/world_materials.gd")
+
 var _materials: Dictionary = {}
 var _building_materials: Dictionary = {}
 var _emissive_materials: Dictionary = {}
+var _facade_trims: Array[Transform3D] = []
+var _awning_transforms: Array[Transform3D] = []
+var _awning_colors: Array[Color] = []
 
 
 func setup(
@@ -45,6 +50,9 @@ func build(plan: CityCellPlan) -> void:
 
 	for building in plan.buildings:
 		_create_building(building)
+	_create_facade_trims()
+	_create_window_sills(plan)
+	_create_awnings(plan.awnings)
 	_create_windows(plan.windows_warm, "WindowsWarm", "window_warm")
 	_create_windows(plan.windows_cool, "WindowsCool", "window_cool")
 	_create_windows(plan.windows_dark, "WindowsDark", "window_dark")
@@ -52,12 +60,14 @@ func build(plan: CityCellPlan) -> void:
 
 	if not plan.curbs.is_empty():
 		_create_curbs(plan.curbs)
+	_create_street_furniture(plan)
 	for streetlight in plan.streetlights:
 		_create_streetlight(streetlight)
 	for band in plan.neon:
 		_create_neon(band)
 	_create_trees(plan.trees)
 	_create_benches(plan.benches)
+	_create_path_lights(plan.benches)
 	_create_planters(plan.planters)
 	for fountain in plan.fountains:
 		_create_fountain(fountain)
@@ -134,6 +144,38 @@ func _create_building(spec: Dictionary) -> void:
 			mesh.position = tier_center - body.position
 			body.add_child(mesh)
 
+	# A thin roof parapet gives the skyline a hard, believable edge instead of
+	# letting every tower end on a perfectly flat box.
+	var top_tier: Dictionary = tiers[tiers.size() - 1] if not tiers.is_empty() else {}
+	if not top_tier.is_empty():
+		var top_size: Vector3 = top_tier["size"]
+		var top_center: Vector3 = top_tier["center"]
+		var parapet_y := top_center.y + top_size.y * 0.5 + 0.36
+		_add_trim_box(
+			body,
+			Vector3(top_center.x, parapet_y, top_center.z + top_size.z * 0.5),
+			Vector3(top_size.x + 0.4, 0.72, 0.32),
+			material
+		)
+		_add_trim_box(
+			body,
+			Vector3(top_center.x, parapet_y, top_center.z - top_size.z * 0.5),
+			Vector3(top_size.x + 0.4, 0.72, 0.32),
+			material
+		)
+		_add_trim_box(
+			body,
+			Vector3(top_center.x + top_size.x * 0.5, parapet_y, top_center.z),
+			Vector3(0.32, 0.72, top_size.z + 0.4),
+			material
+		)
+		_add_trim_box(
+			body,
+			Vector3(top_center.x - top_size.x * 0.5, parapet_y, top_center.z),
+			Vector3(0.32, 0.72, top_size.z + 0.4),
+			material
+		)
+
 	var storefront: Dictionary = spec.get("storefront", {})
 	if not storefront.is_empty():
 		var band_height: float = storefront["height"]
@@ -144,6 +186,13 @@ func _create_building(spec: Dictionary) -> void:
 		band.material_override = _building_material(storefront["color"])
 		band.position = Vector3(0.0, -size.y * 0.5 + band_height * 0.5, 0.0)
 		body.add_child(band)
+		# Projecting cornice over the shopfront glazing.
+		_add_trim_box(
+			body,
+			Vector3(0.0, -size.y * 0.5 + band_height + 0.18, 0.0),
+			Vector3(size.x + 0.9, 0.34, size.z + 0.9),
+			_building_material(color.darkened(0.22))
+		)
 
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -151,8 +200,195 @@ func _create_building(spec: Dictionary) -> void:
 	collision.shape = shape
 	body.add_child(collision)
 
+	_append_facade_relief(base_center, size, tiers, spec)
 	add_child(body)
 	_create_roof(spec)
+
+
+## Adds plinths, corner quoins, and belt courses as batched stone trim. Real
+## relief gives the towers a readable floor rhythm and catches street lighting
+## without adding a draw call per ledge.
+func _append_facade_relief(
+	base_center: Vector3,
+	size: Vector3,
+	tiers: Array,
+	spec: Dictionary
+) -> void:
+	var window_spec: Dictionary = spec.get("windows", {})
+	var floor_height: float = float(window_spec.get("floor_height", 3.2))
+	var half_w := size.x * 0.5
+	var half_d := size.z * 0.5
+
+	# Ground plinth: a solid stone base under the storefront band.
+	var plinth_y := base_center.y + 0.36
+	_push_facade_trim(
+		Vector3(base_center.x, plinth_y, base_center.z + half_d + 0.13),
+		Vector3(size.x + 0.6, 0.72, 0.26)
+	)
+	_push_facade_trim(
+		Vector3(base_center.x, plinth_y, base_center.z - half_d - 0.13),
+		Vector3(size.x + 0.6, 0.72, 0.26)
+	)
+	_push_facade_trim(
+		Vector3(base_center.x + half_w + 0.13, plinth_y, base_center.z),
+		Vector3(0.26, 0.72, size.z + 0.6)
+	)
+	_push_facade_trim(
+		Vector3(base_center.x - half_w - 0.13, plinth_y, base_center.z),
+		Vector3(0.26, 0.72, size.z + 0.6)
+	)
+
+	for tier in tiers:
+		var center: Vector3 = tier["center"]
+		var tier_size: Vector3 = tier["size"]
+		var half_tw := tier_size.x * 0.5
+		var half_td := tier_size.z * 0.5
+		var bottom := center.y - tier_size.y * 0.5
+		var top := center.y + tier_size.y * 0.5
+
+		# Corner quoins make the tier silhouettes read as masonry masses.
+		for x_side: float in [-1.0, 1.0]:
+			for z_side: float in [-1.0, 1.0]:
+				_push_facade_trim(
+					Vector3(
+						center.x + x_side * (half_tw + 0.02),
+						center.y,
+						center.z + z_side * (half_td + 0.02)
+					),
+					Vector3(0.27, tier_size.y - 0.08, 0.27)
+				)
+
+		var belt_step := floor_height * 4.0
+		var belt_y := bottom + belt_step
+		while belt_y < top - 1.0:
+			_push_facade_belt(center, tier_size, belt_y)
+			belt_y += belt_step
+		# A stronger cornice caps each setback.
+		_push_facade_belt(center, tier_size, top - 0.22, 0.26, 0.24)
+
+
+func _push_facade_belt(
+	center: Vector3,
+	size: Vector3,
+	y: float,
+	height := 0.14,
+	depth := 0.18
+) -> void:
+	var half_w := size.x * 0.5
+	var half_d := size.z * 0.5
+	_push_facade_trim(
+		Vector3(center.x, y, center.z + half_d + depth * 0.5),
+		Vector3(size.x + depth * 2.0, height, depth)
+	)
+	_push_facade_trim(
+		Vector3(center.x, y, center.z - half_d - depth * 0.5),
+		Vector3(size.x + depth * 2.0, height, depth)
+	)
+	_push_facade_trim(
+		Vector3(center.x + half_w + depth * 0.5, y, center.z),
+		Vector3(depth, height, size.z + depth * 2.0)
+	)
+	_push_facade_trim(
+		Vector3(center.x - half_w - depth * 0.5, y, center.z),
+		Vector3(depth, height, size.z + depth * 2.0)
+	)
+
+
+func _push_facade_trim(world_position: Vector3, trim_size: Vector3) -> void:
+	_facade_trims.append(Transform3D(
+		Basis.IDENTITY.scaled(trim_size),
+		world_position
+	))
+
+
+func _create_facade_trims() -> void:
+	_add_multimesh(
+		_facade_trims,
+		BoxMesh.new(),
+		_materials["trim"],
+		"FacadeTrim"
+	)
+
+
+## Window sills are only laid on the lower storeys where the player can read
+## them at street level. Upper floors keep the shader frame and skip the extra
+## triangles.
+func _create_window_sills(plan: CityCellPlan) -> void:
+	var sills: Array[Transform3D] = []
+	for source in [
+		plan.windows_warm,
+		plan.windows_cool,
+		plan.windows_dark,
+		plan.windows_shop,
+	]:
+		for raw_transform in source:
+			var window_transform: Transform3D = raw_transform
+			if window_transform.origin.y > 26.0:
+				continue
+			var scale_x := window_transform.basis.x.length()
+			var scale_y := window_transform.basis.y.length()
+			var scale_z := window_transform.basis.z.length()
+			if scale_x <= 0.001 or scale_y <= 0.001 or scale_z <= 0.001:
+				continue
+			var sill_size := (
+				Vector3(scale_x * 1.16, 0.09, 0.34)
+				if scale_z < scale_x
+				else Vector3(0.34, 0.09, scale_z * 1.16)
+			)
+			var position := (
+				window_transform.origin
+				+ Vector3(0.0, -scale_y * 0.5 - 0.035, 0.0)
+			)
+			sills.append(Transform3D(Basis.IDENTITY.scaled(sill_size), position))
+	var instance := _add_multimesh(
+		sills,
+		BoxMesh.new(),
+		_materials["curb"],
+		"WindowSills",
+		false
+	)
+	if instance != null:
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _create_awnings(specs: Array[Dictionary]) -> void:
+	if specs.is_empty():
+		return
+	for spec in specs:
+		_awning_transforms.append(spec["transform"])
+		_awning_colors.append(spec["color"])
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color.WHITE
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.9
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	multimesh.mesh = BoxMesh.new()
+	multimesh.instance_count = _awning_transforms.size()
+	for index in _awning_transforms.size():
+		multimesh.set_instance_transform(index, _awning_transforms[index])
+		multimesh.set_instance_color(index, _awning_colors[index])
+	var instance := MultiMeshInstance3D.new()
+	instance.name = "Awnings"
+	instance.multimesh = multimesh
+	instance.material_override = material
+	add_child(instance)
+
+
+func _add_trim_box(
+	body: StaticBody3D,
+	world_position: Vector3,
+	size: Vector3,
+	material: Material
+) -> void:
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	mesh.material_override = material
+	mesh.position = world_position - body.position
+	body.add_child(mesh)
 
 
 func _create_roof(spec: Dictionary) -> void:
@@ -248,7 +484,7 @@ func _create_streetlight(spec: Dictionary) -> void:
 	var pole := MeshInstance3D.new()
 	var cylinder := CylinderMesh.new()
 	cylinder.top_radius = 0.07
-	cylinder.bottom_radius = 0.09
+	cylinder.bottom_radius = 0.11
 	cylinder.height = 5.5
 	cylinder.radial_segments = 8
 	pole.mesh = cylinder
@@ -256,26 +492,36 @@ func _create_streetlight(spec: Dictionary) -> void:
 	pole.position = position + Vector3(0, 2.75, 0)
 	add_child(pole)
 
+	var arm := MeshInstance3D.new()
+	var arm_box := BoxMesh.new()
+	arm_box.size = Vector3(1.35, 0.09, 0.09)
+	arm.mesh = arm_box
+	arm.material_override = _materials["metal"]
+	arm.position = position + Vector3(0.62, 5.38, 0)
+	add_child(arm)
+
 	var lamp := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.2
-	sphere.height = 0.4
-	sphere.radial_segments = 8
-	sphere.rings = 4
-	lamp.mesh = sphere
-	lamp.material_override = _neon_material(Color("#FFB25E"), 4.0)
-	lamp.position = position + Vector3(0, 5.55, 0)
+	var lamp_box := BoxMesh.new()
+	lamp_box.size = Vector3(0.46, 0.14, 0.3)
+	lamp.mesh = lamp_box
+	lamp.material_override = _neon_material(Color("#FFB25E"), 1.35)
+	lamp.position = position + Vector3(1.25, 5.3, 0)
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lamp)
 
 	if not bool(spec.get("lit", false)):
 		return
 	var light := OmniLight3D.new()
-	light.position = position + Vector3(0, 5.3, 0)
+	light.position = position + Vector3(1.25, 5.15, 0)
 	light.light_color = Color("#FFB25E")
-	light.light_energy = 2.6
-	light.omni_range = 18.0
+	light.light_energy = 2.55
+	light.omni_range = 19.0
+	light.omni_attenuation = 1.25
 	light.shadow_enabled = false
+	# Trees live on visual layer 2. Keeping streetlights off that layer stops
+	# a pole inside a park canopy from turning the whole crown into a glowing
+	# green blob; the moon, sky, and fill still model the silhouette.
+	light.light_cull_mask = 0xFFFFFFFF & ~(1 << 1)
 	add_child(light)
 
 
@@ -299,6 +545,7 @@ func _create_trees(transforms: Array[Transform3D]) -> void:
 		return
 	var trunks: Array[Transform3D] = []
 	var canopies: Array[Transform3D] = []
+	var shrubs: Array[Transform3D] = []
 	for transform in transforms:
 		var scale := transform.basis.get_scale().x
 		var origin := transform.origin
@@ -310,20 +557,83 @@ func _create_trees(transforms: Array[Transform3D]) -> void:
 			Basis.IDENTITY.scaled(Vector3(scale, scale * 0.9, scale)),
 			origin + Vector3(0, 3.5 * scale, 0)
 		))
+		for shrub_index in 3:
+			var angle := TAU * (float(shrub_index) / 3.0) + scale
+			shrubs.append(Transform3D(
+				Basis.IDENTITY.scaled(Vector3(
+					0.48 * scale, 0.36 * scale, 0.48 * scale
+				)),
+				origin + Vector3(
+					cos(angle) * 1.15 * scale,
+					0.36 * scale,
+					sin(angle) * 1.15 * scale
+				)
+			))
 
 	var trunk_mesh := CylinderMesh.new()
 	trunk_mesh.top_radius = 0.18
-	trunk_mesh.bottom_radius = 0.24
-	trunk_mesh.height = 2.4
+	trunk_mesh.bottom_radius = 0.28
+	trunk_mesh.height = 2.6
 	trunk_mesh.radial_segments = 6
 	_add_multimesh(trunks, trunk_mesh, _materials["trunk"], "TreeTrunks")
 
+	# Broadleaf canopies are a cluster of overlapping lobes rather than one
+	# perfect sphere. Nine uneven clumps keep the silhouette from reading as a
+	# mushroom while the whole cluster still batches into a single multimesh.
+	var canopy_lobes: Array[Transform3D] = []
+	var lobe_offsets := [
+		[Vector3(0.0, 0.0, 0.0), 1.0],
+		[Vector3(0.78, -0.16, 0.30), 0.80],
+		[Vector3(-0.70, 0.04, -0.38), 0.78],
+		[Vector3(0.16, 0.48, -0.32), 0.70],
+		[Vector3(-0.26, 0.34, 0.55), 0.72],
+		[Vector3(0.56, 0.54, 0.38), 0.56],
+		[Vector3(-0.55, 0.50, 0.12), 0.58],
+		[Vector3(0.02, 0.70, 0.04), 0.62],
+		[Vector3(0.96, 0.02, -0.54), 0.52],
+	]
+	for transform in transforms:
+		var scale := transform.basis.get_scale().x
+		var origin := transform.origin
+		for lobe in lobe_offsets:
+			var offset: Vector3 = lobe[0]
+			var lobe_scale: float = float(lobe[1]) * scale
+			canopy_lobes.append(Transform3D(
+				Basis.IDENTITY.scaled(Vector3(
+					lobe_scale * 1.08,
+					lobe_scale * 0.78,
+					lobe_scale
+				)),
+				origin + Vector3(0, 3.55 * scale, 0) + offset * scale
+			))
+
 	var canopy_mesh := SphereMesh.new()
-	canopy_mesh.radius = 1.6
-	canopy_mesh.height = 3.2
+	canopy_mesh.radius = 1.0
+	canopy_mesh.height = 2.0
 	canopy_mesh.radial_segments = 8
 	canopy_mesh.rings = 5
-	_add_multimesh(canopies, canopy_mesh, _materials["canopy"], "TreeCanopies")
+	var canopy := _add_multimesh(
+		canopy_lobes,
+		canopy_mesh,
+		_materials["canopy"],
+		"TreeCanopies"
+	)
+	if canopy != null:
+		canopy.layers = 1 << 1
+	var shrub_mesh := SphereMesh.new()
+	shrub_mesh.radius = 1.0
+	shrub_mesh.height = 0.8
+	shrub_mesh.radial_segments = 7
+	shrub_mesh.rings = 4
+	var shrub_instance := _add_multimesh(
+		shrubs,
+		shrub_mesh,
+		_materials["foliage"],
+		"TreeUnderstory"
+	)
+	if shrub_instance != null:
+		shrub_instance.layers = 1 << 1
+		shrub_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _create_benches(transforms: Array[Transform3D]) -> void:
@@ -340,6 +650,210 @@ func _create_benches(transforms: Array[Transform3D]) -> void:
 	_add_multimesh(seats, BoxMesh.new(), _materials["bench_wood"], "BenchSeats")
 	_add_multimesh(backs, BoxMesh.new(), _materials["bench_wood"], "BenchBacks")
 	_add_multimesh(legs, BoxMesh.new(), _materials["metal"], "BenchLegs")
+
+
+## Slim park lamps beside every other bench. They give the park and plaza a
+## lived-in path rhythm and light the tree crowns softly, while the bright
+## streetlight layer deliberately skips foliage so crowns stay dark masses.
+func _create_path_lights(benches: Array[Transform3D]) -> void:
+	# One lamp serves two benches; placing one at every bench doubled the
+	# light and node cost for no visible gain in the park ring.
+	for index in range(0, benches.size(), 2):
+		var bench := benches[index]
+		var position := bench.origin + bench.basis.z * 1.35 + Vector3(0, 0.14, 0)
+
+		var pole := MeshInstance3D.new()
+		var pole_mesh := CylinderMesh.new()
+		pole_mesh.top_radius = 0.045
+		pole_mesh.bottom_radius = 0.075
+		pole_mesh.height = 3.0
+		pole_mesh.radial_segments = 8
+		pole.mesh = pole_mesh
+		pole.material_override = _materials["metal"]
+		pole.position = position + Vector3(0, 1.5, 0)
+		add_child(pole)
+
+		var head := MeshInstance3D.new()
+		var head_mesh := SphereMesh.new()
+		head_mesh.radius = 0.16
+		head_mesh.height = 0.28
+		head_mesh.radial_segments = 10
+		head_mesh.rings = 5
+		head.mesh = head_mesh
+		head.material_override = _neon_material(Color("#FFD2A0"), 1.1)
+		head.position = position + Vector3(0, 3.05, 0)
+		head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(head)
+
+		var light := OmniLight3D.new()
+		light.position = position + Vector3(0, 3.0, 0)
+		light.light_color = Color("#FFC58C")
+		light.light_energy = 1.8
+		light.omni_range = 10.0
+		light.omni_attenuation = 1.1
+		light.shadow_enabled = false
+		# Foliage is on visual layer 2. Excluding it keeps a park lamp under a
+		# canopy from turning the whole crown into a neon-green bulb.
+		light.light_cull_mask = 0xFFFFFFFF & ~(1 << 1)
+		add_child(light)
+
+
+## Street hardware is batched per part so each 128 m cell pays a handful of
+## draw calls instead of one node per hydrant, bin, or drain.
+func _create_street_furniture(plan: CityCellPlan) -> void:
+	_create_hydrants(plan.hydrants)
+	_create_bins(plan.bins)
+	_create_bollards(plan.bollards)
+	_create_manholes(plan.manholes)
+	_create_drains(plan.drains)
+
+
+func _create_hydrants(transforms: Array[Transform3D]) -> void:
+	if transforms.is_empty():
+		return
+	var bases: Array[Transform3D] = []
+	var barrels: Array[Transform3D] = []
+	var domes: Array[Transform3D] = []
+	var bonnets: Array[Transform3D] = []
+	var nozzles: Array[Transform3D] = []
+	for transform in transforms:
+		bases.append(transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.06, 0)))
+		barrels.append(transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.38, 0)))
+		domes.append(transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.67, 0)))
+		bonnets.append(transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.74, 0)))
+		for side in [-1.0, 1.0]:
+			nozzles.append(transform * Transform3D(
+				Basis(Vector3.BACK, PI * 0.5),
+				Vector3(side * 0.13, 0.45, 0)
+			))
+		nozzles.append(transform * Transform3D(
+			Basis(Vector3.RIGHT, PI * 0.5),
+			Vector3(0, 0.4, 0.13)
+		))
+
+	var base_mesh := CylinderMesh.new()
+	base_mesh.top_radius = 0.17
+	base_mesh.bottom_radius = 0.21
+	base_mesh.height = 0.12
+	base_mesh.radial_segments = 10
+	_add_multimesh(bases, base_mesh, _materials["hydrant"], "HydrantBases")
+
+	var barrel_mesh := CylinderMesh.new()
+	barrel_mesh.top_radius = 0.105
+	barrel_mesh.bottom_radius = 0.135
+	barrel_mesh.height = 0.52
+	barrel_mesh.radial_segments = 10
+	_add_multimesh(barrels, barrel_mesh, _materials["hydrant"], "HydrantBarrels")
+
+	var dome_mesh := SphereMesh.new()
+	dome_mesh.radius = 0.12
+	dome_mesh.height = 0.2
+	dome_mesh.radial_segments = 10
+	dome_mesh.rings = 5
+	_add_multimesh(domes, dome_mesh, _materials["hydrant"], "HydrantDomes")
+
+	var bonnet_mesh := CylinderMesh.new()
+	bonnet_mesh.top_radius = 0.045
+	bonnet_mesh.bottom_radius = 0.07
+	bonnet_mesh.height = 0.08
+	bonnet_mesh.radial_segments = 6
+	_add_multimesh(bonnets, bonnet_mesh, _materials["metal"], "HydrantBonnets")
+
+	var nozzle_mesh := CylinderMesh.new()
+	nozzle_mesh.top_radius = 0.05
+	nozzle_mesh.bottom_radius = 0.06
+	nozzle_mesh.height = 0.14
+	nozzle_mesh.radial_segments = 8
+	_add_multimesh(nozzles, nozzle_mesh, _materials["metal"], "HydrantNozzles")
+
+
+func _create_bins(transforms: Array[Transform3D]) -> void:
+	if transforms.is_empty():
+		return
+	var bodies: Array[Transform3D] = []
+	var lids: Array[Transform3D] = []
+	var bands: Array[Transform3D] = []
+	for transform in transforms:
+		bodies.append(transform * _scaled_offset(Vector3(0.56, 0.92, 0.52), Vector3(0, 0.5, 0)))
+		lids.append(transform * _scaled_offset(Vector3(0.6, 0.07, 0.56), Vector3(0, 0.99, 0)))
+		bands.append(transform * _scaled_offset(Vector3(0.58, 0.07, 0.54), Vector3(0, 0.26, 0)))
+	_add_multimesh(bodies, BoxMesh.new(), _materials["bin"], "BinBodies")
+	_add_multimesh(lids, BoxMesh.new(), _materials["metal"], "BinLids")
+	_add_multimesh(bands, BoxMesh.new(), _materials["metal"], "BinBands")
+
+
+func _create_bollards(transforms: Array[Transform3D]) -> void:
+	if transforms.is_empty():
+		return
+	var posts: Array[Transform3D] = []
+	var caps: Array[Transform3D] = []
+	var rings: Array[Transform3D] = []
+	for transform in transforms:
+		posts.append(transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.43, 0)))
+		caps.append(transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.86, 0)))
+		rings.append(transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.66, 0)))
+
+	var post_mesh := CylinderMesh.new()
+	post_mesh.top_radius = 0.08
+	post_mesh.bottom_radius = 0.1
+	post_mesh.height = 0.82
+	post_mesh.radial_segments = 8
+	_add_multimesh(posts, post_mesh, _materials["metal"], "BollardPosts")
+
+	var cap_mesh := SphereMesh.new()
+	cap_mesh.radius = 0.09
+	cap_mesh.height = 0.12
+	cap_mesh.radial_segments = 8
+	cap_mesh.rings = 4
+	_add_multimesh(caps, cap_mesh, _materials["metal"], "BollardCaps")
+
+	var ring_mesh := CylinderMesh.new()
+	ring_mesh.top_radius = 0.087
+	ring_mesh.bottom_radius = 0.087
+	ring_mesh.height = 0.07
+	ring_mesh.radial_segments = 8
+	_add_multimesh(rings, ring_mesh, _materials["lane"], "BollardRings")
+
+
+func _create_manholes(transforms: Array[Transform3D]) -> void:
+	if transforms.is_empty():
+		return
+	var rings: Array[Transform3D] = []
+	var discs: Array[Transform3D] = []
+	for transform in transforms:
+		rings.append(transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.016, 0)))
+		discs.append(transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.036, 0)))
+
+	var ring_mesh := CylinderMesh.new()
+	ring_mesh.top_radius = 0.42
+	ring_mesh.bottom_radius = 0.42
+	ring_mesh.height = 0.03
+	ring_mesh.radial_segments = 16
+	_add_multimesh(rings, ring_mesh, _materials["metal"], "ManholeRings")
+
+	var disc_mesh := CylinderMesh.new()
+	disc_mesh.top_radius = 0.34
+	disc_mesh.bottom_radius = 0.34
+	disc_mesh.height = 0.014
+	disc_mesh.radial_segments = 16
+	_add_multimesh(discs, disc_mesh, _materials["grate"], "ManholeCovers")
+
+
+func _create_drains(transforms: Array[Transform3D]) -> void:
+	if transforms.is_empty():
+		return
+	var frames: Array[Transform3D] = []
+	var slats: Array[Transform3D] = []
+	for transform in transforms:
+		frames.append(transform * _scaled_offset(Vector3(1.04, 0.035, 0.46), Vector3(0, 0.018, 0)))
+		for index in 6:
+			var offset_x := (float(index) - 2.5) * 0.145
+			slats.append(transform * _scaled_offset(
+				Vector3(0.08, 0.02, 0.34),
+				Vector3(offset_x, 0.045, 0)
+			))
+	_add_multimesh(frames, BoxMesh.new(), _materials["metal"], "DrainFrames")
+	_add_multimesh(slats, BoxMesh.new(), _materials["grate"], "DrainSlats")
 
 
 func _create_planters(transforms: Array[Transform3D]) -> void:
@@ -409,10 +923,11 @@ func _add_multimesh(
 	transforms: Array[Transform3D],
 	mesh: Mesh,
 	material: Material,
-	node_name: String
-) -> void:
+	node_name: String,
+	cast_shadow := true
+) -> MultiMeshInstance3D:
 	if transforms.is_empty():
-		return
+		return null
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = mesh
@@ -424,7 +939,13 @@ func _add_multimesh(
 	instance.name = node_name
 	instance.multimesh = multimesh
 	instance.material_override = material
+	instance.cast_shadow = (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if cast_shadow
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	)
 	add_child(instance)
+	return instance
 
 
 func _scaled_offset(size: Vector3, offset: Vector3) -> Transform3D:
@@ -446,10 +967,7 @@ func _roof_material(color: Color) -> StandardMaterial3D:
 	var key := "roof_%s" % color.to_html()
 	if _building_materials.has(key):
 		return _building_materials[key]
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.7
-	material.metallic = 0.25
+	var material := WorldMaterialsScript.roof(color)
 	_building_materials[key] = material
 	return material
 

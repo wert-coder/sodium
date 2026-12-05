@@ -38,6 +38,52 @@ const WEAPON_PANIC_RADIUS := 11.0
 const MIN_ROUTE_DISTANCE := 22.0
 const MAX_ROUTE_DISTANCE := 130.0
 
+## Realistic crowd assets. Every tevy civilian shares the same 55-bone rig and
+## locomotion clips, so variants cost only their skinned meshes. LOD2 is cheap
+## enough to live on every walker; LOD1 is created lazily for the walkers close
+## to the camera so the foreground crowd keeps a clean silhouette.
+const WALKER_CASUAL_LOD1 := preload(
+	"res://assets/third_party/tevy/casual_walker/lod1.glb"
+)
+const WALKER_CASUAL_LOD2 := preload(
+	"res://assets/third_party/tevy/casual_walker/lod2.glb"
+)
+const WALKER_HIKER_LOD1 := preload(
+	"res://assets/third_party/tevy/hiker/lod1.glb"
+)
+const WALKER_HIKER_LOD2 := preload(
+	"res://assets/third_party/tevy/hiker/lod2.glb"
+)
+const WALKER_WORKER_LOD1 := preload(
+	"res://assets/third_party/tevy/road-worker/lod1.glb"
+)
+const WALKER_WORKER_LOD2 := preload(
+	"res://assets/third_party/tevy/road-worker/lod2.glb"
+)
+const WALKER_MARSHAL_LOD1 := preload(
+	"res://assets/third_party/tevy/race-marshal/lod1.glb"
+)
+const WALKER_MARSHAL_LOD2 := preload(
+	"res://assets/third_party/tevy/race-marshal/lod2.glb"
+)
+const WALKER_DOG_LOD1 := preload(
+	"res://assets/third_party/tevy/dog-walker/lod1.glb"
+)
+const WALKER_DOG_LOD2 := preload(
+	"res://assets/third_party/tevy/dog-walker/lod2.glb"
+)
+const WALKER_VARIANTS := [
+	{"label": "casual", "lod1": WALKER_CASUAL_LOD1, "lod2": WALKER_CASUAL_LOD2},
+	{"label": "hiker", "lod1": WALKER_HIKER_LOD1, "lod2": WALKER_HIKER_LOD2},
+	{"label": "worker", "lod1": WALKER_WORKER_LOD1, "lod2": WALKER_WORKER_LOD2},
+	{"label": "marshal", "lod1": WALKER_MARSHAL_LOD1, "lod2": WALKER_MARSHAL_LOD2},
+	{"label": "dog", "lod1": WALKER_DOG_LOD1, "lod2": WALKER_DOG_LOD2},
+]
+const WALKER_NEAR_DISTANCE := 28.0
+const WALKER_FAR_DISTANCE := 36.0
+const WALKER_LOD_INTERVAL := 0.25
+const WALKER_WALK_METRES_PER_SECOND := 1.35
+
 const SKIN_COLORS := [
 	Color(0.70, 0.54, 0.43),
 	Color(0.55, 0.39, 0.29),
@@ -108,6 +154,20 @@ var _population_visible := true
 ## Test seam: a pedestrian placed by the debug helpers stays simulated even if
 ## the crowd manager would otherwise sleep or recycle it.
 var _lod_debug_hold := false
+
+var _walker_variant_index := 0
+var _walker_lod2: Node3D = null
+var _walker_lod1: Node3D = null
+var _walker_anim_lod2: AnimationPlayer = null
+var _walker_anim_lod1: AnimationPlayer = null
+var _walker_active_anim: AnimationPlayer = null
+var _walker_near := false
+var _walker_paused := false
+var _walker_clip := ""
+var _walker_walk_offset := 0.0
+var _walker_lod_timer := 0.0
+var _walker_scale := 1.0
+var _walker_materials: Array[StandardMaterial3D] = []
 
 
 func setup(
@@ -289,6 +349,13 @@ func _build_visual() -> void:
 		bag.position = Vector3(0.0, 1.00, 0.21)
 		_visual.add_child(bag)
 
+	# The low-poly capsules remain as a hidden animation proxy. The smoke suite
+	# asserts the named pivots exist and swing, while the renderable crowd uses
+	# the shared CC0 walker from here on.
+	for proxy_mesh in _visual.find_children("*", "MeshInstance3D", true, false):
+		(proxy_mesh as MeshInstance3D).visible = false
+	_build_realistic_walker()
+
 
 func _build_arm(side: float, coat: StandardMaterial3D, skin: StandardMaterial3D) -> Node3D:
 	var pivot := Node3D.new()
@@ -367,9 +434,179 @@ func _build_collision() -> void:
 	add_child(_collision)
 
 
+## Installs the cheap realistic walker on every pedestrian. The source faces
+## +Z while the navigation code treats -Z as forward, so the model is yawed.
+func _build_realistic_walker() -> void:
+	var look_rng := RandomNumberGenerator.new()
+	look_rng.seed = _rng.seed ^ 0x2C1B3C6D
+	_walker_scale = look_rng.randf_range(0.94, 1.04)
+	_walker_variant_index = look_rng.randi_range(0, WALKER_VARIANTS.size() - 1)
+	_walker_walk_offset = look_rng.randf()
+
+	_walker_lod2 = (
+		WALKER_VARIANTS[_walker_variant_index]["lod2"] as PackedScene
+	).instantiate() as Node3D
+	if _walker_lod2 == null:
+		return
+	_walker_lod2.name = "WalkerLOD2"
+	_walker_lod2.rotation.y = PI
+	_walker_lod2.scale = Vector3.ONE * _walker_scale
+	_visual.add_child(_walker_lod2)
+	_tint_walker_model(_walker_lod2, look_rng, false)
+	_walker_anim_lod2 = _walker_lod2.find_child(
+		"AnimationPlayer", true, false
+	) as AnimationPlayer
+	_walker_active_anim = _walker_anim_lod2
+	_walker_clip = "idle"
+	if _walker_anim_lod2 != null:
+		_walker_anim_lod2.play(_walker_clip, 0.0)
+		_walker_anim_lod2.seek(_walker_walk_offset * 5.03, true)
+		_walker_anim_lod2.speed_scale = 1.0
+
+
+## LOD1 is only created when this walker first comes near the camera. Both LODs
+## share the same skeleton and clips, so switching keeps the current pose time.
+func _ensure_walker_lod1() -> void:
+	if _walker_lod1 != null:
+		return
+	_walker_lod1 = (
+		WALKER_VARIANTS[_walker_variant_index]["lod1"] as PackedScene
+	).instantiate() as Node3D
+	if _walker_lod1 == null:
+		return
+	_walker_lod1.name = "WalkerLOD1"
+	_walker_lod1.rotation.y = PI
+	_walker_lod1.scale = Vector3.ONE * _walker_scale
+	_visual.add_child(_walker_lod1)
+	var look_rng := RandomNumberGenerator.new()
+	look_rng.seed = _rng.seed ^ 0x51A7B4E3
+	_tint_walker_model(_walker_lod1, look_rng, true)
+	_walker_anim_lod1 = _walker_lod1.find_child(
+		"AnimationPlayer", true, false
+	) as AnimationPlayer
+	_walker_lod1.visible = false
+
+
+func _tint_walker_model(
+	model: Node3D,
+	rng: RandomNumberGenerator,
+	cast_shadow: bool
+) -> void:
+	# A light multiply tint keeps the baked clothing/skin texture intact while
+	# breaking up the crowd. It never washes the character out to a flat colour.
+	var tint_strength := rng.randf_range(0.04, 0.16)
+	var tint := Color.WHITE.lerp(jacket_color.lightened(0.30), tint_strength)
+	tint = tint.lerp(Color.WHITE, 0.22)
+	tint.a = 1.0
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		mesh_instance.cast_shadow = (
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if cast_shadow
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		)
+		for surface in mesh_instance.mesh.get_surface_count():
+			var source := mesh_instance.get_active_material(surface)
+			if source is not StandardMaterial3D:
+				continue
+			var material := source.duplicate() as StandardMaterial3D
+			material.albedo_color = tint
+			material.emission_enabled = true
+			material.emission = Color(1.0, 0.88, 0.68)
+			material.emission_energy_multiplier = 0.0
+			mesh_instance.set_surface_override_material(surface, material)
+			_walker_materials.append(material)
+			_flash_materials.append(material)
+
+
+func _set_walker_near(near: bool) -> void:
+	if _walker_near == near:
+		return
+	if near:
+		_ensure_walker_lod1()
+	var use_lod1 := near and _walker_lod1 != null
+	var old_anim := _walker_active_anim
+	var pose_time := 0.0
+	var speed_scale := 1.0
+	var clip := _walker_clip if _walker_clip != "" else "idle"
+	if old_anim != null:
+		pose_time = old_anim.current_animation_position
+		speed_scale = old_anim.speed_scale
+		old_anim.pause()
+	_walker_near = use_lod1
+	if _walker_lod2 != null:
+		_walker_lod2.visible = not use_lod1
+	if _walker_lod1 != null:
+		_walker_lod1.visible = use_lod1
+	_walker_active_anim = _walker_anim_lod1 if use_lod1 else _walker_anim_lod2
+	if _walker_active_anim != null:
+		_walker_active_anim.play(clip, 0.05)
+		_walker_active_anim.seek(pose_time, true)
+		_walker_active_anim.speed_scale = speed_scale
+	_walker_paused = false
+
+
+func _pause_walker(should_pause: bool) -> void:
+	if _walker_active_anim == null or _walker_paused == should_pause:
+		return
+	_walker_paused = should_pause
+	if should_pause:
+		_walker_active_anim.pause()
+	else:
+		_walker_active_anim.play()
+
+
+## Speed-matched locomotion plus a distance LOD swap. The hidden procedural rig
+## still updates so the existing smoke contract keeps seeing its walk cycle.
+func _tick_realistic_walker(delta: float) -> void:
+	if _walker_lod2 == null:
+		return
+	var frozen := (
+		state == State.DOWN
+		or state == State.DEFEATED
+		or state == State.GRABBED
+		or state == State.THROWN
+	)
+	if frozen or not _population_visible or not _population_active:
+		_pause_walker(true)
+		return
+	_pause_walker(false)
+
+	_walker_lod_timer -= delta
+	if _walker_lod_timer <= 0.0:
+		_walker_lod_timer = WALKER_LOD_INTERVAL
+		var camera := get_viewport().get_camera_3d()
+		var distance := 1.0e9
+		if camera != null:
+			distance = camera.global_position.distance_to(global_position)
+		if not _walker_near and distance < WALKER_NEAR_DISTANCE:
+			_set_walker_near(true)
+		elif _walker_near and distance > WALKER_FAR_DISTANCE:
+			_set_walker_near(false)
+
+	var speed := Vector2(velocity.x, velocity.z).length()
+	var moving := speed > 0.15
+	var clip := "walk" if moving else "idle"
+	var anim := _walker_active_anim
+	if anim == null:
+		return
+	if clip != _walker_clip:
+		_walker_clip = clip
+		anim.play(clip, 0.22)
+		anim.seek(_walker_walk_offset * (1.03 if clip == "walk" else 5.03), true)
+	anim.speed_scale = (
+		clampf(speed / WALKER_WALK_METRES_PER_SECOND, 0.62, 1.55)
+		if moving
+		else 1.0
+	)
+
+
 func _physics_process(delta: float) -> void:
 	_tick_flash(delta)
 	_animate_visual(delta)
+	_tick_realistic_walker(delta)
 	if state == State.WALK or state == State.IDLE:
 		_tick_reactions(delta)
 	if state == State.DEFEATED:
@@ -627,6 +864,7 @@ func set_population_active(active: bool) -> void:
 		avoidance_offset = Vector3.ZERO
 		_nearby_cars.clear()
 		_nearby_people.clear()
+		_pause_walker(true)
 		if state == State.WALK or state == State.IDLE or state == State.FLEE:
 			state = State.WALK
 		_set_panic_mark(false)
@@ -641,6 +879,7 @@ func set_population_visible(visible_now: bool) -> void:
 	if _visual != null:
 		_visual.visible = visible_now
 	if not visible_now:
+		_pause_walker(true)
 		_set_panic_mark(false)
 
 

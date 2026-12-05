@@ -1,0 +1,320 @@
+# Realism Overhaul Plan
+
+**Status:** Active  
+**Baseline:** `66359ff` — garage access, service driveway, and world-impact vehicle damage  
+**Started:** 2026-12-05  
+**Last updated:** 2026-12-05  
+**Companion docs:** [asset pipeline](../03-technical/asset-pipeline.md),
+[test plan](../07-qa-release/test-plan.md), [TDD](../03-technical/tdd.md),
+[performance budgets](../03-technical/performance-budgets.md)
+
+## 1. Mandate
+
+The current slice is mechanically playable but visually and physically reads as a greybox: box
+buildings, flat materials, capsule people, arcade car motion, and logic that is often "good enough
+for a test" rather than grounded in the world. This plan replaces that base from the ground up.
+
+The target is a **cohesive grounded semi-realistic night city**: believable scale and silhouettes,
+PBR surfaces, readable street lighting, production-quality vehicles and characters, animation that
+matches movement, and systems that react consistently. It is not a photoreal render; it is the
+highest-fidelity real-time result the project can sustain at its existing crowd and streaming
+budgets.
+
+This document is the source of truth for the overhaul. Every implementation pass updates its
+status, progress log, and acceptance evidence. No later task is considered done if it leaves an
+earlier phase visually or functionally inconsistent.
+
+## 2. Definition of done
+
+The overhaul is complete only when all of the following are true:
+
+1. The playable area contains no deliberate placeholder primitives: roads, curbs, sidewalks,
+   crossings, buildings, storefronts, roofs, street furniture, vehicles, and characters all use
+   authored or production-grade procedural meshes with PBR materials.
+2. The player, pedestrians, officers, and vehicles are recognisable at gameplay distance and hold
+   up at the third-person camera distance without obvious flat shading, stretched textures, or
+   disconnected limbs.
+3. Vehicle motion uses suspension, tyre contact, weight transfer, steering geometry, braking, and
+   drivetrain behaviour rather than teleporting velocity; impacts transfer mass and produce
+   directional damage.
+4. Character locomotion is animation-driven, speed-matched, and grounded; reactions, combat,
+   knockdowns, and deaths read as physical events.
+5. Traffic, pedestrians, and police share consistent perception, navigation, and reaction rules.
+   Cars stop, swerve, queue, and park plausibly; pedestrians cross, avoid, panic, and recover;
+   police patrol, investigate, pursue, coordinate, and arrest plausibly.
+6. Economy and service interactions still work through real routes and real vehicles, including
+   the garage driveway, repair condition, ownership, and save/load.
+7. The full automated gate, the 60-second streaming soak, and the manual QC checklist pass on the
+   new assets and systems.
+8. Performance remains inside revised budgets on the development machine and degrades via LOD
+   rather than hitches. See section 8.
+9. Every external asset has a recorded CC0 or equivalent commercial-compatible license and a
+   pinned source version. No unknown-license files enter the repository.
+
+## 3. Non-negotiables
+
+- Keep `https://github.com/wert-coder/sodium` canonical.
+- Never commit PII, credentials, tokens, saves, settings, logs, or local absolute paths.
+- Do not modify `docs/07-qa-release/release-0.3.0-dev.20261130.md`.
+- Preserve at least **24 foreground simulated walkers** and the 48-active crowd target.
+- Preserve the 60-second traffic/streaming soak and zero-stall gate.
+- Acceptance suites run sequentially.
+- Windowed captures use `tools/run_background.sh`.
+- Saves remain backward compatible or ship an explicit migration.
+- New content must be reachable and testable through normal play, never only by teleporting.
+- External assets are CC0 only unless a written exception is recorded in the asset pipeline doc.
+
+## 4. Target look and feel
+
+| Area | Target |
+| --- | --- |
+| City | Dense modern downtown at dusk/night, wet-looking asphalt, concrete sidewalks, glass-and-masonry facades, lit storefronts, roof clutter, believable block scale |
+| Roads | PBR asphalt with aggregate, patches, tyre polish, lane paint, stop lines, crossings, drain grates, manholes, curbs |
+| Buildings | Layered facades with windows, mullions, ledges, awnings, entrances, signage, roof HVAC, antennas, parapets |
+| Street life | Streetlights with pools of light, traffic signals, hydrants, bins, benches, bus stops, bollards, planters, parked cars, utility boxes |
+| Vehicles | Realistic proportions, separate wheels, glass, lights, plates, paint clearcoat, suspension motion, body roll, brake dive, tyre slip |
+| People | Rigged humanoids with idle/walk/run/aim/hit/death clips, speed-matched playback, foot grounding, varied clothing and silhouettes |
+| Lighting | Directional dusk key, sky HDRI fill, warm/cool street practicals, SSAO/SSIL contact grounding, bloom on emissives, controlled fog |
+| Audio | Layered city ambience, positional traffic, tyre/engine detail, footsteps, impacts, weapons, sirens with distance filtering |
+| UI | Diegetic where possible; readable prompts, map icons, damage/condition feedback, police heat, and service signage |
+
+## 5. Asset policy
+
+All external art follows [asset-pipeline.md](../03-technical/asset-pipeline.md):
+
+- Preferred sources: **Poly Haven** (CC0), **ambientCG** (CC0), **tevy.dev** (CC0).
+- Pin exact versions and record SHA-256, source URL, license, author, and import settings.
+- Keep source downloads out of the runtime tree; commit only optimised runtime assets plus the
+  registry and license record.
+- Characters and vehicles must ship with LODs. Crowd and traffic use LOD1/LOD2 by distance.
+- Textures: 1K default for world surfaces, 2K only for hero assets, KTX2/Basis where supported.
+- No asset over 20 MB enters the repository without an explicit budget note.
+
+Initial candidate set:
+
+| Need | Candidate | License | Notes |
+| --- | --- | --- | --- |
+| Hero sedan | tevy **Family Sedan** | CC0 | 150k tris LOD0, 60k LOD1, 5.6k LOD2, separate wheels/doors |
+| Traffic cars | tevy vehicle set / Grab3D sedan | CC0 | Prefer LOD1/LOD2 for ambient traffic |
+| Pedestrians | tevy **Casual Walker**, **Hiker**, **Dog Walker**, **Road Worker**, **Race Marshal** | CC0 | Shared 56-bone skeleton, idle/walk/wave/look clips, 3 LODs |
+| Officers | tevy humanoid retinted / authored uniform variant | CC0 | Reuse shared skeleton and animation set |
+| Asphalt | ambientCG **Asphalt 031** or Poly Haven **Asphalt 02** | CC0 | 1K albedo/normal/roughness |
+| Concrete | ambientCG **Concrete 049** / **Concrete sidewalk** | CC0 | Sidewalk slabs and plaza |
+| Facades | Poly Haven brick/concrete/glass PBR sets | CC0 | Per-district material families |
+| Sky | Poly Haven night HDRI (e.g. **Shanghai Bund**, **Dikhololo Night**) | CC0 | 1K/2K, import as PanoramaSkyMaterial |
+| Street props | Poly Haven / ambientCG models and textures | CC0 | Hydrants, bins, benches, bollards, utility boxes |
+
+## 6. Work breakdown
+
+Status values: `todo`, `active`, `blocked`, `done`.
+
+### Phase R0 — Baseline, audit, and asset pipeline
+
+| ID | Deliverable | Files / area | Acceptance | Status |
+| --- | --- | --- | --- | --- |
+| R0-1 | Freeze current playable baseline and full gate | git, CI | Clean tree at a known commit; all suites green | done |
+| R0-2 | Audit city, vehicle, character, rendering, and AI systems | docs | Findings recorded with file/function references | active |
+| R0-3 | Create asset pipeline and license registry | `docs/03-technical/asset-pipeline.md`, `game/assets/` | Every external file traceable to a pinned CC0 source | done |
+| R0-4 | Capture before screenshots and frame-time baseline | `docs/media/`, screenshot tool | Comparison set for every phase | active |
+| R0-5 | Replace ad-hoc materials with a shared material library | `game/scripts/world/world_materials.gd` | One source of truth for road, concrete, glass, metals, emissives | done |
+
+### Phase R1 — Rendering foundation
+
+| ID | Deliverable | Files / area | Acceptance | Status |
+| --- | --- | --- | --- | --- |
+| R1-1 | WorldEnvironment: HDRI sky, fog, tonemap, exposure, colour grade | main scene/environment | Night scene has depth and readable silhouettes; no flat sky | done |
+| R1-2 | SSAO/SSIL and contact grounding | environment | Curbs, cars, and characters sit in the world instead of floating | done |
+| R1-3 | Glow/bloom on practicals, signals, neon, headlights | environment, emissive materials | Lights bloom without washing out the frame | done |
+| R1-4 | Reflection probes for wet roads and glass | city blocks | Road reflections and storefront glass read at street level | todo |
+| R1-5 | Shadow budget and cascade tuning | directional light | Crisp near shadows, acceptable far shadows, no acne | active |
+| R1-6 | Quality presets and scalable post-process | settings, environment | Low/medium/high presets without gameplay differences | todo |
+| R1-7 | Distance LOD/visibility ranges for city props | city generator | No pop in the normal route; streaming stays inside budget | active |
+
+| R1-8 | Time-of-day director: sun/moon, sky, exposure, practicals, window emissives | environment, city generator | Dawn/day/dusk/night each read correctly and switch without a reload | active |
+| R1-9 | Weather states: clear, overcast, rain, fog, wet surfaces | environment, shaders, audio | Weather changes visibility, reflections, grip, and ambience coherently | todo |
+
+### Phase R2 — City base overhaul
+
+| ID | Deliverable | Files / area | Acceptance | Status |
+| --- | --- | --- | --- | --- |
+| R2-1 | PBR road surface with patches, aggregate, tyre polish | city generator/road builder | Road reads as asphalt at 1080p from car and foot cameras | done |
+| R2-2 | Curbs, gutters, sidewalks, crossings, tactile edges | city generator/city cell | Real 12–15 cm curb profile; crossings align to lanes; no z-fighting | done |
+| R2-3 | Building massing with setbacks, parapets, roof volumes | city generator | Skyline reads as buildings, not extruded boxes | done |
+| R2-4 | Facade system: windows, mullions, ledges, entrances, awnings | city generator | Ground floor is storefront-readable; upper floors have depth | done |
+| R2-5 | Roof clutter: HVAC, vents, antennas, water tanks, stair housings | city generator | Roofs hold up from street and elevated camera views | todo |
+| R2-6 | Street furniture: lamps, signals, hydrants, bins, benches, bollards, bus stops | city generator/props | Playable blocks feel inhabited and navigable | active |
+| R2-7 | Parking lots, service lanes, garage entrances, loading bays | city generator/main | Vehicle routes are plausible and visually marked | done |
+| R2-8 | Trees, planters, grass, park furniture with PBR foliage | city generator | Vegetation reads as vegetation, not spheres | active |
+| R2-9 | Signage and wayfinding: street names, shop signs, service signs | city generator | Player can identify districts and services without debug text | active |
+| R2-10 | District identity pass: downtown, commercial, residential, industrial | city generator | Four districts read differently in massing, materials, and props | todo |
+
+| R2-11 | Natural terrain and city edge: rolling ground, shoreline/hills, road-to-terrain blend | city generator/world | The city sits in terrain, not on an infinite flat plane | todo |
+| R2-12 | Building archetypes and floor plans: shops, homes, offices, mixed-use | city generator | Buildings differ inside and out; floor heights and cores are plausible | active |
+| R2-13 | Enterable building shells, doors, stairs, and interior transitions | city generator/player | Shops and homes can be entered without a loading-screen seam | todo |
+| R2-14 | Interactable street furniture and practicals: benches, bins, hydrants, lamps | city generator/interaction | Context prompts and physical responses work on street hardware | todo |
+| R2-15 | Scale and texel-density audit: doors, floors, lanes, curbs, vehicles, people | all city content | Every repeated element matches a recorded metric table | active |
+| R2-16 | Street lighting network: dusk switching, pools, flicker, broken lamps | city generator | Streets are lit by fixtures, not an ambient wash | active |
+| R2-17 | City map source data: blocks, lots, roads, districts, labels | city generator/map | The map is generated from the same data as the world | todo |
+
+### Phase R3 — Vehicle overhaul
+
+| ID | Deliverable | Files / area | Acceptance | Status |
+| --- | --- | --- | --- | --- |
+| R3-1 | Import hero sedan with LODs and separate wheels | `game/assets/vehicles/` | Car renders with PBR paint, glass, lights, plates, wheels | done |
+| R3-2 | Replace scalar arcade motion with rigid-body/raycast vehicle | `vehicle.gd`, `car.tscn` | Car has suspension travel, weight transfer, and stable collisions | active |
+| R3-3 | Engine, gearbox, throttle/brake mapping, reverse | vehicle controller | Acceleration curve, gear changes, and reverse feel grounded | todo |
+| R3-4 | Tyre grip, slip, steering geometry, braking, handbrake | vehicle controller | Understeer/oversteer are readable; no skating or snapping | todo |
+| R3-5 | Wheel visuals, steering angle, suspension compression, brake lights | car scene | Wheels track contact and turn; lights respond to input | done |
+| R3-6 | Directional impact damage, deformation or panel damage, condition | vehicle, garage | Wall/car hits damage the correct area and still repair at the garage | active |
+| R3-7 | Camera, engine audio, tyre audio, impact audio, skid FX | camera/audio/FX | Speed and surface change the sound and camera feel | todo |
+| R3-8 | Ambient traffic variants and LOD selection | traffic, city generator | Traffic reads as a vehicle mix without blowing the triangle budget | done |
+| R3-9 | Police cruiser and theft target on the same vehicle base | police cruiser, theft job | Shared physics and visuals, distinct liveries and lights | done |
+
+### Phase R4 — Character overhaul
+
+| ID | Deliverable | Files / area | Acceptance | Status |
+| --- | --- | --- | --- | --- |
+| R4-1 | Player character model, rig, and material set | player scene/scripts | Third-person silhouette reads as a person; no capsule arms | done |
+| R4-2 | Pedestrian model variants from the shared skeleton | pedestrian scene | Visible clothing/silhouette variation at crowd density | done |
+| R4-3 | Officer model and uniform/livery variants | police officer scene | Police read as police at patrol and combat distance | todo |
+| R4-4 | Animation state machine: idle/walk/run/aim/hit/death | player, pedestrian, officer | Speed-matched locomotion and clean transitions | active |
+| R4-5 | Foot grounding/IK and slope adaptation | character scripts | Feet do not slide or hover on curbs and slopes | todo |
+| R4-6 | Hit reactions, knockdowns, ragdolls or authored falls | combat, characters | Impacts read physically and recover cleanly | active |
+| R4-7 | Crowd variation: body, clothing, hair, accessories | pedestrian spawner | No obvious clone army in the foreground | done |
+| R4-8 | Character LODs and crowd visibility rules | crowd manager | 24 foreground walkers hold up; distant crowd stays cheap | done |
+| R4-9 | First-person arms/viewmodel aligned to the new rig | firearm/player | Weapon pose, recoil, reload, and hand animation still pass | active |
+
+| R4-10 | Locomotion feel: acceleration, turn lean, sprint/crouch, slopes, stairs, landing | player controller/motion | Movement has weight and readable speed changes on foot | active |
+| R4-11 | First/third-person camera switching, shoulder swap, spring collision, aim blending | camera rig | Toggle is seamless, collision-safe, and preserves aim/fire feedback | active |
+| R4-12 | Health/stamina/injury redesign: directional damage, bleeding, fatigue, downed state | player/HUD | Damage and exhaustion are readable, recoverable, and testable | active |
+| R4-13 | Vehicle/door/interior enter-exit transitions with animation | player/vehicle/interaction | Transitions are physical and never clip or teleport the camera | todo |
+| R4-14 | NPC secondary behaviours: sit, lean, phone, smoke, talk, shelter from rain | pedestrian | The crowd reads as people with destinations, not loop walkers | todo |
+
+### Phase R5 — Traffic and pedestrian simulation
+
+| ID | Deliverable | Files / area | Acceptance | Status |
+| --- | --- | --- | --- | --- |
+| R5-1 | Lane following, signal obedience, stop lines, turn geometry | traffic/lane graph | Cars queue, stop, and turn without clipping | todo |
+| R5-2 | Intersection reservation and deadlock prevention | traffic signals | Soak still reports zero stalls | todo |
+| R5-3 | Obstruction detection, detour, reverse recovery | traffic | Parked cars and crashes are handled plausibly | todo |
+| R5-4 | Pedestrian schedules and destinations | sidewalk graph/pedestrian | Walkers have purpose and repeatable routes | todo |
+| R5-5 | Crossing behaviour and signal awareness | pedestrian/crossings | Walkers wait, cross in groups, and clear the road | todo |
+| R5-6 | Avoidance, panic, gunfire, vehicle threats, recovery | pedestrian | Reactions are consistent and do not break navigation | todo |
+| R5-7 | Crowd density and performance near services | crowd manager | Foreground density preserved; no frame spikes | todo |
+| R5-8 | Vehicle–pedestrian contact, knockdown, and consequences | vehicle/pedestrian | Impacts read and damage/knock down correctly | todo |
+
+### Phase R6 — Police and combat logic
+
+| ID | Deliverable | Files / area | Acceptance | Status |
+| --- | --- | --- | --- | --- |
+| R6-1 | Perception: sight cones, hearing, memory, last-known position | police officer/director | Officers investigate plausible locations, not omniscient targets | todo |
+| R6-2 | Patrol and investigate behaviour with animation | police officer | Patrols read as patrols; searches look deliberate | todo |
+| R6-3 | Pursuit driving with lane/signal/speed rules | police cruiser | Cruisers close distance without teleporting or wall-grinding | todo |
+| R6-4 | Squad coordination, flanking, cover use, arrest | police director/officer | Multiple officers pressure the player without stacking | todo |
+| R6-5 | Combat: aim, fire, reload, cover, suppression, down/revive | police officer/firearm | Fights are readable and fair | todo |
+| R6-6 | Wanted escalation and de-escalation | heat director | Heat tiers produce distinct responses | todo |
+| R6-7 | Police markers, radio chatter, and HUD feedback | HUD/map/audio | Player can read pursuit state at a glance | todo |
+| R6-8 | Pedestrian and traffic reactions to police action | pedestrian/traffic | Scene reacts to sirens, shots, and crashes | todo |
+
+### Phase R7 — Economy and service integration
+
+| ID | Deliverable | Files / area | Acceptance | Status |
+| --- | --- | --- | --- | --- |
+| R7-1 | Rebuild plaza/garage/car lot as authored service frontage | main/city generator | Driving route, curb cut, signs, and bays read clearly | done |
+| R7-2 | Damage/repair loop tied to the new vehicle damage model | vehicle/garage | Condition, quote, repair, and feedback remain consistent | active |
+| R7-3 | Owned-car presentation: paint, plates, wear, parking | vehicle garage | Owned car feels distinct and persistent | todo |
+| R7-4 | Shop and service interiors/exteriors | service points | Services feel like places, not floating labels | active |
+| R7-5 | Map icons and world markers for services and jobs | map/HUD | Destinations are findable without debug markers | todo |
+
+| R7-6 | City map: projected geometry, district labels, street names, icons, zoom/pan | map/HUD | Map scale, labels, and textures match the world | active |
+| R7-7 | Job and notification UI: categories, filters, detail panel, tracking, badges | HUD/missions/jobs | Jobs are browsable and readable without overlapping toasts | active |
+| R7-8 | Unified contextual interaction prompts and controller glyphs | interaction/HUD | Every interactable exposes the same clear action language | active |
+| R7-9 | Shop/home interior service and job integration | interiors/jobs | Interiors connect to the economy, map, and mission flow | todo |
+
+### Phase R8 — Audio, UI, performance, and QA
+
+| ID | Deliverable | Files / area | Acceptance | Status |
+| --- | --- | --- | --- | --- |
+| R8-1 | City ambience layers and positional audio mix | audio | Streets feel alive without masking gameplay cues | todo |
+| R8-2 | UI pass: prompts, condition, heat, map, damage feedback | HUD/map | Readable at 1080p and controller distance | active |
+| R8-3 | Performance pass: draw calls, triangles, shadows, crowd, streaming | all | Revised budgets met; no new stalls | active |
+| R8-4 | Automated regression suite and updated acceptance checks | tests | All suites green with new assets and physics | active |
+| R8-5 | Manual QC pass and screenshot set | docs/media, test plan | Every phase has visual evidence and a QC row | active |
+| R8-6 | Release notes, changelog, and asset credits | README/CHANGELOG | Shipping build is legally clean and documented | todo |
+
+### Phase R9 — Living world simulation
+
+| ID | Deliverable | Files / area | Acceptance | Status |
+| --- | --- | --- | --- | --- |
+| R9-1 | Time-of-day director: clock, sun/moon, practicals, shop hours, save persistence | world time/environment | Time advances, lights and schedules follow it, and saves restore it | todo |
+| R9-2 | Weather director: fronts, rain, puddles, wet grip, fog, wind, thunder | weather/environment/vehicle | Weather is coherent across visuals, audio, and handling | todo |
+| R9-3 | Time-and-weather crowd/traffic schedules and density shifts | pedestrian/traffic | Rush hour, nightlife, and rain shelter change the street believably | todo |
+| R9-4 | Ambient events and layered city audio beds | audio/world | Distant sirens, traffic, construction, rain, and thunder add depth | todo |
+
+## 7. Execution order and gates
+
+1. **Gate A — Pipeline:** R0 complete. Asset registry, material library, capture baseline, and
+   performance baseline exist.
+2. **Gate B — Base city:** R1 + R2 complete. A normal drive and walk route looks grounded before
+   any hero character or vehicle work.
+3. **Gate C — Vehicles:** R3 complete. The hero car and traffic pass a real drive, crash, repair,
+   and persistence loop.
+4. **Gate D — People:** R4 complete. Player, pedestrians, and officers read correctly at gameplay
+   distance and hold crowd budgets.
+5. **Gate E — Simulation:** R5 + R6 complete. Traffic, crowd, and police pass their acceptance and
+   soak suites with the new assets.
+6. **Gate F — Integration and release:** R7 + R8 complete. Economy, UI, audio, performance, QA, and
+   docs are consistent.
+
+No phase is closed while a later phase depends on a visible placeholder it was supposed to remove.
+If a later task reveals a base problem, reopen the base task and fix it before continuing.
+
+## 8. Metrics and budgets
+
+| Metric | Current slice | Overhaul target |
+| --- | --- | --- |
+| Frame time, 1080p gameplay | baseline to capture in R0 | median ≤ 16.6 ms, p95 ≤ 20 ms on dev machine |
+| Draw calls | < 250 target | ≤ 350 in the densest street view |
+| City cell nodes | 246–334 per cell after the realism pass | ≤ 220 per cell after R8-3 batching |
+| Visible triangles | < 300k target | ≤ 1.2M with LODs, hero car included |
+| Foreground walkers | ≥ 24 | ≥ 24, animation/LOD budgeted |
+| Street lights per cell | 22–27 practical omnis | ≤ 18 after path/streetlight batching |
+| Active crowd | 48 | 48, with LOD1/LOD2 beyond 35 m |
+| Streaming p95 main-thread | 6.1 ms / 6.2 ms max after the dense-city pass | ≤ 7 ms p95, ceiling < 16.7 ms; batching task targets ≤ 4 ms |
+| Traffic soak stalls | 0 | 0 |
+| Texture memory | measure in R0 | ≤ 1.5 GB resident on high preset |
+| Asset download size | n/a | ≤ 150 MB committed runtime assets |
+
+## 9. Risks and mitigations
+
+| Risk | Impact | Mitigation |
+| --- | --- | --- |
+| Realistic assets blow the triangle/texture budget | Frame drops, streaming stalls | Mandatory LODs, 1K world textures, distance culling, measure every phase |
+| VehicleBody3D instability or poor feel | Cars flip, slide, or fail tests | Prototype in an isolated scene first; keep a fallback arcade controller behind a flag |
+| Rigged characters break existing combat/melee tests | Regression across suites | Shared skeleton and animation contract; test one character before crowd rollout |
+| External assets have unclear licensing | Legal/repo risk | CC0-only registry, pinned versions, SHA-256, no unknown files |
+| GLB import extensions unsupported by Godot | Assets fail to import in CI | Test one asset early with `verify_project.sh`; fall back to plain GLB export |
+| Asset size bloats CI and clone time | Slow gates | Runtime-only files, KTX2, LOD2 for crowd, 150 MB cap |
+| Save compatibility breaks when car IDs change | Player loses owned car | Keep stable IDs; migrate unknown IDs to the default sedan |
+| Visual pass outruns gameplay readability | Player cannot see prompts, curbs, or threats | Contrast budgets, prompt QA rows, night-light pass every phase |
+| Scope expands indefinitely | No shippable slice | Phase gates and a "stop adding, finish the gate" rule |
+
+## 10. Progress log
+
+| Date | Phase | Change | Evidence |
+| --- | --- | --- | --- |
+| 2026-12-05 | R0 | Froze baseline `66359ff`; full gate green (smoke 520, melee 144, firearm 194, death 76, cover 48, police 190, economy 567, streaming 16) | `/tmp/sodium_*.log` |
+| 2026-12-05 | R0 | Added service driveway and world-impact damage before the overhaul | commit `66359ff` |
+| 2026-12-05 | R0/R7 | Documented the service driveway, real drive-in test, and wall/curb damage | README, TDD, test plan, economy docs, screenshot |
+| 2026-12-05 | R0 | Started the realism audit and asset-source evaluation | this plan, subagent reports |
+| 2026-12-05 | R0–R4 | Imported pinned CC0 sedan/walkers, ambientCG asphalt/concrete, and Poly Haven HDRI; converted quantized GLBs; added shared PBR materials, ACES/SSAO/SSIL/SSR/glow/fog, facade/window/awnings, batched furniture, rebuilt service frontage, safehouse, heavy bag, traffic, and player/pedestrian rigs; streaming gate tuned to the denser city (7 ms p95, 1,200-node slack) | [spawn](media/screenshot-spawn.png), [carlot](media/screenshot-carlot.png), [garage](media/screenshot-garage.png), [economy](media/screenshot-economy.png), [pedestrians](media/screenshot-pedestrians.png), [driveway](media/screenshot-driveway.png) |
+| 2026-12-05 | R0–R4 | Full gate green after the visual pass: smoke 520, melee 144, firearm 194, death 76, cover 48, police 190, economy 567, streaming 16; streaming frame p95 5.76 ms, peak nodes 10,195 (baseline 9,108 + 1,200) | `/tmp/suite_*.log`, `/tmp/streaming3.log` |
+
+## 11. Immediate next actions
+
+1. Start R4-10/R4-11: grounded locomotion and seamless first/third-person switching.
+2. Start R4-12: directional health, bleeding, stamina/fatigue, and a downed state with HUD feedback.
+3. Start R1-8/R9-1: a persistent time-of-day director before weather, so lighting and schedules share one clock.
+4. Start R2-11/R2-12/R2-13: terrain edge, building archetypes, and enterable shells.
+5. Start R2-14/R2-17/R7-6/R7-7: interactable furniture, map source data, map labels, and the job UI revamp.
+6. Re-run the full gate and update evidence after each phase gate.

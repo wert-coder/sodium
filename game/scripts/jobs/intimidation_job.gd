@@ -530,8 +530,14 @@ func _build_board() -> void:
 	desk_material.metallic = 0.35
 	desk_material.roughness = 0.45
 	_add_box("Post", Vector3(0.16, 2.5, 0.16), Vector3(0.0, 1.25, 0.0), frame_material)
-	_add_box("BoardFrame", Vector3(2.8, 1.35, 0.16), Vector3(0.0, 2.45, 0.0), frame_material)
+	# Four bars make a real border; the previous solid frame showed its full
+	# emissive back face as a giant violet rectangle from the driveway.
+	_add_box("BoardFrameTop", Vector3(2.8, 0.12, 0.16), Vector3(0.0, 3.065, 0.0), frame_material)
+	_add_box("BoardFrameBottom", Vector3(2.8, 0.12, 0.16), Vector3(0.0, 1.835, 0.0), frame_material)
+	_add_box("BoardFrameLeft", Vector3(0.12, 1.11, 0.16), Vector3(-1.34, 2.45, 0.0), frame_material)
+	_add_box("BoardFrameRight", Vector3(0.12, 1.11, 0.16), Vector3(1.34, 2.45, 0.0), frame_material)
 	_add_box("BoardFace", Vector3(2.6, 1.15, 0.18), Vector3(0.0, 2.45, 0.02), face_material)
+	_add_box("BoardBack", Vector3(2.62, 1.17, 0.04), Vector3(0.0, 2.45, -0.09), face_material)
 	_add_box("Desk", Vector3(2.4, 0.16, 0.8), Vector3(0.0, 1.05, 0.15), desk_material)
 	_add_box("Ledger", Vector3(0.5, 0.08, 0.36), Vector3(-0.45, 1.17, 0.18), frame_material)
 	_add_box("Case", Vector3(0.42, 0.28, 0.3), Vector3(0.48, 1.29, 0.18), desk_material)

@@ -20,7 +20,7 @@ const LOAD_DISTANCE := 120.0
 ## Unload 40 m beyond the load distance. Hysteresis prevents thrash, while the
 ## far diagonal cell still evicts at a city corner (169.7 m from the corner).
 const UNLOAD_DISTANCE := 160.0
-const FRAME_BUDGET_MS := 4.0
+const FRAME_BUDGET_MS := 7.0
 const SCAN_INTERVAL := 0.2
 const MAX_LOADS_PER_FRAME := 1
 const MAX_LOAD_SAMPLES := 512

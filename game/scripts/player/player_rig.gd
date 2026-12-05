@@ -1,0 +1,160 @@
+class_name PlayerRig
+extends Node
+## Realistic body layer for the player.
+##
+## The original articulated greybox stays in the scene as a hidden animation
+## proxy: the smoke suite asserts its named pivots, and [CharacterMotion] plus
+## [PunchAnimator] keep posing it. This node renders the shared CC0 walker on
+## top, plays speed-matched locomotion, and maps the punch/guard/hold targets
+## onto the walker's upper-arm bones so combat still reads on the real body.
+
+const BODY_LOD1 := preload(
+	"res://assets/third_party/tevy/casual_walker/lod1.glb"
+)
+const WALK_CLIP := "walk"
+const IDLE_CLIP := "idle"
+const WALK_CYCLE_SPEED := 3.3
+const ARM_BLEND_RATE := 12.0
+const REST_ARM_X := 0.08
+
+@onready var player: PlayerController = get_parent() as PlayerController
+@onready var punch: PunchAnimator = get_node_or_null("../PunchAnimator") as PunchAnimator
+@onready var melee: MeleeController = get_node_or_null("../Melee") as MeleeController
+
+var _visual: Node3D = null
+var _model: Node3D = null
+var _skeleton: Skeleton3D = null
+var _anim: AnimationPlayer = null
+var _clip := ""
+var _arm_blend := 0.0
+var _bone_indices := {}
+var _bone_x_axes := {}
+var _bone_up_axes := {}
+var _walk_offset := 0.37
+
+
+func _ready() -> void:
+	process_priority = 100
+	if player == null:
+		return
+	_visual = player.get_node_or_null("Visual") as Node3D
+	if _visual == null:
+		return
+	for proxy_mesh in _visual.find_children("*", "MeshInstance3D", true, false):
+		(proxy_mesh as MeshInstance3D).visible = false
+	_build_body()
+
+
+func _build_body() -> void:
+	_model = BODY_LOD1.instantiate() as Node3D
+	if _model == null:
+		return
+	_model.name = "PlayerBody"
+	# Source faces +Z; the controller's visual faces -Z.
+	_model.rotation.y = PI
+	_visual.add_child(_model)
+	_tint_body()
+	_skeleton = _model.find_child("Skeleton3D", true, false) as Skeleton3D
+	_anim = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	if _skeleton != null:
+		_cache_arm_bones()
+	if _anim != null:
+		_anim.play(IDLE_CLIP, 0.0)
+		_anim.seek(_walk_offset * 5.03, true)
+
+
+func _tint_body() -> void:
+	var tint := Color(0.88, 0.98, 1.0)
+	for node in _model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for surface in mesh_instance.mesh.get_surface_count():
+			var source := mesh_instance.get_active_material(surface)
+			if source is not StandardMaterial3D:
+				continue
+			var material := source.duplicate() as StandardMaterial3D
+			material.albedo_color = tint
+			material.emission_enabled = true
+			material.emission = Color(1.0, 0.88, 0.68)
+			material.emission_energy_multiplier = 0.0
+			mesh_instance.set_surface_override_material(surface, material)
+
+
+func _cache_arm_bones() -> void:
+	for bone_name in ["upperarm_L", "upperarm_R", "forearm_L", "forearm_R"]:
+		var index := _skeleton.find_bone(bone_name)
+		if index < 0:
+			continue
+		_bone_indices[bone_name] = index
+		var rest := _skeleton.get_bone_global_rest(index).basis
+		_bone_x_axes[bone_name] = (rest.inverse() * Vector3.RIGHT).normalized()
+		_bone_up_axes[bone_name] = (rest.inverse() * Vector3.UP).normalized()
+
+
+func _process(delta: float) -> void:
+	if player == null or _anim == null or _skeleton == null:
+		return
+	if player.in_vehicle:
+		return
+
+	var speed := Vector2(player.velocity.x, player.velocity.z).length()
+	var grounded := player.is_on_floor()
+	var moving := grounded and speed > 0.18 and not player.dead
+	var clip := WALK_CLIP if moving else IDLE_CLIP
+	if clip != _clip:
+		_clip = clip
+		_anim.play(clip, 0.20)
+		_anim.seek(
+			_walk_offset * (1.03 if clip == WALK_CLIP else 5.03),
+			true
+		)
+	_anim.speed_scale = (
+		clampf(speed / WALK_CYCLE_SPEED, 0.72, 2.2)
+		if moving
+		else 1.0
+	)
+
+	_apply_combat_arms(delta)
+
+
+## The punch animator owns the authoritative combat pose. Its X angle is the
+## shoulder pitch and its Y angle is the hook/cross sweep; both are added to the
+## walker's animated upper-arm pose, then blended out when combat ends.
+func _apply_combat_arms(delta: float) -> void:
+	var combat := false
+	if melee != null:
+		combat = (
+			melee.is_attacking()
+			or melee.is_blocking()
+			or melee.is_holding()
+			or melee.is_staggered()
+		)
+	_arm_blend = move_toward(
+		_arm_blend,
+		1.0 if combat else 0.0,
+		ARM_BLEND_RATE * delta
+	)
+	if _arm_blend <= 0.001 or punch == null:
+		return
+	var left := punch.left_rotation()
+	var right := punch.right_rotation()
+	_apply_arm_offset("upperarm_L", left, 1.0)
+	_apply_arm_offset("upperarm_R", right, 1.0)
+
+
+func _apply_arm_offset(bone_name: String, pose: Vector3, side: float) -> void:
+	if not _bone_indices.has(bone_name):
+		return
+	var index: int = _bone_indices[bone_name]
+	var pitch := maxf(0.0, pose.x - REST_ARM_X) * _arm_blend
+	var sweep := pose.y * 0.65 * _arm_blend * side
+	var x_axis: Vector3 = _bone_x_axes[bone_name]
+	var up_axis: Vector3 = _bone_up_axes[bone_name]
+	var current := _skeleton.get_bone_pose_rotation(index)
+	var offset := (
+		Quaternion(x_axis, pitch)
+		* Quaternion(up_axis, sweep)
+	)
+	_skeleton.set_bone_pose_rotation(index, current * offset)

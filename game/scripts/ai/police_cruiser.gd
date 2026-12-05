@@ -132,29 +132,45 @@ func _ready() -> void:
 ## Police livery and roof light bar layered over the shared traffic body.
 func _build_visual() -> void:
 	super._build_visual()
+	var parent: Node = _visual_root if _visual_root != null else self
 
 	for side in [-1.0, 1.0]:
 		_add_box(
+			parent,
 			"PoliceDoor",
-			Vector3(0.04, 0.34, 1.55),
-			Vector3(0.91 * side, 0.66, 0.05),
+			Vector3(0.035, 0.34, 1.55),
+			Vector3(1.035 * side, 0.68, 0.05),
 			_police_material(DOOR_COLOR)
 		)
 	_add_box(
+		parent,
 		"PushBar",
 		Vector3(1.9, 0.18, 0.18),
-		Vector3(0, 0.45, -2.26),
+		Vector3(0, 0.45, -2.32),
 		_police_material(Color("#2d323b"))
 	)
 
 	_light_red = _beacon_material(SIREN_RED)
 	_light_blue = _beacon_material(SIREN_BLUE)
-	_add_box("SirenRed", Vector3(0.52, 0.13, 0.32), Vector3(-0.33, 1.46, 0.02), _light_red)
-	_add_box("SirenBlue", Vector3(0.52, 0.13, 0.32), Vector3(0.33, 1.46, 0.02), _light_blue)
 	_add_box(
+		parent,
+		"SirenRed",
+		Vector3(0.52, 0.13, 0.32),
+		Vector3(-0.33, 1.53, 0.02),
+		_light_red
+	)
+	_add_box(
+		parent,
+		"SirenBlue",
+		Vector3(0.52, 0.13, 0.32),
+		Vector3(0.33, 1.53, 0.02),
+		_light_blue
+	)
+	_add_box(
+		parent,
 		"LightBarBase",
 		Vector3(1.3, 0.07, 0.4),
-		Vector3(0, 1.38, 0.02),
+		Vector3(0, 1.455, 0.02),
 		_police_material(Color("#1b1f26"))
 	)
 

@@ -38,6 +38,9 @@ var windows_cool: Array[Transform3D] = []
 var windows_dark: Array[Transform3D] = []
 ## Bright ground-floor shop windows, batched separately from upper floors.
 var windows_shop: Array[Transform3D] = []
+## Tilted canvas awnings over some shop windows:
+## {transform: Transform3D, color: Color}.
+var awnings: Array[Dictionary] = []
 
 ## Park furniture. Trees carry a uniform scale in their transform.
 var trees: Array[Transform3D] = []
@@ -45,6 +48,15 @@ var benches: Array[Transform3D] = []
 var planters: Array[Transform3D] = []
 ## Fountains: {center: Vector3, radius: float}.
 var fountains: Array[Dictionary] = []
+
+## Street furniture and road hardware. All are visual-only: they sit inside
+## the sidewalk/road collision already, and stay small enough that walkers and
+## cars pass around them without special-case physics.
+var hydrants: Array[Transform3D] = []
+var bins: Array[Transform3D] = []
+var bollards: Array[Transform3D] = []
+var manholes: Array[Transform3D] = []
+var drains: Array[Transform3D] = []
 
 ## Lane paint clipped to this cell: {position, size, yaw}.
 var paint_center: Array[Transform3D] = []

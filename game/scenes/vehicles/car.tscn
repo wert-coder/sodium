@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://scripts/vehicles/car.gd" id="1_car"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_body"]
-size = Vector3(1.8, 1.2, 4.2)
+size = Vector3(2.0, 1.35, 4.7)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_paint"]
 albedo_color = Color(0.62, 0.14, 0.16, 1)
@@ -96,7 +96,7 @@ collision_mask = 15
 script = ExtResource("1_car")
 
 [node name="Collision" type="CollisionShape3D" parent="."]
-position = Vector3(0, 0.6, 0)
+position = Vector3(0, 0.675, 0)
 shape = SubResource("BoxShape3D_body")
 
 [node name="Visual" type="Node3D" parent="."]
