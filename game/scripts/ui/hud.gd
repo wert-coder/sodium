@@ -28,6 +28,9 @@ var _crosshair_dot: ColorRect = null
 var _crosshair_ticks: Array[ColorRect] = []
 var hitmarker: Control
 var toast_label: Label
+var _toast_panel: PanelContainer = null
+var _toast_tag: Label = null
+var _toast_style: StyleBoxFlat = null
 var hint_label: Label
 var police_panel: PanelContainer
 var police_label: Label
@@ -361,20 +364,51 @@ func _build_ui() -> void:
 	ammo_label.add_theme_color_override("font_color", Color("#F2F0EA"))
 	weapon_box.add_child(ammo_label)
 
+	# Notifications sit under the clock as a compact card with a category tag,
+	# so mission, job, police, and economy messages read differently at a glance
+	# while the exact message text stays available to tests and callers.
+	_toast_panel = PanelContainer.new()
+	_toast_panel.name = "ToastPanel"
+	_toast_panel.anchor_left = 0.5
+	_toast_panel.anchor_right = 0.5
+	_toast_panel.anchor_top = 0.0
+	_toast_panel.anchor_bottom = 0.0
+	_toast_panel.offset_left = -340.0
+	_toast_panel.offset_right = 340.0
+	_toast_panel.offset_top = 82.0
+	_toast_panel.offset_bottom = 136.0
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_style = StyleBoxFlat.new()
+	_toast_style.bg_color = Color(0.030, 0.042, 0.058, 0.92)
+	_toast_style.border_color = Color(0.27, 0.85, 0.75, 0.55)
+	_toast_style.set_border_width_all(1)
+	_toast_style.set_border_width(SIDE_LEFT, 3)
+	_toast_style.set_corner_radius_all(6)
+	_toast_style.set_content_margin_all(9)
+	_toast_style.content_margin_left = 13.0
+	_toast_style.content_margin_right = 13.0
+	_toast_panel.add_theme_stylebox_override("panel", _toast_style)
+	_toast_panel.modulate.a = 0.0
+	root.add_child(_toast_panel)
+
+	var toast_box := VBoxContainer.new()
+	toast_box.add_theme_constant_override("separation", 1)
+	_toast_panel.add_child(toast_box)
+
+	_toast_tag = Label.new()
+	_toast_tag.text = "SYSTEM"
+	_toast_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_tag.add_theme_font_size_override("font_size", 9)
+	_toast_tag.add_theme_color_override("font_color", Color("#6FE3C1"))
+	toast_box.add_child(_toast_tag)
+
 	toast_label = Label.new()
-	toast_label.anchor_left = 0.5
-	toast_label.anchor_right = 0.5
-	toast_label.anchor_top = 0.0
-	toast_label.anchor_bottom = 0.0
-	toast_label.offset_left = -320.0
-	toast_label.offset_right = 320.0
-	toast_label.offset_top = 84.0
-	toast_label.offset_bottom = 116.0
+	toast_label.text = ""
 	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast_label.add_theme_font_size_override("font_size", 20)
-	toast_label.add_theme_color_override("font_color", Color("#6FE3C1"))
-	toast_label.modulate.a = 0.0
-	root.add_child(toast_label)
+	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	toast_label.add_theme_font_size_override("font_size", 17)
+	toast_label.add_theme_color_override("font_color", Color("#F2F0EA"))
+	toast_box.add_child(toast_label)
 
 	# The named crosshair rect is a transparent layout proxy: tests and the
 	# firearm read its spread from the offsets, while the visible reticle is
@@ -1106,13 +1140,39 @@ func hide_death() -> void:
 
 
 func toast(message: String) -> void:
-	if toast_label == null:
+	if toast_label == null or _toast_panel == null:
 		return
 	if toast_tween and toast_tween.is_valid():
 		toast_tween.kill()
 
+	var category := GameState.infer_category(message)
+	if not GameState.notifications.is_empty():
+		var latest: Dictionary = GameState.notifications[-1]
+		if str(latest.get("message", "")) == message:
+			category = str(latest.get("category", category))
+	var color := _notification_color(category)
+	if _toast_tag != null:
+		_toast_tag.text = category
+		_toast_tag.add_theme_color_override("font_color", color)
+	if _toast_style != null:
+		_toast_style.border_color = color
+		_toast_style.border_color.a = 0.62
 	toast_label.text = message
-	toast_label.modulate.a = 1.0
+	_toast_panel.modulate.a = 1.0
 	toast_tween = create_tween()
-	toast_tween.tween_interval(1.6)
-	toast_tween.tween_property(toast_label, "modulate:a", 0.0, 0.5)
+	toast_tween.tween_interval(2.2)
+	toast_tween.tween_property(_toast_panel, "modulate:a", 0.0, 0.5)
+
+
+func _notification_color(category: String) -> Color:
+	match category:
+		GameState.CATEGORY_MISSION:
+			return Color("#6FE3C1")
+		GameState.CATEGORY_JOB:
+			return Color("#F5C451")
+		GameState.CATEGORY_POLICE:
+			return Color("#FF6B72")
+		GameState.CATEGORY_ECONOMY:
+			return Color("#8FD3FF")
+		_:
+			return Color("#B7C4D0")

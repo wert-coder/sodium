@@ -203,6 +203,37 @@ func pressure_ratio() -> float:
 	return clampf(pressure / PRESSURE_TIME, 0.0, 1.0)
 
 
+## Contract-desk view of the shakedown run.
+func get_job_entry() -> Dictionary:
+	var point := global_position
+	var summary := "Lean on a debtor at the collection board."
+	if active:
+		if is_instance_valid(target):
+			point = target.global_position
+		summary = "Hold the debtor at gunpoint — %ds left" % int(ceil(time_left))
+		if pressure > 0.0:
+			summary += " · %d%%" % int(round(pressure_ratio() * 100.0))
+	var distance := -1
+	if player != null:
+		distance = int(round(player.global_position.distance_to(point)))
+	return {
+		"id": "shakedown",
+		"title": "Shakedown",
+		"category": "SHAKEDOWN",
+		"group": "SIDE JOB",
+		"status": "ACTIVE" if active else "READY",
+		"summary": summary,
+		"detail": "Draw the pistol and hold the debtor for three seconds. Police are called.",
+		"reward": PAYOUT,
+		"completed": completed_runs,
+		"failed": failed_runs,
+		"distance": distance,
+		"position": point,
+		"color": Color("#C07CFF"),
+		"tracked": active,
+	}
+
+
 ## Active debtor marker for HUD maps. Empty when no run is in progress.
 func get_active_marker() -> Dictionary:
 	if not active or not is_instance_valid(target):

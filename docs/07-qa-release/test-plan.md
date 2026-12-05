@@ -61,6 +61,8 @@ Run from the editor with F5.
       wet streets, rain audio, and occasional lightning/thunder.
 - [ ] A heavy hit records a wound and starts bleeding; `H` consumes a bandage, stops the bleeding,
       and the HUD condition strip reports BLEEDING, LIMPING, EXHAUSTED, and CROUCHED correctly.
+- [ ] `J` opens the contract desk; the mission and three side jobs are categorised, the active one is
+      marked tracked, `Show on map` centres its marker, and the log records categorised notifications.
 - [ ] Mouse look works; `Esc` opens the pause menu and releases the mouse.
 - [ ] Pause menu sliders change volume live; mute silences the game; `Esc` resumes.
 - [ ] Minimap shows roads, the yellow objective, drivable cars, police cruisers, the safehouse, and a rotating player arrow.

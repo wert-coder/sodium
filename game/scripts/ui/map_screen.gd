@@ -26,6 +26,8 @@ var _zoom_out_button: Button = null
 var hint_label: Label = null
 var _fit_ppm := 0.0
 var _dragging := false
+var _focus_world := Vector2.ZERO
+var _focus_zoom := 2.4
 
 
 class MapCanvas extends Control:
@@ -104,6 +106,25 @@ func open() -> void:
 	Sfx.play("ui_click", -8.0)
 	_fit_to_city.call_deferred()
 	_refresh_header()
+
+
+## Opens the map already centred on a contract or service instead of the
+## player. Runs after the deferred fit so the requested zoom is not overwritten.
+func open_at(world: Vector2, zoom := 2.4) -> void:
+	open()
+	_focus_world = world
+	_focus_zoom = zoom
+	_apply_focus.call_deferred()
+
+
+func _apply_focus() -> void:
+	if not visible:
+		return
+	center_world = _focus_world
+	pixels_per_meter = clampf(_focus_zoom, MIN_ZOOM, MAX_ZOOM)
+	_clamp_center()
+	_update_zoom_label()
+	_canvas.queue_redraw()
 
 
 func close() -> void:

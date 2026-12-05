@@ -21,6 +21,7 @@
 | Jump | `Space` | `A` / Cross | 4.8 m/s launch; disabled while crouched |
 | Crouch | `C` | L3 | 2.3 m/s, lower camera, quieter footsteps, no jump |
 | Toggle view | `V` | R3 | Explicit first/third person; weapon auto-switch respects the choice |
+| Jobs & log | `J` | Pause menu → Jobs & Log | Read-only contract desk with category filters, live distances, and notification history |
 | Bandage | `H` | D-pad Up | Stops bleeding and clears recordable wounds; two carried |
 | Enter / exit vehicle | `F` | `Y` / Triangle | Within 4.5 m of a car |
 | Interact | `E` | `X` / Square | Mission markers |

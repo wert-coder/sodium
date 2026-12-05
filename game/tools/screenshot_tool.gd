@@ -87,6 +87,9 @@ func _run() -> void:
 			toast_tween.kill()
 		if toast != null:
 			toast.modulate.a = 0.0
+		var toast_panel := hud.get("_toast_panel") as Control
+		if toast_panel != null:
+			toast_panel.modulate.a = 0.0
 
 	# Combat poses are short, so trigger the punch only a few frames before the
 	# capture instead of letting it finish during warm-up.
@@ -212,6 +215,12 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				map.open()
 			else:
 				push_warning("[Screenshot] MapScreen not found")
+		"jobs":
+			var job_log := player.get_parent().get_node_or_null("JobLog") as JobLog
+			if job_log != null:
+				job_log.open()
+			else:
+				push_warning("[Screenshot] JobLog not found")
 		"failed":
 			player.global_position = Vector3(18.0, 0.2, 20.5)
 			if camera_rig:

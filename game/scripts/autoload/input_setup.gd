@@ -28,6 +28,7 @@ const ACTION_KEYS := {
 	"save_game": [KEY_F5],
 	"load_game": [KEY_F9],
 	"toggle_map": [KEY_M],
+	"toggle_jobs": [KEY_J],
 	"map_zoom_in": [KEY_EQUAL, KEY_KP_ADD],
 	"map_zoom_out": [KEY_MINUS, KEY_KP_SUBTRACT],
 	"toggle_traffic_debug": [KEY_F3],

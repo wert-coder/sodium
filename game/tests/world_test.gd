@@ -47,6 +47,7 @@ func _ready() -> void:
 	await _check_crouch()
 	await _check_sprint_stamina()
 	await _check_injury_and_bandage()
+	await _check_job_log()
 	await _check_save_round_trip()
 	_finish()
 
@@ -225,6 +226,47 @@ func _check_injury_and_bandage() -> void:
 	player.take_melee_hit(12.0, player.global_position + Vector3(0.0, 0.0, 2.0))
 	_check(player.bleeding == 0.0, "light hits do not bleed")
 	_check(not player.wounds.is_empty(), "light hits still record a bruise")
+
+
+func _check_job_log() -> void:
+	var job_log := main.get_node_or_null("JobLog") as JobLog
+	_check(job_log != null, "main scene owns the contract desk")
+	if job_log == null:
+		return
+	_check(not job_log.is_open(), "job log starts closed")
+	job_log.open()
+	_check(job_log.is_open() and get_tree().paused, "job log opens and pauses the tree")
+	var entries := job_log.entries()
+	_check(entries.size() == 4, "job log lists the mission and three side jobs")
+	var categories := {}
+	for entry in entries:
+		categories[str(entry.get("category", ""))] = true
+	for category in ["MISSION", "DELIVERY", "THEFT", "SHAKEDOWN"]:
+		_check(categories.has(category), "job log categorises %s" % category)
+	var tracked := 0
+	for entry in entries:
+		if bool(entry.get("tracked", false)):
+			tracked += 1
+	_check(tracked == 1, "job log marks the active contract as tracked")
+	job_log.set_filter(JobLog.FILTER_SIDE)
+	_check(job_log.filter() == JobLog.FILTER_SIDE, "job log filters side jobs")
+	_check(
+		job_log.get_node("Root").find_children("*", "Button", true, false).size() >= 3,
+		"side-job filter keeps the three job cards"
+	)
+	var before := GameState.notifications.size()
+	GameState.notify(GameState.CATEGORY_JOB, "Job log probe")
+	_check(GameState.notifications.size() == before + 1, "notifications are recorded")
+	_check(
+		str(GameState.notifications[-1].get("category", "")) == GameState.CATEGORY_JOB,
+		"notifications keep their category"
+	)
+	_check(hud.toast_label.text == "Job log probe", "notifications still reach the HUD toast")
+	_check(hud._toast_tag.text == GameState.CATEGORY_JOB, "HUD toast shows its category")
+	job_log.set_filter(JobLog.FILTER_LOG)
+	_check(job_log.filter() == JobLog.FILTER_LOG, "job log opens the notification view")
+	job_log.close()
+	_check(not job_log.is_open() and not get_tree().paused, "job log closes and resumes")
 
 
 func _check_save_round_trip() -> void:

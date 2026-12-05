@@ -156,6 +156,35 @@ func destination_position() -> Vector3:
 	return target["position"] as Vector3
 
 
+## Contract-desk view of this job. Kept beside the run state so the log never
+## has to reach into private markers or destination tables.
+func get_job_entry() -> Dictionary:
+	var target := global_position
+	var summary := "Start a $%d delivery run at the courier board." % PAYOUT
+	if active:
+		target = destination_position()
+		summary = "Deliver to %s — %ds left" % [destination_name(), int(ceil(time_left))]
+	var distance := -1
+	if player != null:
+		distance = int(round(player.global_position.distance_to(target)))
+	return {
+		"id": "courier",
+		"title": "Courier Run",
+		"category": "DELIVERY",
+		"group": "SIDE JOB",
+		"status": "ACTIVE" if active else "READY",
+		"summary": summary,
+		"detail": "Carry the parcel to the marked drop point before the timer expires.",
+		"reward": PAYOUT,
+		"completed": completed_runs,
+		"failed": expired_runs,
+		"distance": distance,
+		"position": target,
+		"color": Color("#F5C451"),
+		"tracked": active,
+	}
+
+
 ## Active drop marker for HUD maps. Empty when no run is in progress, matching
 ## the mission manager's contract.
 func get_active_marker() -> Dictionary:

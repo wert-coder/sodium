@@ -227,7 +227,7 @@ Status values: `todo`, `active`, `blocked`, `done`.
 | R7-5 | Map icons and world markers for services and jobs | map/HUD | Destinations are findable without debug markers | todo |
 
 | R7-6 | City map: projected geometry, district labels, street names, icons, zoom/pan | map/HUD | Map scale, labels, and textures match the world | done |
-| R7-7 | Job and notification UI: categories, filters, detail panel, tracking, badges | HUD/missions/jobs | Jobs are browsable and readable without overlapping toasts | active |
+| R7-7 | Job and notification UI: categories, filters, detail panel, tracking, badges | HUD/missions/jobs | Jobs are browsable and readable without overlapping toasts | done |
 | R7-8 | Unified contextual interaction prompts and controller glyphs | interaction/HUD | Every interactable exposes the same clear action language | active |
 | R7-9 | Shop/home interior service and job integration | interiors/jobs | Interiors connect to the economy, map, and mission flow | todo |
 
@@ -311,6 +311,7 @@ If a later task reveals a base problem, reopen the base task and fix it before c
 | 2026-12-05 | R0–R4 | Full gate green after the visual pass: smoke 520, melee 144, firearm 194, death 76, cover 48, police 190, economy 567, streaming 16; streaming frame p95 5.76 ms, peak nodes 10,195 (baseline 9,108 + 1,200) | `/tmp/suite_*.log`, `/tmp/streaming3.log` |
 | 2026-12-05 | R1-8/R1-9/R4-10–R4-12/R9-1 | Added the persistent world clock, procedural sky/sun/moon/stars/clouds, window/streetlight scheduling, save persistence, five weather states with rain particles, wet PBR streets, synthesized rain/thunder, explicit first/third person, crouch, sprint stamina, directional wounds, bleeding, bandages, and HUD clock/condition readouts; focused world suite green (71 checks); all nine acceptance suites green | `/tmp/world_test3.log`, `/tmp/accept_*.log`, screenshots `day/dawn/dusk/rain/storm/first_person/crouch` |
 | 2026-12-05 | R2-17/R7-6/R8-2/R8-4 | Rebuilt the map pipeline from cached block/lot data: real building footprints, parks, plazas, paths, fountains, road centre lines, street/district names, POI labels, scale bar, framed minimap, and a zoom/pan map screen. Replaced the vitals HUD and pause menu, raised rain/storm night visibility, and re-ran the full gate sequentially: smoke 520, melee 144, firearm 194, death 76, cover 48, world 73, police 190, economy 567, streaming 16, traffic soak green | [map](media/screenshot-map.png), [pause](media/screenshot-pause.png), [rain](media/screenshot-rain.png), [storm](media/screenshot-storm.png), [spawn](media/screenshot-spawn.png), [first person](media/screenshot-first_person.png) |
+| 2026-12-05 | R7-7/R8-2 | Added the contract desk (`J`): categorised mission, courier, theft, and shakedown cards with live status, distance, reward, detail panel, tracked badge, side-job/mission filters, show-on-map focus, and a categorised notification log. HUD toasts now carry domain tags while preserving exact message text; pause menu exposes the desk for controller use; world suite grew to 90 checks | [jobs](media/screenshot-jobs.png), [pause](media/screenshot-pause.png), `/tmp/world_joblog2.log` |
 
 ## 11. Immediate next actions
 

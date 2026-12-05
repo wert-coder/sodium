@@ -21,6 +21,7 @@ const HudScript := preload("res://scripts/ui/hud.gd")
 const PauseMenuScript := preload("res://scripts/ui/pause_menu.gd")
 const MinimapScript := preload("res://scripts/ui/minimap.gd")
 const MapScreenScript := preload("res://scripts/ui/map_screen.gd")
+const JobLogScript := preload("res://scripts/ui/job_log.gd")
 
 const SAFEHOUSE_POSITION := Vector3(0.0, 0.13, 36.0)
 const TRAINING_DUMMY_POSITION := Vector3(7.0, 0.13, 36.0)
@@ -43,6 +44,7 @@ var vehicle_garage: VehicleGarage = null
 var delivery_job: DeliveryJob = null
 var theft_job: TheftJob = null
 var intimidation_job: IntimidationJob = null
+var job_log: JobLog = null
 
 
 func _ready() -> void:
@@ -196,7 +198,14 @@ func _ready() -> void:
 	intimidation_job.position = SHAKEDOWN_BOARD_POSITION
 	intimidation_job.setup(player, hud, police)
 
-	hud.toast("Welcome to Nightfall City")
+	# The contract desk reads the mission and all three side jobs. It is built
+	# after them so its first refresh sees real run state.
+	job_log = JobLogScript.new()
+	job_log.name = "JobLog"
+	add_child(job_log)
+	job_log.setup(player, mission)
+
+	GameState.show_toast("Welcome to Nightfall City")
 	print("[Main] Sodium ready")
 
 

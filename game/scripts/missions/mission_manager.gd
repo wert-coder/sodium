@@ -112,6 +112,43 @@ func current_target_position() -> Vector3:
 
 ## Map-facing view of the active objective. Empty when the mission is complete
 ## or failed, so HUD maps and the minimap agree on when a marker exists.
+## Contract-desk view of the primary mission. The job log reads this so the
+## mission, side jobs, and notification history share one presentation model.
+func get_job_entry() -> Dictionary:
+	if definition == null:
+		return {}
+	var status := "ACTIVE"
+	if failed:
+		status = "FAILED"
+	elif state == "done":
+		status = "COMPLETE"
+	var step := current_step()
+	var objective := definition.complete_objective
+	var target := Vector3.ZERO
+	if not step.is_empty():
+		objective = str(step.get("objective", objective))
+		target = step["position"] as Vector3
+	var distance := -1
+	if player != null and target != Vector3.ZERO:
+		distance = int(round(player.global_position.distance_to(target)))
+	return {
+		"id": "mission:%s" % definition.id,
+		"title": definition.title,
+		"category": "MISSION",
+		"group": "MISSION",
+		"status": status,
+		"summary": objective,
+		"detail": "Primary contract. Failure rewinds to the last checkpoint; R retries.",
+		"reward": definition.reward,
+		"completed": 1 if state == "done" else 0,
+		"failed": 1 if failed else 0,
+		"distance": distance,
+		"position": target,
+		"color": Color("#6FE3C1"),
+		"tracked": status == "ACTIVE",
+	}
+
+
 func get_active_marker() -> Dictionary:
 	var step := current_step()
 	if step.is_empty():

@@ -184,6 +184,37 @@ func can_hand_over() -> bool:
 	return not player.in_vehicle or player.current_car == target_car
 
 
+## Contract-desk view of the theft run.
+func get_job_entry() -> Dictionary:
+	var target := global_position
+	var summary := "Steal a marked car and hand it over at the lock-up."
+	if active:
+		if is_instance_valid(target_car):
+			target = target_car.global_position
+		summary = "Steal the %s and return to the lock-up — %ds left" % [
+			TARGET_NAME, int(ceil(time_left))
+		]
+	var distance := -1
+	if player != null:
+		distance = int(round(player.global_position.distance_to(target)))
+	return {
+		"id": "theft",
+		"title": "Car Theft",
+		"category": "THEFT",
+		"group": "SIDE JOB",
+		"status": "ACTIVE" if active else "READY",
+		"summary": summary,
+		"detail": "The marked car trips an alarm when entered. Deliver it to the shutter fence.",
+		"reward": PAYOUT,
+		"completed": completed_runs,
+		"failed": expired_runs,
+		"distance": distance,
+		"position": target,
+		"color": Color("#F0A93B"),
+		"tracked": active,
+	}
+
+
 ## Active target marker for HUD maps. The marker follows the car, so an active
 ## theft stays visible whether the player is on foot or driving.
 func get_active_marker() -> Dictionary:

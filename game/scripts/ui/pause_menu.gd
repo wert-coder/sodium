@@ -20,6 +20,7 @@ var slot_thumbnail: TextureRect
 var autosave_load_button: Button
 var resume_button: Button
 var map_button: Button
+var jobs_button: Button
 var quit_button: Button
 var status_label: Label
 var hint_label: Label
@@ -171,6 +172,10 @@ func _build_ui() -> void:
 	map_button = _make_menu_button("OPEN CITY MAP", "secondary", 38.0)
 	map_button.pressed.connect(_on_map_pressed)
 	rail.add_child(map_button)
+
+	jobs_button = _make_menu_button("JOBS & LOG", "secondary", 38.0)
+	jobs_button.pressed.connect(_on_jobs_pressed)
+	rail.add_child(jobs_button)
 
 	quit_button = _make_menu_button("QUIT TO DESKTOP", "danger", 38.0)
 	quit_button.pressed.connect(_on_quit_pressed)
@@ -438,6 +443,14 @@ func _on_map_pressed() -> void:
 	var map_screen := get_tree().get_first_node_in_group("map_screen") as MapScreen
 	if map_screen != null:
 		map_screen.open()
+
+
+func _on_jobs_pressed() -> void:
+	Sfx.play("ui_click", -8.0)
+	close()
+	var job_log := get_tree().get_first_node_in_group("job_log") as JobLog
+	if job_log != null:
+		job_log.open()
 
 
 func _add_slider_row(box: VBoxContainer, label_text: String, bus_name: String) -> void:
