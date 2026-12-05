@@ -157,6 +157,11 @@ var rng := RandomNumberGenerator.new()
 var road_centers: Array[float] = []
 var sidewalk_graph: SidewalkGraph = null
 var building_bounds: Array[AABB] = []
+## Street-level interiors generated with the block plan. Each entry carries
+## the door's world position and the room rectangle so tests, the screenshot
+## tool, and a future map POI layer can find a real enterable shop without
+## walking the scene tree.
+var enterable_buildings: Array[Dictionary] = []
 ## Building footprints indexed by streamed cell. The load-time pedestrian
 ## rescue only has to test the handful of buildings in the cell that just
 ## arrived instead of every building in the city.
@@ -513,6 +518,7 @@ func _district_neon_chance(district: int) -> float:
 func _build_block_specs() -> void:
 	_blocks.clear()
 	building_bounds.clear()
+	enterable_buildings.clear()
 	cell_building_bounds.clear()
 	for i in GRID_SIZE:
 		for j in GRID_SIZE:
@@ -809,6 +815,18 @@ func _plan_buildings(
 
 	var height_range := _district_height_range(district)
 	var colors := _district_colors(district)
+	# The block south of the safehouse always gets one enterable frontage so
+	# the opening view has a real shop within sight instead of relying on a
+	# random roll. It faces the plaza across the road (+Z).
+	var focus_offset: Vector2 = layouts[0]
+	var force_focus := i == CENTER_INDEX and j == CENTER_INDEX
+	if force_focus:
+		for candidate in layouts:
+			if (
+				candidate.y > focus_offset.y
+				or (candidate.y == focus_offset.y and candidate.x > focus_offset.x)
+			):
+				focus_offset = candidate
 
 	for offset in layouts:
 		var width := 14.0
@@ -840,11 +858,107 @@ func _plan_buildings(
 			height *= 0.72
 		var color: Color = colors[block_rng.randi_range(0, colors.size() - 1)]
 		var foot := Vector3(center.x + offset.x, 0.12, center.z + offset.y)
-		result.append(_make_building(
+		var building := _make_building(
 			foot, width, depth, height, color, district, block_rng, false
-		))
+		)
+		var outward := _outward_direction(offset, force_focus, block_rng)
+		var enterable_chance := 0.34
+		if district == District.DOWNTOWN:
+			enterable_chance = 0.22
+		elif district == District.RESIDENTIAL:
+			enterable_chance = 0.28
+		var want_enterable := (
+			force_focus and offset == focus_offset
+		) or block_rng.randf() < enterable_chance
+		if (
+			want_enterable
+			and district != District.INDUSTRIAL
+			and not (building["storefront"] as Dictionary).is_empty()
+		):
+			enterable_buildings.append(_attach_interior(
+				building, outward, district, block_rng
+			))
+		result.append(building)
 
 	return result
+
+
+## Picks the street-facing side of a lot. Corner buildings alternate between
+## their two outward faces so a commercial block does not put every door on the
+## same avenue. The safehouse frontage always faces +Z, toward the plaza.
+func _outward_direction(
+	offset: Vector2,
+	force_focus: bool,
+	rng: RandomNumberGenerator
+) -> Vector3:
+	if force_focus:
+		return Vector3(0.0, 0.0, 1.0)
+	if absf(offset.x) > absf(offset.y) + 0.01:
+		return Vector3(signf(offset.x), 0.0, 0.0)
+	if absf(offset.y) > absf(offset.x) + 0.01:
+		return Vector3(0.0, 0.0, signf(offset.y))
+	if offset == Vector2.ZERO:
+		return Vector3(0.0, 0.0, 1.0)
+	if rng.randf() < 0.5:
+		return Vector3(signf(offset.x), 0.0, 0.0)
+	return Vector3(0.0, 0.0, signf(offset.y))
+
+
+## Carves a street-level room out of the building's ground floor. The block
+## data stays pure: CityCell reads this spec to split the tier mesh, build the
+## three solid band masses around the opening, and batch the interior dressing.
+func _attach_interior(
+	building: Dictionary,
+	outward: Vector3,
+	district: int,
+	rng: RandomNumberGenerator
+) -> Dictionary:
+	var size: Vector3 = building["size"]
+	var base: Vector3 = building["center"]
+	var storefront: Dictionary = building["storefront"]
+	var band_height: float = storefront["height"]
+	var along_x := absf(outward.x) > 0.5
+	var span := size.z if along_x else size.x
+	var depth_extent := size.x if along_x else size.z
+	var room_width := clampf(span - 3.2, 5.0, 8.0)
+	var room_depth := clampf(depth_extent - 2.6, 4.6, 8.0)
+	var interior_height := minf(3.05, band_height - 0.45)
+	var door_width := 1.8
+	var door_height := minf(2.35, interior_height - 0.15)
+	var front := base + outward * (depth_extent * 0.5 + 0.25)
+	var back := front - outward * room_depth
+	var archetype := "shop"
+	if district == District.RESIDENTIAL:
+		archetype = "lobby"
+	elif district == District.DOWNTOWN:
+		archetype = "office"
+	var accent: Color = AWNING_COLORS[rng.randi_range(0, AWNING_COLORS.size() - 1)]
+	var interior := {
+		"outward": outward,
+		"tangent": Vector3(outward.z, 0.0, -outward.x),
+		"front": front,
+		"back": back,
+		"door_center": Vector3(front.x, base.y, front.z),
+		"door_width": door_width,
+		"door_height": door_height,
+		"band_height": band_height,
+		"room_width": room_width,
+		"room_depth": room_depth,
+		"interior_height": interior_height,
+		"archetype": archetype,
+		"accent": accent,
+		"seed": rng.randi(),
+	}
+	building["enterable"] = interior
+	return {
+		"center": base,
+		"size": size,
+		"door": interior["door_center"],
+		"outward": outward,
+		"archetype": archetype,
+		"room_center": (front + back) * 0.5,
+		"room_size": Vector3(room_width, interior_height, room_depth),
+	}
 
 
 func _make_building(
@@ -1507,6 +1621,28 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 	var y := base.y + band_height * 0.56
 	var half_w := size.x * 0.5
 	var half_d := size.z * 0.5
+	var enterable: Dictionary = building.get("enterable", {})
+	var outward := Vector3.ZERO
+	var door_span := 0.0
+	if not enterable.is_empty():
+		outward = enterable["outward"]
+		door_span = float(enterable["door_width"]) * 0.5 + 1.25
+		# A lit sign board over the recessed entrance. The door itself stays
+		# clear of glazing, awnings, and sign boxes.
+		plan.shop_signs.append({
+			"transform": Transform3D(
+				_scaled_basis(
+					Basis(Vector3.UP, _outward_yaw(outward)),
+					Vector3(2.4, 0.5, 0.14)
+				),
+				Vector3(
+					(base.x + outward.x * (size.x * 0.5 + 0.34)),
+					base.y + float(enterable["door_height"]) + 0.32,
+					(base.z + outward.z * (size.z * 0.5 + 0.34))
+				)
+			),
+			"color": (enterable["accent"] as Color).lightened(0.10),
+		})
 
 	# Two to four windows per face, sized like shop glazing rather than rooms.
 	var cols_x := maxi(2, int(size.x / 4.2))
@@ -1516,6 +1652,12 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 			if shop_rng.randf() < 0.18:
 				continue
 			var x := -half_w + 1.6 + (column + 0.5) * ((size.x - 3.2) / cols_x)
+			if (
+				absf(outward.z) > 0.5
+				and side == signf(outward.z)
+				and absf(x) < door_span
+			):
+				continue
 			var shop_position := Vector3(
 				base.x + x,
 				y,
@@ -1543,6 +1685,12 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 			if shop_rng.randf() < 0.18:
 				continue
 			var z := -half_d + 1.6 + (column + 0.5) * ((size.z - 3.2) / cols_z)
+			if (
+				absf(outward.x) > 0.5
+				and side == signf(outward.x)
+				and absf(z) < door_span
+			):
+				continue
 			var shop_position := Vector3(
 				base.x + side * (half_w + 0.29),
 				y,
@@ -1567,6 +1715,22 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 			)
 
 
+## Yaw that maps a facade plane's local X to the street tangent.
+func _outward_yaw(outward: Vector3) -> float:
+	if absf(outward.z) > 0.5:
+		return 0.0 if outward.z > 0.0 else PI
+	return PI * 0.5 if outward.x > 0.0 else -PI * 0.5
+
+
+## Scales a rotated facade basis on its own axes rather than the world axes.
+func _scaled_basis(basis: Basis, size: Vector3) -> Basis:
+	return Basis(
+		basis.x * size.x,
+		basis.y * size.y,
+		basis.z * size.z
+	)
+
+
 ## Adds a sloped canvas awning over roughly half of the shop bays. The awning
 ## shades the glazing, gives the storefront a real shadow line, and breaks the
 ## uniform band that made the ground floor read as a texture strip.
@@ -1585,7 +1749,7 @@ func _maybe_add_awning(
 	else:
 		yaw = PI * 0.5 if outward.x > 0.0 else -PI * 0.5
 	var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.13)
-	basis = basis.scaled(Vector3(width + 0.5, 0.09, 1.25))
+	basis = _scaled_basis(basis, Vector3(width + 0.5, 0.09, 1.25))
 	var center := window_center + outward * 0.62 + Vector3(0.0, 0.88, 0.0)
 	plan.awnings.append({
 		"transform": Transform3D(basis, center),
@@ -1609,7 +1773,9 @@ func _maybe_add_shop_sign(
 		yaw = 0.0 if outward.z > 0.0 else PI
 	else:
 		yaw = PI * 0.5 if outward.x > 0.0 else -PI * 0.5
-	var basis := Basis(Vector3.UP, yaw).scaled(Vector3(2.0, 0.52, 0.14))
+	var basis := _scaled_basis(
+		Basis(Vector3.UP, yaw), Vector3(2.0, 0.52, 0.14)
+	)
 	var center := window_center + outward * 0.10 + Vector3(0.0, 1.12, 0.0)
 	plan.shop_signs.append({
 		"transform": Transform3D(basis, center),

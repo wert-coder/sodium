@@ -29,6 +29,20 @@ var interactable_benches: Array[Transform3D] = []
 var interactable_lamps: Array[Dictionary] = []
 var interactable_bins: Array[Transform3D] = []
 var interactable_hydrants: Array[Transform3D] = []
+## Interior dressing is accumulated while buildings are created and emitted as
+## a handful of MultiMeshes per cell. A shop therefore costs collision shapes
+## and a light, not twenty draw calls of shelving and stock.
+var _int_plaster: Array[Transform3D] = []
+var _int_wood: Array[Transform3D] = []
+var _int_metal: Array[Transform3D] = []
+var _int_glass: Array[Transform3D] = []
+var _int_floor_wood: Array[Transform3D] = []
+var _int_floor_tile: Array[Transform3D] = []
+var _int_emissive: Array[Transform3D] = []
+var _int_accent: Array[Transform3D] = []
+var _int_accent_colors: Array[Color] = []
+var _int_lights: Array[Dictionary] = []
+var _interior_materials: Dictionary = {}
 
 
 func setup(
@@ -61,6 +75,7 @@ func build(plan: CityCellPlan) -> void:
 
 	for building in plan.buildings:
 		_create_building(building)
+	_create_interiors()
 	_create_facade_trims()
 	_create_window_sills(plan)
 	_create_awnings(plan.awnings)
@@ -136,23 +151,40 @@ func _create_building(spec: Dictionary) -> void:
 
 	var material := _building_material(color)
 	var tiers: Array = spec.get("tiers", [])
+	var interior: Dictionary = spec.get("enterable", {})
+	var band_height: float = float(interior.get("band_height", 0.0))
 	if tiers.is_empty():
 		var mesh := MeshInstance3D.new()
 		var box := BoxMesh.new()
 		box.size = size
 		mesh.mesh = box
 		mesh.material_override = material
+		if not interior.is_empty():
+			box.size.y = size.y - band_height
+			mesh.position.y = band_height * 0.5
 		body.add_child(mesh)
 	else:
+		var split_ground := not interior.is_empty()
 		for tier in tiers:
 			var tier_center: Vector3 = tier["center"]
 			var tier_size: Vector3 = tier["size"]
 			var mesh := MeshInstance3D.new()
 			var box := BoxMesh.new()
 			box.size = tier_size
+			var offset := tier_center - body.position
+			if split_ground and tier_center.y - tier_size.y * 0.5 <= base_center.y + 0.01:
+				# The street-level room replaces the bottom of the first tier.
+				# Keep the same top and footprint, but start the mass above the
+				# shopfront band so the doorway is a real hole.
+				split_ground = false
+				var remaining := tier_size.y - band_height
+				if remaining <= 0.4:
+					continue
+				box.size.y = remaining
+				offset.y += band_height * 0.5
 			mesh.mesh = box
 			mesh.material_override = material
-			mesh.position = tier_center - body.position
+			mesh.position = offset
 			body.add_child(mesh)
 
 	# A thin roof parapet gives the skyline a hard, believable edge instead of
@@ -202,14 +234,19 @@ func _create_building(spec: Dictionary) -> void:
 
 	var storefront: Dictionary = spec.get("storefront", {})
 	if not storefront.is_empty():
-		var band_height: float = storefront["height"]
-		var band := MeshInstance3D.new()
-		var band_box := BoxMesh.new()
-		band_box.size = Vector3(size.x + 0.5, band_height, size.z + 0.5)
-		band.mesh = band_box
-		band.material_override = _building_material(storefront["color"])
-		band.position = Vector3(0.0, -size.y * 0.5 + band_height * 0.5, 0.0)
-		body.add_child(band)
+		var band_material := _building_material(storefront["color"])
+		if interior.is_empty():
+			var band := MeshInstance3D.new()
+			var band_box := BoxMesh.new()
+			band_box.size = Vector3(size.x + 0.5, band_height, size.z + 0.5)
+			band.mesh = band_box
+			band.material_override = band_material
+			band.position = Vector3(0.0, -size.y * 0.5 + band_height * 0.5, 0.0)
+			body.add_child(band)
+		else:
+			_create_enterable_ground_floor(
+				body, spec, interior, storefront
+			)
 		# Projecting cornice over the shopfront glazing.
 		_add_trim_box(
 			body,
@@ -220,13 +257,566 @@ func _create_building(spec: Dictionary) -> void:
 
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = size
+	if interior.is_empty():
+		shape.size = size
+	else:
+		# Ground-floor collision comes from the three solid band masses. This
+		# shape keeps the tower solid from the shopfront band upward.
+		shape.size = Vector3(size.x, size.y - band_height, size.z)
+		collision.position.y = band_height * 0.5
 	collision.shape = shape
 	body.add_child(collision)
 
 	_append_facade_relief(base_center, size, tiers, spec)
 	add_child(body)
 	_create_roof(spec)
+
+
+## Builds the three solid band masses that frame a recessed ground-floor room,
+## then dresses the room. Carving a real void (rather than teleporting through
+## a closed wall) means the player walks through the doorway under their own
+## collision and sees the interior from the pavement.
+func _create_enterable_ground_floor(
+	body: StaticBody3D,
+	spec: Dictionary,
+	interior: Dictionary,
+	storefront: Dictionary
+) -> void:
+	var base: Vector3 = spec["center"]
+	var size: Vector3 = spec["size"]
+	var outward: Vector3 = interior["outward"]
+	var tangent: Vector3 = interior["tangent"]
+	var band_h: float = interior["band_height"]
+	var room_w: float = interior["room_width"]
+	var room_d: float = interior["room_depth"]
+	var ceil_h: float = interior["interior_height"]
+	var door_w: float = interior["door_width"]
+	var door_h: float = interior["door_height"]
+	var archetype: String = interior["archetype"]
+	var accent: Color = interior["accent"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(interior["seed"])
+	var along_x := absf(outward.x) > 0.5
+	var half_span := (size.z if along_x else size.x) * 0.5
+	var half_depth := (size.x if along_x else size.z) * 0.5
+	var front_v := half_depth + 0.25
+	var back_v := front_v - room_d
+	var band_material := _building_material(storefront["color"])
+	var basis := Basis(tangent, Vector3.UP, outward)
+
+	# Left and right band masses run the full footprint; the rear mass closes
+	# the room. A lintel closes the facade above the door, and two narrow
+	# infills turn the wide carved room into a 1.8 m entrance flanked by
+	# display windows.
+	var strip_w := (half_span + 0.25) - room_w * 0.5
+	var strip_u := ((half_span + 0.25) + room_w * 0.5) * 0.5
+	var mass_d := (half_depth + 0.25) * 2.0
+	for side: float in [-1.0, 1.0]:
+		_add_ground_mass(
+			body, base, basis, side * strip_u, 0.0,
+			strip_w, mass_d, band_h, band_material, 0.0
+		)
+	var rear_start := -(half_depth + 0.25)
+	_add_ground_mass(
+		body, base, basis, 0.0, (rear_start + back_v) * 0.5,
+		room_w, back_v - rear_start, band_h, band_material, 0.0
+	)
+	_add_ground_mass(
+		body, base, basis, 0.0, front_v - 0.275,
+		room_w, 0.55, band_h - door_h, band_material, door_h
+	)
+	var infill_w := room_w * 0.5 - door_w * 0.5
+	if infill_w > 0.05:
+		var infill_u := (room_w * 0.5 + door_w * 0.5) * 0.5
+		for side: float in [-1.0, 1.0]:
+			_add_ground_mass(
+				body, base, basis, side * infill_u, front_v - 0.275,
+				infill_w, 0.55, door_h, band_material, 0.0
+			)
+
+	# Plaster liners, a floor and a ceiling make the cut faces read as a room
+	# instead of the inside of a box. Everything below is batched per cell.
+	var floor_array := (
+		_int_floor_wood if archetype == "lobby" else _int_floor_tile
+	)
+	floor_array.append(_interior_box(
+		base, basis, 0.0, front_v - room_d * 0.5, 0.015,
+		Vector3(room_w - 0.08, 0.03, room_d - 0.04)
+	))
+	for side: float in [-1.0, 1.0]:
+		_int_plaster.append(_interior_box(
+			base, basis, side * (room_w * 0.5 - 0.03),
+			front_v - room_d * 0.5, ceil_h * 0.5,
+			Vector3(0.06, ceil_h, room_d)
+		))
+		_int_wood.append(_interior_box(
+			base, basis, side * (room_w * 0.5 - 0.10),
+			front_v - room_d * 0.5, 0.10,
+			Vector3(0.08, 0.20, room_d)
+		))
+	_int_plaster.append(_interior_box(
+		base, basis, 0.0, back_v + 0.03, ceil_h * 0.5,
+		Vector3(room_w, ceil_h, 0.06)
+	))
+	_int_wood.append(_interior_box(
+		base, basis, 0.0, back_v + 0.10, 0.10,
+		Vector3(room_w, 0.20, 0.08)
+	))
+	_int_plaster.append(_interior_box(
+		base, basis, 0.0, front_v - room_d * 0.5, ceil_h - 0.03,
+		Vector3(room_w, 0.06, room_d)
+	))
+
+	# Dark reveal, threshold and a leaf propped open into the room.
+	for side: float in [-1.0, 1.0]:
+		_int_metal.append(_interior_box(
+			base, basis, side * (door_w * 0.5 + 0.05), front_v - 0.18,
+			door_h * 0.5, Vector3(0.10, door_h, 0.14)
+		))
+	_int_metal.append(_interior_box(
+		base, basis, 0.0, front_v - 0.18, door_h + 0.05,
+		Vector3(door_w + 0.2, 0.10, 0.14)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, 0.0, front_v - 0.16, 0.025,
+		Vector3(door_w, 0.05, 0.38)
+	))
+	var hinge_side := 1.0 if rng.randf() < 0.5 else -1.0
+	var hinge_u := hinge_side * (door_w * 0.5 - 0.03)
+	var hinge := base + basis * Vector3(hinge_u, door_h * 0.5, front_v - 0.16)
+	var closed_dir := tangent * -hinge_side
+	var leaf_basis := (
+		Basis(Vector3.UP, -hinge_side * 1.72)
+		* Basis(closed_dir, Vector3.UP, closed_dir.cross(Vector3.UP))
+	)
+	var leaf_size := Vector3(door_w * 0.90, door_h * 0.90, 0.045)
+	_int_glass.append(Transform3D(
+		_scaled_basis(leaf_basis, leaf_size),
+		hinge + leaf_basis * Vector3(leaf_size.x * 0.5, 0.0, 0.0)
+	))
+	_int_metal.append(Transform3D(
+		_scaled_basis(leaf_basis, Vector3(0.05, 0.16, 0.32)),
+		hinge + leaf_basis * Vector3(leaf_size.x * 0.82, 0.02, 0.06)
+	))
+	_add_accent(
+		base, basis, 0.0, front_v - 0.62, 0.035,
+		Vector3(1.2, 0.02, 0.7), Color(0.12, 0.12, 0.13)
+	)
+
+	# One practical per room: warm for shops and homes, cool for offices.
+	var light_v := front_v - room_d * 0.5
+	var light_color := Color(1.0, 0.88, 0.72)
+	if archetype == "office":
+		light_color = Color(0.82, 0.90, 1.0)
+	_int_lights.append({
+		"position": base + basis * Vector3(0.0, ceil_h - 0.22, light_v),
+		"color": light_color,
+		"energy": 2.0,
+	})
+	for offset_v in [-1.1, 1.1]:
+		_int_emissive.append(_interior_box(
+			base, basis, 0.0, light_v + offset_v, ceil_h - 0.035,
+			Vector3(1.5, 0.05, 0.42)
+		))
+
+	match archetype:
+		"lobby":
+			_dress_lobby(base, basis, room_w, room_d, front_v, back_v, accent, rng)
+		"office":
+			_dress_office(base, basis, room_w, room_d, front_v, back_v, accent, rng)
+		_:
+			_dress_shop(base, basis, room_w, room_d, front_v, back_v, accent, rng)
+	_add_interior_blockers(body, base, basis, room_w, room_d, front_v, archetype)
+
+
+## Solid furniture is part of the room, not decoration: a counter you can walk
+## through breaks the illusion faster than a flat texture. Each room gets two
+## coarse box colliders on the building body, so physics still adds no extra
+## StaticBody3D nodes.
+func _add_interior_blockers(
+	body: StaticBody3D,
+	base: Vector3,
+	basis: Basis,
+	room_w: float,
+	room_d: float,
+	front_v: float,
+	archetype: String
+) -> void:
+	match archetype:
+		"office":
+			_add_ground_blocker(
+				body, base, basis, 0.0, front_v - room_d * 0.56,
+				Vector3(3.25, 1.03, 0.95)
+			)
+		"lobby":
+			_add_ground_blocker(
+				body, base, basis, -room_w * 0.5 + 0.18,
+				front_v - room_d * 0.36, Vector3(0.30, 1.60, 2.55)
+			)
+			_add_ground_blocker(
+				body, base, basis, room_w * 0.5 - 0.33,
+				front_v - room_d * 0.42, Vector3(0.62, 0.95, 2.20)
+			)
+		_:
+			_add_ground_blocker(
+				body, base, basis, -room_w * 0.5 + 1.35,
+				front_v - room_d * 0.60, Vector3(0.90, 1.15, 2.45)
+			)
+			_add_ground_blocker(
+				body, base, basis, room_w * 0.5 - 0.52,
+				front_v - room_d * 0.55, Vector3(0.62, 2.10, room_d * 0.60)
+			)
+
+
+func _add_ground_blocker(
+	body: StaticBody3D,
+	base: Vector3,
+	basis: Basis,
+	u: float,
+	v: float,
+	size: Vector3
+) -> void:
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	collision.transform = Transform3D(
+		basis,
+		base + basis * Vector3(u, size.y * 0.5, v) - body.position
+	)
+	body.add_child(collision)
+
+
+## One solid ground-floor block. The body hosts both the visual box and its
+## collision, so a whole shopfront adds nodes but no extra physics bodies.
+func _add_ground_mass(
+	body: StaticBody3D,
+	base: Vector3,
+	basis: Basis,
+	u: float,
+	v: float,
+	u_size: float,
+	v_size: float,
+	height: float,
+	material: Material,
+	y_base: float
+) -> void:
+	var world_center := base + basis * Vector3(u, y_base + height * 0.5, v)
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(u_size, height, v_size)
+	mesh.mesh = box
+	mesh.material_override = material
+	mesh.transform = Transform3D(basis, world_center - body.position)
+	body.add_child(mesh)
+
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(u_size, height, v_size)
+	collision.shape = shape
+	collision.transform = Transform3D(basis, world_center - body.position)
+	body.add_child(collision)
+
+
+func _dress_shop(
+	base: Vector3,
+	basis: Basis,
+	room_w: float,
+	room_d: float,
+	front_v: float,
+	back_v: float,
+	accent: Color,
+	_rng: RandomNumberGenerator
+) -> void:
+	var counter_u := -room_w * 0.5 + 1.35
+	var counter_v := front_v - room_d * 0.60
+	_int_wood.append(_interior_box(
+		base, basis, counter_u, counter_v, 0.55,
+		Vector3(0.85, 1.10, 2.4)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, counter_u, counter_v, 1.26,
+		Vector3(0.40, 0.30, 0.50)
+	))
+	var shelf_u := room_w * 0.5 - 0.52
+	_int_wood.append(_interior_box(
+		base, basis, shelf_u + 0.20, front_v - room_d * 0.55, 1.0,
+		Vector3(0.18, 2.0, room_d * 0.60)
+	))
+	for level in 3:
+		_int_wood.append(_interior_box(
+			base, basis, shelf_u, front_v - room_d * 0.55, 0.52 + level * 0.52,
+			Vector3(0.50, 0.07, room_d * 0.60)
+		))
+	var palette := [
+		accent,
+		accent.lightened(0.34),
+		Color(0.90, 0.84, 0.62),
+	]
+	for index in 6:
+		var product_v := (
+			front_v - room_d * 0.30 - float(index % 3) * room_d * 0.17
+		)
+		var product_y := 0.78 if index < 3 else 1.30
+		_add_accent(
+			base, basis, shelf_u - 0.10, product_v, product_y,
+			Vector3(0.30, 0.28, 0.30), palette[index % palette.size()]
+		)
+	var cooler_v := back_v + 1.10
+	_int_metal.append(_interior_box(
+		base, basis, -room_w * 0.5 + 0.95, cooler_v, 1.10,
+		Vector3(0.90, 2.20, 1.50)
+	))
+	_int_glass.append(_interior_box(
+		base, basis, -room_w * 0.5 + 1.42, cooler_v, 1.10,
+		Vector3(0.04, 1.70, 1.25)
+	))
+	_dress_plant(base, basis, room_w * 0.5 - 0.55, back_v + 0.65)
+
+
+func _dress_lobby(
+	base: Vector3,
+	basis: Basis,
+	room_w: float,
+	room_d: float,
+	front_v: float,
+	back_v: float,
+	accent: Color,
+	_rng: RandomNumberGenerator
+) -> void:
+	var bank_u := -room_w * 0.5 + 0.18
+	var bank_v := front_v - room_d * 0.36
+	_int_metal.append(_interior_box(
+		base, basis, bank_u, bank_v, 1.16,
+		Vector3(0.26, 1.55, 2.5)
+	))
+	for row in 2:
+		for column in 3:
+			_add_accent(
+				base, basis, bank_u + 0.15,
+				bank_v - 0.78 + column * 0.78,
+				0.82 + row * 0.42,
+				Vector3(0.06, 0.30, 0.56), accent.lightened(0.10)
+			)
+	_dress_bench(base, basis, room_w * 0.5 - 0.55, front_v - room_d * 0.42)
+	_dress_elevator(base, basis, back_v, accent)
+	_dress_plant(base, basis, room_w * 0.5 - 0.55, back_v + 0.65)
+
+
+func _dress_office(
+	base: Vector3,
+	basis: Basis,
+	room_w: float,
+	room_d: float,
+	front_v: float,
+	back_v: float,
+	accent: Color,
+	_rng: RandomNumberGenerator
+) -> void:
+	var counter_v := front_v - room_d * 0.56
+	_int_wood.append(_interior_box(
+		base, basis, 0.0, counter_v, 0.48,
+		Vector3(3.0, 0.96, 0.80)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, 0.0, counter_v, 0.99,
+		Vector3(3.2, 0.07, 0.92)
+	))
+	_add_accent(
+		base, basis, 0.0, back_v + 0.10, 1.25,
+		Vector3(2.2, 2.2, 0.10), accent.darkened(0.35)
+	)
+	_add_accent(
+		base, basis, -room_w * 0.5 + 0.10,
+		front_v - room_d * 0.58, 1.55,
+		Vector3(0.08, 0.90, 1.40), Color(0.16, 0.18, 0.20)
+	)
+	_dress_bench(base, basis, room_w * 0.5 - 0.55, front_v - room_d * 0.30)
+	_dress_elevator(base, basis, back_v, accent)
+	_dress_plant(base, basis, room_w * 0.5 - 0.55, back_v + 0.65)
+
+
+func _dress_bench(base: Vector3, basis: Basis, u: float, v: float) -> void:
+	_int_wood.append(_interior_box(
+		base, basis, u, v, 0.50, Vector3(0.55, 0.12, 2.2)
+	))
+	_int_wood.append(_interior_box(
+		base, basis, u + 0.24, v, 0.88, Vector3(0.10, 0.65, 2.2)
+	))
+	for side: float in [-1.0, 1.0]:
+		_int_metal.append(_interior_box(
+			base, basis, u, v + side * 0.85, 0.24,
+			Vector3(0.46, 0.48, 0.10)
+		))
+
+
+func _dress_elevator(
+	base: Vector3,
+	basis: Basis,
+	back_v: float,
+	_accent: Color
+) -> void:
+	for side: float in [-1.0, 1.0]:
+		_int_metal.append(_interior_box(
+			base, basis, side * 0.58, back_v + 0.07, 1.18,
+			Vector3(1.10, 2.30, 0.10)
+		))
+	_int_metal.append(_interior_box(
+		base, basis, 0.0, back_v + 0.07, 2.42,
+		Vector3(2.5, 0.12, 0.14)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, 1.45, back_v + 0.14, 1.22,
+		Vector3(0.16, 0.28, 0.08)
+	))
+	_int_emissive.append(_interior_box(
+		base, basis, 1.45, back_v + 0.20, 1.36,
+		Vector3(0.07, 0.07, 0.03)
+	))
+
+
+func _dress_plant(base: Vector3, basis: Basis, u: float, v: float) -> void:
+	_int_wood.append(_interior_box(
+		base, basis, u, v, 0.24, Vector3(0.44, 0.48, 0.44)
+	))
+	_add_accent(
+		base, basis, u, v, 0.95, Vector3(0.80, 0.90, 0.80),
+		Color(0.20, 0.38, 0.20)
+	)
+
+
+func _add_accent(
+	base: Vector3,
+	basis: Basis,
+	u: float,
+	v: float,
+	y: float,
+	size: Vector3,
+	color: Color
+) -> void:
+	_int_accent.append(_interior_box(base, basis, u, v, y, size))
+	_int_accent_colors.append(color)
+
+
+## Scales each local axis independently. [method Basis.scaled] scales in world
+## axes, which swaps width and depth on a rotated facade basis.
+func _scaled_basis(basis: Basis, size: Vector3) -> Basis:
+	return Basis(
+		basis.x * size.x,
+		basis.y * size.y,
+		basis.z * size.z
+	)
+
+
+func _interior_box(
+	base: Vector3,
+	basis: Basis,
+	u: float,
+	v: float,
+	y: float,
+	size: Vector3
+) -> Transform3D:
+	return Transform3D(
+		_scaled_basis(basis, size),
+		base + basis * Vector3(u, y, v)
+	)
+
+
+## Emits every interior batch and practical once the cell's buildings exist.
+func _create_interiors() -> void:
+	_add_multimesh(
+		_int_plaster, BoxMesh.new(), _interior_material("plaster"),
+		"InteriorPlaster", false
+	)
+	_add_multimesh(
+		_int_wood, BoxMesh.new(), _interior_material("wood"),
+		"InteriorWood", false
+	)
+	_add_multimesh(
+		_int_metal, BoxMesh.new(), _interior_material("metal"),
+		"InteriorMetal", false
+	)
+	_add_multimesh(
+		_int_glass, BoxMesh.new(), _interior_material("glass"),
+		"InteriorGlass", false
+	)
+	_add_multimesh(
+		_int_floor_wood, BoxMesh.new(), _interior_material("floor_wood"),
+		"InteriorFloorWood", false
+	)
+	_add_multimesh(
+		_int_floor_tile, BoxMesh.new(), _interior_material("floor_tile"),
+		"InteriorFloorTile", false
+	)
+	_add_multimesh(
+		_int_emissive, BoxMesh.new(), _interior_material("fixture"),
+		"InteriorFixtures", false
+	)
+	if not _int_accent.is_empty():
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.use_colors = true
+		multimesh.mesh = BoxMesh.new()
+		multimesh.instance_count = _int_accent.size()
+		for index in _int_accent.size():
+			multimesh.set_instance_transform(index, _int_accent[index])
+			multimesh.set_instance_color(index, _int_accent_colors[index])
+		var instance := MultiMeshInstance3D.new()
+		instance.name = "InteriorAccents"
+		instance.multimesh = multimesh
+		instance.material_override = _interior_material("accent")
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(instance)
+	for light in _int_lights:
+		var lamp := OmniLight3D.new()
+		lamp.position = light["position"]
+		lamp.light_color = light["color"]
+		lamp.omni_range = 8.0
+		lamp.light_energy = float(light["energy"])
+		lamp.shadow_enabled = false
+		add_child(lamp)
+
+
+func _interior_material(key: String) -> StandardMaterial3D:
+	if _interior_materials.has(key):
+		return _interior_materials[key]
+	var material := StandardMaterial3D.new()
+	match key:
+		"plaster":
+			material.albedo_color = Color(0.84, 0.81, 0.75)
+			material.roughness = 0.92
+		"wood":
+			material.albedo_color = Color(0.31, 0.20, 0.13)
+			material.roughness = 0.68
+		"metal":
+			material.albedo_color = Color(0.55, 0.58, 0.61)
+			material.metallic = 0.72
+			material.roughness = 0.32
+		"glass":
+			material.albedo_color = Color(0.07, 0.11, 0.13, 0.74)
+			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			material.metallic = 0.45
+			material.roughness = 0.16
+			material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		"floor_wood":
+			material.albedo_color = Color(0.36, 0.25, 0.16)
+			material.roughness = 0.72
+		"floor_tile":
+			material.albedo_color = Color(0.28, 0.30, 0.31)
+			material.metallic = 0.12
+			material.roughness = 0.34
+		"fixture":
+			material.albedo_color = Color(1.0, 0.96, 0.88)
+			material.emission_enabled = true
+			material.emission = Color(1.0, 0.88, 0.70)
+			material.emission_energy_multiplier = 1.5
+			material.roughness = 0.5
+		_:
+			material.vertex_color_use_as_albedo = true
+			material.albedo_color = Color.WHITE
+			material.roughness = 0.82
+	_interior_materials[key] = material
+	return material
 
 
 ## Adds plinths, corner quoins, and belt courses as batched stone trim. Real
@@ -249,25 +839,36 @@ func _append_facade_relief(
 	)
 	var half_w := size.x * 0.5
 	var half_d := size.z * 0.5
+	var interior: Dictionary = spec.get("enterable", {})
+	var door_outward := Vector3.ZERO
+	var door_span := 0.0
+	if not interior.is_empty():
+		door_outward = interior["outward"]
+		door_span = float(interior["door_width"]) * 0.5 + 0.55
 
-	# Ground plinth: a solid stone base under the storefront band.
+	# Ground plinth: a solid stone base under the storefront band. The door
+	# face skips it so the threshold is not buried behind a stone bar.
 	var plinth_y := base_center.y + 0.36
-	_push_facade_trim(
-		Vector3(base_center.x, plinth_y, base_center.z + half_d + 0.13),
-		Vector3(size.x + 0.6, 0.72, 0.26)
-	)
-	_push_facade_trim(
-		Vector3(base_center.x, plinth_y, base_center.z - half_d - 0.13),
-		Vector3(size.x + 0.6, 0.72, 0.26)
-	)
-	_push_facade_trim(
-		Vector3(base_center.x + half_w + 0.13, plinth_y, base_center.z),
-		Vector3(0.26, 0.72, size.z + 0.6)
-	)
-	_push_facade_trim(
-		Vector3(base_center.x - half_w - 0.13, plinth_y, base_center.z),
-		Vector3(0.26, 0.72, size.z + 0.6)
-	)
+	if door_outward.z < 0.5:
+		_push_facade_trim(
+			Vector3(base_center.x, plinth_y, base_center.z + half_d + 0.13),
+			Vector3(size.x + 0.6, 0.72, 0.26)
+		)
+	if door_outward.z > -0.5:
+		_push_facade_trim(
+			Vector3(base_center.x, plinth_y, base_center.z - half_d - 0.13),
+			Vector3(size.x + 0.6, 0.72, 0.26)
+		)
+	if door_outward.x < 0.5:
+		_push_facade_trim(
+			Vector3(base_center.x + half_w + 0.13, plinth_y, base_center.z),
+			Vector3(0.26, 0.72, size.z + 0.6)
+		)
+	if door_outward.x > -0.5:
+		_push_facade_trim(
+			Vector3(base_center.x - half_w - 0.13, plinth_y, base_center.z),
+			Vector3(0.26, 0.72, size.z + 0.6)
+		)
 
 	# Storefront pilasters sit in the gaps between shop bays. They give the
 	# dark ground-floor band a masonry rhythm and frame each glazed opening.
@@ -281,6 +882,12 @@ func _append_facade_relief(
 		for index in range(bays_x + 1):
 			var x := base_center.x - half_w + 1.6 + index * step_x
 			for side: float in [-1.0, 1.0]:
+				if (
+					absf(door_outward.z) > 0.5
+					and side == signf(door_outward.z)
+					and absf(x - base_center.x) < door_span
+				):
+					continue
 				_push_facade_trim(
 					Vector3(x, band_y, base_center.z + side * (half_d + 0.30)),
 					Vector3(0.38, band_pilaster_h, 0.16)
@@ -290,6 +897,12 @@ func _append_facade_relief(
 		for index in range(bays_z + 1):
 			var z := base_center.z - half_d + 1.6 + index * step_z
 			for side: float in [-1.0, 1.0]:
+				if (
+					absf(door_outward.x) > 0.5
+					and side == signf(door_outward.x)
+					and absf(z - base_center.z) < door_span
+				):
+					continue
 				_push_facade_trim(
 					Vector3(base_center.x + side * (half_w + 0.30), band_y, z),
 					Vector3(0.16, band_pilaster_h, 0.38)

@@ -150,7 +150,7 @@ Status values: `todo`, `active`, `blocked`, `done`.
 
 | R2-11 | Natural terrain and city edge: rolling ground, shoreline/hills, road-to-terrain blend | city generator/world | The city sits in terrain, not on an infinite flat plane | done |
 | R2-12 | Building archetypes and floor plans: shops, homes, offices, mixed-use | city generator | Buildings differ inside and out; floor heights and cores are plausible | active |
-| R2-13 | Enterable building shells, doors, stairs, and interior transitions | city generator/player | Shops and homes can be entered without a loading-screen seam | todo |
+| R2-13 | Enterable building shells, doors, stairs, and interior transitions | city generator/player | Shops and homes can be entered without a loading-screen seam | active |
 | R2-14 | Interactable street furniture and practicals: benches, bins, hydrants, lamps | city generator/interaction | Context prompts and physical responses work on street hardware | done |
 | R2-15 | Scale and texel-density audit: doors, floors, lanes, curbs, vehicles, people | all city content | Every repeated element matches a recorded metric table | active |
 | R2-16 | Street lighting network: dusk switching, pools, flicker, broken lamps | city generator | Streets are lit by fixtures, not an ambient wash | active |
@@ -318,10 +318,11 @@ If a later task reveals a base problem, reopen the base task and fix it before c
 | 2026-12-05 | R2-5/R2-9/R2-12 | Articulated the real buildings: podium/tower massing with setbacks, corner quoins, floor belts, cornices, pilasters, balconies, lintels, roof caps, vents, water tanks, antennas, and landmark spires. Storefront glazing now sits on the cladding band instead of inside it, with batched pilasters, a fascia, procedural sign lettering, and daylight glass reflection. | [facade](media/screenshot-facade.png), [day](media/screenshot-day.png), [downtown](media/screenshot-downtown.png) |
 | 2026-12-05 | R4-9/R8-1 | Rebuilt the pistol sight plane so the rear/front sights sit on the reticle, fixed the muzzle-flash cone to point forward, and replaced the screen-crossing tracer with a thin, short-lived streak that starts ahead of the viewmodel. | [first person](media/screenshot-first_person.png), [shoot](media/screenshot-shoot.png), `/tmp/firearm_tracer.log` |
 | 2026-12-05 | R8-1/R8-3 | Removed the grainy/shiny look: SSIL and SSR off, calmer SSAO and glow, 4x MSAA, 16x anisotropic filtering, 4096 soft shadows, matte ground/facade roughness, and less mirror-like window glass. Replaced the exposed-aggregate Concrete049 paving with the smooth Concrete042A scan at a finer tile so sidewalks read as poured concrete instead of speckled gravel. | [spawn](media/screenshot-spawn.png), [sidewalk](media/screenshot-sidewalk.png), [day](media/screenshot-day.png) |
+| 2026-12-05 | R2-12/R2-13 | Carved real ground-floor rooms out of storefronts instead of faking doors: each enterable building splits its tier mesh and upper collision at the band, builds solid left/right/rear band masses plus a lintel and two display-window infills, and opens a 1.8 m doorway into a plastered room with floor, ceiling, door leaf, practical light, and archetype dressing (shop counter/shelving/cooler, office desk/elevator, lobby bank/bench). Enterables are planned per district (34% commercial, 22% downtown, 28% residential) with a forced office frontage facing the spawn plaza. Interior batches, furniture colliders, and collisions stay per-cell; streaming budget raised to 1,320 nodes for the added dressing and practicals. World suite grew to 127 checks; final gate green sequentially including traffic soak (streaming p95 6.37 ms, peak 10,490 nodes vs 9,251 baseline) | [interior](media/screenshot-interior.png), [storefront](media/screenshot-storefront.png), `/tmp/final_world.log`, `/tmp/final_streaming.log` |
 
 ## 11. Immediate next actions
 
-1. Finish R2-12/R2-13: enterable shop/home shells, doors, stairs, and interior transitions.
+1. Continue R2-12/R2-13: stairs and upper floors, home/office layout variety, and interior transitions.
 2. Finish R9-2/R9-3: wet-grip handling, puddle dressing, and weather-aware crowd/traffic schedules.
 3. Finish R2-15/R2-16: scale/texel audit and the remaining lighting network (flicker, broken lamps).
 4. Finish R4-4: the pedestrian/player animation state machine.

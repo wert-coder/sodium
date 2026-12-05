@@ -93,7 +93,7 @@ The first launch imports assets and may take a few seconds.
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
 `traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `police`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
 `economy`, `carlot`, `courier`, `theft`, `intimidation`, `dawn`, `day`, `dusk`, `rain`, `storm`,
-`first_person`, `crouch`, `jobs`, `bench`, `facade`, `edge`, and `coast`.
+`first_person`, `crouch`, `jobs`, `bench`, `facade`, `edge`, `coast`, `interior`, and `storefront`.
 Images are written to
 `~/Library/Application Support/Godot/app_userdata/Sodium/`
 on macOS (`user://sodium_screenshot_<scenario>.png` in Godot paths). On macOS,
@@ -169,6 +169,10 @@ for deadzones, sensitivity, and the full binding table.
 | Park | Full city map |
 | --- | --- |
 | ![Park with grass, crossed paths, trees, benches, and planters surrounded by buildings](docs/media/screenshot-park.png) | ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
+
+| Shopfront | Inside the shop |
+| --- | --- |
+| ![Storefront with an open doorway, lit interior, sign lettering, and pilasters](docs/media/screenshot-storefront.png) | ![Shop interior with a counter, stocked shelving, ceiling lights, and the open street doorway](docs/media/screenshot-interior.png) |
 
 | Safehouse services | Service driveway | Used-car lot | Courier board | Chop shop | Shakedown board |
 | --- | --- | --- | --- | --- | --- |
@@ -280,9 +284,10 @@ the issue tracker, pull requests, CI, and release assets.
 
 ### What is intentionally not here yet
 
-Interiors, production art, LODs, arrests, shop menus, vehicle breakdowns, progression, radio, a
-story campaign, and everything else a full game needs. The city is still a greybox: primitives,
-flat facades, and procedural props rather than authored kits. See
+Interior stairs and upper floors, production art, authored furniture kits, arrests, shop menus,
+vehicle breakdowns, progression, radio, a story campaign, and everything else a full game needs.
+Enterable ground-floor shops, offices, and lobbies are in; the city still uses procedural
+geometry and props rather than authored kits. See
 [`docs/05-production/roadmap.md`](docs/05-production/roadmap.md).
 
 ---

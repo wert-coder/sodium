@@ -49,6 +49,7 @@ func _ready() -> void:
 	await _check_injury_and_bandage()
 	await _check_job_log()
 	await _check_street_furniture()
+	await _check_interiors()
 	await _check_save_round_trip()
 	_finish()
 
@@ -438,6 +439,123 @@ func _check_street_furniture() -> void:
 			not hud.toast_label.text.is_empty(),
 			"inspecting a hydrant returns a flavour line"
 		)
+
+
+## Interiors are carved out of the ground floor, so the checks look for a real
+## hole in the facade (ray through the doorway), a dressed room in the loaded
+## cell, and a player capsule that can stand on the room floor.
+func _check_interiors() -> void:
+	var city := main.get("city") as CityGenerator
+	_check(city != null, "main scene owns the city generator")
+	if city == null:
+		return
+	_check(not city.enterable_buildings.is_empty(), "the plan marks enterable buildings")
+	if city.enterable_buildings.is_empty():
+		return
+	var forced: Dictionary = {}
+	var archetypes := {}
+	for raw in city.enterable_buildings:
+		var entry := raw as Dictionary
+		archetypes[String(entry["archetype"])] = true
+		var door: Vector3 = entry["door"]
+		var outward: Vector3 = entry["outward"]
+		if (
+			door.distance_to(Vector3(3.0, 0.2, 36.0)) < 45.0
+			and outward.z > 0.5
+		):
+			forced = entry
+	_check(forced.is_empty() == false, "a frontage across from the spawn is enterable")
+	_check(
+		archetypes.has("shop") and (archetypes.has("office") or archetypes.has("lobby")),
+		"interiors cover more than one archetype"
+	)
+	if forced.is_empty():
+		return
+
+	var center: Vector3 = forced["center"]
+	var door: Vector3 = forced["door"]
+	var outward: Vector3 = forced["outward"]
+	var room_center: Vector3 = forced["room_center"]
+	var room_size: Vector3 = forced["room_size"]
+	_check(door.z > center.z, "the forced doorway faces the plaza")
+	_check(
+		room_size.x >= 5.0 and room_size.x <= 8.0,
+		"the room fits the storefront width"
+	)
+	_check(
+		room_size.z >= 4.6 and room_size.z <= 8.0,
+		"the room is deep enough to walk into"
+	)
+	_check(
+		room_size.y >= 2.0 and room_size.y <= 3.05,
+		"the room keeps a walkable ceiling height"
+	)
+
+	# Start outside the threshold, chest high, and shoot a ray through the
+	# doorway. A wall, glazing, or a parked prop across the opening would stop
+	# the ray before the back of the room.
+	var from := door + outward * 1.6 + Vector3(0.0, 1.25, 0.0)
+	var to := door - outward * (room_size.z + 1.5) + Vector3(0.0, 1.25, 0.0)
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	query.collision_mask = 1
+	query.collide_with_areas = false
+	query.exclude = [player.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	_check(not hit.is_empty(), "the doorway has a collision surface at the back")
+	if not hit.is_empty():
+		_check(
+			from.distance_to(hit["position"]) > room_size.z * 0.6,
+			"the doorway is an open hole, not a closed facade"
+		)
+	# The clear standing spot is two metres inside the threshold, between the
+	# doorway and the desk/counter row.
+	var standing := door - outward * 2.0
+	var point := PhysicsPointQueryParameters3D.new()
+	point.position = standing + Vector3(0.0, 0.6, 0.0)
+	point.collision_mask = 1
+	var overlaps := get_world_3d().direct_space_state.intersect_point(point)
+	_check(overlaps.is_empty(), "the room volume is carved out of the building")
+
+	# Furniture is solid: a low ray from the threshold stops on the desk row
+	# instead of passing through it to the back wall.
+	var low_from := door - outward * 1.0 + Vector3(0.0, 0.45, 0.0)
+	var low_to := door - outward * (room_size.z + 0.5) + Vector3(0.0, 0.45, 0.0)
+	var low_query := PhysicsRayQueryParameters3D.create(low_from, low_to)
+	low_query.collision_mask = 1
+	low_query.collide_with_areas = false
+	low_query.exclude = [player.get_rid()]
+	var furniture_hit := get_world_3d().direct_space_state.intersect_ray(low_query)
+	_check(
+		not furniture_hit.is_empty()
+		and low_from.distance_to(furniture_hit["position"]) < room_size.z,
+		"interior furniture has collision"
+	)
+
+	# The owning cell has to batch the room dressing while it streams.
+	var coord := city.cell_coord_at(room_center)
+	var owning_cell: CityCell = null
+	for node in get_tree().get_nodes_in_group("city_cells"):
+		var cell := node as CityCell
+		if cell != null and cell.coord == coord:
+			owning_cell = cell
+			break
+	_check(owning_cell != null, "the enterable room lives in a loaded cell")
+	if owning_cell != null:
+		var wood := owning_cell.get_node_or_null("InteriorWood") as MultiMeshInstance3D
+		var fixtures := owning_cell.get_node_or_null("InteriorFixtures") as MultiMeshInstance3D
+		_check(wood != null and wood.multimesh.instance_count > 0, "the room is dressed")
+		_check(fixtures != null and fixtures.multimesh.instance_count > 0, "the room has practical lighting")
+
+	# Step inside and make sure the capsule rests on the room floor rather
+	# than being ejected by the surrounding band masses.
+	player.teleport_to(standing + Vector3(0.0, 0.2, 0.0))
+	await _wait_physics(6)
+	var offset := player.global_position - standing
+	_check(
+		Vector2(offset.x, offset.z).length() < 0.45,
+		"the player can stand inside the room"
+	)
+	_check(player.global_position.y >= 0.0 and player.global_position.y < 0.8, "the room floor carries the player")
 
 
 func _check_save_round_trip() -> void:

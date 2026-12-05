@@ -21,9 +21,11 @@ const SPEED := 20.0
 const ROUTE_HALF := 122.0
 const STEP := 1.0 / 60.0
 ## Unload hysteresis can keep three extra 128 m cells resident, and the
-## denser realism pass costs roughly 300 nodes per cell. The bound allows the
-## three-cell corner peak plus lazy crowd/service nodes and sampling noise.
-const NODE_SLACK := 1200
+## denser realism pass costs roughly 300 nodes per cell. Enterable ground
+## floors add a batched dressing set and one practical per room on top, so the
+## bound allows the three-cell corner peak plus lazy crowd/service nodes and
+## sampling noise.
+const NODE_SLACK := 1320
 const MEMORY_SLACK_MB := 32.0
 const LOAD_BUDGET_MS := 150.0
 const FRAME_BUDGET_MS := CityStreamer.FRAME_BUDGET_MS

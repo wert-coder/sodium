@@ -42,10 +42,13 @@ void fragment() {
 
 	vec3 paint = sign_color * mix(0.72, 1.08, uv.y);
 	vec3 lettering = mix(vec3(1.0, 0.93, 0.78), vec3(0.72, 0.88, 1.0), accent);
-	ALBEDO = mix(paint, vec3(0.035, 0.038, 0.044), frame);
+	// Lettering is painted on the board, so it reads in daylight as well as
+	// glowing after dusk. Emission alone made every sign a blank coloured slab
+	// until the windows lit.
+	vec3 face = mix(paint, lettering, glyph * 0.92);
+	ALBEDO = mix(face, vec3(0.035, 0.038, 0.044), frame);
 	ROUGHNESS = mix(0.42, 0.66, frame);
 	METALLIC = mix(0.18, 0.05, frame);
-	// Letters glow at night; by day the paint itself catches the sun.
 	EMISSION = mix(lettering * glyph * night_glow, vec3(0.0), frame);
 	EMISSION *= mix(0.10, 1.0, world_window_glow);
 	EMISSION += paint * (1.0 - world_window_glow) * 0.22;
