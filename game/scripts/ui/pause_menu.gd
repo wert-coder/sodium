@@ -19,6 +19,7 @@ var slot_meta_label: Label
 var slot_thumbnail: TextureRect
 var autosave_load_button: Button
 var resume_button: Button
+var map_button: Button
 var quit_button: Button
 var status_label: Label
 var hint_label: Label
@@ -107,7 +108,7 @@ func _build_ui() -> void:
 	add_child(root)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.01, 0.015, 0.025, 0.68)
+	dim.color = Color(0.008, 0.012, 0.020, 0.76)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(dim)
 
@@ -116,84 +117,127 @@ func _build_ui() -> void:
 	root.add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(640.0, 0.0)
+	panel.custom_minimum_size = Vector2(900.0, 0.0)
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.035, 0.045, 0.065, 0.97)
-	panel_style.border_color = Color(0.27, 0.85, 0.75, 0.7)
+	panel_style.bg_color = Color(0.026, 0.036, 0.048, 0.985)
+	panel_style.border_color = Color(0.27, 0.85, 0.75, 0.42)
 	panel_style.set_border_width_all(1)
-	panel_style.set_corner_radius_all(8)
-	panel_style.set_content_margin_all(20)
+	panel_style.set_border_width(SIDE_LEFT, 3)
+	panel_style.set_corner_radius_all(14)
+	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.58)
+	panel_style.shadow_size = 22
+	panel_style.set_content_margin_all(24)
 	panel.add_theme_stylebox_override("panel", panel_style)
 	center.add_child(panel)
 
-	# The 720p base window is the tightest supported layout. Audio and camera
-	# share a row, and the slot thumbnail sits beside its metadata, so every
-	# control (including Quit) stays on screen without scrolling.
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
-	panel.add_child(box)
+	var layout := HBoxContainer.new()
+	layout.add_theme_constant_override("separation", 24)
+	panel.add_child(layout)
+
+	# ---- Session rail -----------------------------------------------------
+	var rail := VBoxContainer.new()
+	rail.custom_minimum_size = Vector2(218.0, 0.0)
+	rail.add_theme_constant_override("separation", 8)
+	layout.add_child(rail)
+
+	var eyebrow := Label.new()
+	eyebrow.text = "SODIUM // SESSION"
+	eyebrow.add_theme_font_size_override("font_size", 10)
+	eyebrow.add_theme_color_override("font_color", Color("#45E0D0"))
+	rail.add_child(eyebrow)
 
 	var title := Label.new()
 	title.text = "PAUSED"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 30)
-	title.add_theme_color_override("font_color", Color("#F5C451"))
-	box.add_child(title)
+	title.add_theme_font_size_override("font_size", 38)
+	title.add_theme_color_override("font_color", Color("#F2F0EA"))
+	rail.add_child(title)
 
 	var subtitle := Label.new()
-	subtitle.text = "SODIUM"
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 12)
-	subtitle.add_theme_color_override("font_color", Color("#9AA3B2"))
-	box.add_child(subtitle)
+	subtitle.text = "The city keeps its lights on."
+	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	subtitle.add_theme_font_size_override("font_size", 11)
+	subtitle.add_theme_color_override("font_color", Color("#8B9AA7"))
+	rail.add_child(subtitle)
 
-	var separator := HSeparator.new()
-	box.add_child(separator)
+	var rail_rule := ColorRect.new()
+	rail_rule.custom_minimum_size = Vector2(0.0, 1.0)
+	rail_rule.color = Color(0.27, 0.85, 0.75, 0.20)
+	rail.add_child(rail_rule)
 
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 24)
-	box.add_child(columns)
+	resume_button = _make_menu_button("RESUME", "primary", 46.0)
+	resume_button.pressed.connect(close)
+	rail.add_child(resume_button)
 
-	var audio_column := VBoxContainer.new()
-	audio_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	audio_column.add_theme_constant_override("separation", 6)
-	columns.add_child(audio_column)
+	map_button = _make_menu_button("OPEN CITY MAP", "secondary", 38.0)
+	map_button.pressed.connect(_on_map_pressed)
+	rail.add_child(map_button)
 
-	var audio_heading := Label.new()
-	audio_heading.text = "AUDIO"
-	audio_heading.add_theme_font_size_override("font_size", 12)
-	audio_heading.add_theme_color_override("font_color", Color("#45E0D0"))
-	audio_column.add_child(audio_heading)
+	quit_button = _make_menu_button("QUIT TO DESKTOP", "danger", 38.0)
+	quit_button.pressed.connect(_on_quit_pressed)
+	rail.add_child(quit_button)
 
-	_add_slider_row(audio_column, "Master", "Master")
-	_add_slider_row(audio_column, "Music", "Music")
-	_add_slider_row(audio_column, "SFX", "SFX")
+	var rail_spacer := Control.new()
+	rail_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rail.add_child(rail_spacer)
 
+	hint_label = Label.new()
+	hint_label.text = "Esc to resume. Settings save automatically."
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint_label.add_theme_font_size_override("font_size", 10)
+	hint_label.add_theme_color_override("font_color", Color("#6F7E8B"))
+	rail.add_child(hint_label)
+	_refresh_hint()
+
+	# ---- Settings and saves ----------------------------------------------
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 10)
+	layout.add_child(content)
+
+	var content_header := HBoxContainer.new()
+	content_header.add_theme_constant_override("separation", 12)
+	content.add_child(content_header)
+
+	var settings_title := Label.new()
+	settings_title.text = "SETTINGS & SAVES"
+	settings_title.add_theme_font_size_override("font_size", 12)
+	settings_title.add_theme_color_override("font_color", Color("#45E0D0"))
+	content_header.add_child(settings_title)
+
+	var header_spacer := Control.new()
+	header_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content_header.add_child(header_spacer)
+
+	var auto_label := Label.new()
+	auto_label.text = "APPLIED LIVE"
+	auto_label.add_theme_font_size_override("font_size", 9)
+	auto_label.add_theme_color_override("font_color", Color("#64737F"))
+	content_header.add_child(auto_label)
+
+	var settings_row := HBoxContainer.new()
+	settings_row.add_theme_constant_override("separation", 12)
+	settings_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(settings_row)
+
+	var audio_card := _section_card(settings_row, "AUDIO")
+	_add_slider_row(audio_card, "Master", "Master")
+	_add_slider_row(audio_card, "Music", "Music")
+	_add_slider_row(audio_card, "SFX", "SFX")
 	mute_button = CheckButton.new()
 	mute_button.text = "Mute all"
 	mute_button.toggled.connect(_on_mute_toggled)
-	audio_column.add_child(mute_button)
+	audio_card.add_child(mute_button)
 
-	var camera_column := VBoxContainer.new()
-	camera_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	camera_column.add_theme_constant_override("separation", 6)
-	columns.add_child(camera_column)
-
-	var camera_heading := Label.new()
-	camera_heading.text = "CAMERA"
-	camera_heading.add_theme_font_size_override("font_size", 12)
-	camera_heading.add_theme_color_override("font_color", Color("#45E0D0"))
-	camera_column.add_child(camera_heading)
-
+	var camera_card := _section_card(settings_row, "CAMERA")
 	sensitivity_slider = _add_setting_slider(
-		camera_column, "Sensitivity", 10.0, 300.0, 5.0, "%", _on_sensitivity_changed
+		camera_card, "Sensitivity", 10.0, 300.0, 5.0, "%", _on_sensitivity_changed
 	)
 	invert_check = CheckButton.new()
 	invert_check.text = "Invert Y"
 	invert_check.toggled.connect(_on_invert_toggled)
-	camera_column.add_child(invert_check)
+	camera_card.add_child(invert_check)
 	fov_slider = _add_setting_slider(
-		camera_column,
+		camera_card,
 		"Field of view",
 		CameraSettings.MIN_FOV,
 		CameraSettings.MAX_FOV,
@@ -202,35 +246,31 @@ func _build_ui() -> void:
 		_on_fov_changed
 	)
 
-	var separator_two := HSeparator.new()
-	box.add_child(separator_two)
-
-	var saves_heading := Label.new()
-	saves_heading.text = "SAVES"
-	saves_heading.add_theme_font_size_override("font_size", 12)
-	saves_heading.add_theme_color_override("font_color", Color("#45E0D0"))
-	box.add_child(saves_heading)
+	var saves_card := _section_card(content, "SAVES")
+	saves_card.add_theme_constant_override("separation", 7)
 
 	var slot_row := HBoxContainer.new()
-	slot_row.add_theme_constant_override("separation", 12)
-	box.add_child(slot_row)
+	slot_row.add_theme_constant_override("separation", 10)
+	saves_card.add_child(slot_row)
 
 	var slot_label := Label.new()
 	slot_label.text = "Slot"
-	slot_label.custom_minimum_size = Vector2(84.0, 0.0)
+	slot_label.custom_minimum_size = Vector2(56.0, 0.0)
+	slot_label.add_theme_color_override("font_color", Color("#9AA8B3"))
 	slot_row.add_child(slot_label)
 
 	slot_option = OptionButton.new()
 	slot_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slot_option.item_selected.connect(_on_slot_selected)
+	_style_option(slot_option)
 	slot_row.add_child(slot_option)
 
 	var detail := HBoxContainer.new()
 	detail.add_theme_constant_override("separation", 12)
-	box.add_child(detail)
+	saves_card.add_child(detail)
 
 	slot_thumbnail = TextureRect.new()
-	slot_thumbnail.custom_minimum_size = Vector2(128.0, 72.0)
+	slot_thumbnail.custom_minimum_size = Vector2(112.0, 63.0)
 	slot_thumbnail.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	slot_thumbnail.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	slot_thumbnail.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -244,66 +284,160 @@ func _build_ui() -> void:
 	slot_meta_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	slot_meta_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	slot_meta_label.add_theme_font_size_override("font_size", 11)
-	slot_meta_label.add_theme_color_override("font_color", Color("#9AA3B2"))
+	slot_meta_label.add_theme_color_override("font_color", Color("#9AA8B3"))
 	detail.add_child(slot_meta_label)
 
-	var buttons := GridContainer.new()
-	buttons.columns = 2
-	buttons.add_theme_constant_override("h_separation", 12)
-	buttons.add_theme_constant_override("v_separation", 8)
-	box.add_child(buttons)
+	var save_buttons := HBoxContainer.new()
+	save_buttons.add_theme_constant_override("separation", 8)
+	saves_card.add_child(save_buttons)
 
-	save_button = Button.new()
-	save_button.text = "Save slot"
+	save_button = _make_menu_button("SAVE SLOT", "secondary", 34.0)
 	save_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	save_button.pressed.connect(_on_save_pressed)
-	buttons.add_child(save_button)
+	save_buttons.add_child(save_button)
 
-	load_button = Button.new()
-	load_button.text = "Load slot"
+	load_button = _make_menu_button("LOAD SLOT", "secondary", 34.0)
 	load_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	load_button.pressed.connect(_on_load_pressed)
-	buttons.add_child(load_button)
+	save_buttons.add_child(load_button)
 
-	autosave_load_button = Button.new()
-	autosave_load_button.text = "Load autosave"
+	autosave_load_button = _make_menu_button("LOAD AUTOSAVE", "secondary", 34.0)
 	autosave_load_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	autosave_load_button.pressed.connect(_on_load_autosave_pressed)
-	buttons.add_child(autosave_load_button)
+	save_buttons.add_child(autosave_load_button)
 
-	resume_button = Button.new()
-	resume_button.text = "Resume"
-	resume_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	resume_button.pressed.connect(close)
-	buttons.add_child(resume_button)
-
-	quit_button = Button.new()
-	quit_button.text = "Quit to desktop"
-	quit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	quit_button.pressed.connect(_on_quit_pressed)
-	buttons.add_child(quit_button)
-
-	var reset_button := Button.new()
-	reset_button.text = "Reset settings"
+	var reset_button := _make_menu_button("RESET SETTINGS", "ghost", 30.0)
 	reset_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	reset_button.pressed.connect(_on_reset_pressed)
-	buttons.add_child(reset_button)
+	saves_card.add_child(reset_button)
 
 	status_label = Label.new()
 	status_label.text = ""
 	status_label.custom_minimum_size = Vector2(0.0, 16.0)
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status_label.add_theme_font_size_override("font_size", 12)
+	status_label.add_theme_font_size_override("font_size", 11)
 	status_label.add_theme_color_override("font_color", Color("#45E0D0"))
-	box.add_child(status_label)
+	content.add_child(status_label)
 
-	hint_label = Label.new()
-	hint_label.text = "Esc to resume. Settings save automatically."
-	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_label.add_theme_font_size_override("font_size", 11)
-	hint_label.add_theme_color_override("font_color", Color("#7C8494"))
-	box.add_child(hint_label)
-	_refresh_hint()
+
+func _section_card(parent: Container, heading_text: String) -> VBoxContainer:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.040, 0.056, 0.070, 0.92)
+	style.border_color = Color(0.16, 0.25, 0.30, 0.90)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
+	style.set_content_margin_all(12)
+	card.add_theme_stylebox_override("panel", style)
+	parent.add_child(card)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	card.add_child(box)
+
+	var heading := Label.new()
+	heading.text = heading_text
+	heading.add_theme_font_size_override("font_size", 10)
+	heading.add_theme_color_override("font_color", Color("#45E0D0"))
+	box.add_child(heading)
+	return box
+
+
+func _make_menu_button(text: String, kind: String, height: float) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(0.0, height)
+	button.add_theme_font_size_override("font_size", 12 if kind == "primary" else 11)
+	button.add_theme_color_override("font_color", Color("#EAF3F1"))
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_color_override("font_pressed_color", Color("#C8D8D5"))
+
+	var normal := StyleBoxFlat.new()
+	normal.set_corner_radius_all(7)
+	normal.set_content_margin_all(8)
+	normal.border_color = Color(0.27, 0.85, 0.75, 0.35)
+	normal.set_border_width_all(1)
+	match kind:
+		"primary":
+			normal.bg_color = Color(0.16, 0.58, 0.51, 0.98)
+			normal.border_color = Color(0.45, 0.95, 0.85, 0.75)
+		"danger":
+			normal.bg_color = Color(0.075, 0.045, 0.050, 0.85)
+			normal.border_color = Color(0.72, 0.26, 0.30, 0.55)
+			button.add_theme_color_override("font_color", Color("#E8B6B9"))
+		"ghost":
+			normal.bg_color = Color(0.035, 0.050, 0.060, 0.65)
+			normal.border_color = Color(0.16, 0.25, 0.30, 0.60)
+		_:
+			normal.bg_color = Color(0.055, 0.080, 0.095, 0.95)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = normal.bg_color.lightened(0.10)
+	hover.border_color = Color(0.45, 0.95, 0.85, 0.80)
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = normal.bg_color.darkened(0.12)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("focus", hover)
+	return button
+
+
+func _style_option(option: OptionButton) -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.035, 0.050, 0.060, 0.95)
+	normal.border_color = Color(0.18, 0.28, 0.33, 0.90)
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(6)
+	normal.set_content_margin_all(7)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.border_color = Color(0.27, 0.85, 0.75, 0.65)
+	option.add_theme_stylebox_override("normal", normal)
+	option.add_theme_stylebox_override("hover", hover)
+	option.add_theme_stylebox_override("pressed", hover)
+	option.add_theme_stylebox_override("focus", hover)
+	option.add_theme_color_override("font_color", Color("#D6E0E6"))
+
+
+func _style_slider(slider: HSlider) -> void:
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0.025, 0.038, 0.050, 0.95)
+	track.set_corner_radius_all(3)
+	track.content_margin_top = 3.0
+	track.content_margin_bottom = 3.0
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.27, 0.85, 0.75, 0.80)
+	fill.set_corner_radius_all(3)
+	fill.content_margin_top = 3.0
+	fill.content_margin_bottom = 3.0
+	slider.add_theme_stylebox_override("slider", track)
+	slider.add_theme_stylebox_override("grabber_area", fill)
+	slider.add_theme_stylebox_override("grabber_area_highlight", fill)
+	var grabber := _circle_texture(14, Color("#6FE3C1"))
+	slider.add_theme_icon_override("grabber", grabber)
+	slider.add_theme_icon_override("grabber_highlight", _circle_texture(14, Color("#B8FFF0")))
+	slider.add_theme_icon_override("grabber_disabled", grabber)
+
+
+func _circle_texture(diameter: int, color: Color) -> Texture2D:
+	var image := Image.create(diameter, diameter, false, Image.FORMAT_RGBA8)
+	var center := Vector2(diameter, diameter) * 0.5
+	var radius := diameter * 0.5
+	for y in diameter:
+		for x in diameter:
+			var distance := Vector2(x + 0.5, y + 0.5).distance_to(center)
+			if distance <= radius:
+				var alpha := clampf((radius - distance) / 1.5, 0.0, 1.0)
+				image.set_pixel(x, y, Color(color.r, color.g, color.b, alpha))
+	return ImageTexture.create_from_image(image)
+
+
+func _on_map_pressed() -> void:
+	Sfx.play("ui_click", -8.0)
+	close()
+	var map_screen := get_tree().get_first_node_in_group("map_screen") as MapScreen
+	if map_screen != null:
+		map_screen.open()
 
 
 func _add_slider_row(box: VBoxContainer, label_text: String, bus_name: String) -> void:
@@ -322,6 +456,7 @@ func _add_slider_row(box: VBoxContainer, label_text: String, bus_name: String) -
 	slider.step = 1.0
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.custom_minimum_size = Vector2(110.0, 24.0)
+	_style_slider(slider)
 	row.add_child(slider)
 
 	var value_label := Label.new()
@@ -358,6 +493,7 @@ func _add_setting_slider(
 	slider.step = step
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.custom_minimum_size = Vector2(110.0, 24.0)
+	_style_slider(slider)
 	row.add_child(slider)
 
 	var value_label := Label.new()

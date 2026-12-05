@@ -4,24 +4,65 @@ extends RefCounted
 ##
 ## The map is north-up: +X points east, +Z points south. All positions are
 ## Vector2(x, z) in metres; callers convert them to screen space with a centre
-## and a pixels-per-metre scale.
+## and a pixels-per-metre scale. Geometry comes from the city's cached map
+## layout, never from streamed cells, so the map is complete before the player
+## has visited a district.
 
 const EXTENT := CityGenerator.CITY_EXTENT
 
-const BACKGROUND := Color(0.035, 0.045, 0.065)
-const BLOCK_FILL := Color(0.105, 0.125, 0.165)
-const BLOCK_EDGE := Color(0.20, 0.23, 0.29)
-const PARK_FILL := Color(0.10, 0.22, 0.14)
-const PLAZA_FILL := Color(0.20, 0.19, 0.17)
-const ROAD_EDGE := Color(0.27, 0.30, 0.36)
-const PLAYER := Color("#F2F0EA")
+const BACKGROUND := Color(0.026, 0.038, 0.050)
+const ROAD_FILL := Color(0.075, 0.098, 0.120)
+const BLOCK_FILL := Color(0.052, 0.070, 0.086)
+const BLOCK_EDGE := Color(0.095, 0.125, 0.148)
+const BUILDING_FILL := Color(0.145, 0.180, 0.205)
+const BUILDING_EDGE := Color(0.245, 0.310, 0.355)
+const BUILDING_LANDMARK := Color(0.315, 0.435, 0.500)
+const PARK_FILL := Color(0.080, 0.190, 0.135)
+const PARK_EDGE := Color(0.135, 0.300, 0.205)
+const PLAZA_FILL := Color(0.165, 0.150, 0.130)
+const PLAZA_EDGE := Color(0.260, 0.235, 0.195)
+const PATH_FILL := Color(0.290, 0.255, 0.195)
+const WATER_FILL := Color(0.105, 0.235, 0.300)
+const ROAD_EDGE := Color(0.220, 0.290, 0.340)
+const ROAD_LINE := Color(0.850, 0.710, 0.320, 0.26)
+const PLAYER := Color("#F5F2E8")
 const OBJECTIVE := Color("#6FE3C1")
 const VEHICLE := Color("#7CC7FF")
 const POLICE := Color("#FF4D5E")
 const POLICE_BLUE := Color("#4D8DFF")
 const SAFEHOUSE := Color("#45E0D0")
-const MUTED := Color("#9AA3B2")
-const OUTLINE := Color(0.01, 0.015, 0.025, 0.85)
+const MUTED := Color("#93A4B1")
+const STREET_LABEL := Color(0.610, 0.690, 0.750, 0.82)
+const DISTRICT_LABEL := Color(0.850, 0.900, 0.930, 0.10)
+const OUTLINE := Color(0.010, 0.015, 0.025, 0.85)
+
+const DISTRICT_NAMES := ["DOWNTOWN", "COMMERCIAL", "RESIDENTIAL", "INDUSTRIAL"]
+const DISTRICT_TINTS := [
+	Color(0.075, 0.120, 0.165),
+	Color(0.145, 0.115, 0.085),
+	Color(0.090, 0.135, 0.100),
+	Color(0.130, 0.105, 0.085),
+]
+## Thirty roads cross the grid in each direction. Index 0 is the north/west
+## edge, matching CityGenerator.road_centers ascending from -EXTENT.
+const AVENUE_NAMES := [
+	"WESTGATE AVE", "FOUNDRY AVE", "CANAL AVE", "PARK AVE", "5TH AVE",
+	"4TH AVE", "3RD AVE", "2ND AVE", "1ST AVE", "CENTRAL AVE", "MAIN AVE",
+	"MARKET AVE", "BROADWAY", "EAST AVE", "HARBOR AVE", "DOCK AVE",
+	"TERMINAL AVE", "RAILYARD AVE", "MILL AVE", "GASWORKS AVE",
+	"IRON AVE", "STOCKYARD AVE", "PACKING AVE", "RIVER AVE",
+	"SOUTHGATE AVE", "COUNTY AVE", "UNION AVE", "ORCHARD AVE",
+	"SUMMIT AVE", "RIDGE AVE",
+]
+const STREET_NAMES := [
+	"NORTH TERMINAL", "NORTH YARD", "NORTH 9TH ST", "NORTH 7TH ST",
+	"NORTH 5TH ST", "NORTH 3RD ST", "NORTH 1ST ST", "CIVIC ST",
+	"GRAND ST", "MARKET ST", "MAIN ST", "CENTRAL ST", "SOUTH 1ST ST",
+	"SOUTH 3RD ST", "SOUTH 5TH ST", "SOUTH 7TH ST", "SOUTH 9TH ST",
+	"SOUTH YARD", "SOUTH TERMINAL", "FREIGHT ST", "WAREHOUSE ST",
+	"FACTORY ST", "BOILER ST", "SMELTER ST", "CANAL ST", "RIVER ST",
+	"DOCK ST", "PIER ST", "COUNTY ST", "RIDGE ST",
+]
 
 
 ## Draws the road grid as asphalt with one filled rectangle per city block.
@@ -31,12 +72,14 @@ static func draw_city(
 	canvas: CanvasItem,
 	center: Vector2,
 	origin: Vector2,
-	pixels_per_meter: float
+	pixels_per_meter: float,
+	city: CityGenerator = null,
+	view_rect := Rect2()
 ) -> void:
 	var half := EXTENT * pixels_per_meter
 	var city_origin := origin + (Vector2.ZERO - center) * pixels_per_meter
 	var footprint := Rect2(city_origin - Vector2(half, half), Vector2(half, half) * 2.0)
-	canvas.draw_rect(footprint, BACKGROUND)
+	canvas.draw_rect(footprint, ROAD_FILL)
 
 	var block_size := CityGenerator.BLOCK_SIZE * pixels_per_meter
 	var block_extent := Vector2(block_size, block_size) * 0.5
@@ -49,36 +92,275 @@ static func draw_city(
 			)
 			var screen := origin + (world - center) * pixels_per_meter
 			var rect := Rect2(screen - block_extent, Vector2(block_size, block_size))
+			if view_rect.size.x > 0.0 and not view_rect.intersects(rect):
+				continue
 			canvas.draw_rect(rect, BLOCK_FILL)
-			if pixels_per_meter > 1.4:
+			if pixels_per_meter > 0.9:
 				canvas.draw_rect(rect, BLOCK_EDGE, false, 1.0)
 
-	canvas.draw_rect(footprint, ROAD_EDGE, false, 1.0)
+	if city != null and pixels_per_meter > 1.25:
+		_draw_road_lines(canvas, city, center, origin, pixels_per_meter, view_rect)
+	canvas.draw_rect(footprint, ROAD_EDGE, false, maxf(1.0, pixels_per_meter * 0.35))
 
 
-## Paints parks and plazas over the block grid so the map reads as more than
-## uniform grey rectangles. Call right after [method draw_city].
+static func _draw_road_lines(
+	canvas: CanvasItem,
+	city: CityGenerator,
+	center: Vector2,
+	origin: Vector2,
+	pixels_per_meter: float,
+	view_rect: Rect2
+) -> void:
+	var half := EXTENT * pixels_per_meter
+	for road_x in city.road_centers:
+		var screen_x := origin.x + (road_x - center.x) * pixels_per_meter
+		if view_rect.size.x > 0.0 and (screen_x < view_rect.position.x or screen_x > view_rect.end.x):
+			continue
+		canvas.draw_dashed_line(
+			Vector2(screen_x, origin.y - half),
+			Vector2(screen_x, origin.y + half),
+			ROAD_LINE,
+			1.0,
+			9.0,
+			true
+		)
+	for road_z in city.road_centers:
+		var screen_y := origin.y + (road_z - center.y) * pixels_per_meter
+		if view_rect.size.y > 0.0 and (screen_y < view_rect.position.y or screen_y > view_rect.end.y):
+			continue
+		canvas.draw_dashed_line(
+			Vector2(origin.x - half, screen_y),
+			Vector2(origin.x + half, screen_y),
+			ROAD_LINE,
+			1.0,
+			9.0,
+			true
+		)
+
+
+## Paints the real building footprints. At overview zoom the block fill is
+## enough; from neighbourhood zoom upward the individual footprints make the
+## map read like a survey rather than a checkerboard.
+static func draw_buildings(
+	canvas: CanvasItem,
+	city: CityGenerator,
+	center: Vector2,
+	origin: Vector2,
+	pixels_per_meter: float,
+	view_rect := Rect2()
+) -> void:
+	if city == null or pixels_per_meter < 0.55:
+		return
+	var outline := pixels_per_meter > 1.1
+	for entry in city.map_buildings:
+		var rect: Rect2 = entry["rect"]
+		var screen := _world_rect_to_screen(rect, center, origin, pixels_per_meter)
+		if view_rect.size.x > 0.0 and not view_rect.intersects(screen):
+			continue
+		var district := clampi(int(entry.get("district", 0)), 0, 3)
+		var color := BUILDING_FILL.lerp(DISTRICT_TINTS[district], 0.62)
+		if bool(entry.get("landmark", false)):
+			color = BUILDING_LANDMARK
+		canvas.draw_rect(screen, color)
+		if outline:
+			canvas.draw_rect(screen, BUILDING_EDGE, false, 1.0)
+
+
+## Parks, plazas, paths, and fountains from the same cached layout. Paths draw
+## over the grass/plaza fills, then water goes on top.
 static func draw_landmarks(
 	canvas: CanvasItem,
 	city: CityGenerator,
 	center: Vector2,
 	origin: Vector2,
-	pixels_per_meter: float
+	pixels_per_meter: float,
+	view_rect := Rect2()
 ) -> void:
-	var block_size := CityGenerator.BLOCK_SIZE * pixels_per_meter
-	var half := block_size * 0.5
-	for i in CityGenerator.GRID_SIZE:
-		for j in CityGenerator.GRID_SIZE:
-			var kind := city.block_kind(i, j)
-			if kind == "buildings":
+	if city == null:
+		return
+	for entry in city.map_parks:
+		var rect: Rect2 = entry["rect"]
+		var screen := _world_rect_to_screen(rect, center, origin, pixels_per_meter)
+		if view_rect.size.x > 0.0 and not view_rect.intersects(screen):
+			continue
+		canvas.draw_rect(screen, PARK_FILL)
+		if pixels_per_meter > 1.1:
+			canvas.draw_rect(screen, PARK_EDGE, false, 1.0)
+	for entry in city.map_plazas:
+		var rect: Rect2 = entry["rect"]
+		var screen := _world_rect_to_screen(rect, center, origin, pixels_per_meter)
+		if view_rect.size.x > 0.0 and not view_rect.intersects(screen):
+			continue
+		canvas.draw_rect(screen, PLAZA_FILL)
+		if pixels_per_meter > 1.1:
+			canvas.draw_rect(screen, PLAZA_EDGE, false, 1.0)
+	for entry in city.map_paths:
+		var rect: Rect2 = entry["rect"]
+		var screen := _world_rect_to_screen(rect, center, origin, pixels_per_meter)
+		if view_rect.size.x > 0.0 and not view_rect.intersects(screen):
+			continue
+		canvas.draw_rect(screen, PATH_FILL)
+	for entry in city.map_water:
+		var water_center: Vector2 = entry["center"]
+		var screen := origin + (water_center - center) * pixels_per_meter
+		if view_rect.size.x > 0.0 and not view_rect.has_point(screen):
+			continue
+		canvas.draw_circle(screen, maxf(1.2, float(entry["radius"]) * pixels_per_meter), WATER_FILL)
+
+
+## Street names for the full map. They appear only when the zoom makes the
+## lettering legible; at city overview they would be an unreadable smear.
+static func draw_street_labels(
+	canvas: CanvasItem,
+	city: CityGenerator,
+	center: Vector2,
+	origin: Vector2,
+	pixels_per_meter: float,
+	view_rect := Rect2()
+) -> void:
+	if city == null or pixels_per_meter < 1.6:
+		return
+	var font := ThemeDB.fallback_font
+	var size := 10
+	var step := 360.0
+	for index in city.road_centers.size():
+		var road_z: float = city.road_centers[index]
+		var screen_y := origin.y + (road_z - center.y) * pixels_per_meter
+		if view_rect.size.y > 0.0 and (screen_y < view_rect.position.y - 8.0 or screen_y > view_rect.end.y + 8.0):
+			continue
+		var name: String = STREET_NAMES[index % STREET_NAMES.size()]
+		var start_x := floorf((center.x - 500.0) / step) * step
+		for x_index in 4:
+			var world_x := start_x + x_index * step
+			var screen_x := origin.x + (world_x - center.x) * pixels_per_meter
+			if view_rect.size.x > 0.0 and (screen_x < view_rect.position.x or screen_x > view_rect.end.x):
 				continue
-			var world := city.block_center(i, j)
-			var screen := origin + (Vector2(world.x, world.z) - center) * pixels_per_meter
-			var color := PARK_FILL if kind == "park" else PLAZA_FILL
-			canvas.draw_rect(
-				Rect2(screen - Vector2(half, half), Vector2(block_size, block_size)),
-				color
+			_draw_label(canvas, font, name, Vector2(screen_x, screen_y - 5.0), size)
+	for index in city.road_centers.size():
+		var road_x: float = city.road_centers[index]
+		var screen_x := origin.x + (road_x - center.x) * pixels_per_meter
+		if view_rect.size.x > 0.0 and (screen_x < view_rect.position.x - 8.0 or screen_x > view_rect.end.x + 8.0):
+			continue
+		var name: String = AVENUE_NAMES[index % AVENUE_NAMES.size()]
+		var start_z := floorf((center.y - 500.0) / step) * step
+		for z_index in 4:
+			var world_z := start_z + z_index * step
+			var screen_y := origin.y + (world_z - center.y) * pixels_per_meter
+			if view_rect.size.y > 0.0 and (screen_y < view_rect.position.y or screen_y > view_rect.end.y):
+				continue
+			canvas.draw_set_transform(Vector2(screen_x + 5.0, screen_y), -PI * 0.5, Vector2.ONE)
+			_draw_label(canvas, font, name, Vector2.ZERO, size)
+			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+static func draw_district_labels(
+	canvas: CanvasItem,
+	city: CityGenerator,
+	center: Vector2,
+	origin: Vector2,
+	pixels_per_meter: float,
+	view_rect := Rect2()
+) -> void:
+	if city == null or pixels_per_meter < 0.75:
+		return
+	var font := ThemeDB.fallback_font
+	var step := CityGenerator.PITCH * 6
+	for i in range(0, CityGenerator.GRID_SIZE, 6):
+		for j in range(0, CityGenerator.GRID_SIZE, 6):
+			var world := Vector2(
+				(i - CityGenerator.CENTER_INDEX) * CityGenerator.PITCH,
+				(j - CityGenerator.CENTER_INDEX) * CityGenerator.PITCH
 			)
+			var screen := origin + (world - center) * pixels_per_meter
+			if view_rect.size.x > 0.0 and not view_rect.has_point(screen):
+				continue
+			var district := city.district_at(i, j)
+			var text: String = DISTRICT_NAMES[clampi(district, 0, 3)]
+			canvas.draw_string(
+				font,
+				screen - Vector2(text.length() * 3.0, 0.0),
+				text,
+				HORIZONTAL_ALIGNMENT_LEFT,
+				-1.0,
+				15,
+				DISTRICT_LABEL
+			)
+
+
+## Distance bar with a length chosen to stay between 42 and 130 pixels.
+static func draw_scale_bar(
+	canvas: CanvasItem,
+	position: Vector2,
+	pixels_per_meter: float,
+	preferred_meters := 100.0
+) -> void:
+	if pixels_per_meter <= 0.0:
+		return
+	var meters := preferred_meters
+	var pixels := meters * pixels_per_meter
+	if pixels > 130.0:
+		meters = 50.0
+		pixels = meters * pixels_per_meter
+	if pixels < 42.0:
+		meters = 200.0
+		pixels = meters * pixels_per_meter
+	var color := MUTED
+	color.a = 0.82
+	canvas.draw_line(position, position + Vector2(pixels, 0.0), color, 2.0, true)
+	canvas.draw_line(position + Vector2(0.0, -4.0), position + Vector2(0.0, 4.0), color, 1.5, true)
+	canvas.draw_line(
+		position + Vector2(pixels, -4.0),
+		position + Vector2(pixels, 4.0),
+		color,
+		1.5,
+		true
+	)
+	canvas.draw_string(
+		ThemeDB.fallback_font,
+		position + Vector2(0.0, -8.0),
+		"%d m" % int(meters),
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1.0,
+		10,
+		color
+	)
+
+
+static func _draw_label(
+	canvas: CanvasItem,
+	font: Font,
+	text: String,
+	position: Vector2,
+	font_size: int
+) -> void:
+	canvas.draw_string(
+		font,
+		position + Vector2(1.0, 1.0),
+		text,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1.0,
+		font_size,
+		Color(0.0, 0.0, 0.0, 0.62)
+	)
+	canvas.draw_string(
+		font,
+		position,
+		text,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1.0,
+		font_size,
+		STREET_LABEL
+	)
+
+
+static func _world_rect_to_screen(
+	rect: Rect2,
+	center: Vector2,
+	origin: Vector2,
+	pixels_per_meter: float
+) -> Rect2:
+	var top_left := origin + (rect.position - center) * pixels_per_meter
+	return Rect2(top_left, rect.size * pixels_per_meter)
 
 
 static func draw_objective(canvas: CanvasItem, center: Vector2, color: Color, size := 7.0) -> void:
@@ -136,6 +418,7 @@ static func draw_police(
 
 
 static func draw_safehouse(canvas: CanvasItem, center: Vector2, radius := 5.0) -> void:
+	canvas.draw_circle(center, radius + 1.0, Color(0.01, 0.02, 0.03, 0.65))
 	canvas.draw_arc(center, radius, 0.0, TAU, 24, SAFEHOUSE, 2.0, true)
 	canvas.draw_circle(center, 1.8, SAFEHOUSE)
 
@@ -154,6 +437,7 @@ static func draw_player(
 		center - forward * size * 0.2,
 		center - forward * size * 0.55 - right * size * 0.62,
 	])
+	canvas.draw_circle(center, size * 0.9, Color(0.95, 0.98, 1.0, 0.10))
 	canvas.draw_colored_polygon(points, PLAYER)
 	var outline := points.duplicate()
 	outline.append(points[0])
@@ -162,8 +446,18 @@ static func draw_player(
 
 static func draw_north(canvas: CanvasItem, position: Vector2) -> void:
 	var font := ThemeDB.fallback_font
-	canvas.draw_string(font, position + Vector2(-4.0, 0.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 11, MUTED)
-	canvas.draw_line(position + Vector2(0.0, 4.0), position + Vector2(0.0, 13.0), MUTED, 1.0, true)
+	canvas.draw_circle(position, 10.0, Color(0.02, 0.03, 0.045, 0.72))
+	canvas.draw_arc(position, 10.0, 0.0, TAU, 20, Color(0.27, 0.85, 0.75, 0.28), 1.0, true)
+	canvas.draw_string(
+		font,
+		position + Vector2(-4.0, 4.0),
+		"N",
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1.0,
+		11,
+		Color("#D8E2E8")
+	)
+	canvas.draw_line(position + Vector2(0.0, 5.0), position + Vector2(0.0, 8.0), MUTED, 1.0, true)
 
 
 ## Keeps an off-screen marker inside `rect` by clamping each screen axis.

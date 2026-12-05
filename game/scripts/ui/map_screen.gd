@@ -19,6 +19,10 @@ var pixels_per_meter := 2.0
 
 var _canvas: MapCanvas = null
 var _zoom_label: Label = null
+var _header_subtitle: Label = null
+var _close_button: Button = null
+var _zoom_in_button: Button = null
+var _zoom_out_button: Button = null
 var hint_label: Label = null
 var _fit_ppm := 0.0
 var _dragging := false
@@ -99,6 +103,7 @@ func open() -> void:
 	Sfx.set_engine_paused(true)
 	Sfx.play("ui_click", -8.0)
 	_fit_to_city.call_deferred()
+	_refresh_header()
 
 
 func close() -> void:
@@ -140,11 +145,15 @@ func world_to_screen(world: Vector3, canvas_size := Vector2.ZERO) -> Vector2:
 func draw_map(canvas: Control) -> void:
 	var view_size := canvas.size
 	var origin := view_size * 0.5
-	canvas.draw_rect(Rect2(Vector2.ZERO, view_size), CityMap.BACKGROUND)
-	CityMap.draw_city(canvas, center_world, origin, pixels_per_meter)
+	var view_rect := Rect2(Vector2.ZERO, view_size)
+	canvas.draw_rect(view_rect, CityMap.BACKGROUND)
 	var city := get_tree().get_first_node_in_group("city") as CityGenerator
+	CityMap.draw_city(canvas, center_world, origin, pixels_per_meter, city, view_rect)
 	if city != null:
-		CityMap.draw_landmarks(canvas, city, center_world, origin, pixels_per_meter)
+		CityMap.draw_buildings(canvas, city, center_world, origin, pixels_per_meter, view_rect)
+		CityMap.draw_landmarks(canvas, city, center_world, origin, pixels_per_meter, view_rect)
+		CityMap.draw_district_labels(canvas, city, center_world, origin, pixels_per_meter, view_rect)
+		CityMap.draw_street_labels(canvas, city, center_world, origin, pixels_per_meter, view_rect)
 
 	var half := CityMap.EXTENT * pixels_per_meter
 	var city_origin := origin + (Vector2.ZERO - center_world) * pixels_per_meter
@@ -212,7 +221,61 @@ func draw_map(canvas: Control) -> void:
 		if inner.has_point(point):
 			CityMap.draw_player(canvas, point, player.get_facing_yaw(), 10.0)
 
-	CityMap.draw_north(canvas, Vector2(view_size.x - 26.0, 22.0))
+	_draw_poi_labels(canvas, view_size, inner)
+	CityMap.draw_north(canvas, Vector2(view_size.x - 26.0, 24.0))
+	CityMap.draw_scale_bar(
+		canvas,
+		Vector2(20.0, view_size.y - 18.0),
+		pixels_per_meter,
+		100.0
+	)
+
+
+## Small diegetic labels for the safehouse and the three service points. They
+## only appear once the zoom is close enough to separate the icons.
+func _draw_poi_labels(canvas: Control, view_size: Vector2, inner: Rect2) -> void:
+	if pixels_per_meter < 0.95:
+		return
+	var font := ThemeDB.fallback_font
+	var safehouse := get_tree().get_first_node_in_group("safehouse") as Node3D
+	if safehouse != null:
+		var point := world_to_screen(safehouse.global_position)
+		if inner.has_point(point):
+			canvas.draw_string(
+				font,
+				point + Vector2(9.0, 4.0),
+				"SAFEHOUSE",
+				HORIZONTAL_ALIGNMENT_LEFT,
+				-1.0,
+				10,
+				Color("#45E0D0")
+			)
+	for node in get_tree().get_nodes_in_group("service_points"):
+		var service := node as Node3D
+		if service == null or not is_instance_valid(service):
+			continue
+		var point := world_to_screen(service.global_position)
+		if not inner.has_point(point):
+			continue
+		var kind := int(service.get("kind"))
+		var label := "AMMO"
+		var color := Color("#F5C451")
+		if kind == 1:
+			label = "GARAGE"
+			color = Color("#7CC7FF")
+		elif kind == 2:
+			label = "CAR LOT"
+			color = Color("#45E0D0")
+		canvas.draw_circle(point, 3.2, color)
+		canvas.draw_string(
+			font,
+			point + Vector2(7.0, 4.0),
+			label,
+			HORIZONTAL_ALIGNMENT_LEFT,
+			-1.0,
+			9,
+			color
+		)
 
 
 func _fit_to_city() -> void:
@@ -271,7 +334,7 @@ func _update_zoom_label() -> void:
 	if _fit_ppm <= 0.0:
 		_zoom_label.text = ""
 		return
-	_zoom_label.text = "Zoom %.1f×" % (pixels_per_meter / _fit_ppm)
+	_zoom_label.text = "%.1f×" % (pixels_per_meter / _fit_ppm)
 
 
 func _on_device_changed(_device: String) -> void:
@@ -361,51 +424,114 @@ func _build_ui() -> void:
 	add_child(root)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0.005, 0.008, 0.015, 0.9)
+	dim.color = Color(0.004, 0.007, 0.012, 0.93)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(dim)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 24)
-	margin.add_theme_constant_override("margin_right", 24)
+	margin.add_theme_constant_override("margin_left", 28)
+	margin.add_theme_constant_override("margin_right", 28)
 	margin.add_theme_constant_override("margin_top", 24)
 	margin.add_theme_constant_override("margin_bottom", 24)
 	root.add_child(margin)
 
 	var panel := PanelContainer.new()
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.035, 0.045, 0.065, 0.98)
-	panel_style.border_color = Color(0.27, 0.85, 0.75, 0.7)
+	panel_style.bg_color = Color(0.026, 0.036, 0.048, 0.985)
+	panel_style.border_color = Color(0.27, 0.85, 0.75, 0.38)
 	panel_style.set_border_width_all(1)
-	panel_style.set_corner_radius_all(8)
+	panel_style.set_corner_radius_all(14)
+	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
+	panel_style.shadow_size = 18
 	panel_style.set_content_margin_all(20)
 	panel.add_theme_stylebox_override("panel", panel_style)
 	margin.add_child(panel)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
+	box.add_theme_constant_override("separation", 12)
 	panel.add_child(box)
 
 	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 12)
+	header.add_theme_constant_override("separation", 14)
 	box.add_child(header)
+
+	var title_box := VBoxContainer.new()
+	title_box.add_theme_constant_override("separation", 0)
+	header.add_child(title_box)
+
+	var eyebrow := Label.new()
+	eyebrow.text = "SODIUM // SURVEILLANCE GRID"
+	eyebrow.add_theme_font_size_override("font_size", 10)
+	eyebrow.add_theme_color_override("font_color", Color("#45E0D0"))
+	title_box.add_child(eyebrow)
 
 	var title := Label.new()
 	title.text = "CITY MAP"
-	title.add_theme_font_size_override("font_size", 26)
-	title.add_theme_color_override("font_color", Color("#F5C451"))
-	header.add_child(title)
+	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_color_override("font_color", Color("#F2F0EA"))
+	title_box.add_child(title)
+
+	_header_subtitle = Label.new()
+	_header_subtitle.text = "CITY · SURVEILLANCE"
+	_header_subtitle.add_theme_font_size_override("font_size", 11)
+	_header_subtitle.add_theme_color_override("font_color", Color("#8B9AA7"))
+	title_box.add_child(_header_subtitle)
 
 	var header_spacer := Control.new()
 	header_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(header_spacer)
 
+	_zoom_out_button = Button.new()
+	_zoom_out_button.text = "−"
+	_zoom_out_button.tooltip_text = "Zoom out"
+	_zoom_out_button.custom_minimum_size = Vector2(36.0, 36.0)
+	_zoom_out_button.add_theme_font_size_override("font_size", 20)
+	_style_map_button(_zoom_out_button, false)
+	_zoom_out_button.pressed.connect(_on_zoom_out_pressed)
+	header.add_child(_zoom_out_button)
+
+	_zoom_in_button = Button.new()
+	_zoom_in_button.text = "+"
+	_zoom_in_button.tooltip_text = "Zoom in"
+	_zoom_in_button.custom_minimum_size = Vector2(36.0, 36.0)
+	_zoom_in_button.add_theme_font_size_override("font_size", 20)
+	_style_map_button(_zoom_in_button, false)
+	_zoom_in_button.pressed.connect(_on_zoom_in_pressed)
+	header.add_child(_zoom_in_button)
+
 	_zoom_label = Label.new()
-	_zoom_label.text = ""
-	_zoom_label.add_theme_font_size_override("font_size", 13)
-	_zoom_label.add_theme_color_override("font_color", Color("#9AA3B2"))
+	_zoom_label.text = "1.0×"
+	_zoom_label.custom_minimum_size = Vector2(68.0, 0.0)
+	_zoom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_zoom_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_zoom_label.add_theme_font_size_override("font_size", 12)
+	_zoom_label.add_theme_color_override("font_color", Color("#B9C6D0"))
 	header.add_child(_zoom_label)
+
+	_close_button = Button.new()
+	_close_button.text = "CLOSE  [M]"
+	_close_button.custom_minimum_size = Vector2(118.0, 36.0)
+	_style_map_button(_close_button, true)
+	_close_button.pressed.connect(close)
+	header.add_child(_close_button)
+
+	var header_rule := ColorRect.new()
+	header_rule.custom_minimum_size = Vector2(0.0, 1.0)
+	header_rule.color = Color(0.27, 0.85, 0.75, 0.18)
+	box.add_child(header_rule)
+
+	var frame := PanelContainer.new()
+	frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var frame_style := StyleBoxFlat.new()
+	frame_style.bg_color = Color(0.012, 0.020, 0.028, 0.95)
+	frame_style.border_color = Color(0.27, 0.85, 0.75, 0.22)
+	frame_style.set_border_width_all(1)
+	frame_style.set_corner_radius_all(8)
+	frame_style.set_content_margin_all(1)
+	frame.add_theme_stylebox_override("panel", frame_style)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(frame)
 
 	_canvas = MapCanvas.new()
 	_canvas.host = self
@@ -415,29 +541,99 @@ func _build_ui() -> void:
 	_canvas.clip_contents = true
 	_canvas.mouse_filter = Control.MOUSE_FILTER_STOP
 	_canvas.gui_input.connect(_on_canvas_input)
-	box.add_child(_canvas)
+	frame.add_child(_canvas)
 
 	var legend := HBoxContainer.new()
-	legend.add_theme_constant_override("separation", 24)
+	legend.add_theme_constant_override("separation", 18)
 	box.add_child(legend)
-	_add_legend(legend, "◆  Objective", CityMap.OBJECTIVE)
-	_add_legend(legend, "▲  You", CityMap.PLAYER)
-	_add_legend(legend, "■  Car", CityMap.VEHICLE)
-	_add_legend(legend, "◆  Police", CityMap.POLICE)
-	_add_legend(legend, "●  Safehouse", CityMap.SAFEHOUSE)
+	_add_legend(legend, "Objective", CityMap.OBJECTIVE)
+	_add_legend(legend, "You", CityMap.PLAYER)
+	_add_legend(legend, "Vehicle", CityMap.VEHICLE)
+	_add_legend(legend, "Police", CityMap.POLICE)
+	_add_legend(legend, "Safehouse", CityMap.SAFEHOUSE)
+	_add_legend(legend, "Park", CityMap.PARK_FILL)
+	_add_legend(legend, "Plaza", CityMap.PLAZA_FILL)
+
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 12)
+	box.add_child(footer)
 
 	hint_label = Label.new()
 	hint_label.text = "Drag to pan · Scroll or +/- to zoom · M or Esc to close"
-	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_label.add_theme_font_size_override("font_size", 12)
-	hint_label.add_theme_color_override("font_color", Color("#7C8494"))
-	box.add_child(hint_label)
+	hint_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint_label.add_theme_font_size_override("font_size", 11)
+	hint_label.add_theme_color_override("font_color", Color("#7C8B98"))
+	footer.add_child(hint_label)
+
+	var scale_hint := Label.new()
+	scale_hint.text = "NORTH-UP · GRID 1:1"
+	scale_hint.add_theme_font_size_override("font_size", 10)
+	scale_hint.add_theme_color_override("font_color", Color("#5E6C78"))
+	footer.add_child(scale_hint)
 	_refresh_hint()
 
 
+func _style_map_button(button: Button, primary: bool) -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.05, 0.085, 0.10, 0.95) if not primary else Color(0.16, 0.55, 0.49, 0.95)
+	normal.border_color = Color(0.27, 0.85, 0.75, 0.45) if not primary else Color(0.45, 0.95, 0.85, 0.75)
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(7)
+	normal.set_content_margin_all(8)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = normal.bg_color.lightened(0.10)
+	hover.border_color = Color(0.45, 0.95, 0.85, 0.85)
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = normal.bg_color.darkened(0.12)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("focus", hover)
+	button.add_theme_color_override("font_color", Color("#E8F2F0"))
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+
+
+func _on_zoom_in_pressed() -> void:
+	Sfx.play("ui_click", -12.0)
+	zoom_in()
+
+
+func _on_zoom_out_pressed() -> void:
+	Sfx.play("ui_click", -12.0)
+	zoom_out()
+
+
+## Refreshes the district, clock, and weather line above the map.
+func _refresh_header() -> void:
+	if _header_subtitle == null:
+		return
+	var district := "CITY"
+	var city := get_tree().get_first_node_in_group("city") as CityGenerator
+	if city != null and player != null and is_instance_valid(player):
+		var block := city.block_at_world(player.global_position)
+		district = CityMap.DISTRICT_NAMES[
+			clampi(city.district_at(block.x, block.y), 0, 3)
+		]
+	var clock := get_tree().get_first_node_in_group("world_clock")
+	if clock != null and clock.has_method("time_text"):
+		_header_subtitle.text = "%s · %s · %s" % [
+			district, clock.time_text(), clock.weather_text()
+		]
+	else:
+		_header_subtitle.text = "%s · NORTH-UP" % district
+
+
 func _add_legend(parent: HBoxContainer, text: String, color: Color) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	parent.add_child(row)
+	var swatch := ColorRect.new()
+	swatch.custom_minimum_size = Vector2(9.0, 9.0)
+	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	swatch.color = color
+	row.add_child(swatch)
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", 13)
-	label.add_theme_color_override("font_color", color)
-	parent.add_child(label)
+	label.add_theme_font_size_override("font_size", 11)
+	label.add_theme_color_override("font_color", Color("#AEBBC6"))
+	row.add_child(label)

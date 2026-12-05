@@ -157,6 +157,14 @@ var building_bounds: Array[AABB] = []
 ## rescue only has to test the handful of buildings in the cell that just
 ## arrived instead of every building in the city.
 var cell_building_bounds: Dictionary = {}
+## Flattened map geometry in world XZ. Built once with the block plan so the
+## minimap and full map can draw real footprints without touching cells or
+## rebuilding rectangles every redraw.
+var map_buildings: Array[Dictionary] = []
+var map_parks: Array[Dictionary] = []
+var map_plazas: Array[Dictionary] = []
+var map_paths: Array[Dictionary] = []
+var map_water: Array[Dictionary] = []
 var pedestrians: Array[Pedestrian] = []
 var crowd_relocations := 0
 var _crowd_active := 0
@@ -502,6 +510,48 @@ func _build_block_specs() -> void:
 	for i in GRID_SIZE:
 		for j in GRID_SIZE:
 			_blocks.append(_plan_block(i, j))
+	_build_map_layout()
+
+
+func _build_map_layout() -> void:
+	map_buildings.clear()
+	map_parks.clear()
+	map_plazas.clear()
+	map_paths.clear()
+	map_water.clear()
+	for block in _blocks:
+		var district := int(block["district"])
+		match String(block["kind"]):
+			"buildings":
+				for building in block["buildings"]:
+					var size: Vector3 = building["size"]
+					var center: Vector3 = building["center"]
+					map_buildings.append({
+						"rect": Rect2(
+							center.x - size.x * 0.5,
+							center.z - size.z * 0.5,
+							size.x,
+							size.z
+						),
+						"district": district,
+						"landmark": bool(building.get("landmark", false)),
+					})
+			"park":
+				for rect in block["grass_rects"]:
+					map_parks.append({"rect": rect})
+				for rect in block["path_rects"]:
+					map_paths.append({"rect": rect})
+			_:
+				for rect in block["plaza_rects"]:
+					map_plazas.append({"rect": rect})
+				for rect in block["path_rects"]:
+					map_paths.append({"rect": rect})
+				for fountain in block["fountains"]:
+					var fountain_center: Vector3 = fountain["center"]
+					map_water.append({
+						"center": Vector2(fountain_center.x, fountain_center.z),
+						"radius": float(fountain["radius"]),
+					})
 
 
 func _plan_block(i: int, j: int) -> Dictionary:

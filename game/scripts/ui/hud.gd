@@ -12,10 +12,20 @@ var weapon_label: Label
 var ammo_label: Label
 var health_bar: ProgressBar
 var stamina_bar: ProgressBar
+var health_value_label: Label
+var stamina_value_label: Label
+var vitals_panel: PanelContainer
+var clock_panel: PanelContainer
+var clock_label: Label
+var weather_label: Label
+var view_label: Label
+var condition_label: Label
 var target_panel: Control
 var target_name_label: Label
 var target_bar: ProgressBar
 var crosshair: ColorRect
+var _crosshair_dot: ColorRect = null
+var _crosshair_ticks: Array[ColorRect] = []
 var hitmarker: Control
 var toast_label: Label
 var hint_label: Label
@@ -40,6 +50,7 @@ var _hit_flash := 0.0
 var _stamina_flash := 0.0
 var _damage_flash := 0.0
 var _stamina_fill: StyleBoxFlat
+var _health_fill: StyleBoxFlat
 var _crosshair_color := Color(1, 1, 1, 0.55)
 var _police_district := 0
 var _police_heat := 0.0
@@ -172,6 +183,52 @@ func _build_ui() -> void:
 	objective_panel.add_theme_stylebox_override("panel", panel_style)
 	root.add_child(objective_panel)
 
+	# Time and weather sit at the top centre, where they are readable without
+	# competing with money/heat on the left or the tracked job on the right.
+	clock_panel = PanelContainer.new()
+	clock_panel.name = "ClockPanel"
+	clock_panel.anchor_left = 0.5
+	clock_panel.anchor_right = 0.5
+	clock_panel.offset_left = -112.0
+	clock_panel.offset_right = 112.0
+	clock_panel.offset_top = 16.0
+	clock_panel.offset_bottom = 74.0
+	clock_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var clock_style := StyleBoxFlat.new()
+	clock_style.bg_color = Color(0.035, 0.045, 0.065, 0.78)
+	clock_style.border_color = Color(0.55, 0.68, 0.82, 0.35)
+	clock_style.set_border_width_all(1)
+	clock_style.set_corner_radius_all(6)
+	clock_style.set_content_margin_all(8)
+	clock_panel.add_theme_stylebox_override("panel", clock_style)
+	root.add_child(clock_panel)
+
+	var clock_box := VBoxContainer.new()
+	clock_box.add_theme_constant_override("separation", 0)
+	clock_panel.add_child(clock_box)
+
+	clock_label = Label.new()
+	clock_label.text = "21:30"
+	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	clock_label.add_theme_font_size_override("font_size", 22)
+	clock_label.add_theme_color_override("font_color", Color("#E8EDF4"))
+	clock_box.add_child(clock_label)
+
+	weather_label = Label.new()
+	weather_label.text = "CLEAR"
+	weather_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	weather_label.add_theme_font_size_override("font_size", 10)
+	weather_label.add_theme_color_override("font_color", Color("#F2C879"))
+	clock_box.add_child(weather_label)
+
+	view_label = Label.new()
+	view_label.name = "ViewLabel"
+	view_label.text = "THIRD PERSON"
+	view_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	view_label.add_theme_font_size_override("font_size", 9)
+	view_label.add_theme_color_override("font_color", Color("#77879A"))
+	clock_box.add_child(view_label)
+
 	objective_label = Label.new()
 	objective_label.text = "First Job"
 	_objective_raw = "First Job"
@@ -180,69 +237,8 @@ func _build_ui() -> void:
 	objective_label.add_theme_color_override("font_color", Color("#F2F0EA"))
 	objective_panel.add_child(objective_label)
 
-	var health_caption := Label.new()
-	health_caption.text = "HEALTH"
-	health_caption.anchor_top = 1.0
-	health_caption.anchor_bottom = 1.0
-	health_caption.offset_left = 24.0
-	health_caption.offset_top = -74.0
-	health_caption.offset_right = 124.0
-	health_caption.offset_bottom = -54.0
-	health_caption.add_theme_font_size_override("font_size", 12)
-	health_caption.add_theme_color_override("font_color", Color("#9AA3B2"))
-	root.add_child(health_caption)
+	_build_vitals(root)
 
-	health_bar = ProgressBar.new()
-	health_bar.anchor_top = 1.0
-	health_bar.anchor_bottom = 1.0
-	health_bar.offset_left = 24.0
-	health_bar.offset_top = -50.0
-	health_bar.offset_right = 244.0
-	health_bar.offset_bottom = -32.0
-	health_bar.show_percentage = false
-	health_bar.max_value = 100.0
-	health_bar.value = 100.0
-	var bar_background := StyleBoxFlat.new()
-	bar_background.bg_color = Color(0.08, 0.09, 0.12, 0.85)
-	bar_background.set_corner_radius_all(3)
-	health_bar.add_theme_stylebox_override("background", bar_background)
-	var bar_fill := StyleBoxFlat.new()
-	bar_fill.bg_color = Color("#E5484D")
-	bar_fill.set_corner_radius_all(3)
-	health_bar.add_theme_stylebox_override("fill", bar_fill)
-	root.add_child(health_bar)
-
-	var stamina_caption := Label.new()
-	stamina_caption.text = "STAMINA"
-	stamina_caption.anchor_top = 1.0
-	stamina_caption.anchor_bottom = 1.0
-	stamina_caption.offset_left = 256.0
-	stamina_caption.offset_top = -74.0
-	stamina_caption.offset_right = 476.0
-	stamina_caption.offset_bottom = -54.0
-	stamina_caption.add_theme_font_size_override("font_size", 12)
-	stamina_caption.add_theme_color_override("font_color", Color("#9AA3B2"))
-	root.add_child(stamina_caption)
-
-	stamina_bar = ProgressBar.new()
-	stamina_bar.anchor_top = 1.0
-	stamina_bar.anchor_bottom = 1.0
-	stamina_bar.offset_left = 256.0
-	stamina_bar.offset_top = -50.0
-	stamina_bar.offset_right = 476.0
-	stamina_bar.offset_bottom = -32.0
-	stamina_bar.show_percentage = false
-	stamina_bar.max_value = 100.0
-	stamina_bar.value = 100.0
-	var stamina_background := StyleBoxFlat.new()
-	stamina_background.bg_color = Color(0.08, 0.09, 0.12, 0.85)
-	stamina_background.set_corner_radius_all(3)
-	stamina_bar.add_theme_stylebox_override("background", stamina_background)
-	_stamina_fill = StyleBoxFlat.new()
-	_stamina_fill.bg_color = STAMINA_COLOR
-	_stamina_fill.set_corner_radius_all(3)
-	stamina_bar.add_theme_stylebox_override("fill", _stamina_fill)
-	root.add_child(stamina_bar)
 
 	target_panel = Control.new()
 	target_panel.anchor_left = 0.5
@@ -380,6 +376,9 @@ func _build_ui() -> void:
 	toast_label.modulate.a = 0.0
 	root.add_child(toast_label)
 
+	# The named crosshair rect is a transparent layout proxy: tests and the
+	# firearm read its spread from the offsets, while the visible reticle is
+	# drawn by a centre dot and four ticks.
 	crosshair = ColorRect.new()
 	crosshair.anchor_left = 0.5
 	crosshair.anchor_right = 0.5
@@ -389,9 +388,29 @@ func _build_ui() -> void:
 	crosshair.offset_right = 2.0
 	crosshair.offset_top = -2.0
 	crosshair.offset_bottom = 2.0
-	crosshair.color = _crosshair_color
+	crosshair.color = Color(0.0, 0.0, 0.0, 0.0)
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(crosshair)
+
+	_crosshair_dot = ColorRect.new()
+	_crosshair_dot.name = "CrosshairDot"
+	_crosshair_dot.set_anchors_preset(Control.PRESET_CENTER)
+	_crosshair_dot.offset_left = -2.0
+	_crosshair_dot.offset_right = 2.0
+	_crosshair_dot.offset_top = -2.0
+	_crosshair_dot.offset_bottom = 2.0
+	_crosshair_dot.color = _crosshair_color
+	_crosshair_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_crosshair_dot)
+
+	for index in 4:
+		var tick := ColorRect.new()
+		tick.name = "CrosshairTick%d" % index
+		tick.set_anchors_preset(Control.PRESET_CENTER)
+		tick.color = _crosshair_color
+		tick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(tick)
+		_crosshair_ticks.append(tick)
 
 	_build_hitmarker(root)
 	_build_death_overlay(root)
@@ -482,8 +501,8 @@ func _process(delta: float) -> void:
 			target_panel.visible = false
 	if _hit_flash > 0.0:
 		_hit_flash -= delta
-		if _hit_flash <= 0.0 and crosshair:
-			crosshair.color = _crosshair_color
+		if _hit_flash <= 0.0:
+			_sync_crosshair()
 	if _stamina_flash > 0.0:
 		_stamina_flash -= delta
 		if _stamina_flash <= 0.0 and _stamina_fill:
@@ -494,11 +513,188 @@ func _process(delta: float) -> void:
 			damage_overlay.color.a = 0.18 * (_damage_flash / DAMAGE_FLASH_SECONDS)
 
 
+## Bottom-left body readout. The named bars and condition label stay public so
+## combat, movement, and the test suites keep their existing contract; the
+## presentation around them is rebuilt as one compact dashboard.
+func _build_vitals(root: Control) -> void:
+	vitals_panel = PanelContainer.new()
+	vitals_panel.name = "VitalsPanel"
+	vitals_panel.anchor_left = 0.0
+	vitals_panel.anchor_right = 0.0
+	vitals_panel.anchor_top = 1.0
+	vitals_panel.anchor_bottom = 1.0
+	vitals_panel.offset_left = 24.0
+	vitals_panel.offset_right = 414.0
+	vitals_panel.offset_top = -128.0
+	vitals_panel.offset_bottom = -30.0
+	vitals_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.028, 0.040, 0.054, 0.82)
+	panel_style.border_color = Color(0.27, 0.85, 0.75, 0.26)
+	panel_style.set_border_width_all(1)
+	panel_style.set_border_width(SIDE_LEFT, 3)
+	panel_style.set_corner_radius_all(10)
+	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+	panel_style.shadow_size = 8
+	panel_style.set_content_margin_all(12)
+	vitals_panel.add_theme_stylebox_override("panel", panel_style)
+	root.add_child(vitals_panel)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
+	vitals_panel.add_child(box)
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 7)
+	box.add_child(header)
+
+	var icon := VitalsIcon.new()
+	icon.kind = "health"
+	icon.color = DANGER_COLOR
+	icon.custom_minimum_size = Vector2(13.0, 13.0)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(icon)
+
+	var title := Label.new()
+	title.text = "VITALS"
+	title.add_theme_font_size_override("font_size", 10)
+	title.add_theme_color_override("font_color", Color("#7E909D"))
+	header.add_child(title)
+
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(spacer)
+
+	condition_label = Label.new()
+	condition_label.name = "ConditionLabel"
+	condition_label.text = "STEADY"
+	condition_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	condition_label.add_theme_font_size_override("font_size", 10)
+	condition_label.add_theme_color_override("font_color", Color("#8FA5A0"))
+	header.add_child(condition_label)
+
+	var health_row := HBoxContainer.new()
+	health_row.add_theme_constant_override("separation", 8)
+	box.add_child(health_row)
+
+	var health_tag := _vitals_tag("HP", DANGER_COLOR)
+	health_row.add_child(health_tag)
+
+	health_bar = ProgressBar.new()
+	health_bar.show_percentage = false
+	health_bar.max_value = 100.0
+	health_bar.value = 100.0
+	health_bar.custom_minimum_size = Vector2(0.0, 10.0)
+	health_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	health_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	health_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var health_background := StyleBoxFlat.new()
+	health_background.bg_color = Color(0.04, 0.055, 0.070, 0.95)
+	health_background.set_corner_radius_all(4)
+	health_bar.add_theme_stylebox_override("background", health_background)
+	_health_fill = StyleBoxFlat.new()
+	_health_fill.bg_color = DANGER_COLOR
+	_health_fill.set_corner_radius_all(4)
+	health_bar.add_theme_stylebox_override("fill", _health_fill)
+	health_row.add_child(health_bar)
+
+	health_value_label = Label.new()
+	health_value_label.text = "100"
+	health_value_label.custom_minimum_size = Vector2(38.0, 0.0)
+	health_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	health_value_label.add_theme_font_size_override("font_size", 11)
+	health_value_label.add_theme_color_override("font_color", Color("#D8E2E8"))
+	health_row.add_child(health_value_label)
+
+	var stamina_row := HBoxContainer.new()
+	stamina_row.add_theme_constant_override("separation", 8)
+	box.add_child(stamina_row)
+
+	var stamina_tag := _vitals_tag("ST", STAMINA_COLOR)
+	stamina_row.add_child(stamina_tag)
+
+	stamina_bar = ProgressBar.new()
+	stamina_bar.show_percentage = false
+	stamina_bar.max_value = 100.0
+	stamina_bar.value = 100.0
+	stamina_bar.custom_minimum_size = Vector2(0.0, 7.0)
+	stamina_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stamina_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	stamina_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var stamina_background := StyleBoxFlat.new()
+	stamina_background.bg_color = Color(0.04, 0.055, 0.070, 0.95)
+	stamina_background.set_corner_radius_all(3)
+	stamina_bar.add_theme_stylebox_override("background", stamina_background)
+	_stamina_fill = StyleBoxFlat.new()
+	_stamina_fill.bg_color = STAMINA_COLOR
+	_stamina_fill.set_corner_radius_all(3)
+	stamina_bar.add_theme_stylebox_override("fill", _stamina_fill)
+	stamina_row.add_child(stamina_bar)
+
+	stamina_value_label = Label.new()
+	stamina_value_label.text = "100"
+	stamina_value_label.custom_minimum_size = Vector2(38.0, 0.0)
+	stamina_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	stamina_value_label.add_theme_font_size_override("font_size", 11)
+	stamina_value_label.add_theme_color_override("font_color", Color("#D8E2E8"))
+	stamina_row.add_child(stamina_value_label)
+
+
+func _vitals_tag(text: String, color: Color) -> Label:
+	var tag := Label.new()
+	tag.text = text
+	tag.custom_minimum_size = Vector2(18.0, 0.0)
+	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tag.add_theme_font_size_override("font_size", 9)
+	tag.add_theme_color_override("font_color", Color(color.r, color.g, color.b, 0.82))
+	return tag
+
+
+class VitalsIcon extends Control:
+	var kind := "health"
+	var color := Color.WHITE
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var center := size * 0.5
+		if kind == "health":
+			var lobe := color
+			lobe.a *= 0.92
+			draw_circle(center + Vector2(-3.0, -2.2), 3.8, lobe)
+			draw_circle(center + Vector2(3.0, -2.2), 3.8, lobe)
+			draw_colored_polygon(PackedVector2Array([
+				center + Vector2(-6.9, 0.2),
+				center + Vector2(6.9, 0.2),
+				center + Vector2(0.0, 7.0),
+			]), color)
+		else:
+			draw_colored_polygon(PackedVector2Array([
+				center + Vector2(-1.5, -7.0),
+				center + Vector2(4.8, -7.0),
+				center + Vector2(-1.0, 0.2),
+				center + Vector2(3.8, 0.2),
+				center + Vector2(-4.8, 7.0),
+				center + Vector2(-0.6, 1.1),
+				center + Vector2(-4.2, 1.1),
+			]), color)
+
+
 func set_stamina(value: float, maximum := 100.0) -> void:
 	if stamina_bar == null:
 		return
 	stamina_bar.max_value = maximum
 	stamina_bar.value = clampf(value, 0.0, maximum)
+	var ratio := value / maxf(maximum, 1.0)
+	if stamina_value_label != null:
+		stamina_value_label.text = "%d" % roundi(ratio * 100.0)
+		stamina_value_label.add_theme_color_override(
+			"font_color",
+			Color("#F0B95A") if ratio < 0.3 else Color("#D8E2E8")
+		)
+	if _stamina_fill != null and _stamina_flash <= 0.0:
+		_stamina_fill.bg_color = Color("#F08A3C") if ratio < 0.3 else STAMINA_COLOR
 
 
 ## Switches the police readout to the district the player is standing in.
@@ -561,16 +757,14 @@ func show_target(target_name: String, current: float, maximum: float) -> void:
 
 func flash_hit() -> void:
 	_hit_flash = HIT_FLASH_SECONDS
-	if crosshair:
-		crosshair.color = STAMINA_COLOR
+	_tint_crosshair(STAMINA_COLOR)
 	_show_hitmarker(false)
 
 
 ## Stronger, red hit marker for a headshot.
 func flash_headshot() -> void:
 	_hit_flash = HIT_FLASH_SECONDS * 1.5
-	if crosshair:
-		crosshair.color = DANGER_COLOR
+	_tint_crosshair(DANGER_COLOR)
 	_show_hitmarker(true)
 
 
@@ -647,25 +841,76 @@ func _refresh_ammo_text() -> void:
 
 
 func _sync_crosshair() -> void:
+	var spread := 2.0
 	if _weapon_visible:
-		_crosshair_color = Color(0.45, 0.95, 0.85, 0.9) if _aiming else Color(1, 1, 1, 0.7)
-		var spread := 2.5 if _aiming else 5.0
+		_crosshair_color = Color(0.45, 0.95, 0.85, 0.9) if _aiming else Color(1, 1, 1, 0.72)
+		spread = 2.5 if _aiming else 5.0
 		if _firearm_spread >= 0.0:
 			spread = clampf(2.0 + _firearm_spread / 0.06 * 6.0, 2.0, 9.0)
-		if crosshair:
-			crosshair.offset_left = -spread
-			crosshair.offset_right = spread
-			crosshair.offset_top = -spread
-			crosshair.offset_bottom = spread
-			crosshair.color = _crosshair_color
-		return
-	_crosshair_color = Color(1, 1, 1, 0.55)
+	else:
+		_crosshair_color = Color(1, 1, 1, 0.55)
 	if crosshair:
-		crosshair.offset_left = -2.0
-		crosshair.offset_right = 2.0
-		crosshair.offset_top = -2.0
-		crosshair.offset_bottom = 2.0
-		crosshair.color = _crosshair_color
+		crosshair.offset_left = -spread
+		crosshair.offset_right = spread
+		crosshair.offset_top = -spread
+		crosshair.offset_bottom = spread
+		crosshair.color = Color(0.0, 0.0, 0.0, 0.0)
+	_paint_crosshair()
+	_layout_crosshair(spread)
+
+
+func _tint_crosshair(color: Color) -> void:
+	_crosshair_color = color
+	_paint_crosshair()
+
+
+func _paint_crosshair() -> void:
+	if _crosshair_dot != null:
+		_crosshair_dot.color = _crosshair_color
+	var tick_color := Color(
+		_crosshair_color.r,
+		_crosshair_color.g,
+		_crosshair_color.b,
+		minf(1.0, _crosshair_color.a + 0.25)
+	)
+	for tick in _crosshair_ticks:
+		tick.color = tick_color
+
+
+func _layout_crosshair(spread: float) -> void:
+	var gap := spread + 2.0
+	var length := 7.0
+	var thickness := 2.0
+	for index in _crosshair_ticks.size():
+		var tick := _crosshair_ticks[index]
+		tick.visible = _weapon_visible
+		match index:
+			0:
+				tick.offset_left = -thickness * 0.5
+				tick.offset_right = thickness * 0.5
+				tick.offset_top = -(gap + length)
+				tick.offset_bottom = -gap
+			1:
+				tick.offset_left = -thickness * 0.5
+				tick.offset_right = thickness * 0.5
+				tick.offset_top = gap
+				tick.offset_bottom = gap + length
+			2:
+				tick.offset_left = -(gap + length)
+				tick.offset_right = -gap
+				tick.offset_top = -thickness * 0.5
+				tick.offset_bottom = thickness * 0.5
+			3:
+				tick.offset_left = gap
+				tick.offset_right = gap + length
+				tick.offset_top = -thickness * 0.5
+				tick.offset_bottom = thickness * 0.5
+	if _crosshair_dot != null:
+		var dot := 2.0 if _weapon_visible else 2.5
+		_crosshair_dot.offset_left = -dot
+		_crosshair_dot.offset_right = dot
+		_crosshair_dot.offset_top = -dot
+		_crosshair_dot.offset_bottom = dot
 
 
 func set_objective(text: String) -> void:
@@ -758,6 +1003,80 @@ func set_speed(kilometers_per_hour: float) -> void:
 func set_health(value: float) -> void:
 	if health_bar:
 		health_bar.value = clampf(value, 0.0, 100.0)
+	if health_value_label != null:
+		health_value_label.text = "%d" % roundi(health_bar.value)
+		health_value_label.add_theme_color_override(
+			"font_color",
+			Color("#F08A8D") if health_bar.value < 30.0 else Color("#D8E2E8")
+		)
+
+
+## 24-hour clock at the top of the screen. The phase is appended so the player
+## can tell dawn from dusk at a glance.
+func set_clock(hour: float, weather: String) -> void:
+	if clock_label == null:
+		return
+	var hours := int(fposmod(hour, 24.0))
+	var minutes := int(fposmod(hour, 1.0) * 60.0)
+	var phase := "NIGHT"
+	if hour >= 5.0 and hour < 8.0:
+		phase = "DAWN"
+	elif hour >= 8.0 and hour < 17.0:
+		phase = "DAY"
+	elif hour >= 17.0 and hour < 20.0:
+		phase = "DUSK"
+	clock_label.text = "%02d:%02d" % [hours, minutes]
+	weather_label.text = "%s · %s" % [phase, weather]
+
+
+## Compact view indicator under the clock. The prompt is also repeated as a
+## toast on toggle, but the persistent label prevents "which view am I in?"
+## confusion after loading a save.
+func set_view_mode(first_person: bool) -> void:
+	if view_label == null:
+		return
+	view_label.text = "FIRST PERSON" if first_person else "THIRD PERSON"
+
+
+func set_weather(label: String, state: String) -> void:
+	if weather_label == null:
+		return
+	weather_label.text = "%s · %s" % [phase_for_clock(), label]
+	match state:
+		"rain":
+			weather_label.add_theme_color_override("font_color", Color("#75A9D0"))
+		"storm":
+			weather_label.add_theme_color_override("font_color", Color("#C6A0F2"))
+		"fog":
+			weather_label.add_theme_color_override("font_color", Color("#A7B0BD"))
+		"overcast":
+			weather_label.add_theme_color_override("font_color", Color("#AEBBC9"))
+		_:
+			weather_label.add_theme_color_override("font_color", Color("#F2C879"))
+
+
+func phase_for_clock() -> String:
+	if clock_label == null:
+		return "NIGHT"
+	var parts := clock_label.text.split(":")
+	if parts.size() != 2:
+		return "NIGHT"
+	var hour := float(parts[0]) + float(parts[1]) / 60.0
+	if hour >= 5.0 and hour < 8.0:
+		return "DAWN"
+	if hour >= 8.0 and hour < 17.0:
+		return "DAY"
+	if hour >= 17.0 and hour < 20.0:
+		return "DUSK"
+	return "NIGHT"
+
+
+## Body-condition strip above the health bar. Empty text hides it.
+func set_condition(text: String, color := Color("#8FA5A0")) -> void:
+	if condition_label == null:
+		return
+	condition_label.text = text
+	condition_label.add_theme_color_override("font_color", color)
 
 
 ## Fades in the death screen. `detail` is the medical bill or a short reason.

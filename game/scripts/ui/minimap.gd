@@ -11,7 +11,7 @@ const MAP_SIZE := 200.0
 const RANGE_METERS := 180.0
 const REFRESH_INTERVAL := 0.1
 const EDGE_MARGIN := 10.0
-const BOTTOM_OFFSET := 86.0
+const BOTTOM_OFFSET := 156.0
 
 var player: PlayerController = null
 
@@ -64,11 +64,13 @@ func _draw() -> void:
 		map_size - Vector2(EDGE_MARGIN, EDGE_MARGIN) * 2.0
 	)
 
-	draw_rect(Rect2(Vector2.ZERO, map_size), CityMap.BACKGROUND)
-	CityMap.draw_city(self, center, origin, pixels_per_meter())
+	var view_rect := Rect2(Vector2.ZERO, map_size)
+	draw_rect(view_rect, CityMap.BACKGROUND)
 	var city := get_tree().get_first_node_in_group("city") as CityGenerator
+	CityMap.draw_city(self, center, origin, pixels_per_meter(), city, view_rect)
 	if city != null:
-		CityMap.draw_landmarks(self, city, center, origin, pixels_per_meter())
+		CityMap.draw_buildings(self, city, center, origin, pixels_per_meter(), view_rect)
+		CityMap.draw_landmarks(self, city, center, origin, pixels_per_meter(), view_rect)
 
 	var safehouse := get_tree().get_first_node_in_group("safehouse") as Node3D
 	if safehouse != null:
@@ -133,8 +135,30 @@ func _draw() -> void:
 	if player != null and is_instance_valid(player):
 		CityMap.draw_player(self, origin, player.get_facing_yaw())
 
-	CityMap.draw_north(self, Vector2(map_size.x * 0.5, 14.0))
-	draw_rect(Rect2(Vector2.ZERO, map_size), Color(0.27, 0.85, 0.75, 0.55), false, 1.0)
+	CityMap.draw_north(self, Vector2(map_size.x * 0.5, 16.0))
+	CityMap.draw_scale_bar(self, Vector2(14.0, map_size.y - 14.0), pixels_per_meter(), 50.0)
+	_draw_frame(map_size)
+
+
+## Thin bezel with brighter corner brackets. The map is clipped, so the frame
+## is drawn inside the control rather than around it.
+func _draw_frame(map_size: Vector2) -> void:
+	var edge := Color(0.27, 0.85, 0.75, 0.42)
+	var dark := Color(0.01, 0.015, 0.025, 0.90)
+	draw_rect(Rect2(Vector2.ZERO, map_size), dark, false, 2.0)
+	draw_rect(Rect2(Vector2.ONE, map_size - Vector2.ONE * 2.0), edge, false, 1.0)
+	var corner := Color(0.45, 0.95, 0.85, 0.85)
+	var arm := 10.0
+	for corner_data in [
+		[Vector2(2.0, 2.0), Vector2(1.0, 1.0)],
+		[Vector2(map_size.x - 2.0, 2.0), Vector2(-1.0, 1.0)],
+		[Vector2(2.0, map_size.y - 2.0), Vector2(1.0, -1.0)],
+		[Vector2(map_size.x - 2.0, map_size.y - 2.0), Vector2(-1.0, -1.0)],
+	]:
+		var origin: Vector2 = corner_data[0]
+		var direction: Vector2 = corner_data[1]
+		draw_line(origin, origin + Vector2(direction.x * arm, 0.0), corner, 2.0, true)
+		draw_line(origin, origin + Vector2(0.0, direction.y * arm), corner, 2.0, true)
 
 
 func _player_world() -> Vector2:

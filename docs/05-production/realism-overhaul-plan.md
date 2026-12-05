@@ -130,8 +130,8 @@ Status values: `todo`, `active`, `blocked`, `done`.
 | R1-6 | Quality presets and scalable post-process | settings, environment | Low/medium/high presets without gameplay differences | todo |
 | R1-7 | Distance LOD/visibility ranges for city props | city generator | No pop in the normal route; streaming stays inside budget | active |
 
-| R1-8 | Time-of-day director: sun/moon, sky, exposure, practicals, window emissives | environment, city generator | Dawn/day/dusk/night each read correctly and switch without a reload | active |
-| R1-9 | Weather states: clear, overcast, rain, fog, wet surfaces | environment, shaders, audio | Weather changes visibility, reflections, grip, and ambience coherently | todo |
+| R1-8 | Time-of-day director: sun/moon, sky, exposure, practicals, window emissives | environment, city generator | Dawn/day/dusk/night each read correctly and switch without a reload | done |
+| R1-9 | Weather states: clear, overcast, rain, fog, wet surfaces | environment, shaders, audio | Weather changes visibility, reflections, and ambience coherently | done |
 
 ### Phase R2 — City base overhaul
 
@@ -154,7 +154,7 @@ Status values: `todo`, `active`, `blocked`, `done`.
 | R2-14 | Interactable street furniture and practicals: benches, bins, hydrants, lamps | city generator/interaction | Context prompts and physical responses work on street hardware | todo |
 | R2-15 | Scale and texel-density audit: doors, floors, lanes, curbs, vehicles, people | all city content | Every repeated element matches a recorded metric table | active |
 | R2-16 | Street lighting network: dusk switching, pools, flicker, broken lamps | city generator | Streets are lit by fixtures, not an ambient wash | active |
-| R2-17 | City map source data: blocks, lots, roads, districts, labels | city generator/map | The map is generated from the same data as the world | todo |
+| R2-17 | City map source data: blocks, lots, roads, districts, labels | city generator/map | The map is generated from the same data as the world | done |
 
 ### Phase R3 — Vehicle overhaul
 
@@ -184,9 +184,9 @@ Status values: `todo`, `active`, `blocked`, `done`.
 | R4-8 | Character LODs and crowd visibility rules | crowd manager | 24 foreground walkers hold up; distant crowd stays cheap | done |
 | R4-9 | First-person arms/viewmodel aligned to the new rig | firearm/player | Weapon pose, recoil, reload, and hand animation still pass | active |
 
-| R4-10 | Locomotion feel: acceleration, turn lean, sprint/crouch, slopes, stairs, landing | player controller/motion | Movement has weight and readable speed changes on foot | active |
-| R4-11 | First/third-person camera switching, shoulder swap, spring collision, aim blending | camera rig | Toggle is seamless, collision-safe, and preserves aim/fire feedback | active |
-| R4-12 | Health/stamina/injury redesign: directional damage, bleeding, fatigue, downed state | player/HUD | Damage and exhaustion are readable, recoverable, and testable | active |
+| R4-10 | Locomotion feel: acceleration, turn lean, sprint/crouch, slopes, stairs, landing | player controller/motion | Movement has weight and readable speed changes on foot | done |
+| R4-11 | First/third-person camera switching, shoulder swap, spring collision, aim blending | camera rig | Toggle is seamless, collision-safe, and preserves aim/fire feedback | done |
+| R4-12 | Health/stamina/injury redesign: directional damage, bleeding, fatigue, downed state | player/HUD | Damage and exhaustion are readable, recoverable, and testable | done |
 | R4-13 | Vehicle/door/interior enter-exit transitions with animation | player/vehicle/interaction | Transitions are physical and never clip or teleport the camera | todo |
 | R4-14 | NPC secondary behaviours: sit, lean, phone, smoke, talk, shelter from rain | pedestrian | The crowd reads as people with destinations, not loop walkers | todo |
 
@@ -226,7 +226,7 @@ Status values: `todo`, `active`, `blocked`, `done`.
 | R7-4 | Shop and service interiors/exteriors | service points | Services feel like places, not floating labels | active |
 | R7-5 | Map icons and world markers for services and jobs | map/HUD | Destinations are findable without debug markers | todo |
 
-| R7-6 | City map: projected geometry, district labels, street names, icons, zoom/pan | map/HUD | Map scale, labels, and textures match the world | active |
+| R7-6 | City map: projected geometry, district labels, street names, icons, zoom/pan | map/HUD | Map scale, labels, and textures match the world | done |
 | R7-7 | Job and notification UI: categories, filters, detail panel, tracking, badges | HUD/missions/jobs | Jobs are browsable and readable without overlapping toasts | active |
 | R7-8 | Unified contextual interaction prompts and controller glyphs | interaction/HUD | Every interactable exposes the same clear action language | active |
 | R7-9 | Shop/home interior service and job integration | interiors/jobs | Interiors connect to the economy, map, and mission flow | todo |
@@ -246,8 +246,8 @@ Status values: `todo`, `active`, `blocked`, `done`.
 
 | ID | Deliverable | Files / area | Acceptance | Status |
 | --- | --- | --- | --- | --- |
-| R9-1 | Time-of-day director: clock, sun/moon, practicals, shop hours, save persistence | world time/environment | Time advances, lights and schedules follow it, and saves restore it | todo |
-| R9-2 | Weather director: fronts, rain, puddles, wet grip, fog, wind, thunder | weather/environment/vehicle | Weather is coherent across visuals, audio, and handling | todo |
+| R9-1 | Time-of-day director: clock, sun/moon, practicals, shop hours, save persistence | world time/environment | Time advances, lights and schedules follow it, and saves restore it | done |
+| R9-2 | Weather director: fronts, rain, puddles, wet grip, fog, wind, thunder | weather/environment/vehicle | Weather is coherent across visuals, audio, and handling | active |
 | R9-3 | Time-and-weather crowd/traffic schedules and density shifts | pedestrian/traffic | Rush hour, nightlife, and rain shelter change the street believably | todo |
 | R9-4 | Ambient events and layered city audio beds | audio/world | Distant sirens, traffic, construction, rain, and thunder add depth | todo |
 
@@ -309,12 +309,13 @@ If a later task reveals a base problem, reopen the base task and fix it before c
 | 2026-12-05 | R0 | Started the realism audit and asset-source evaluation | this plan, subagent reports |
 | 2026-12-05 | R0–R4 | Imported pinned CC0 sedan/walkers, ambientCG asphalt/concrete, and Poly Haven HDRI; converted quantized GLBs; added shared PBR materials, ACES/SSAO/SSIL/SSR/glow/fog, facade/window/awnings, batched furniture, rebuilt service frontage, safehouse, heavy bag, traffic, and player/pedestrian rigs; streaming gate tuned to the denser city (7 ms p95, 1,200-node slack) | [spawn](media/screenshot-spawn.png), [carlot](media/screenshot-carlot.png), [garage](media/screenshot-garage.png), [economy](media/screenshot-economy.png), [pedestrians](media/screenshot-pedestrians.png), [driveway](media/screenshot-driveway.png) |
 | 2026-12-05 | R0–R4 | Full gate green after the visual pass: smoke 520, melee 144, firearm 194, death 76, cover 48, police 190, economy 567, streaming 16; streaming frame p95 5.76 ms, peak nodes 10,195 (baseline 9,108 + 1,200) | `/tmp/suite_*.log`, `/tmp/streaming3.log` |
+| 2026-12-05 | R1-8/R1-9/R4-10–R4-12/R9-1 | Added the persistent world clock, procedural sky/sun/moon/stars/clouds, window/streetlight scheduling, save persistence, five weather states with rain particles, wet PBR streets, synthesized rain/thunder, explicit first/third person, crouch, sprint stamina, directional wounds, bleeding, bandages, and HUD clock/condition readouts; focused world suite green (71 checks); all nine acceptance suites green | `/tmp/world_test3.log`, `/tmp/accept_*.log`, screenshots `day/dawn/dusk/rain/storm/first_person/crouch` |
+| 2026-12-05 | R2-17/R7-6/R8-2/R8-4 | Rebuilt the map pipeline from cached block/lot data: real building footprints, parks, plazas, paths, fountains, road centre lines, street/district names, POI labels, scale bar, framed minimap, and a zoom/pan map screen. Replaced the vitals HUD and pause menu, raised rain/storm night visibility, and re-ran the full gate sequentially: smoke 520, melee 144, firearm 194, death 76, cover 48, world 73, police 190, economy 567, streaming 16, traffic soak green | [map](media/screenshot-map.png), [pause](media/screenshot-pause.png), [rain](media/screenshot-rain.png), [storm](media/screenshot-storm.png), [spawn](media/screenshot-spawn.png), [first person](media/screenshot-first_person.png) |
 
 ## 11. Immediate next actions
 
-1. Start R4-10/R4-11: grounded locomotion and seamless first/third-person switching.
-2. Start R4-12: directional health, bleeding, stamina/fatigue, and a downed state with HUD feedback.
-3. Start R1-8/R9-1: a persistent time-of-day director before weather, so lighting and schedules share one clock.
-4. Start R2-11/R2-12/R2-13: terrain edge, building archetypes, and enterable shells.
-5. Start R2-14/R2-17/R7-6/R7-7: interactable furniture, map source data, map labels, and the job UI revamp.
-6. Re-run the full gate and update evidence after each phase gate.
+1. Finish R9-2/R9-3: wet-grip handling, puddle dressing, and weather-aware crowd/traffic schedules.
+2. Start R2-11/R2-12/R2-13: terrain edge, building archetypes, and enterable shells.
+3. Start R2-14/R7-7/R7-8: interactable street furniture, job/notification UI, and unified prompts.
+4. Finish R4-9 and R4-4: viewmodel polish and the animation state machine.
+5. Re-run the full gate and update evidence after each phase gate.
