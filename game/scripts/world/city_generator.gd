@@ -867,16 +867,15 @@ func _plan_buildings(
 			enterable_chance = 0.22
 		elif district == District.RESIDENTIAL:
 			enterable_chance = 0.28
-		var want_enterable := (
-			force_focus and offset == focus_offset
-		) or block_rng.randf() < enterable_chance
+		var is_focus := force_focus and offset == focus_offset
+		var want_enterable := is_focus or block_rng.randf() < enterable_chance
 		if (
 			want_enterable
 			and district != District.INDUSTRIAL
 			and not (building["storefront"] as Dictionary).is_empty()
 		):
 			enterable_buildings.append(_attach_interior(
-				building, outward, district, block_rng
+				building, outward, district, block_rng, is_focus
 			))
 		result.append(building)
 
@@ -911,7 +910,8 @@ func _attach_interior(
 	building: Dictionary,
 	outward: Vector3,
 	district: int,
-	rng: RandomNumberGenerator
+	rng: RandomNumberGenerator,
+	is_focus: bool
 ) -> Dictionary:
 	var size: Vector3 = building["size"]
 	var base: Vector3 = building["center"]
@@ -933,6 +933,14 @@ func _attach_interior(
 	elif district == District.DOWNTOWN:
 		archetype = "office"
 	var accent: Color = AWNING_COLORS[rng.randi_range(0, AWNING_COLORS.size() - 1)]
+	var interior_seed := rng.randi()
+	var layout := "market"
+	if archetype == "shop":
+		layout = ["market", "boutique", "cafe"][interior_seed % 3]
+	elif archetype == "office":
+		layout = "reception" if is_focus else ["reception", "open"][interior_seed % 2]
+	else:
+		layout = "lobby" if is_focus else ["lobby", "home"][interior_seed % 2]
 	var interior := {
 		"outward": outward,
 		"tangent": Vector3(outward.z, 0.0, -outward.x),
@@ -946,8 +954,9 @@ func _attach_interior(
 		"room_depth": room_depth,
 		"interior_height": interior_height,
 		"archetype": archetype,
+		"layout": layout,
 		"accent": accent,
-		"seed": rng.randi(),
+		"seed": interior_seed,
 	}
 	building["enterable"] = interior
 	return {
@@ -955,7 +964,9 @@ func _attach_interior(
 		"size": size,
 		"door": interior["door_center"],
 		"outward": outward,
+		"tangent": interior["tangent"],
 		"archetype": archetype,
+		"layout": layout,
 		"room_center": (front + back) * 0.5,
 		"room_size": Vector3(room_width, interior_height, room_depth),
 	}

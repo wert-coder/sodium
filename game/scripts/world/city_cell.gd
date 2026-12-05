@@ -293,6 +293,7 @@ func _create_enterable_ground_floor(
 	var door_w: float = interior["door_width"]
 	var door_h: float = interior["door_height"]
 	var archetype: String = interior["archetype"]
+	var layout: String = interior.get("layout", "market")
 	var accent: Color = interior["accent"]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(interior["seed"])
@@ -421,12 +422,23 @@ func _create_enterable_ground_floor(
 
 	match archetype:
 		"lobby":
-			_dress_lobby(base, basis, room_w, room_d, front_v, back_v, accent, rng)
+			_dress_lobby(
+				base, basis, room_w, room_d, front_v, back_v,
+				accent, layout, rng
+			)
 		"office":
-			_dress_office(base, basis, room_w, room_d, front_v, back_v, accent, rng)
+			_dress_office(
+				base, basis, room_w, room_d, front_v, back_v,
+				accent, layout, rng
+			)
 		_:
-			_dress_shop(base, basis, room_w, room_d, front_v, back_v, accent, rng)
-	_add_interior_blockers(body, base, basis, room_w, room_d, front_v, archetype)
+			_dress_shop(
+				base, basis, room_w, room_d, front_v, back_v,
+				accent, layout, rng
+			)
+	_add_interior_blockers(
+		body, base, basis, room_w, room_d, front_v, archetype, layout
+	)
 
 
 ## Solid furniture is part of the room, not decoration: a counter you can walk
@@ -440,32 +452,84 @@ func _add_interior_blockers(
 	room_w: float,
 	room_d: float,
 	front_v: float,
-	archetype: String
+	archetype: String,
+	layout: String
 ) -> void:
 	match archetype:
 		"office":
-			_add_ground_blocker(
-				body, base, basis, 0.0, front_v - room_d * 0.56,
-				Vector3(3.25, 1.03, 0.95)
-			)
+			if layout == "open":
+				for row_v in [0.38, 0.64]:
+					for side: float in [-1.0, 1.0]:
+						_add_ground_blocker(
+							body, base, basis, side * 1.15,
+							front_v - room_d * row_v,
+							Vector3(1.58, 1.03, 0.80)
+						)
+			else:
+				_add_ground_blocker(
+					body, base, basis, 0.0, front_v - room_d * 0.56,
+					Vector3(3.25, 1.03, 0.95)
+				)
 		"lobby":
-			_add_ground_blocker(
-				body, base, basis, -room_w * 0.5 + 0.18,
-				front_v - room_d * 0.36, Vector3(0.30, 1.60, 2.55)
-			)
-			_add_ground_blocker(
-				body, base, basis, room_w * 0.5 - 0.33,
-				front_v - room_d * 0.42, Vector3(0.62, 0.95, 2.20)
-			)
+			if layout == "home":
+				_add_ground_blocker(
+					body, base, basis, -room_w * 0.5 + 0.40,
+					front_v - room_d + 1.45, Vector3(0.30, 1.55, 2.5)
+				)
+				_add_ground_blocker(
+					body, base, basis, room_w * 0.5 - 0.42,
+					front_v - room_d * 0.52, Vector3(0.60, 0.92, 1.30)
+				)
+				_add_ground_blocker(
+					body, base, basis, room_w * 0.5 - 0.55,
+					front_v - room_d + 0.75, Vector3(0.55, 1.05, 1.70)
+				)
+			else:
+				_add_ground_blocker(
+					body, base, basis, -room_w * 0.5 + 0.18,
+					front_v - room_d * 0.36, Vector3(0.30, 1.60, 2.55)
+				)
+				_add_ground_blocker(
+					body, base, basis, room_w * 0.5 - 0.33,
+					front_v - room_d * 0.42, Vector3(0.62, 0.95, 2.20)
+				)
 		_:
-			_add_ground_blocker(
-				body, base, basis, -room_w * 0.5 + 1.35,
-				front_v - room_d * 0.60, Vector3(0.90, 1.15, 2.45)
-			)
-			_add_ground_blocker(
-				body, base, basis, room_w * 0.5 - 0.52,
-				front_v - room_d * 0.55, Vector3(0.62, 2.10, room_d * 0.60)
-			)
+			match layout:
+				"boutique":
+					for side: float in [-1.0, 1.0]:
+						_add_ground_blocker(
+							body, base, basis,
+							side * (room_w * 0.5 - 0.42),
+							front_v - room_d * 0.55,
+							Vector3(0.55, 1.80, room_d * 0.55)
+						)
+					_add_ground_blocker(
+						body, base, basis, 0.0,
+						front_v - room_d * 0.45,
+						Vector3(1.9, 0.82, 1.05)
+					)
+				"cafe":
+					_add_ground_blocker(
+						body, base, basis, -room_w * 0.5 + 1.1,
+						front_v - room_d * 0.48,
+						Vector3(1.05, 1.08, 3.3)
+					)
+					for table_u in [0.9, 2.1]:
+						_add_ground_blocker(
+							body, base, basis, table_u,
+							front_v - room_d * (0.42 if table_u < 1.5 else 0.66),
+							Vector3(0.95, 0.78, 0.95)
+						)
+				_:
+					_add_ground_blocker(
+						body, base, basis, -room_w * 0.5 + 1.35,
+						front_v - room_d * 0.60, Vector3(0.90, 1.15, 2.45)
+					)
+					_add_ground_blocker(
+						body, base, basis, room_w * 0.5 - 0.52,
+						front_v - room_d * 0.55,
+						Vector3(0.62, 2.10, room_d * 0.60)
+					)
 
 
 func _add_ground_blocker(
@@ -526,8 +590,15 @@ func _dress_shop(
 	front_v: float,
 	back_v: float,
 	accent: Color,
-	_rng: RandomNumberGenerator
+	layout: String,
+	rng: RandomNumberGenerator
 ) -> void:
+	if layout == "boutique":
+		_dress_boutique(base, basis, room_w, room_d, front_v, back_v, accent)
+		return
+	if layout == "cafe":
+		_dress_cafe(base, basis, room_w, room_d, front_v, back_v, accent, rng)
+		return
 	var counter_u := -room_w * 0.5 + 1.35
 	var counter_v := front_v - room_d * 0.60
 	_int_wood.append(_interior_box(
@@ -574,7 +645,77 @@ func _dress_shop(
 	_dress_plant(base, basis, room_w * 0.5 - 0.55, back_v + 0.65)
 
 
-func _dress_lobby(
+## A clothing shop: parallel rails of hanging stock, a low shoe shelf, a
+## central folded-stock table, and a full-height mirror at the back.
+func _dress_boutique(
+	base: Vector3,
+	basis: Basis,
+	room_w: float,
+	room_d: float,
+	front_v: float,
+	back_v: float,
+	accent: Color
+) -> void:
+	var palette := [
+		accent,
+		accent.lightened(0.35),
+		Color(0.86, 0.79, 0.66),
+		Color(0.18, 0.24, 0.32),
+		Color(0.34, 0.38, 0.26),
+	]
+	var rail_v := front_v - room_d * 0.55
+	var rail_len := room_d * 0.55
+	for side: float in [-1.0, 1.0]:
+		var rail_u := side * (room_w * 0.5 - 0.48)
+		for end: float in [-1.0, 1.0]:
+			_int_metal.append(_interior_box(
+				base, basis, rail_u, rail_v + end * rail_len * 0.5, 0.92,
+				Vector3(0.06, 1.84, 0.06)
+			))
+		_int_metal.append(_interior_box(
+			base, basis, rail_u, rail_v, 1.80,
+			Vector3(0.06, 0.06, rail_len)
+		))
+		for index in 5:
+			var garment_v := rail_v - rail_len * 0.38 + index * rail_len * 0.19
+			_add_accent(
+				base, basis, rail_u, garment_v, 1.22,
+				Vector3(0.32, 0.86, 0.12),
+				palette[(index + (0 if side > 0.0 else 2)) % palette.size()]
+			)
+		_int_wood.append(_interior_box(
+			base, basis, rail_u, rail_v, 0.22,
+			Vector3(0.38, 0.44, rail_len)
+		))
+	var table_v := front_v - room_d * 0.45
+	_int_wood.append(_interior_box(
+		base, basis, 0.0, table_v, 0.76, Vector3(1.80, 0.08, 0.95)
+	))
+	for side: float in [-1.0, 1.0]:
+		_int_metal.append(_interior_box(
+			base, basis, side * 0.72, table_v, 0.38,
+			Vector3(0.08, 0.76, 0.75)
+		))
+	for index in 4:
+		_add_accent(
+			base, basis, -0.62 + index * 0.41, table_v, 0.86,
+			Vector3(0.30, 0.12, 0.42),
+			palette[(index + 1) % palette.size()]
+		)
+	_int_metal.append(_interior_box(
+		base, basis, room_w * 0.5 - 1.5, back_v + 0.08, 1.15,
+		Vector3(1.20, 2.10, 0.07)
+	))
+	_int_glass.append(_interior_box(
+		base, basis, room_w * 0.5 - 1.5, back_v + 0.12, 1.15,
+		Vector3(1.04, 1.94, 0.02)
+	))
+	_dress_plant(base, basis, -room_w * 0.5 + 0.55, back_v + 0.65)
+
+
+## A small café: service bar and pastry case on the left, two square tables
+## with chairs, a menu board, and a plant by the rear wall.
+func _dress_cafe(
 	base: Vector3,
 	basis: Basis,
 	room_w: float,
@@ -584,6 +725,113 @@ func _dress_lobby(
 	accent: Color,
 	_rng: RandomNumberGenerator
 ) -> void:
+	var bar_u := -room_w * 0.5 + 1.10
+	var bar_v := front_v - room_d * 0.48
+	_int_wood.append(_interior_box(
+		base, basis, bar_u, bar_v, 0.53,
+		Vector3(1.00, 1.06, 3.20)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, bar_u, bar_v, 1.09,
+		Vector3(1.16, 0.07, 3.30)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, bar_u + 0.08, bar_v - 0.95, 1.40,
+		Vector3(0.48, 0.55, 0.68)
+	))
+	_int_glass.append(_interior_box(
+		base, basis, bar_u + 0.02, bar_v + 0.62, 1.38,
+		Vector3(0.58, 0.45, 1.05)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, bar_u + 0.02, bar_v + 0.62, 1.14,
+		Vector3(0.64, 0.06, 1.12)
+	))
+	_add_accent(
+		base, basis, -room_w * 0.5 + 0.12, bar_v, 1.85,
+		Vector3(0.08, 0.90, 2.20), accent.darkened(0.42)
+	)
+	for index in 3:
+		_int_emissive.append(_interior_box(
+			base, basis, -room_w * 0.5 + 0.17, bar_v - 0.55 + index * 0.55,
+			1.95, Vector3(0.02, 0.04, 0.34)
+		))
+	for index in 2:
+		var table_u := 0.95 + float(index) * 1.25
+		var table_v := front_v - room_d * (0.42 if index == 0 else 0.66)
+		_dress_cafe_table(base, basis, table_u, table_v)
+	var menu_u := room_w * 0.5 - 1.35
+	_add_accent(
+		base, basis, menu_u, back_v + 0.08, 1.85,
+		Vector3(1.75, 0.95, 0.07), Color(0.12, 0.10, 0.08)
+	)
+	_dress_plant(base, basis, room_w * 0.5 - 0.55, back_v + 0.65)
+
+
+func _dress_cafe_table(
+	base: Vector3,
+	basis: Basis,
+	u: float,
+	v: float
+) -> void:
+	_int_wood.append(_interior_box(
+		base, basis, u, v, 0.74, Vector3(0.82, 0.06, 0.82)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, u, v, 0.37, Vector3(0.10, 0.74, 0.10)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, u, v, 0.025, Vector3(0.46, 0.05, 0.46)
+	))
+	_add_accent(
+		base, basis, u + 0.22, v - 0.16, 0.82,
+		Vector3(0.09, 0.10, 0.09), Color(0.92, 0.90, 0.85)
+	)
+	for side: float in [-1.0, 1.0]:
+		_dress_chair(
+			base, basis, u, v + side * 0.66, 0.0, side
+		)
+
+
+func _dress_chair(
+	base: Vector3,
+	basis: Basis,
+	u: float,
+	v: float,
+	back_u: float,
+	back_v: float
+) -> void:
+	_int_wood.append(_interior_box(
+		base, basis, u, v, 0.45, Vector3(0.44, 0.06, 0.44)
+	))
+	for side_u: float in [-1.0, 1.0]:
+		for side_v: float in [-1.0, 1.0]:
+			_int_metal.append(_interior_box(
+				base, basis, u + side_u * 0.18, v + side_v * 0.18, 0.22,
+				Vector3(0.04, 0.44, 0.04)
+			))
+	_int_wood.append(_interior_box(
+		base, basis, u + back_u * 0.21, v + back_v * 0.21, 0.72,
+		Vector3(0.44, 0.52, 0.05)
+	))
+
+
+func _dress_lobby(
+	base: Vector3,
+	basis: Basis,
+	room_w: float,
+	room_d: float,
+	front_v: float,
+	back_v: float,
+	accent: Color,
+	layout: String,
+	rng: RandomNumberGenerator
+) -> void:
+	if layout == "home":
+		_dress_home_lobby(
+			base, basis, room_w, room_d, front_v, back_v, accent, rng
+		)
+		return
 	var bank_u := -room_w * 0.5 + 0.18
 	var bank_v := front_v - room_d * 0.36
 	_int_metal.append(_interior_box(
@@ -603,7 +851,10 @@ func _dress_lobby(
 	_dress_plant(base, basis, room_w * 0.5 - 0.55, back_v + 0.65)
 
 
-func _dress_office(
+## A residential entry hall: brass mailboxes, a console with a lamp, a coat
+## rack by the door, and the elevator at the back. Distinct from the office
+## lobby at a glance.
+func _dress_home_lobby(
 	base: Vector3,
 	basis: Basis,
 	room_w: float,
@@ -613,6 +864,89 @@ func _dress_office(
 	accent: Color,
 	_rng: RandomNumberGenerator
 ) -> void:
+	var bank_u := -room_w * 0.5 + 0.40
+	var bank_v := back_v + 1.45
+	_int_wood.append(_interior_box(
+		base, basis, bank_u, bank_v, 0.78,
+		Vector3(0.30, 1.55, 2.50)
+	))
+	for row in 3:
+		for column in 3:
+			_add_accent(
+				base, basis, bank_u + 0.16,
+				bank_v - 0.78 + column * 0.78,
+				0.52 + row * 0.36,
+				Vector3(0.05, 0.26, 0.58), accent.lightened(0.18)
+			)
+	_add_accent(
+		base, basis, 0.0, front_v - room_d * 0.50, 0.035,
+		Vector3(3.20, 0.02, 2.20), accent.darkened(0.28)
+	)
+	_int_wood.append(_interior_box(
+		base, basis, -room_w * 0.5 + 0.07, back_v + 3.10, 1.55,
+		Vector3(0.06, 0.85, 1.35)
+	))
+	_add_accent(
+		base, basis, -room_w * 0.5 + 0.11, back_v + 3.10, 1.55,
+		Vector3(0.02, 0.70, 1.18), accent.lightened(0.42)
+	)
+	_dress_bench(base, basis, room_w * 0.5 - 0.55, back_v + 0.75, 1.6)
+	var console_u := room_w * 0.5 - 0.42
+	var console_v := front_v - room_d * 0.52
+	_int_wood.append(_interior_box(
+		base, basis, console_u, console_v, 0.43,
+		Vector3(0.42, 0.86, 1.25)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, console_u, console_v, 0.88,
+		Vector3(0.10, 0.12, 0.10)
+	))
+	_add_accent(
+		base, basis, console_u, console_v, 1.03,
+		Vector3(0.34, 0.26, 0.34), Color(0.92, 0.86, 0.70)
+	)
+	_int_emissive.append(_interior_box(
+		base, basis, console_u, console_v, 1.02,
+		Vector3(0.26, 0.18, 0.26)
+	))
+	var rack_u := room_w * 0.5 - 0.55
+	var rack_v := front_v - 1.05
+	_int_metal.append(_interior_box(
+		base, basis, rack_u, rack_v, 0.95,
+		Vector3(0.05, 1.90, 0.05)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, rack_u, rack_v, 1.78,
+		Vector3(0.05, 0.05, 0.52)
+	))
+	_add_accent(
+		base, basis, rack_u, rack_v - 0.12, 1.35,
+		Vector3(0.20, 0.72, 0.16), accent.darkened(0.18)
+	)
+	_add_accent(
+		base, basis, rack_u, rack_v + 0.12, 1.48,
+		Vector3(0.18, 0.54, 0.14), Color(0.20, 0.24, 0.28)
+	)
+	_dress_elevator(base, basis, back_v, accent)
+	_dress_plant(base, basis, -room_w * 0.5 + 0.55, back_v + 0.65)
+
+
+func _dress_office(
+	base: Vector3,
+	basis: Basis,
+	room_w: float,
+	room_d: float,
+	front_v: float,
+	back_v: float,
+	accent: Color,
+	layout: String,
+	rng: RandomNumberGenerator
+) -> void:
+	if layout == "open":
+		_dress_open_office(
+			base, basis, room_w, room_d, front_v, back_v, accent, rng
+		)
+		return
 	var counter_v := front_v - room_d * 0.56
 	_int_wood.append(_interior_box(
 		base, basis, 0.0, counter_v, 0.48,
@@ -631,21 +965,80 @@ func _dress_office(
 		front_v - room_d * 0.58, 1.55,
 		Vector3(0.08, 0.90, 1.40), Color(0.16, 0.18, 0.20)
 	)
-	_dress_bench(base, basis, room_w * 0.5 - 0.55, front_v - room_d * 0.30)
+	_dress_bench(base, basis, room_w * 0.5 - 0.55, front_v - room_d * 0.48)
+	_add_accent(
+		base, basis, room_w * 0.5 - 0.04, front_v - room_d * 0.48, 2.18,
+		Vector3(0.04, 0.42, 0.42), Color(0.10, 0.11, 0.13)
+	)
 	_dress_elevator(base, basis, back_v, accent)
 	_dress_plant(base, basis, room_w * 0.5 - 0.55, back_v + 0.65)
 
 
-func _dress_bench(base: Vector3, basis: Basis, u: float, v: float) -> void:
+## An open-plan office: two rows of desks with monitors, low partitions, a
+## whiteboard, and the same rear elevator core.
+func _dress_open_office(
+	base: Vector3,
+	basis: Basis,
+	room_w: float,
+	room_d: float,
+	front_v: float,
+	back_v: float,
+	accent: Color,
+	_rng: RandomNumberGenerator
+) -> void:
+	var desk_u := 1.15
+	for row in 2:
+		var desk_v := front_v - room_d * (0.38 if row == 0 else 0.64)
+		for side: float in [-1.0, 1.0]:
+			var u := side * desk_u
+			_int_wood.append(_interior_box(
+				base, basis, u, desk_v, 0.74,
+				Vector3(1.50, 0.07, 0.74)
+			))
+			for leg_side: float in [-1.0, 1.0]:
+				_int_metal.append(_interior_box(
+					base, basis, u + leg_side * 0.66, desk_v, 0.37,
+					Vector3(0.07, 0.74, 0.62)
+				))
+			_add_accent(
+				base, basis, u, desk_v + 0.12, 1.02,
+				Vector3(0.54, 0.36, 0.05), Color(0.10, 0.12, 0.14)
+			)
+			_add_accent(
+				base, basis, u, desk_v - 0.24, 0.79,
+				Vector3(0.46, 0.03, 0.16), Color(0.16, 0.17, 0.18)
+			)
+		_add_accent(
+			base, basis, 0.0, desk_v + 0.42, 1.14,
+			Vector3(3.60, 0.55, 0.06), accent.darkened(0.30)
+		)
+	_add_accent(
+		base, basis, 0.0, back_v + 0.10, 1.55,
+		Vector3(2.60, 1.35, 0.08), Color(0.88, 0.89, 0.87)
+	)
+	_int_metal.append(_interior_box(
+		base, basis, 0.0, back_v + 0.07, 2.30,
+		Vector3(2.80, 0.08, 0.12)
+	))
+	_dress_plant(base, basis, -room_w * 0.5 + 0.55, back_v + 0.65)
+
+
+func _dress_bench(
+	base: Vector3,
+	basis: Basis,
+	u: float,
+	v: float,
+	length := 2.2
+) -> void:
 	_int_wood.append(_interior_box(
-		base, basis, u, v, 0.50, Vector3(0.55, 0.12, 2.2)
+		base, basis, u, v, 0.50, Vector3(0.55, 0.12, length)
 	))
 	_int_wood.append(_interior_box(
-		base, basis, u + 0.24, v, 0.88, Vector3(0.10, 0.65, 2.2)
+		base, basis, u + 0.24, v, 0.88, Vector3(0.10, 0.65, length)
 	))
 	for side: float in [-1.0, 1.0]:
 		_int_metal.append(_interior_box(
-			base, basis, u, v + side * 0.85, 0.24,
+			base, basis, u, v + side * (length * 0.5 - 0.25), 0.24,
 			Vector3(0.46, 0.48, 0.10)
 		))
 

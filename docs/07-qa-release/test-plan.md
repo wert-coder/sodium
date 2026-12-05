@@ -26,15 +26,16 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    failed check.
 4. Runs `res://tests/melee_test.tscn` headlessly; 144 acceptance checks cover the full E3-1 and
    E3-1a contract.
-5. Runs `res://tests/firearm_test.tscn` headlessly; 194 acceptance checks cover E3-2, including the
+5. Runs `res://tests/firearm_test.tscn` headlessly; 195 acceptance checks cover E3-2, including the
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 127 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 130 acceptance checks cover the live clock,
    weather, view-mode, crouch, sprint-stamina, bleeding/bandage, save round-trip, street-furniture
    interaction, job/notification log, enterable ground-floor rooms (open doorway, room volume,
-   batched dressing, practical lighting, solid furniture, walkable floor), and the terrain and
-   building contracts (R1-8, R1-9, R2-11–R2-14, R4-10, R4-12, R7-7).
+   batched dressing, practical lighting, solid furniture, walkable floor, and distinct
+   shop/office/lobby floor plans), and the terrain and building contracts (R1-8, R1-9,
+   R2-11–R2-14, R4-10, R4-12, R7-7).
 9. Runs `res://tests/police_test.tscn` headlessly; 190 acceptance checks cover E3-5 through E3-7,
    including the aim wind-up, accuracy model, pursuit cruisers, siren lifecycle, and roadblock.
 10. Runs `res://tests/economy_test.tscn` headlessly; 567 acceptance checks cover E4-1 through E4-5
@@ -211,7 +212,7 @@ Run from the editor with F5.
 | ST1 | Drive across every cell boundary at speed | No visible hole or late building pop; the 96 m visibility ring is always covered |
 | ST2 | Drive to the far corner `(783, 783)`, then back to spawn | Central cells unload (four resident at the corner), the six-cell spawn ring reloads on return, and no hitch is attributable to streaming |
 | ST3 | Leave a mission marker and a drivable car inside a cell that unloads, then return | Both survive with the same identity; objective state is unchanged |
-| ST4 | Run `streaming_test.tscn` | 60 s sweep passes: 0 visible misses, ≤9 resident cells (3 × 3 hysteresis ring), build p95 under 150 ms, streaming p95 under the 7 ms frame budget with no frame over 16.7 ms, bounded nodes/memory, cars and markers intact |
+| ST4 | Run `streaming_test.tscn` | 60 s sweep passes: 0 visible misses, ≤9 resident cells (3 × 3 hysteresis ring), build p95 under 150 ms, streaming p95 under 7 ms on the development host and 13 ms on GitHub's shared runner, no frame over 16.7 ms, bounded nodes/memory, cars and markers intact |
 | ST5 | Run `traffic_soak.tscn -- --soak-seconds=600` after a long drive | 0 stalled windows; traffic and pedestrians are unaffected by cell churn |
 | ST6 | Teleport to `(783, 783)`, then `(-783, -783)`, then spawn | Resident set follows the load ring, never exceeds nine, and returns to the six-cell spawn set |
 | ST7 | Inspect the city plan in the debugger | 196 cells cover 961 blocks and ~2,750 buildings; every building and every slab belongs to exactly one cell |
@@ -229,6 +230,10 @@ Run from the editor with F5.
 | WT4c | Launch `--screenshot=coast` | The western bay, shoreline, sand shelf, water plane, and horizon hills read as one landscape |
 | WT4d | Launch `--screenshot=storefront` | The plaza frontage has a real open doorway into a lit room; glazing and sign lettering read in daylight |
 | WT4e | Launch `--screenshot=interior` | Inside the shop, the counter, shelving, products, ceiling fixtures, and open street doorway read as a walk-in room |
+| WT4f | Launch `--screenshot=interior_boutique` | Side clothing rails, hanging stock, the folded-stock table, mirror, and doorway read as a boutique |
+| WT4g | Launch `--screenshot=interior_cafe` | The service bar, pastry case, menu board, tables, and street doorway read as a café |
+| WT4h | Launch `--screenshot=interior_home` | Mailbox bank, console, coat rack, bench, framed art, and elevator read as a residential entry hall |
+| WT4i | Launch `--screenshot=interior_office` | Reception desk, whiteboard, waiting bench, plant, and elevator read as an office frontage |
 | WT5 | Walk or drive from downtown to the outer ring | Building heights drop, palettes shift, storefronts disappear, and industrial sheds replace towers |
 | WT6 | Open `M` and the minimap | The full map fits the 1.66 km city; parks are green, plazas grey, and the player/objective/car/police icons stay on their world positions |
 | WT7 | Run `--perf` at 1080p in each district | Record avg/p95/max; investigate anything above the 16.7 ms budget before the next milestone |

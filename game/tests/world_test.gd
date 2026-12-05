@@ -454,9 +454,17 @@ func _check_interiors() -> void:
 		return
 	var forced: Dictionary = {}
 	var archetypes := {}
+	var shop_layouts := {}
+	var has_home_lobby := false
 	for raw in city.enterable_buildings:
 		var entry := raw as Dictionary
-		archetypes[String(entry["archetype"])] = true
+		var archetype := String(entry["archetype"])
+		var layout := String(entry.get("layout", "market"))
+		archetypes[archetype] = true
+		if archetype == "shop":
+			shop_layouts[layout] = true
+		if archetype == "lobby" and layout == "home":
+			has_home_lobby = true
 		var door: Vector3 = entry["door"]
 		var outward: Vector3 = entry["outward"]
 		if (
@@ -469,8 +477,14 @@ func _check_interiors() -> void:
 		archetypes.has("shop") and (archetypes.has("office") or archetypes.has("lobby")),
 		"interiors cover more than one archetype"
 	)
+	_check(shop_layouts.size() >= 2, "shops use more than one floor plan")
+	_check(has_home_lobby, "residential buildings include a home-style lobby")
 	if forced.is_empty():
 		return
+	_check(
+		String(forced.get("layout", "")) == "reception",
+		"the spawn frontage keeps the reception plan"
+	)
 
 	var center: Vector3 = forced["center"]
 	var door: Vector3 = forced["door"]

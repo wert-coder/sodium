@@ -93,7 +93,8 @@ The first launch imports assets and may take a few seconds.
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
 `traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `police`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
 `economy`, `carlot`, `courier`, `theft`, `intimidation`, `dawn`, `day`, `dusk`, `rain`, `storm`,
-`first_person`, `crouch`, `jobs`, `bench`, `facade`, `edge`, `coast`, `interior`, and `storefront`.
+`first_person`, `crouch`, `jobs`, `bench`, `facade`, `edge`, `coast`, `interior`,
+`interior_boutique`, `interior_cafe`, `interior_home`, `interior_office`, and `storefront`.
 Images are written to
 `~/Library/Application Support/Godot/app_userdata/Sodium/`
 on macOS (`user://sodium_screenshot_<scenario>.png` in Godot paths). On macOS,
@@ -173,6 +174,14 @@ for deadzones, sensitivity, and the full binding table.
 | Shopfront | Inside the shop |
 | --- | --- |
 | ![Storefront with an open doorway, lit interior, sign lettering, and pilasters](docs/media/screenshot-storefront.png) | ![Shop interior with a counter, stocked shelving, ceiling lights, and the open street doorway](docs/media/screenshot-interior.png) |
+
+| Boutique | Café |
+| --- | --- |
+| ![Boutique interior with side rails of hanging clothes, a folded-stock table, mirror, and open doorway](docs/media/screenshot-interior-boutique.png) | ![Café interior with a service bar, pastry case, menu board, tables, and open doorway to the street](docs/media/screenshot-interior-cafe.png) |
+
+| Residential entry hall | Office reception |
+| --- | --- |
+| ![Residential lobby with a mailbox bank, console, coat rack, bench, framed art, and elevator](docs/media/screenshot-interior-home.png) | ![Office reception with a desk, whiteboard, waiting bench, plant, and elevator](docs/media/screenshot-interior-office.png) |
 
 | Safehouse services | Service driveway | Used-car lot | Courier board | Chop shop | Shakedown board |
 | --- | --- | --- | --- | --- | --- |

@@ -17,9 +17,22 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   repository is now `wert-coder/sodium`, and the app name, docs, capture paths, backup mirror,
   and local repository folder use Sodium. The Godot user-data directory follows the app name, so
   saves and settings from older builds are not migrated automatically.
+- Streaming acceptance keeps the 7 ms p95 budget on the development host and allows 13 ms on
+  GitHub's shared runners, which are roughly twice as slow at synchronous node creation. The
+  16.7 ms single-frame ceiling remains enforced everywhere. The world clock now registers its
+  window-glow shader global at startup, removing the per-material shader warnings.
 
 ### Added
 
+- Interior floor-plan variety (R2-12/R2-13): enterable shops now choose between the
+  stocked market, a boutique with side rails and a folded-stock table, and a café with a
+  pastry bar, tables, and a menu board; downtown offices use a reception desk or open-plan
+  desk rows; residential lobbies use a bank of mailboxes or a homestyle entry hall with a
+  console, coat rack, art, and bench. The forced spawn frontage remains the reception
+  office. Layouts derive from the existing interior seed, so building massing and
+  placements are unchanged. Adds 3 world checks (127 → 130) and the
+  `interior_boutique`, `interior_cafe`, `interior_home`, and `interior_office` screenshot
+  scenarios.
 - Repeatable shakedown (E4-5): a violet collection board at `(-18.5, 60)` on the west sidewalk
   offers a $300 intimidation job with a 150-second timer and one of six sidewalk debtors. The
   player must draw the pistol, aim, and hold the debtor at gunpoint inside 5 m for three seconds;

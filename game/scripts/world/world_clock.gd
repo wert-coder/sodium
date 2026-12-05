@@ -89,6 +89,12 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	add_to_group("world_clock")
 	_rng.seed = 0x5A17E
+	# Shader globals must be registered before a material references one, or
+	# Godot strips the uniform and warns every time the clock sets it.
+	if not RenderingServer.global_shader_parameter_get_list().has("world_window_glow"):
+		RenderingServer.global_shader_parameter_add(
+			"world_window_glow", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0
+		)
 
 
 ## Builds the dynamic sky used by the environment. Main owns the sky resource

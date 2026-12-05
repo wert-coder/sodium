@@ -34,6 +34,7 @@ extends Node
 ##   Godot --path game -- --screenshot=crouch
 ##   Godot --path game -- --screenshot=dawn|day|dusk|rain|storm
 ##   Godot --path game -- --screenshot=interior|storefront
+##   Godot --path game -- --screenshot=interior_boutique|interior_cafe|interior_home|interior_office
 ##
 ## Output: user://sodium_screenshot_<scenario>.png
 
@@ -142,7 +143,8 @@ func _run() -> void:
 func _nearest_enterable(
 	city: CityGenerator,
 	from: Vector3,
-	archetype: String
+	archetype: String,
+	layout := ""
 ) -> Dictionary:
 	if city == null:
 		return {}
@@ -152,13 +154,18 @@ func _nearest_enterable(
 		var entry := raw as Dictionary
 		if archetype != "" and String(entry["archetype"]) != archetype:
 			continue
+		if layout != "" and String(entry.get("layout", "")) != layout:
+			continue
 		var door: Vector3 = entry["door"]
 		var distance := door.distance_to(from)
 		if distance < best:
 			best = distance
 			pick = entry
-	if pick.is_empty() and archetype != "":
-		return _nearest_enterable(city, from, "")
+	if pick.is_empty():
+		if layout != "":
+			return _nearest_enterable(city, from, archetype, "")
+		if archetype != "":
+			return _nearest_enterable(city, from, "")
 	return pick
 
 
@@ -281,26 +288,72 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				if camera_rig != null:
 					camera_rig.rotation.y = PI * 0.5
 					camera_rig.set("pitch", -0.03)
-		"interior", "storefront":
+		"interior", "interior_boutique", "interior_cafe", "interior_home", "interior_office", "storefront":
 			var main := player.get_parent()
 			var clock := main.get_node_or_null("WorldClock") as WorldClock
+			var interior_hour := 18.45
+			if scenario == "storefront":
+				interior_hour = 13.4
+			elif scenario == "interior_home":
+				interior_hour = 19.15
+			elif scenario == "interior_office":
+				interior_hour = 16.8
 			if clock != null:
-				clock.set_hour(18.45 if scenario == "interior" else 13.4, true)
+				clock.set_hour(interior_hour, true)
 				clock.set_weather("clear", true)
 				clock.time_scale = 0.0
 			var city := main.get_node_or_null("City") as CityGenerator
-			var pick := _nearest_enterable(city, player.global_position, "shop")
+			var archetype := "shop"
+			var layout := ""
+			if scenario == "interior_home":
+				archetype = "lobby"
+				layout = "home"
+			elif scenario == "interior_office":
+				archetype = "office"
+			elif scenario == "interior_cafe":
+				layout = "cafe"
+			elif scenario == "interior_boutique":
+				layout = "boutique"
+			var pick := _nearest_enterable(
+				city, player.global_position, archetype, layout
+			)
 			if pick.is_empty():
-				push_warning("[Screenshot] No enterable shop found")
+				push_warning("[Screenshot] No matching enterable room found")
 				return
 			var outward: Vector3 = pick["outward"]
+			var tangent: Vector3 = pick["tangent"]
 			var door: Vector3 = pick["door"]
 			var room_size: Vector3 = pick["room_size"]
 			var controller := player as PlayerController
 			if controller != null:
 				controller.firearm.set_armed(false)
 				controller.camera_rig.set_explicit_view(true)
-			if scenario == "interior":
+			if scenario == "storefront":
+				player.global_position = (
+					door + outward * 3.0 + Vector3(0.0, 0.2, 0.0)
+				)
+				if camera_rig != null:
+					camera_rig.rotation.y = atan2(outward.x, outward.z)
+			elif scenario in [
+				"interior_boutique", "interior_home", "interior_office"
+			]:
+				# Stand just inside the threshold and look across the room, so
+				# the furniture and side walls read in depth.
+				var inward_shift := 0.6
+				if scenario == "interior_boutique":
+					inward_shift = 0.35
+				player.global_position = (
+					door - outward * 1.7 + tangent * inward_shift
+					+ Vector3(0.0, 0.2, 0.0)
+				)
+				if camera_rig != null:
+					var inward_yaw := 0.28
+					if scenario == "interior_boutique":
+						inward_yaw = 0.42
+					camera_rig.rotation.y = (
+						atan2(outward.x, outward.z) + inward_yaw
+					)
+			else:
 				# Stand at the back of the room looking out through the open
 				# door, so the counter, shelving, and street read together.
 				player.global_position = (
@@ -309,12 +362,6 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				)
 				if camera_rig != null:
 					camera_rig.rotation.y = atan2(-outward.x, -outward.z)
-			else:
-				player.global_position = (
-					door + outward * 3.0 + Vector3(0.0, 0.2, 0.0)
-				)
-				if camera_rig != null:
-					camera_rig.rotation.y = atan2(outward.x, outward.z)
 			if camera_rig != null:
 				camera_rig.set("pitch", -0.03)
 				var spring := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
