@@ -30,16 +30,19 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/police_test.tscn` headlessly; 190 acceptance checks cover E3-5 through E3-7,
+8. Runs `res://tests/world_test.tscn` headlessly; the live-clock, weather, view-mode, crouch,
+   sprint-stamina, bleeding/bandage, and save round-trip checks cover R1-8, R1-9, R4-10, and R4-12.
+9. Runs `res://tests/police_test.tscn` headlessly; 190 acceptance checks cover E3-5 through E3-7,
    including the aim wind-up, accuracy model, pursuit cruisers, siren lifecycle, and roadblock.
-9. Runs `res://tests/economy_test.tscn` headlessly; 567 acceptance checks cover E4-1 through E4-5
+10. Runs `res://tests/economy_test.tscn` headlessly; 567 acceptance checks cover E4-1 through E4-5
    ammo sales, reserve caps, repair quotes, a real drive through the service driveway into the
    garage, car/wall crash condition, used-car purchase and owned-vehicle persistence, courier runs
    and payout/persistence, theft spawns, alarm heat, lock-up hand-over and persistence, shakedown
    pressure/payout/persistence, safehouse rest, prompt precedence, and ammo persistence.
-10. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
-11. Fails the job if any process exits non-zero.
-12. Uploads the import and test logs as the `test-logs` workflow artifact.
+11. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
+12. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
+13. Fails the job if any process exits non-zero.
+14. Uploads the import and test logs as the `test-logs` workflow artifact.
 
 This catches syntax errors, missing resources, broken scene references, import failures, and
 regressions in the mission/economy/save/vehicle spine. It does **not** replace visual and feel
@@ -51,7 +54,13 @@ Run from the editor with F5.
 
 - [ ] Main scene loads within 5 seconds; no red errors in Output.
 - [ ] Player spawns on the road, visible, facing the city.
-- [ ] WASD moves camera-relative; sprint and jump work.
+- [ ] WASD moves camera-relative; sprint drains stamina, crouch (`C`) changes height and speed, and jump works.
+- [ ] `V` toggles first/third person; drawing the pistol with no explicit choice enters first person,
+      and an explicit third-person choice survives drawing and holstering.
+- [ ] The top-centre clock advances, the phase label changes, and weather fronts bring rain, fog,
+      wet streets, rain audio, and occasional lightning/thunder.
+- [ ] A heavy hit records a wound and starts bleeding; `H` consumes a bandage, stops the bleeding,
+      and the HUD condition strip reports BLEEDING, LIMPING, EXHAUSTED, and CROUCHED correctly.
 - [ ] Mouse look works; `Esc` opens the pause menu and releases the mouse.
 - [ ] Pause menu sliders change volume live; mute silences the game; `Esc` resumes.
 - [ ] Minimap shows roads, the yellow objective, drivable cars, police cruisers, the safehouse, and a rotating player arrow.

@@ -92,7 +92,8 @@ The first launch imports assets and may take a few seconds.
 
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
 `traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `police`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
-`economy`, `carlot`, `courier`, `theft`, and `intimidation`.
+`economy`, `carlot`, `courier`, `theft`, `intimidation`, `dawn`, `day`, `dusk`, `rain`, `storm`,
+`first_person`, and `crouch`.
 Images are written to
 `~/Library/Application Support/Godot/app_userdata/Sodium/`
 on macOS (`user://sodium_screenshot_<scenario>.png` in Godot paths). On macOS,
@@ -119,8 +120,11 @@ commands and rules.
 | --- | --- | --- |
 | Move | `W` `A` `S` `D` | Left stick |
 | Look | Mouse | Right stick |
-| Sprint | `Shift` | `RT` / `R2` |
+| Sprint / stamina | `Shift` (hold) | `RT` / `R2` (hold) |
 | Jump | `Space` | `A` / Cross |
+| Crouch | `C` | L3 |
+| Toggle first / third person | `V` | R3 |
+| Bandage a wound | `H` | D-pad Up |
 | Enter / exit vehicle | `F` | `Y` / Triangle |
 | Interact (missions) | `E` | `X` / Square |
 | Punch / throw | `LMB` | `RB` / `R1` |

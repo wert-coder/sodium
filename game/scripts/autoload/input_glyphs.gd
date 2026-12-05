@@ -28,6 +28,9 @@ const GLYPHS := {
 	"look": ["Mouse", "Right stick", "Right stick"],
 	"sprint": ["Shift", "RT", "R2"],
 	"jump": ["Space", "A", "Cross"],
+	"crouch": ["C", "L3", "L3"],
+	"toggle_view": ["V", "R3", "R3"],
+	"bandage": ["H", "D-pad Up", "D-pad Up"],
 	"interact": ["E", "X", "Square"],
 	"attack": ["LMB", "RB", "R1"],
 	"block": ["RMB", "LB", "L1"],
@@ -140,8 +143,8 @@ func hud_hint() -> String:
 			]
 		)
 	return (
-		"WASD move · Shift sprint · LMB attack/fire · RMB block/aim · G grab · "
-		+ "1 fists · 2 pistol · R reload · F vehicle · E interact · M map"
+		"WASD move · Shift sprint · C crouch · V view · LMB attack/fire · RMB block/aim · "
+		+ "G grab · 1 fists · 2 pistol · R reload · F vehicle · E interact · H bandage · M map"
 	)
 
 

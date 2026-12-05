@@ -30,6 +30,9 @@ extends Node
 ##   Godot --path game -- --screenshot=skyline
 ##   Godot --path game -- --screenshot=park
 ##   Godot --path game -- --screenshot=furniture
+##   Godot --path game -- --screenshot=first_person
+##   Godot --path game -- --screenshot=crouch
+##   Godot --path game -- --screenshot=dawn|day|dusk|rain|storm
 ##
 ## Output: user://sodium_screenshot_<scenario>.png
 
@@ -135,6 +138,51 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 	var camera_rig := player.get_node_or_null("CameraRig") as Node3D
 
 	match scenario:
+		"dawn", "day", "dusk", "rain", "storm":
+			var clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if clock == null:
+				push_warning("[Screenshot] WorldClock not found")
+			player.global_position = Vector3(16.6, 0.2, -16.5)
+			if camera_rig:
+				camera_rig.rotation.y = PI
+				camera_rig.set("pitch", -0.02)
+			if clock != null:
+				match scenario:
+					"dawn":
+						clock.set_hour(6.3, true)
+						clock.set_weather("clear", true)
+					"day":
+						clock.set_hour(9.7, true)
+						clock.set_weather("clear", true)
+					"dusk":
+						clock.set_hour(18.15, true)
+						clock.set_weather("clear", true)
+					"rain":
+						clock.set_hour(21.0, true)
+						clock.set_weather("rain", true)
+					"storm":
+						clock.set_hour(21.5, true)
+						clock.set_weather("storm", true)
+				clock.time_scale = 0.0
+		"first_person", "crouch":
+			var clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			player.global_position = Vector3(16.6, 0.2, -16.5)
+			if camera_rig:
+				camera_rig.rotation.y = PI
+				camera_rig.set("pitch", -0.02)
+			if clock != null:
+				clock.set_hour(10.0, true)
+				clock.set_weather("clear", true)
+				clock.time_scale = 0.0
+			var controller := player as PlayerController
+			if controller != null:
+				if scenario == "first_person":
+					controller.camera_rig.set_explicit_view(true)
+					controller.firearm.set_armed(true)
+				else:
+					controller.crouched = true
+					controller.camera_rig.set_crouch(1.0)
+					controller.firearm.set_armed(false)
 		"spawn":
 			# Fixed south-facing hero view of the plaza and service row. Without
 			# an explicit yaw a drifting gamepad can slowly spin the capture.

@@ -32,6 +32,8 @@ const SOUND_PATHS := {
 	"flesh_hit": preload("res://assets/audio/flesh_hit.wav"),
 	"hitmarker": preload("res://assets/audio/hitmarker.wav"),
 	"tyre_screech": preload("res://assets/audio/tyre_screech.wav"),
+	"rain_loop": preload("res://assets/audio/rain_loop.wav"),
+	"thunder": preload("res://assets/audio/thunder.wav"),
 }
 
 var _sounds: Dictionary = {}

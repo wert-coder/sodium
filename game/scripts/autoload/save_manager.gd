@@ -106,6 +106,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 	var delivery := get_tree().get_first_node_in_group("delivery_job")
 	var theft := get_tree().get_first_node_in_group("theft_job")
 	var intimidation := get_tree().get_first_node_in_group("intimidation_job")
+	var world_clock := get_tree().get_first_node_in_group("world_clock")
 	var data := {
 		"version": SAVE_VERSION,
 		"slot": target,
@@ -118,6 +119,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 		"delivery": delivery.get_save_data() if delivery else {},
 		"theft": theft.get_save_data() if theft else {},
 		"intimidation": intimidation.get_save_data() if intimidation else {},
+		"world": world_clock.get_save_data() if world_clock else {},
 	}
 	var thumbnail := _capture_thumbnail(target)
 	if thumbnail.is_empty():
@@ -226,6 +228,14 @@ func load_game(slot: int = -1) -> bool:
 		var intimidation_data: Variant = data.get("intimidation", {})
 		if typeof(intimidation_data) == TYPE_DICTIONARY:
 			intimidation.load_save_data(intimidation_data as Dictionary)
+
+	# Time and weather restore last so the environment is already built and the
+	# sky can be re-evaluated immediately after the player is placed.
+	var world_clock := get_tree().get_first_node_in_group("world_clock")
+	if world_clock:
+		var world_data: Variant = data.get("world", {})
+		if typeof(world_data) == TYPE_DICTIONARY:
+			world_clock.load_save_data(world_data as Dictionary)
 
 	playtime_seconds = maxf(0.0, float(data.get("playtime_seconds", 0.0)))
 	_last_tick_msec = Time.get_ticks_msec()

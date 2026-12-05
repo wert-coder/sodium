@@ -17,14 +17,17 @@
 | --- | --- | --- | --- |
 | Move | `W` `A` `S` `D` | Left stick | Camera-relative |
 | Look | Mouse | Right stick | Captured cursor |
-| Sprint | `Shift` | `RT` / `R2` | 10 m/s vs 6 m/s |
-| Jump | `Space` | `A` / Cross | 5 m/s launch |
+| Sprint / stamina | `Shift` (hold) | `RT` / `R2` (hold) | 7.6 m/s vs 4.2 m/s; drains the shared stamina pool |
+| Jump | `Space` | `A` / Cross | 4.8 m/s launch; disabled while crouched |
+| Crouch | `C` | L3 | 2.3 m/s, lower camera, quieter footsteps, no jump |
+| Toggle view | `V` | R3 | Explicit first/third person; weapon auto-switch respects the choice |
+| Bandage | `H` | D-pad Up | Stops bleeding and clears recordable wounds; two carried |
 | Enter / exit vehicle | `F` | `Y` / Triangle | Within 4.5 m of a car |
 | Interact | `E` | `X` / Square | Mission markers |
 | Punch / throw | `LMB` | `RB` / `R1` | Three-hit combo; throws a held target; fists only |
 | Block | `RMB` (hold) | `LB` / `L1` (hold) | Front damage reduced by 85%; drains stamina; fists only |
 | Grab / drop | `G` | D-pad Down | Light targets within 2.2 m and in front |
-| Draw pistol / equip fists | `2` / `1` | D-pad Right / Left | Drawing blends into first person; holstering returns to the chase camera |
+| Draw pistol / equip fists | `2` / `1` | D-pad Right / Left | Drawing blends into first person; holstering returns to the chase camera, unless the player has explicitly chosen a view with `V` |
 | Fire | `LMB` | `RB` / `R1` | Semi-automatic; one round per press, 0.16 s minimum interval |
 | Aim | `RMB` (hold) | `LB` / `L1` (hold) | Zooms the first-person view, tightens spread, locks facing, slows movement |
 | Reload | `R` | D-pad Up | Retry keeps priority while a mission is failed |

@@ -19,6 +19,9 @@ const FP_EYE_OFFSET := -0.30
 const AIM_FOV := 55.0
 const FOV_RESPONSE := 14.0
 const SPRINT_FOV_BOOST := 4.0
+const TURN_LEAN_LIMIT := 0.038
+const STRAFE_LEAN_LIMIT := 0.020
+const LEAN_RESPONSE := 7.0
 
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
@@ -31,8 +34,20 @@ var _fov := 70.0
 var _first_person := false
 var _aiming := false
 var _driving := false
+signal view_changed(first_person: bool)
+
 var _view_blend := 0.0
 var _sprint_blend := 0.0
+## -1 keeps the weapon-driven automatic view, 0 forces third person, 1 forces
+## first person. The explicit override is what the V key toggles.
+var _view_override := -1
+var _crouch := 0.0
+var _landing_offset := 0.0
+var _base_height := 1.95
+var _strafe_input := 0.0
+var _strafe_lean := 0.0
+var _turn_lean := 0.0
+var _previous_yaw := 0.0
 
 
 func _ready() -> void:
@@ -49,13 +64,27 @@ func _process(delta: float) -> void:
 	if camera == null:
 		return
 	_update_view(delta)
+	_landing_offset = move_toward(_landing_offset, 0.0, delta * 0.55)
 	if absf(_recoil_pitch) > 0.0001 or absf(_recoil_yaw) > 0.0001:
 		_recoil_pitch = move_toward(_recoil_pitch, 0.0, delta * 0.22)
 		_recoil_yaw = move_toward(_recoil_yaw, 0.0, delta * 0.12)
-		camera.rotation.x = _recoil_pitch
-		camera.rotation.y = _recoil_yaw
-	elif camera.rotation != Vector3.ZERO:
-		camera.rotation = Vector3.ZERO
+
+	# Camera lean is the readable part of body weight: the horizon banks into a
+	# turn and into a strafe, then settles. First person gets a reduced roll so
+	# aiming stays comfortable.
+	var yaw_delta := wrapf(rotation.y - _previous_yaw, -PI, PI)
+	_previous_yaw = rotation.y
+	var yaw_speed := yaw_delta / maxf(delta, 0.0001)
+	var turn_target := clampf(-yaw_speed * 0.010, -TURN_LEAN_LIMIT, TURN_LEAN_LIMIT)
+	_turn_lean = lerpf(_turn_lean, turn_target, 1.0 - exp(-LEAN_RESPONSE * delta))
+	var strafe_target := clampf(_strafe_input * STRAFE_LEAN_LIMIT, -STRAFE_LEAN_LIMIT, STRAFE_LEAN_LIMIT)
+	_strafe_lean = lerpf(_strafe_lean, strafe_target, 1.0 - exp(-LEAN_RESPONSE * delta))
+	var view_scale := lerpf(1.0, 0.42, _view_blend)
+	camera.rotation = Vector3(
+		_recoil_pitch,
+		_recoil_yaw,
+		(_turn_lean + _strafe_lean) * view_scale
+	)
 
 
 ## Blends the spring arm and camera between the third-person trail and a
@@ -65,7 +94,8 @@ func _update_view(delta: float) -> void:
 	_view_blend = move_toward(_view_blend, target, delta / VIEW_BLEND_TIME)
 	var distance := DRIVE_DISTANCE if _driving else FOOT_DISTANCE
 	spring_arm.spring_length = lerpf(distance, 0.0, _view_blend)
-	camera.position.y = FP_EYE_OFFSET * _view_blend
+	position.y = lerpf(_base_height, 1.30, _crouch)
+	camera.position.y = FP_EYE_OFFSET * _view_blend - _landing_offset
 	var want_fov := _base_fov
 	if _aiming:
 		want_fov = minf(_base_fov, AIM_FOV)
@@ -101,8 +131,58 @@ func aim_sensitivity_scale() -> float:
 	return AIM_SENSITIVITY_SCALE if _aiming else 1.0
 
 
+## Automatic switches come from the weapon state. They are ignored once the
+## player has chosen a view with V, so drawing a pistol never yanks the camera
+## out of a deliberate third-person stance.
 func set_first_person(value: bool) -> void:
+	if _view_override != -1 or _first_person == value:
+		return
 	_first_person = value
+	view_changed.emit(value)
+
+
+func toggle_view() -> bool:
+	set_explicit_view(not is_first_person())
+	return is_first_person()
+
+
+func set_explicit_view(value: bool) -> void:
+	_view_override = 1 if value else 0
+	if _first_person != value:
+		_first_person = value
+		view_changed.emit(value)
+
+
+func clear_view_override() -> void:
+	_view_override = -1
+
+
+func has_explicit_view() -> bool:
+	return _view_override != -1
+
+
+func view_override() -> int:
+	return _view_override
+
+
+func forced_first_person() -> bool:
+	return _view_override == 1
+
+
+## 0–1 crouch blend. The eye drops with the camera so first person stays at a
+## believable height instead of floating above the lowered body.
+func set_crouch(value: float) -> void:
+	_crouch = clampf(value, 0.0, 1.0)
+
+
+## Short downward camera impulse on a hard landing.
+func add_landing_kick(strength: float) -> void:
+	_landing_offset = maxf(_landing_offset, clampf(strength, 0.0, 0.18))
+
+
+## -1–1 strafe input, scaled by actual planar speed. Positive is right.
+func set_strafe_lean(amount: float) -> void:
+	_strafe_input = clampf(amount, -1.0, 1.0)
 
 
 func set_aiming(value: bool) -> void:

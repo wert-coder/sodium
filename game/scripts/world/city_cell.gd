@@ -514,14 +514,16 @@ func _create_streetlight(spec: Dictionary) -> void:
 	var light := OmniLight3D.new()
 	light.position = position + Vector3(1.25, 5.15, 0)
 	light.light_color = Color("#FFB25E")
-	light.light_energy = 2.55
-	light.omni_range = 19.0
+	light.light_energy = 3.3
+	light.omni_range = 22.0
 	light.omni_attenuation = 1.25
 	light.shadow_enabled = false
 	# Trees live on visual layer 2. Keeping streetlights off that layer stops
 	# a pole inside a park canopy from turning the whole crown into a glowing
 	# green blob; the moon, sky, and fill still model the silhouette.
 	light.light_cull_mask = 0xFFFFFFFF & ~(1 << 1)
+	light.add_to_group("city_lights")
+	light.set_meta("base_energy", light.light_energy)
 	add_child(light)
 
 
@@ -695,6 +697,8 @@ func _create_path_lights(benches: Array[Transform3D]) -> void:
 		# Foliage is on visual layer 2. Excluding it keeps a park lamp under a
 		# canopy from turning the whole crown into a neon-green bulb.
 		light.light_cull_mask = 0xFFFFFFFF & ~(1 << 1)
+		light.add_to_group("city_lights")
+		light.set_meta("base_energy", light.light_energy)
 		add_child(light)
 
 

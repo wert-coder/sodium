@@ -169,6 +169,15 @@ func loaded_coords() -> Array:
 	return loaded.keys()
 
 
+## Clears the frame-duration history. Tests call this after the initial
+## cold-load warmup so first-touch shader/geometry costs do not skew the
+## steady-state streaming gate.
+func reset_frame_samples() -> void:
+	(stats["frame_samples"] as Array).clear()
+	stats["max_frame_ms"] = 0.0
+	stats["last_frame_ms"] = 0.0
+
+
 func get_stats() -> Dictionary:
 	var result := stats.duplicate()
 	result["resident"] = loaded.size()

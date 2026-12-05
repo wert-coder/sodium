@@ -30,6 +30,11 @@ const ASPHALT_TILE := 0.34
 const CONCRETE_TILE := 0.42
 const FACADE_TILE := 0.22
 
+## Street surfaces register here so the weather director can darken and slick
+## them without rebuilding shared materials or per-cell overrides. WeakRefs keep
+## a test process that instantiates several cities from leaking old materials.
+static var _wet_refs: Array[WeakRef] = []
+
 
 ## PBR floor/wall materials keyed exactly like the old flat-colour library.
 static func build() -> Dictionary:
@@ -141,7 +146,31 @@ static func _surfaced(
 	material.roughness_texture = roughness_texture
 	material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 	_configure_triplanar(material, tile_scale)
+	material.set_meta("base_roughness", material.roughness)
+	material.set_meta("base_metallic", material.metallic)
+	material.set_meta("base_albedo", material.albedo_color)
+	_wet_refs.append(weakref(material))
 	return material
+
+
+## Applies accumulated rain to every registered street surface. Values are
+## absolute, so repeated calls are idempotent and dry weather restores the
+## authored look exactly.
+static func apply_wetness(amount: float) -> void:
+	var wet := clampf(amount, 0.0, 1.0)
+	var live: Array[WeakRef] = []
+	for ref in _wet_refs:
+		var material := ref.get_ref() as StandardMaterial3D
+		if material == null:
+			continue
+		live.append(ref)
+		var base_roughness := float(material.get_meta("base_roughness", material.roughness))
+		var base_metallic := float(material.get_meta("base_metallic", material.metallic))
+		var base_color: Color = material.get_meta("base_albedo", material.albedo_color)
+		material.roughness = lerpf(base_roughness, base_roughness * 0.32, wet)
+		material.metallic = lerpf(base_metallic, minf(0.55, base_metallic + 0.22), wet)
+		material.albedo_color = base_color * lerpf(1.0, 0.82, wet)
+	_wet_refs = live
 
 
 static func _configure_triplanar(material: StandardMaterial3D, tile_scale: float) -> void:

@@ -4,6 +4,7 @@ extends Node3D
 const PlayerScene := preload("res://scenes/player/player.tscn")
 const NIGHT_SKY := preload("res://assets/third_party/polyhaven/shanghai_bund_1k.hdr")
 const CityGeneratorScript := preload("res://scripts/world/city_generator.gd")
+const WorldClockScript := preload("res://scripts/world/world_clock.gd")
 const SafehouseScript := preload("res://scripts/world/safehouse.gd")
 const ServiceDrivewayScript := preload("res://scripts/world/service_driveway.gd")
 const ServicePointScript := preload("res://scripts/world/service_point.gd")
@@ -37,6 +38,7 @@ var police: PoliceDirector = null
 var hud: HUD = null
 var player: PlayerController = null
 var city: CityGenerator = null
+var world_clock: WorldClock = null
 var vehicle_garage: VehicleGarage = null
 var delivery_job: DeliveryJob = null
 var theft_job: TheftJob = null
@@ -55,6 +57,7 @@ func _ready() -> void:
 	player = PlayerScene.instantiate() as PlayerController
 	add_child(player)
 	player.global_position = PlayerController.SPAWN_POSITION
+	world_clock.attach_player(player)
 	# Look east down the street so the first frame shows the city, not a wall.
 	player.camera_rig.rotation.y = -PI * 0.5
 
@@ -95,6 +98,7 @@ func _ready() -> void:
 	add_child(hud)
 	player.attach_hud(hud)
 	hud.set_health(player.health)
+	world_clock.attach_hud(hud)
 
 	# Per-district heat, six foot patrols, and the wanted-level pursuit fleet.
 	# The director only reacts to crimes; arrests remain out of scope.
@@ -314,13 +318,10 @@ func _show_safehouse_summary(healed: bool, cleared: bool) -> void:
 
 
 func _setup_environment() -> void:
-	var sky_material := PanoramaSkyMaterial.new()
-	sky_material.panorama = NIGHT_SKY
-	sky_material.energy_multiplier = 0.48
-
-	var sky := Sky.new()
-	sky.sky_material = sky_material
-	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	world_clock = WorldClockScript.new()
+	world_clock.name = "WorldClock"
+	add_child(world_clock)
+	var sky := world_clock.build_sky(NIGHT_SKY)
 
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
@@ -393,3 +394,5 @@ func _setup_environment() -> void:
 	fill.light_energy = 0.34
 	fill.shadow_enabled = false
 	add_child(fill)
+
+	world_clock.bind_environment(environment, sun, fill)

@@ -13,6 +13,10 @@ uniform float blinds_strength = 0.55;
 uniform float shopfront = 0.0;
 uniform float night_variation = 1.0;
 
+// Driven by WorldClock: interior lights dim through dawn and switch back on
+// at dusk without rebuilding the shared material.
+global uniform float world_window_glow : hint_range(0.0, 1.0) = 1.0;
+
 varying vec3 instance_origin;
 
 float hash21(vec2 p) {
@@ -57,6 +61,7 @@ void fragment() {
 	float interior = max(0.0, 0.58 + ceiling - curtain) * brightness;
 	vec3 interior_color = pane_color * interior;
 	float emission = pane * pane_energy * (1.0 - blinds * 0.78);
+	emission *= mix(0.16, 1.0, world_window_glow);
 
 	ALBEDO = mix(frame_color, vec3(0.012, 0.018, 0.026), pane);
 	METALLIC = mix(0.55, 0.18, pane);

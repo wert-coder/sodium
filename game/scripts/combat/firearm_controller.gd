@@ -54,11 +54,11 @@ const SLIDE_TIME := 0.055
 const SHELL_TIME := 0.7
 const VIEW_ENTER := 0.65
 const VIEW_EXIT := 0.35
-const VIEWMODEL_SCALE := 0.44
+const VIEWMODEL_SCALE := 0.52
 ## Hip pose sits low-right; the aim pose centres the sights on the camera ray.
-const VIEW_BASE := Vector3(0.215, -0.20, -0.46)
-const VIEW_AIM := Vector3(0.0, -0.030, -0.50)
-const VIEWMODEL_YAW := 0.16
+const VIEW_BASE := Vector3(0.145, -0.145, -0.390)
+const VIEW_AIM := Vector3(0.0, -0.025, -0.440)
+const VIEWMODEL_YAW := 0.24
 const VIEW_FLASH_SCALE := 0.35
 const VIEW_MUZZLE_ENERGY := 0.5
 const VIEW_MUZZLE_RANGE := 3.0
@@ -94,6 +94,9 @@ var _muzzle_flash: Node3D = null
 var _muzzle_light: OmniLight3D = null
 var _view_root: Node3D = null
 var _view_pivot: Node3D = null
+var _grip: Node3D = null
+var _view_forearm_r: MeshInstance3D = null
+var _view_forearm_l: MeshInstance3D = null
 var _view_active := false
 var _visual_hidden := false
 var _bob_phase := 0.0
@@ -133,7 +136,12 @@ func _process(delta: float) -> void:
 	var driving := _player_driving()
 	if camera_rig != null:
 		camera_rig.set_first_person(armed and not dead)
-	var want_view := armed and not dead and not driving
+	var want_view := (
+		armed
+		and not dead
+		and not driving
+		and (camera_rig == null or camera_rig.is_first_person())
+	)
 	if want_view:
 		if not _view_active and (
 			camera_rig == null or camera_rig.view_blend() >= VIEW_ENTER
@@ -656,6 +664,7 @@ func _build_gun() -> void:
 	_gun_parent = hand
 	_gun = Node3D.new()
 	_gun.name = "Gun"
+	_gun.add_to_group("player_visible_props")
 	_gun.scale = Vector3.ONE * 1.35
 	hand.add_child(_gun)
 	_gun_rest_transform = _gun.transform
@@ -795,6 +804,7 @@ func _build_gun() -> void:
 	grip_root.position = Vector3(0.0, 0.085, 0.078)
 	grip_root.rotation.x = 0.24
 	_gun.add_child(grip_root)
+	_grip = grip_root
 	_add_gun_box(
 		grip_root,
 		"Grip",
@@ -1092,100 +1102,204 @@ func _build_viewmodel() -> void:
 	rim.shadow_enabled = false
 	_view_root.add_child(rim)
 
-	# Hands are built in the pistol's own model space and share its view scale
-	# and rotation, so the grip, fingers, and sights cannot drift apart.
-	var hands := Node3D.new()
-	hands.name = "ViewHands"
-	hands.rotation = Vector3(PI * 0.5, 0.0, 0.0)
-	hands.scale = Vector3.ONE * VIEWMODEL_SCALE
-	_view_pivot.add_child(hands)
-
+	# Hands are built directly on the pistol's grip, in grip-local space. They
+	# inherit the gun's exact rotation, scale, recoil, and aim yaw, so fingers
+	# cannot drift away from the weapon as the viewmodel moves.
 	var hand_material := StandardMaterial3D.new()
 	hand_material.albedo_color = Color(0.55, 0.40, 0.31)
 	hand_material.roughness = 0.85
 	var knuckle_material := StandardMaterial3D.new()
 	knuckle_material.albedo_color = Color(0.44, 0.31, 0.24)
 	knuckle_material.roughness = 0.9
-
-	var hand_root := Node3D.new()
-	hand_root.name = "ViewHand"
-	hand_root.position = Vector3.ZERO
-	hands.add_child(hand_root)
-
-	var palm := MeshInstance3D.new()
-	palm.name = "Palm"
-	var palm_mesh := SphereMesh.new()
-	palm_mesh.radius = 0.034
-	palm_mesh.height = 0.068
-	palm.mesh = palm_mesh
-	palm.material_override = hand_material
-	palm.position = Vector3(0.052, 0.130, 0.105)
-	palm.scale = Vector3(0.82, 1.18, 0.92)
-	hand_root.add_child(palm)
-
-	var back := MeshInstance3D.new()
-	back.name = "BackOfHand"
-	var back_mesh := SphereMesh.new()
-	back_mesh.radius = 0.026
-	back_mesh.height = 0.052
-	back.mesh = back_mesh
-	back.material_override = knuckle_material
-	back.position = Vector3(0.052, 0.140, 0.075)
-	back.scale = Vector3(0.55, 1.25, 0.8)
-	hand_root.add_child(back)
-
-	# Fingers wrap across the front strap; three shortened blocks avoid the
-	# over-inflated mitten look while keeping the mesh cheap.
-	for index in 3:
-		_add_gun_box(
-			hand_root,
-			"Finger",
-			Vector3(0.044 - index * 0.004, 0.024, 0.022),
-			Vector3(0.030, 0.034, 0.044 + index * 0.024),
-			knuckle_material,
-			Vector3(0.0, 0.0, -0.05)
-		)
-	var thumb := MeshInstance3D.new()
-	thumb.name = "Thumb"
-	var thumb_mesh := CapsuleMesh.new()
-	thumb_mesh.radius = 0.012
-	thumb_mesh.height = 0.058
-	thumb.mesh = thumb_mesh
-	thumb.material_override = hand_material
-	thumb.position = Vector3(-0.034, 0.078, 0.095)
-	thumb.rotation = Vector3(0.10, 0.0, -0.48)
-	hand_root.add_child(thumb)
-
-	# The sleeve is deliberately dark and short: a bright tube this close to
-	# the camera reads as a pipe, so it should fall away into the frame edge.
 	var sleeve_material := StandardMaterial3D.new()
 	sleeve_material.albedo_color = Color(0.025, 0.045, 0.05)
 	sleeve_material.roughness = 1.0
-	var cuff_material := StandardMaterial3D.new()
-	cuff_material.albedo_color = Color(0.015, 0.025, 0.03)
-	cuff_material.roughness = 1.0
 
-	var arm := MeshInstance3D.new()
-	arm.name = "ViewArm"
-	var arm_mesh := CapsuleMesh.new()
-	arm_mesh.radius = 0.021
-	arm_mesh.height = 0.15
-	arm.mesh = arm_mesh
-	arm.material_override = sleeve_material
-	arm.rotation = Vector3(1.15, 0.0, 0.22)
-	arm.position = Vector3(0.085, 0.140, 0.155)
-	hand_root.add_child(arm)
-	var cuff := MeshInstance3D.new()
-	cuff.name = "ViewCuff"
-	var cuff_mesh := CylinderMesh.new()
-	cuff_mesh.top_radius = 0.024
-	cuff_mesh.bottom_radius = 0.024
-	cuff_mesh.height = 0.022
-	cuff.mesh = cuff_mesh
-	cuff.material_override = cuff_material
-	cuff.rotation = Vector3(1.15, 0.0, 0.22)
-	cuff.position = Vector3(0.070, 0.120, 0.115)
-	hand_root.add_child(cuff)
+	# Kept as a named marker for debug captures and older tooling. The hand
+	# meshes themselves live under GripRoot.
+	var hands := Node3D.new()
+	hands.name = "ViewHands"
+	_view_pivot.add_child(hands)
+
+	if _grip != null:
+		# A real palm is wider than a pistol grip. Build the hand under a scaled
+		# root so it wraps the 31 mm grip at a believable size without forcing
+		# the whole weapon to giant proportions.
+		var hand_root := Node3D.new()
+		hand_root.name = "ViewHandRoot"
+		hand_root.scale = Vector3.ONE * 1.5
+		_grip.add_child(hand_root)
+
+		# Palm covers the back strap and the right panel, which is the side the
+		# camera sees through the viewmodel's slight yaw.
+		var palm := MeshInstance3D.new()
+		palm.name = "Palm"
+		var palm_mesh := SphereMesh.new()
+		palm_mesh.radius = 0.030
+		palm_mesh.height = 0.074
+		palm.mesh = palm_mesh
+		palm.material_override = hand_material
+		palm.position = Vector3(0.030, 0.004, 0.030)
+		palm.scale = Vector3(0.88, 1.20, 0.80)
+		hand_root.add_child(palm)
+
+		# Knuckle mass on the right face, above the finger stack.
+		var back := MeshInstance3D.new()
+		back.name = "BackOfHand"
+		var back_mesh := SphereMesh.new()
+		back_mesh.radius = 0.023
+		back_mesh.height = 0.050
+		back.mesh = back_mesh
+		back.material_override = knuckle_material
+		back.position = Vector3(0.040, 0.016, 0.010)
+		back.scale = Vector3(0.62, 1.02, 0.94)
+		hand_root.add_child(back)
+
+		# Fingers wrap around the right panel and curl onto the front strap.
+		# Their long axis runs along the grip depth, so the camera reads three
+		# stacked knuckles instead of flat sausages crossing the side.
+		for index in 3:
+			var finger := MeshInstance3D.new()
+			finger.name = "Finger%d" % index
+			var finger_mesh := CapsuleMesh.new()
+			finger_mesh.radius = 0.0105
+			finger_mesh.height = 0.060
+			finger.mesh = finger_mesh
+			finger.material_override = knuckle_material
+			finger.position = Vector3(0.033, -0.031 + index * 0.028, -0.004)
+			finger.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+			hand_root.add_child(finger)
+
+			var fingertip := MeshInstance3D.new()
+			fingertip.name = "Fingertip%d" % index
+			var tip_mesh := SphereMesh.new()
+			tip_mesh.radius = 0.0095
+			tip_mesh.height = 0.019
+			fingertip.mesh = tip_mesh
+			fingertip.material_override = hand_material
+			fingertip.position = Vector3(0.020, -0.031 + index * 0.028, -0.036)
+			fingertip.scale = Vector3(0.92, 0.92, 0.92)
+			hand_root.add_child(fingertip)
+
+		# Thumb crosses the back strap toward the support side.
+		var thumb := MeshInstance3D.new()
+		thumb.name = "Thumb"
+		var thumb_mesh := CapsuleMesh.new()
+		thumb_mesh.radius = 0.0105
+		thumb_mesh.height = 0.055
+		thumb.mesh = thumb_mesh
+		thumb.material_override = hand_material
+		thumb.position = Vector3(0.002, 0.040, 0.040)
+		thumb.rotation = Vector3(0.20, 0.0, -0.92)
+		hand_root.add_child(thumb)
+
+		# Support hand braces the left panel, fingers reaching the front strap.
+		var support_hand := MeshInstance3D.new()
+		support_hand.name = "ViewSupportHand"
+		var support_mesh := SphereMesh.new()
+		support_mesh.radius = 0.029
+		support_mesh.height = 0.060
+		support_hand.mesh = support_mesh
+		support_hand.material_override = hand_material
+		support_hand.position = Vector3(-0.032, -0.016, -0.010)
+		support_hand.scale = Vector3(0.80, 1.05, 0.94)
+		hand_root.add_child(support_hand)
+		for index in 2:
+			var support_fingers := MeshInstance3D.new()
+			support_fingers.name = "ViewSupportFingers%d" % index
+			var support_finger_mesh := CapsuleMesh.new()
+			support_finger_mesh.radius = 0.010
+			support_finger_mesh.height = 0.048
+			support_fingers.mesh = support_finger_mesh
+			support_fingers.material_override = knuckle_material
+			support_fingers.position = Vector3(-0.011, -0.012 - index * 0.026, -0.040)
+			support_fingers.rotation = Vector3(0.0, 0.0, PI * 0.5)
+			hand_root.add_child(support_fingers)
+		var support_thumb := MeshInstance3D.new()
+		support_thumb.name = "ViewSupportThumb"
+		var support_thumb_mesh := CapsuleMesh.new()
+		support_thumb_mesh.radius = 0.009
+		support_thumb_mesh.height = 0.050
+		support_thumb.mesh = support_thumb_mesh
+		support_thumb.material_override = hand_material
+		support_thumb.position = Vector3(-0.032, 0.020, -0.026)
+		support_thumb.rotation = Vector3(0.0, 0.0, 0.10)
+		hand_root.add_child(support_thumb)
+
+	# Forearms are metre-scale pivot-space meshes updated from the wrist every
+	# frame, so they reach the frame edge while the pistol is tiny and detailed.
+	_view_forearm_r = _add_view_forearm(
+		_view_pivot,
+		"ViewForearmR",
+		Vector3(0.050, -0.090, 0.020),
+		Vector3(0.255, -0.365, 0.240),
+		0.048,
+		sleeve_material
+	)
+	_view_forearm_l = _add_view_forearm(
+		_view_pivot,
+		"ViewForearmL",
+		Vector3(-0.050, -0.100, -0.030),
+		Vector3(-0.300, -0.360, 0.230),
+		0.045,
+		sleeve_material
+	)
+
+
+func _add_view_forearm(
+	parent: Node3D,
+	node_name: String,
+	start: Vector3,
+	end: Vector3,
+	radius: float,
+	material: Material
+) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius * 0.76
+	mesh.height = maxf(start.distance_to(end), 0.001)
+	mesh.radial_segments = 10
+	mesh.rings = 1
+	var forearm := MeshInstance3D.new()
+	forearm.name = node_name
+	forearm.mesh = mesh
+	forearm.material_override = material
+	forearm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(forearm)
+	_update_view_forearm(forearm, start, end)
+	return forearm
+
+
+func _update_view_forearm(forearm: MeshInstance3D, start: Vector3, end: Vector3) -> void:
+	if forearm == null:
+		return
+	var mesh := forearm.mesh as CylinderMesh
+	var direction := end - start
+	var length := direction.length()
+	if mesh == null or length < 0.001:
+		return
+	mesh.height = length
+	direction /= length
+	var reference := Vector3.UP
+	if absf(direction.dot(reference)) > 0.97:
+		reference = Vector3.RIGHT
+	var x_axis := reference.cross(direction).normalized()
+	var z_axis := x_axis.cross(direction).normalized()
+	forearm.transform = Transform3D(
+		Basis(x_axis, direction, z_axis),
+		(start + end) * 0.5
+	)
+
+
+## Keeps the two sleeves anchored to the moving grip. The gun's local transform
+## already includes scale, aim yaw, bob, and recoil.
+func _sync_view_arms() -> void:
+	if _gun == null or _grip == null:
+		return
+	var right_wrist: Vector3 = _gun.transform * _grip.transform * Vector3(0.030, 0.042, 0.060)
+	var left_wrist: Vector3 = _gun.transform * _grip.transform * Vector3(-0.042, -0.012, -0.028)
+	_update_view_forearm(_view_forearm_r, right_wrist, Vector3(0.255, -0.365, 0.240))
+	_update_view_forearm(_view_forearm_l, left_wrist, Vector3(-0.300, -0.360, 0.230))
 
 
 ## Moves the pistol out of the hand and under the camera. The world gun keeps
@@ -1202,6 +1316,7 @@ func _enter_viewmodel() -> void:
 	_gun.scale = Vector3.ONE * VIEWMODEL_SCALE
 	_gun.position = Vector3.ZERO
 	_gun.visible = armed
+	_sync_view_arms()
 	if _muzzle_light != null:
 		_muzzle_light.omni_range = VIEW_MUZZLE_RANGE
 	_view_root.position = VIEW_BASE
@@ -1271,6 +1386,7 @@ func _animate_viewmodel(delta: float) -> void:
 			lerpf(VIEWMODEL_YAW, 0.0, _view_aim),
 			0.0
 		)
+	_sync_view_arms()
 	_aim_viewmodel()
 	if _view_pivot != null:
 		_view_pivot.rotate_object_local(Vector3.RIGHT, 0.10 * _recoil)

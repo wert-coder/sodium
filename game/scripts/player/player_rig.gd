@@ -41,8 +41,22 @@ func _ready() -> void:
 	if _visual == null:
 		return
 	for proxy_mesh in _visual.find_children("*", "MeshInstance3D", true, false):
+		# Weapon props attach under the same hand as the proxy rig, after this
+		# node's children are ready. Marked props belong to the rendered view,
+		# not the greybox, so they must survive the proxy hide.
+		if _under_visible_prop(proxy_mesh):
+			continue
 		(proxy_mesh as MeshInstance3D).visible = false
 	_build_body()
+
+
+func _under_visible_prop(node: Node) -> bool:
+	var current := node.get_parent()
+	while current != null and current != _visual:
+		if current.is_in_group("player_visible_props"):
+			return true
+		current = current.get_parent()
+	return false
 
 
 func _build_body() -> void:

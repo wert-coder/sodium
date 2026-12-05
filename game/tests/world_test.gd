@@ -1,0 +1,293 @@
+extends Node3D
+## Focused acceptance probe for the live world clock, weather, view modes,
+## movement state, and injury model.
+##
+## Boots the real main scene so the checks exercise the same wiring the game
+## uses. Run:
+##   Godot --headless --path game res://tests/world_test.tscn
+## Exits non-zero on failure.
+
+var failures := 0
+var main: Node = null
+var clock: WorldClock = null
+var player: PlayerController = null
+var hud: HUD = null
+var sun: DirectionalLight3D = null
+var environment: Environment = null
+
+
+func _ready() -> void:
+	SaveManager.use_test_storage()
+	SaveManager.autosave_enabled = false
+	var packed := load("res://scenes/main.tscn") as PackedScene
+	main = packed.instantiate()
+	add_child(main)
+	await _wait_physics(30)
+
+	clock = main.get_node_or_null("WorldClock") as WorldClock
+	player = main.get("player") as PlayerController
+	hud = main.get("hud") as HUD
+	_check(clock != null, "main scene owns a WorldClock")
+	_check(player != null, "main scene exposes the player")
+	_check(hud != null, "main scene exposes the HUD")
+	if clock == null or player == null or hud == null:
+		_finish()
+		return
+
+	clock.time_scale = 0.0
+	sun = main.get_node_or_null("Sun") as DirectionalLight3D
+	var world_environment := main.get_node_or_null("WorldEnvironment") as WorldEnvironment
+	environment = world_environment.environment if world_environment else null
+	_check(sun != null, "environment owns a sun light")
+	_check(environment != null, "environment owns fog and tonemapping")
+
+	await _check_clock()
+	await _check_weather()
+	await _check_view_modes()
+	await _check_crouch()
+	await _check_sprint_stamina()
+	await _check_injury_and_bandage()
+	await _check_save_round_trip()
+	_finish()
+
+
+func _check_clock() -> void:
+	clock.set_weather("clear", true)
+	clock.set_hour(12.0, true)
+	await _wait_physics(2)
+	var noon_text := clock.time_text()
+	var noon_sun := sun.light_energy if sun else 0.0
+	_check(noon_text == "12:00", "clock renders noon as 12:00")
+	_check(clock.night_factor < 0.05, "noon is treated as full day")
+	_check(noon_sun > 0.8, "noon sun is strong")
+	_check(clock.window_glow < 0.3, "windows dim during the day")
+
+	clock.set_hour(23.0, true)
+	await _wait_physics(2)
+	var night_sun := sun.light_energy if sun else 0.0
+	_check(clock.phase_name() == "NIGHT", "23:00 is night")
+	_check(clock.night_factor > 0.85, "night factor reaches full night")
+	_check(night_sun < noon_sun, "sun gives way to weaker moonlight")
+	_check(clock.window_glow > 0.8, "windows glow at night")
+	var lamps := get_tree().get_nodes_in_group("city_lights")
+	var lit_lamps := 0
+	for node in lamps:
+		var lamp := node as OmniLight3D
+		if lamp != null and lamp.visible and lamp.light_energy > 0.01:
+			lit_lamps += 1
+	_check(not lamps.is_empty(), "streamed cells register street lamps")
+	_check(lit_lamps > 0, "street lamps are lit at night")
+
+	clock.set_hour(13.0, true)
+	await _wait_physics(2)
+	var day_lamps := 0
+	for node in lamps:
+		var lamp := node as OmniLight3D
+		if lamp != null and lamp.visible:
+			day_lamps += 1
+	_check(day_lamps == 0, "street lamps switch off in daylight")
+
+	clock.time_scale = 60.0
+	var before := clock.hour
+	clock._advance_time(1.0)
+	clock.time_scale = 0.0
+	_check(absf(clock.hour - before) > 0.9, "time advances with the game clock")
+
+
+func _check_weather() -> void:
+	clock.set_hour(21.0, true)
+	clock.set_weather("clear", true)
+	await _wait_physics(2)
+	_check(clock.weather == "clear", "clear weather applies")
+	_check(clock.rain_intensity < 0.01, "clear weather has no rain")
+	var clear_fog := environment.fog_density if environment else 0.0
+
+	clock.set_weather("rain", true)
+	await _wait_physics(2)
+	_check(clock.rain_intensity > 0.8, "rain reaches full intensity")
+	_check(clock.wetness > 0.7, "rain wets the streets")
+	_check(environment.fog_density > clear_fog, "rain thickens the fog")
+	var rain := clock.get_node_or_null("RainField") as GPUParticles3D
+	_check(rain != null, "rain field is built around the player")
+	if rain:
+		_check(rain.visible and rain.emitting, "rain particles emit")
+	var rain_audio := clock.get_node_or_null("RainAudio") as AudioStreamPlayer
+	_check(rain_audio != null and rain_audio.playing, "rain audio loops")
+	_check(hud.weather_label.text.contains("RAIN"), "HUD reports rain")
+
+	clock.set_weather("fog", true)
+	await _wait_physics(2)
+	_check(environment.fog_density > clear_fog * 1.5, "fog weather is visibly denser")
+	_check(hud.weather_label.text.contains("FOG"), "HUD reports fog")
+
+	clock.set_weather("clear", true)
+	await _wait_physics(2)
+
+
+func _check_view_modes() -> void:
+	player.firearm.set_armed(false)
+	player.camera_rig.clear_view_override()
+	await _wait_physics(2)
+	_check(not player.camera_rig.is_first_person(), "player starts in third person")
+	_check(hud.view_label.text == "THIRD PERSON", "HUD shows third person")
+
+	_dispatch_action("toggle_view")
+	await _wait_physics(2)
+	_check(player.camera_rig.is_first_person(), "V switches to first person")
+	_check(player.camera_rig.has_explicit_view(), "V sets an explicit view override")
+	_check(hud.view_label.text == "FIRST PERSON", "HUD shows first person")
+
+	_dispatch_action("toggle_view")
+	await _wait_physics(2)
+	_check(not player.camera_rig.is_first_person(), "V switches back to third person")
+
+	player.camera_rig.clear_view_override()
+	player.firearm.set_armed(true)
+	await _wait_physics(4)
+	_check(player.camera_rig.is_first_person(), "drawing the pistol still enters first person")
+	_check(hud.view_label.text == "FIRST PERSON", "HUD follows the weapon view")
+
+	player.camera_rig.set_explicit_view(false)
+	await _wait_physics(2)
+	player.firearm.set_armed(true)
+	await _wait_physics(4)
+	_check(not player.camera_rig.is_first_person(), "explicit third person survives drawing a pistol")
+	player.firearm.set_armed(false)
+	player.camera_rig.clear_view_override()
+	await _wait_physics(2)
+
+
+func _check_crouch() -> void:
+	_dispatch_action("crouch")
+	await _wait_physics(12)
+	_check(player.is_crouched(), "C toggles crouch")
+	_check(player.camera_rig.position.y < 1.7, "crouch lowers the camera")
+	_check(hud.condition_label.text.contains("CROUCHED"), "HUD reports crouching")
+	_dispatch_action("crouch")
+	await _wait_physics(12)
+	_check(not player.is_crouched(), "C stands the player back up")
+	_check(player.camera_rig.position.y > 1.8, "camera returns to standing height")
+
+
+func _check_sprint_stamina() -> void:
+	player.global_position = Vector3(27.0, 0.2, 27.0)
+	player.camera_rig.rotation.y = PI * 0.5
+	player.velocity = Vector3.ZERO
+	player.melee.reset_state()
+	await _wait_physics(2)
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	await _wait_physics(75)
+	var sprint_stamina := player.melee.stamina
+	var sprint_speed := Vector2(player.velocity.x, player.velocity.z).length()
+	print("[WORLD] sprint speed %.2f at %s" % [sprint_speed, player.global_position])
+	Input.action_release("sprint")
+	Input.action_release("move_forward")
+	_check(sprint_stamina < 96.0, "sprinting drains stamina")
+	_check(sprint_speed > PlayerController.WALK_SPEED, "sprint is faster than a walk")
+	_check(hud.stamina_bar.value < 99.0, "HUD stamina bar follows the drain")
+	await _wait_physics(120)
+	_check(player.melee.stamina > sprint_stamina, "stamina regenerates after sprinting")
+
+	Input.action_press("move_right")
+	await _wait_physics(24)
+	var lean := absf(player.camera_rig.camera.rotation.z)
+	Input.action_release("move_right")
+	await _wait_physics(30)
+	var settled_lean := absf(player.camera_rig.camera.rotation.z)
+	_check(lean > 0.002, "strafing banks the camera")
+	_check(settled_lean < lean, "camera lean settles after the strafe")
+
+
+func _check_injury_and_bandage() -> void:
+	player.restore_health()
+	await _wait_physics(2)
+	var before := player.health
+	var damage := player.take_melee_hit(30.0, player.global_position + Vector3(2.0, 0.0, 0.0))
+	_check(is_equal_approx(damage, 30.0), "unblocked melee damage is exact")
+	_check(is_equal_approx(player.health, before - 30.0), "health drops by the exact damage")
+	_check(not player.wounds.is_empty(), "a heavy hit records a wound")
+	_check(player.bleeding > 0.0, "a heavy hit causes bleeding")
+	_check(hud.condition_label.text.contains("BLEEDING"), "HUD reports bleeding")
+	var health_before_bandage := player.health
+	var bandages_before := player.bandages
+	_check(player.use_bandage(), "bandage action succeeds while bleeding")
+	_check(player.bleeding == 0.0, "bandage stops bleeding")
+	_check(player.wounds.is_empty(), "bandage clears recorded wounds")
+	_check(player.bandages == bandages_before - 1, "bandage consumes one supply")
+	_check(player.health > health_before_bandage, "bandage restores a little health")
+	_check(not hud.condition_label.text.contains("BLEEDING"), "HUD clears the bleeding state")
+	_check(not player.use_bandage(), "bandage is refused without a wound")
+	_check(player.bandages == bandages_before - 1, "a refused bandage consumes nothing")
+
+	# Light hits bruise and slow the player but must not bleed.
+	player.restore_health()
+	player.take_melee_hit(12.0, player.global_position + Vector3(0.0, 0.0, 2.0))
+	_check(player.bleeding == 0.0, "light hits do not bleed")
+	_check(not player.wounds.is_empty(), "light hits still record a bruise")
+
+
+func _check_save_round_trip() -> void:
+	player.restore_health()
+	clock.set_hour(18.5, true)
+	clock.set_weather("rain", true)
+	clock.wetness = 0.6
+	player.crouched = true
+	player.camera_rig.set_explicit_view(true)
+	await _wait_physics(2)
+	var world_data := clock.get_save_data()
+	var player_data := player.get_save_data()
+	_check(is_equal_approx(float(world_data["hour"]), 18.5), "world save records the hour")
+	_check(str(world_data["weather"]) == "rain", "world save records the weather")
+	_check(int(player_data["view_mode"]) == 1, "player save records first person")
+	_check(bool(player_data["crouched"]), "player save records crouching")
+	_check(int(player_data["bandages"]) == PlayerController.MAX_BANDAGES, "player save records bandages")
+
+	clock.set_hour(9.0, true)
+	clock.set_weather("clear", true)
+	player.crouched = false
+	player.camera_rig.set_explicit_view(false)
+	clock.load_save_data(world_data)
+	player.load_save_data(player_data)
+	await _wait_physics(4)
+	_check(is_equal_approx(clock.hour, 18.5), "world load restores the hour")
+	_check(clock.weather == "rain", "world load restores the weather")
+	_check(player.camera_rig.is_first_person(), "player load restores first person")
+	_check(player.is_crouched(), "player load restores crouching")
+	_check(hud.view_label.text == "FIRST PERSON", "HUD follows the loaded view")
+	player.camera_rig.clear_view_override()
+	player.crouched = false
+	player.camera_rig.set_crouch(0.0)
+
+
+func _dispatch_action(action: String) -> void:
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	player._unhandled_input(event)
+
+
+func _wait_physics(count: int) -> void:
+	for index in count:
+		await get_tree().physics_frame
+
+
+func _check(condition: bool, label: String) -> void:
+	if condition:
+		print("[PASS] %s" % label)
+	else:
+		_fail(label)
+
+
+func _fail(label: String) -> void:
+	failures += 1
+	push_error("[FAIL] %s" % label)
+
+
+func _finish() -> void:
+	if failures == 0:
+		print("[WORLD] All checks passed.")
+		get_tree().quit(0)
+	else:
+		push_error("[WORLD] %d check(s) failed." % failures)
+		get_tree().quit(1)

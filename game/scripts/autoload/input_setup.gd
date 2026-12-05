@@ -14,6 +14,9 @@ const ACTION_KEYS := {
 	"move_right": [KEY_D, KEY_RIGHT],
 	"sprint": [KEY_SHIFT],
 	"jump": [KEY_SPACE],
+	"crouch": [KEY_C],
+	"toggle_view": [KEY_V],
+	"bandage": [KEY_H],
 	"interact": [KEY_E],
 	"grab": [KEY_G],
 	"retry_mission": [KEY_R],
@@ -35,6 +38,9 @@ const ACTION_KEYS := {
 
 const ACTION_BUTTONS := {
 	"jump": [JOY_BUTTON_A],
+	"crouch": [JOY_BUTTON_LEFT_STICK],
+	"toggle_view": [JOY_BUTTON_RIGHT_STICK],
+	"bandage": [JOY_BUTTON_DPAD_UP],
 	"interact": [JOY_BUTTON_X],
 	"attack": [JOY_BUTTON_RIGHT_SHOULDER],
 	"block": [JOY_BUTTON_LEFT_SHOULDER],

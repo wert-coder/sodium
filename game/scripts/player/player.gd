@@ -6,18 +6,26 @@ extends CharacterBody3D
 signal died
 signal respawned
 
-const WALK_SPEED := 6.0
-const SPRINT_SPEED := 10.0
-const JUMP_VELOCITY := 5.0
-const ACCELERATION := 30.0
-const AIR_ACCELERATION := 8.0
+const WALK_SPEED := 4.2
+const SPRINT_SPEED := 7.6
+const CROUCH_SPEED := 2.3
+const JUMP_VELOCITY := 4.8
+const ACCELERATION := 18.0
+const AIR_ACCELERATION := 7.0
 const TURN_RATE := 12.0
 const ENTER_RANGE := 4.5
 const EXIT_OFFSET := 2.2
 const STEP_HEIGHT := 0.35
 const COYOTE_TIME := 0.12
 const JUMP_BUFFER_TIME := 0.12
-const GROUND_DECELERATION := 22.0
+const GROUND_DECELERATION := 26.0
+const SPRINT_STAMINA_DRAIN := 8.5
+const SPRINT_RECOVERY_THRESHOLD := 18.0
+const BLEED_HEALTH_RATE := 0.55
+const BLEED_STAMINA_RATE := 2.2
+const BLEED_FLOOR := 5.0
+const BANDAGE_HEAL := 8.0
+const MAX_BANDAGES := 2
 const SPAWN_POSITION := Vector3(0.0, 0.2, 27.0)
 const MAX_HEALTH := 100.0
 ## A death holds the body on the ground before the safehouse respawn.
@@ -50,6 +58,10 @@ var in_vehicle := false
 var current_car: Vehicle = null
 var hud: HUD = null
 var footsteps_played := 0
+var bleeding := 0.0
+var bandages := MAX_BANDAGES
+var wounds: Array[Dictionary] = []
+var crouched := false
 var _death_time_left := 0.0
 var _hit_cooldown := 0.0
 var _knockback_time := 0.0
@@ -58,6 +70,10 @@ var _step_variant := 0
 var _coyote_time := 0.0
 var _jump_buffer := 0.0
 var _sprint_blend := 0.0
+var _crouch_blend := 0.0
+var _exhausted := false
+var _condition_timer := 0.0
+var _was_on_floor := true
 
 
 func _ready() -> void:
@@ -86,6 +102,12 @@ func attach_hud(hud_ref: HUD) -> void:
 		melee.attack_refused.connect(_on_attack_refused)
 	if not melee.grabbed.is_connected(_on_grabbed):
 		melee.grabbed.connect(_on_grabbed)
+
+	_refresh_condition()
+	if camera_rig and not camera_rig.view_changed.is_connected(hud.set_view_mode):
+		camera_rig.view_changed.connect(hud.set_view_mode)
+	if camera_rig:
+		hud.set_view_mode(camera_rig.is_first_person())
 
 	hud.set_weapon_name("Pistol")
 	hud.set_weapon_visible(firearm.armed)
@@ -171,6 +193,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			exit_vehicle()
 		else:
 			try_enter_vehicle()
+	if event.is_action_pressed("toggle_view") and not in_vehicle:
+		var first := camera_rig.toggle_view()
+		GameState.show_toast("First person" if first else "Third person")
+		if hud:
+			hud.set_view_mode(first)
+		get_viewport().set_input_as_handled()
+	if event.is_action_pressed("crouch") and not in_vehicle:
+		crouched = not crouched
+		_refresh_condition()
+		get_viewport().set_input_as_handled()
+	if event.is_action_pressed("bandage"):
+		use_bandage()
+		get_viewport().set_input_as_handled()
 
 
 func _physics_process(delta: float) -> void:
@@ -200,8 +235,14 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 
+	var was_on_floor := is_on_floor()
+	var fall_speed := velocity.y
 	if not is_on_floor():
 		velocity.y -= gravity * delta
+
+	_tick_bleeding(delta)
+	_crouch_blend = move_toward(_crouch_blend, 1.0 if crouched else 0.0, delta * 6.0)
+	camera_rig.set_crouch(_crouch_blend)
 
 	var combat_scale := melee.movement_scale() if melee != null else 1.0
 	if firearm != null:
@@ -209,6 +250,8 @@ func _physics_process(delta: float) -> void:
 	var staggered := melee != null and melee.is_staggered()
 	var can_jump := melee == null or not melee.blocks_jump()
 	if firearm != null and firearm.blocks_jump():
+		can_jump = false
+	if crouched:
 		can_jump = false
 
 	# Coyote time and a buffered jump make ledge and stair jumps forgiving
@@ -233,9 +276,26 @@ func _physics_process(delta: float) -> void:
 	if direction.length_squared() > 0.001:
 		direction = direction.normalized()
 
-	var sprinting := Input.is_action_pressed("sprint") and direction.length_squared() > 0.001
-	var target_speed := SPRINT_SPEED if sprinting else WALK_SPEED
+	# Sprinting is limited by the same stamina pool that pays for punches,
+	# blocks, grabs, and throws. Exhaustion has hysteresis so the player cannot
+	# stutter-sprint on the last few points of stamina.
+	if melee != null:
+		if melee.stamina <= 0.4:
+			_exhausted = true
+		elif melee.stamina >= SPRINT_RECOVERY_THRESHOLD:
+			_exhausted = false
+	var wants_sprint := Input.is_action_pressed("sprint") and direction.length_squared() > 0.001
+	var sprinting := wants_sprint and not crouched and not _exhausted and not staggered
+	var target_speed := WALK_SPEED
+	if crouched:
+		target_speed = CROUCH_SPEED
+	elif sprinting:
+		target_speed = SPRINT_SPEED
 	target_speed *= combat_scale
+	target_speed *= _injury_speed_scale()
+	if sprinting and melee != null:
+		var pace := clampf(Vector2(velocity.x, velocity.z).length() / SPRINT_SPEED, 0.0, 1.0)
+		melee.drain_stamina(SPRINT_STAMINA_DRAIN * delta * (0.55 + pace * 0.45), delta)
 	if staggered:
 		target_speed = 0.0
 	var target := direction * target_speed
@@ -255,6 +315,8 @@ func _physics_process(delta: float) -> void:
 	)
 	_sprint_blend = move_toward(_sprint_blend, sprint_ratio, delta * 5.0)
 	camera_rig.set_sprint_blend(_sprint_blend)
+	var planar_speed := Vector2(velocity.x, velocity.z).length()
+	camera_rig.set_strafe_lean(input_dir.x * clampf(planar_speed / WALK_SPEED, 0.0, 1.35))
 
 	var facing_locked := melee != null and melee.locks_facing()
 	if firearm != null and firearm.locks_facing():
@@ -270,7 +332,20 @@ func _physics_process(delta: float) -> void:
 
 	_try_step_up(delta)
 	move_and_slide()
+
+	# Landing weight: the camera dips and the body absorbs the fall instead of
+	# snapping from air to ground in a single frame.
+	if not was_on_floor and is_on_floor() and fall_speed < -4.0:
+		var impact := clampf((-fall_speed - 4.0) / 10.0, 0.0, 1.0)
+		camera_rig.add_landing_kick(0.035 + impact * 0.10)
+		Sfx.play("footstep_2", -12.0 + impact * 5.0, 0.82)
 	_update_footsteps(delta)
+	_was_on_floor = is_on_floor()
+	_update_visual_visibility()
+	_condition_timer -= delta
+	if _condition_timer <= 0.0:
+		_condition_timer = 0.35
+		_refresh_condition()
 
 
 ## Applies right-stick camera input. `Input.get_vector` honours the per-action
@@ -297,6 +372,8 @@ func _update_footsteps(delta: float) -> void:
 	_step_variant = (_step_variant + 1) % 3
 	footsteps_played += 1
 	var loudness := -10.0 + minf(horizontal_speed, 10.0) * 0.2
+	if crouched:
+		loudness -= 7.0
 	Sfx.play("footstep_%d" % (_step_variant + 1), loudness, 0.96 + 0.03 * _step_variant)
 
 
@@ -365,6 +442,9 @@ func enter_vehicle(car: Vehicle) -> void:
 		firearm.cancel_action()
 	in_vehicle = true
 	current_car = car
+	crouched = false
+	_crouch_blend = 0.0
+	camera_rig.set_crouch(0.0)
 	visual.visible = false
 	collision_layer = 0
 	collision_mask = 0
@@ -430,8 +510,11 @@ func take_melee_hit(damage: float, source_position: Vector3, impulse := Vector3.
 		_knockback_time = minf(KNOCKBACK_TIME, MELEE_HIT_STUN)
 		velocity = Vector3(impulse.x, 0.0, impulse.z).limit_length(MELEE_KNOCKBACK_SPEED)
 	health = maxf(0.0, health - final_damage)
+	if not blocked:
+		_record_wound(final_damage, source_position, "melee")
 	if hud:
 		hud.set_health(health)
+		hud.flash_damage()
 	if not blocked:
 		Sfx.play("melee_hit", -6.0, 0.8)
 	if health <= 0.0:
@@ -447,6 +530,7 @@ func take_firearm_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> f
 	_knockback_time = FIREARM_HIT_STUN
 	velocity = Vector3(impulse.x, 0.0, impulse.z).limit_length(FIREARM_KNOCKBACK_SPEED)
 	health = maxf(0.0, health - damage)
+	_record_wound(damage, global_position - impulse.normalized(), "firearm")
 	Sfx.play("impact", -4.0, 0.78)
 	if hud:
 		hud.set_health(health)
@@ -465,6 +549,7 @@ func hit_by_vehicle(impulse: Vector3, damage: float) -> void:
 	_knockback_time = KNOCKBACK_TIME
 	velocity = impulse
 	health = maxf(0.0, health - damage)
+	_record_wound(damage, source_position_for(impulse), "blunt")
 	Sfx.play("impact", -2.0, 0.9)
 	if hud:
 		hud.set_health(health)
@@ -495,6 +580,13 @@ func restore_health() -> void:
 	if dead:
 		return
 	health = MAX_HEALTH
+	bleeding = 0.0
+	wounds.clear()
+	bandages = MAX_BANDAGES
+	crouched = false
+	_crouch_blend = 0.0
+	if camera_rig:
+		camera_rig.set_crouch(0.0)
 	_hit_cooldown = 1.0
 	if melee:
 		melee.reset_state()
@@ -502,6 +594,7 @@ func restore_health() -> void:
 		firearm.cancel_action()
 	if hud:
 		hud.set_health(health)
+	_refresh_condition()
 
 
 ## Starts the death hold. Damage sources call this once when health reaches
@@ -514,6 +607,9 @@ func _die() -> void:
 		exit_vehicle()
 	dead = true
 	health = 0.0
+	bleeding = 0.0
+	wounds.clear()
+	crouched = false
 	_death_time_left = DEATH_DELAY
 	velocity = Vector3.ZERO
 	_sprint_blend = 0.0
@@ -547,6 +643,12 @@ func respawn() -> void:
 	rotation.y = 0.0
 	velocity = Vector3.ZERO
 	health = MAX_HEALTH
+	bleeding = 0.0
+	wounds.clear()
+	bandages = MAX_BANDAGES
+	crouched = false
+	_crouch_blend = 0.0
+	camera_rig.set_crouch(0.0)
 	_knockback_time = 0.0
 	_hit_cooldown = RESPAWN_INVULNERABILITY
 	# Face west, back toward the safehouse.
@@ -558,6 +660,7 @@ func respawn() -> void:
 	if hud:
 		hud.set_speed(0.0)
 		hud.set_health(health)
+	_refresh_condition()
 	respawned.emit()
 
 
@@ -569,6 +672,11 @@ func get_save_data() -> Dictionary:
 		"position": [saved_position.x, saved_position.y, saved_position.z],
 		"rotation_y": rotation.y,
 		"health": saved_health,
+		"bleeding": 0.0 if dead else bleeding,
+		"bandages": bandages,
+		"wounds": wounds.duplicate(true),
+		"crouched": false if dead else crouched,
+		"view_mode": camera_rig.view_override() if camera_rig else -1,
 		"firearm": firearm.get_save_data() if firearm else {},
 	}
 
@@ -594,6 +702,29 @@ func load_save_data(data: Dictionary) -> void:
 
 	rotation.y = float(data.get("rotation_y", 0.0))
 	health = clampf(float(data.get("health", MAX_HEALTH)), 0.0, MAX_HEALTH)
+	bleeding = clampf(float(data.get("bleeding", 0.0)), 0.0, 1.0)
+	bandages = clampi(int(data.get("bandages", MAX_BANDAGES)), 0, MAX_BANDAGES)
+	wounds.clear()
+	var wound_data: Variant = data.get("wounds", [])
+	if typeof(wound_data) == TYPE_ARRAY:
+		for entry in wound_data:
+			if typeof(entry) == TYPE_DICTIONARY:
+				wounds.append((entry as Dictionary).duplicate(true))
+	crouched = bool(data.get("crouched", false))
+	if camera_rig:
+		var view_mode := int(data.get("view_mode", -1))
+		if view_mode == -1 and bool(data.get("view_first", false)):
+			view_mode = 1
+		if view_mode == 1:
+			camera_rig.set_explicit_view(true)
+		elif view_mode == 0:
+			camera_rig.set_explicit_view(false)
+		else:
+			camera_rig.clear_view_override()
+		camera_rig.set_crouch(1.0 if crouched else 0.0)
+		if hud:
+			hud.set_view_mode(camera_rig.is_first_person())
+	_condition_timer = 0.0
 	velocity = Vector3.ZERO
 	_hit_cooldown = 0.0
 	_knockback_time = 0.0
@@ -607,3 +738,149 @@ func load_save_data(data: Dictionary) -> void:
 	camera_rig.rotation.y = rotation.y
 	if hud:
 		hud.set_health(health)
+	_refresh_condition()
+
+
+## True when the last sprint emptied the stamina bar and it has not recovered
+## past the hysteresis threshold yet.
+func is_exhausted() -> bool:
+	return _exhausted
+
+
+func is_crouched() -> bool:
+	return crouched
+
+
+## Stamina-aware quality-of-life action: one bandage stops bleeding, clears the
+## recorded wounds, and returns a small amount of health. Kept off the medkit
+## economy so it can never replace the safehouse or a hospital.
+func use_bandage() -> bool:
+	if dead or in_vehicle:
+		return false
+	if bleeding <= 0.01 and wounds.is_empty():
+		GameState.show_toast("No wounds to bandage")
+		return false
+	if bandages <= 0:
+		Sfx.play("error", -9.0)
+		GameState.show_toast("Out of bandages")
+		return false
+	bandages -= 1
+	bleeding = 0.0
+	wounds.clear()
+	health = minf(MAX_HEALTH, health + BANDAGE_HEAL)
+	Sfx.play("ui_confirm", -12.0, 0.86)
+	GameState.show_toast("Bandaged — bleeding stopped")
+	_refresh_condition()
+	if hud:
+		hud.set_health(health)
+	return true
+
+
+func _tick_bleeding(delta: float) -> void:
+	if bleeding <= 0.01 or dead or in_vehicle:
+		return
+	if health > BLEED_FLOOR:
+		health = maxf(BLEED_FLOOR, health - BLEED_HEALTH_RATE * bleeding * delta)
+		if hud:
+			hud.set_health(health)
+	if melee != null:
+		melee.drain_stamina(BLEED_STAMINA_RATE * bleeding * delta)
+
+
+func _record_wound(damage: float, source_position: Vector3, kind: String) -> void:
+	if damage <= 0.0:
+		return
+	var flat := Vector3(source_position.x - global_position.x, 0.0, source_position.z - global_position.z)
+	if flat.length_squared() < 0.0001:
+		flat = Vector3.FORWARD
+	flat = flat.normalized()
+	var forward := -visual.global_basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	var right := visual.global_basis.x
+	right.y = 0.0
+	right = right.normalized()
+	var front_dot := forward.dot(flat)
+	var side_dot := right.dot(flat)
+	var zone := "CHEST"
+	if front_dot < -0.45:
+		zone = "BACK"
+	elif absf(side_dot) > 0.55:
+		zone = "LEG" if damage >= 20.0 else "ARM"
+		if side_dot > 0.0:
+			zone += " R"
+		else:
+			zone += " L"
+	var severity := clampf(damage / 35.0, 0.15, 1.0)
+	wounds.append({"zone": zone, "severity": severity, "kind": kind})
+	while wounds.size() > 4:
+		wounds.pop_front()
+	# Small hits bruise and slow the player; penetrating or heavy hits bleed.
+	var bleeds := kind == "firearm" or damage >= 25.0 or (kind == "melee" and damage >= 18.0)
+	if bleeds:
+		bleeding = clampf(bleeding + severity * 0.5, 0.0, 1.0)
+		if bleeding > 0.4:
+			GameState.show_toast("Bleeding — press H to bandage")
+	_refresh_condition()
+
+
+func _injury_speed_scale() -> float:
+	var scale := 1.0
+	for wound in wounds:
+		if str(wound.get("zone", "")).begins_with("LEG"):
+			scale -= 0.12 * float(wound.get("severity", 0.2))
+	return clampf(scale, 0.66, 1.0)
+
+
+func _refresh_condition() -> void:
+	if hud == null:
+		return
+	var parts: Array[String] = []
+	if bleeding > 0.05:
+		parts.append("BLEEDING")
+	var leg_wounded := false
+	var arm_wounded := false
+	for wound in wounds:
+		var zone := str(wound.get("zone", ""))
+		if zone.begins_with("LEG"):
+			leg_wounded = true
+		elif zone.begins_with("ARM"):
+			arm_wounded = true
+	if leg_wounded:
+		parts.append("LIMPING")
+	if arm_wounded:
+		parts.append("ARM WOUND")
+	if _exhausted:
+		parts.append("EXHAUSTED")
+	elif melee != null and melee.stamina < 25.0:
+		parts.append("WINDED")
+	if crouched:
+		parts.append("CROUCHED")
+	if parts.is_empty():
+		parts.append("STEADY")
+	parts.append("%d BANDAGE%s" % [bandages, "" if bandages == 1 else "S"])
+	var color := Color("#8FA5A0")
+	if bleeding > 0.05:
+		color = Color("#E56B6F")
+	elif _exhausted:
+		color = Color("#E3B15B")
+	hud.set_condition(" · ".join(parts), color)
+
+
+func _update_visual_visibility() -> void:
+	if in_vehicle or visual == null:
+		return
+	var first_person := camera_rig.view_blend() > 0.82
+	var weapon_visible := firearm != null and firearm.armed
+	if weapon_visible:
+		return
+	visual.visible = not first_person
+
+
+## Last known knock direction for impacts that carry only an impulse. The
+## velocity of the hit points away from the source, so the opposite side is the
+## source.
+func source_position_for(impulse: Vector3) -> Vector3:
+	if impulse.length_squared() < 0.0001:
+		return global_position - visual.global_basis.z * -2.0
+	return global_position - impulse.normalized() * 2.0

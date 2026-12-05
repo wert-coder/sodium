@@ -334,6 +334,16 @@ func cancel_action() -> void:
 
 
 ## Restores stamina and clears all transient combat state.
+## External stamina cost (sprinting). Shares the normal recovery delay so the
+## player cannot sprint and punch on two separate budgets.
+func drain_stamina(amount: float, delta := 0.0) -> void:
+	if amount <= 0.0:
+		return
+	stamina = maxf(0.0, stamina - amount)
+	_regen_delay = maxf(_regen_delay, STAMINA_REGEN_DELAY)
+	_drain_stamina_emit(delta if delta > 0.0 else 0.016)
+
+
 func reset_state() -> void:
 	if _holding != null:
 		drop_held()
