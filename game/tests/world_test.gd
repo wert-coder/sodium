@@ -48,6 +48,7 @@ func _ready() -> void:
 	await _check_sprint_stamina()
 	await _check_injury_and_bandage()
 	await _check_job_log()
+	await _check_street_furniture()
 	await _check_save_round_trip()
 	_finish()
 
@@ -267,6 +268,158 @@ func _check_job_log() -> void:
 	_check(job_log.filter() == JobLog.FILTER_LOG, "job log opens the notification view")
 	job_log.close()
 	_check(not job_log.is_open() and not get_tree().paused, "job log closes and resumes")
+
+
+func _check_street_furniture() -> void:
+	var interactor := main.get_node_or_null("StreetInteractor") as StreetInteractor
+	_check(interactor != null, "main scene owns the street interactor")
+	if interactor == null:
+		return
+	var bench := Transform3D()
+	var lamp: Dictionary = {}
+	var benches: Array[Transform3D] = []
+	for node in get_tree().get_nodes_in_group("city_cells"):
+		var cell := node as CityCell
+		if cell == null:
+			continue
+		benches.append_array(cell.interactable_benches)
+	var best_bench := 1.0e9
+	for transform in benches:
+		var distance := player.global_position.distance_to(transform.origin)
+		if distance < best_bench:
+			best_bench = distance
+			bench = transform
+	# A streetlight with no bench within reach keeps the interaction choice
+	# deterministic even though parks pair benches and path lamps.
+	var best_lamp := 1.0e9
+	for node in get_tree().get_nodes_in_group("city_cells"):
+		var cell := node as CityCell
+		if cell == null:
+			continue
+		for entry in cell.interactable_lamps:
+			var light := entry.get("light") as OmniLight3D
+			if light == null or not is_instance_valid(light):
+				continue
+			var base: Vector3 = entry.get("base", Vector3.ZERO)
+			var clear := true
+			for transform in benches:
+				if base.distance_to(transform.origin) < 4.0:
+					clear = false
+					break
+			if not clear:
+				continue
+			var distance := player.global_position.distance_to(base)
+			if distance < best_lamp:
+				best_lamp = distance
+				lamp = entry
+	_check(not benches.is_empty(), "streamed cells expose benches")
+	_check(not lamp.is_empty(), "streamed cells expose streetlights")
+	if benches.is_empty() or lamp.is_empty():
+		return
+
+	# Bench: sit, rest, and stand.
+	player.teleport_to(bench.origin + Vector3(0.0, 0.2, 0.0))
+	await _wait_physics(4)
+	player.health = 50.0
+	player.bleeding = 0.0
+	if player.hud != null:
+		player.hud.set_health(player.health)
+	_check(interactor.interact_with_nearest(), "a nearby bench accepts interaction")
+	_check(player.is_seated(), "sitting uses the bench")
+	_check(interactor.current_kind() == "seat", "the seated prompt offers standing up")
+	var health_before := player.health
+	await _wait_physics(90)
+	_check(player.health > health_before, "resting on a bench slowly restores health")
+	_check(interactor.interact_with_nearest(), "standing up is an interaction")
+	_check(not player.is_seated(), "interacting while seated stands the player up")
+	_check(player.global_position.y >= bench.origin.y - 0.05, "standing returns to the pavement")
+
+	# Streetlight: toggle the real light and the fixture emission together.
+	var base: Vector3 = lamp.get("base", Vector3.ZERO)
+	player.teleport_to(base + Vector3(0.0, 0.2, 0.0))
+	await _wait_physics(4)
+	var light := lamp.get("light") as OmniLight3D
+	var material := lamp.get("material") as StandardMaterial3D
+	var was_disabled := bool(light.get_meta("user_disabled", false))
+	interactor.interact_with_nearest()
+	_check(
+		bool(light.get_meta("user_disabled", false)) != was_disabled,
+		"a nearby streetlight toggles"
+	)
+	_check(
+		(light.light_energy == 0.0) if not was_disabled else (light.light_energy > 0.0),
+		"the streetlight bulb follows the switch"
+	)
+	_check(
+		(material.emission_energy_multiplier == 0.0) if not was_disabled
+		else (material.emission_energy_multiplier > 0.0),
+		"the streetlight fixture glow follows the switch"
+	)
+	interactor.interact_with_nearest()
+	_check(
+		bool(light.get_meta("user_disabled", false)) == was_disabled,
+		"the streetlight toggles back"
+	)
+
+	# Bins and hydrants: cached per cell and reachable on the pavement.
+	var bin := Transform3D()
+	var hydrant := Transform3D()
+	var bin_clear := false
+	var hydrant_clear := false
+	var bin_distance := 1.0e9
+	var hydrant_distance := 1.0e9
+	for node in get_tree().get_nodes_in_group("city_cells"):
+		var cell := node as CityCell
+		if cell == null:
+			continue
+		for transform in cell.interactable_bins:
+			var clear := true
+			for bench_transform in benches:
+				if transform.origin.distance_to(bench_transform.origin) < 3.0:
+					clear = false
+					break
+			if not clear:
+				continue
+			var distance := player.global_position.distance_to(transform.origin)
+			if distance < bin_distance:
+				bin_distance = distance
+				bin = transform
+				bin_clear = true
+		for transform in cell.interactable_hydrants:
+			var clear := true
+			for bench_transform in benches:
+				if transform.origin.distance_to(bench_transform.origin) < 3.0:
+					clear = false
+					break
+			if not clear:
+				continue
+			var distance := player.global_position.distance_to(transform.origin)
+			if distance < hydrant_distance:
+				hydrant_distance = distance
+				hydrant = transform
+				hydrant_clear = true
+	_check(bin_clear, "streamed cells expose bins")
+	_check(hydrant_clear, "streamed cells expose hydrants")
+	if bin_clear:
+		player.teleport_to(bin.origin + Vector3(0.0, 0.2, 0.0))
+		await _wait_physics(4)
+		interactor._scan()
+		_check(interactor.current_kind() == "bin", "a bin claims the prompt on the pavement")
+		interactor.interact_with_nearest()
+		_check(
+			not hud.toast_label.text.is_empty(),
+			"searching a bin returns a flavour line"
+		)
+	if hydrant_clear:
+		player.teleport_to(hydrant.origin + Vector3(0.0, 0.2, 0.0))
+		await _wait_physics(4)
+		interactor._scan()
+		_check(interactor.current_kind() == "hydrant", "a hydrant claims the prompt at the curb")
+		interactor.interact_with_nearest()
+		_check(
+			not hud.toast_label.text.is_empty(),
+			"inspecting a hydrant returns a flavour line"
+		)
 
 
 func _check_save_round_trip() -> void:

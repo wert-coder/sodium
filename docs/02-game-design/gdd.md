@@ -103,6 +103,8 @@ superhero. They get tired, bleed, and can be talked out of a job.
 ### 5.3 Health and failure
 
 - Health regenerates only outside combat after a delay (full game).
+- Slice: benches are the first safe recovery: sitting stops sprinting and fighting, and once
+  bleeding is bandaged a seat restores 3 health per second. Standing up or taking a hit ends it.
 - Slice: 100 max health; traffic impacts damage and can knock the player out. Melee stamina is a
   separate 100-point pool spent by punches (12/12/18), grabs (14), and throws (10); blocking drains
   5/s and costs 18 per absorbed hit. At zero stamina a guard breaks and the player staggers for

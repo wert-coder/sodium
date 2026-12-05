@@ -158,7 +158,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if player == null or player.dead:
+	if player == null or player.dead or player.seated:
 		return
 	if event.is_action_pressed("weapon_pistol"):
 		set_armed(true)

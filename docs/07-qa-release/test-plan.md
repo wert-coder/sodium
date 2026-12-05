@@ -63,6 +63,12 @@ Run from the editor with F5.
       and the HUD condition strip reports BLEEDING, LIMPING, EXHAUSTED, and CROUCHED correctly.
 - [ ] `J` opens the contract desk; the mission and three side jobs are categorised, the active one is
       marked tracked, `Show on map` centres its marker, and the log records categorised notifications.
+- [ ] A bench shows `E — Sit on bench`; sitting lowers the body onto the seat, the vitals read
+      `SEATED`, bleeding must be stopped first, health recovers at 3/s, and `E` stands the player
+      back on the pavement.
+- [ ] A streetlight shows `E — Toggle streetlight`; toggling kills both the bulb and its light
+      pool, and toggling again restores them. Bins and hydrants show search/inspect prompts with
+      short flavour lines and no economy change.
 - [ ] Mouse look works; `Esc` opens the pause menu and releases the mouse.
 - [ ] Pause menu sliders change volume live; mute silences the game; `Esc` resumes.
 - [ ] Minimap shows roads, the yellow objective, drivable cars, police cruisers, the safehouse, and a rotating player arrow.

@@ -221,6 +221,34 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				job_log.open()
 			else:
 				push_warning("[Screenshot] JobLog not found")
+		"bench":
+			var main := player.get_parent()
+			var clock := main.get_node_or_null("WorldClock") as WorldClock
+			if clock != null:
+				clock.set_hour(19.4, true)
+				clock.set_weather("clear", true)
+				clock.time_scale = 0.0
+			var interactor := main.get_node_or_null("StreetInteractor") as StreetInteractor
+			var best := 1.0e9
+			var bench := Transform3D()
+			for node in get_tree().get_nodes_in_group("city_cells"):
+				var cell := node as CityCell
+				if cell == null:
+					continue
+				for transform in cell.interactable_benches:
+					var distance := player.global_position.distance_to(transform.origin)
+					if distance < best:
+						best = distance
+						bench = transform
+			if best < 1.0e9 and interactor != null:
+				player.global_position = bench.origin + Vector3(0.0, 0.2, 0.0)
+				interactor.interact_with_nearest()
+				if camera_rig != null:
+					var facing := atan2(-bench.basis.z.x, -bench.basis.z.z)
+					camera_rig.rotation.y = facing + PI * 0.72
+					camera_rig.set("pitch", -0.12)
+				else:
+					push_warning("[Screenshot] No bench found")
 		"failed":
 			player.global_position = Vector3(18.0, 0.2, 20.5)
 			if camera_rig:

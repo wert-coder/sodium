@@ -43,6 +43,8 @@ const MELEE_KNOCKBACK_SPEED := 0.85
 const FIREARM_HIT_STUN := 0.12
 const FIREARM_KNOCKBACK_SPEED := 0.6
 const STEP_DISTANCE := 2.2
+## Sitting on a bench restores health slowly once bleeding has stopped.
+const SEATED_HEAL_RATE := 3.0
 ## World (1) + drivable cars (4) + traffic (8) + melee targets (32) + police (128).
 const ON_FOOT_MASK := 45 | 128
 
@@ -50,6 +52,7 @@ const ON_FOOT_MASK := 45 | 128
 @onready var visual: Node3D = $Visual
 @onready var melee: MeleeController = $Melee
 @onready var firearm: FirearmController = $Firearm
+@onready var player_rig: PlayerRig = $PlayerRig
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var health := MAX_HEALTH
@@ -62,6 +65,9 @@ var bleeding := 0.0
 var bandages := MAX_BANDAGES
 var wounds: Array[Dictionary] = []
 var crouched := false
+var seated := false
+var _seat_stand_position := Vector3.ZERO
+var _seat_rest_time := 0.0
 var _death_time_left := 0.0
 var _hit_cooldown := 0.0
 var _knockback_time := 0.0
@@ -222,6 +228,18 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_apply_stick_look(delta)
+
+	if seated:
+		velocity = Vector3.ZERO
+		_tick_bleeding(delta)
+		_seat_rest_time += delta
+		if _seat_rest_time > 0.25 and bleeding <= 0.01 and health < MAX_HEALTH:
+			health = minf(MAX_HEALTH, health + SEATED_HEAL_RATE * delta)
+			if hud:
+				hud.set_health(health)
+		if Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("crouch"):
+			stand_up()
+		return
 
 	if _knockback_time > 0.0:
 		# A vehicle hit wins over player input for a moment: keep the launch arc
@@ -436,6 +454,8 @@ func try_enter_vehicle() -> void:
 func enter_vehicle(car: Vehicle) -> void:
 	if car == null or in_vehicle:
 		return
+	if seated:
+		stand_up()
 	if melee:
 		melee.cancel_action()
 	if firearm:
@@ -501,6 +521,8 @@ func get_facing_yaw() -> float:
 func take_melee_hit(damage: float, source_position: Vector3, impulse := Vector3.ZERO) -> float:
 	if in_vehicle or dead:
 		return 0.0
+	if seated:
+		stand_up()
 	var blocked := melee != null and melee.try_block_hit(source_position)
 	var final_damage := damage
 	if blocked:
@@ -527,6 +549,8 @@ func take_melee_hit(damage: float, source_position: Vector3, impulse := Vector3.
 func take_firearm_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> float:
 	if in_vehicle or dead:
 		return 0.0
+	if seated:
+		stand_up()
 	_knockback_time = FIREARM_HIT_STUN
 	velocity = Vector3(impulse.x, 0.0, impulse.z).limit_length(FIREARM_KNOCKBACK_SPEED)
 	health = maxf(0.0, health - damage)
@@ -545,6 +569,8 @@ func take_firearm_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> f
 func hit_by_vehicle(impulse: Vector3, damage: float) -> void:
 	if in_vehicle or dead or _hit_cooldown > 0.0:
 		return
+	if seated:
+		stand_up()
 	_hit_cooldown = HIT_COOLDOWN
 	_knockback_time = KNOCKBACK_TIME
 	velocity = impulse
@@ -561,6 +587,8 @@ func hit_by_vehicle(impulse: Vector3, damage: float) -> void:
 ## Puts the body at a mission checkpoint and clears transient movement state.
 ## Used by mission retry; does not change money or mission progress.
 func teleport_to(target: Vector3) -> void:
+	if seated:
+		stand_up()
 	if in_vehicle:
 		exit_vehicle()
 	if melee:
@@ -579,6 +607,8 @@ func teleport_to(target: Vector3) -> void:
 func restore_health() -> void:
 	if dead:
 		return
+	if seated:
+		stand_up()
 	health = MAX_HEALTH
 	bleeding = 0.0
 	wounds.clear()
@@ -603,6 +633,8 @@ func restore_health() -> void:
 func _die() -> void:
 	if dead:
 		return
+	if seated:
+		stand_up()
 	if in_vehicle:
 		exit_vehicle()
 	dead = true
@@ -635,6 +667,8 @@ func _die() -> void:
 func respawn() -> void:
 	if not dead:
 		return
+	if seated:
+		stand_up()
 	dead = false
 	_death_time_left = 0.0
 	collision_layer = 2
@@ -666,7 +700,9 @@ func respawn() -> void:
 
 func get_save_data() -> Dictionary:
 	# A manual save during the death hold must not persist a dead body.
-	var saved_position := RESPAWN_POSITION if dead else global_position
+	var saved_position := RESPAWN_POSITION if dead else (
+		_seat_stand_position if seated else global_position
+	)
 	var saved_health := MAX_HEALTH if dead else health
 	return {
 		"position": [saved_position.x, saved_position.y, saved_position.z],
@@ -749,6 +785,49 @@ func is_exhausted() -> bool:
 
 func is_crouched() -> bool:
 	return crouched
+
+
+func is_seated() -> bool:
+	return seated
+
+
+## Sits the body on a bench transform. The root stays on the walkable surface;
+## the visual drops onto the seat and the camera lowers, so standing up is a
+## short blend instead of a collision teleport.
+func sit_at(seat_position: Vector3, facing_yaw: float, stand_position: Vector3) -> bool:
+	if dead or in_vehicle or seated:
+		return false
+	if melee != null:
+		melee.cancel_action()
+	if firearm != null:
+		firearm.set_armed(false)
+	seated = true
+	crouched = false
+	_crouch_blend = 0.0
+	_seat_rest_time = 0.0
+	_seat_stand_position = stand_position
+	velocity = Vector3.ZERO
+	global_position = seat_position
+	visual.rotation.y = facing_yaw
+	camera_rig.set_crouch(0.0)
+	camera_rig.set_seated(1.0)
+	if player_rig != null:
+		player_rig.set_seated(true)
+	_refresh_condition()
+	return true
+
+
+func stand_up() -> void:
+	if not seated:
+		return
+	seated = false
+	_seat_rest_time = 0.0
+	global_position = _seat_stand_position
+	velocity = Vector3.ZERO
+	camera_rig.set_seated(0.0)
+	if player_rig != null:
+		player_rig.set_seated(false)
+	_refresh_condition()
 
 
 ## Stamina-aware quality-of-life action: one bandage stops bleeding, clears the
@@ -854,7 +933,9 @@ func _refresh_condition() -> void:
 		parts.append("EXHAUSTED")
 	elif melee != null and melee.stamina < 25.0:
 		parts.append("WINDED")
-	if crouched:
+	if seated:
+		parts.append("SEATED")
+	elif crouched:
 		parts.append("CROUCHED")
 	if parts.is_empty():
 		parts.append("STEADY")

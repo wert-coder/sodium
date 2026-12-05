@@ -31,6 +31,8 @@ var _bone_indices := {}
 var _bone_x_axes := {}
 var _bone_up_axes := {}
 var _walk_offset := 0.37
+var _seated := false
+var _seat_blend := 0.0
 
 
 func _ready() -> void:
@@ -96,8 +98,15 @@ func _tint_body() -> void:
 			mesh_instance.set_surface_override_material(surface, material)
 
 
+func set_seated(value: bool) -> void:
+	_seated = value
+
+
 func _cache_arm_bones() -> void:
-	for bone_name in ["upperarm_L", "upperarm_R", "forearm_L", "forearm_R"]:
+	for bone_name in [
+		"upperarm_L", "upperarm_R", "forearm_L", "forearm_R",
+		"thigh_L", "thigh_R", "calf_L", "calf_R", "spine", "foot_L", "foot_R",
+	]:
 		var index := _skeleton.find_bone(bone_name)
 		if index < 0:
 			continue
@@ -131,6 +140,32 @@ func _process(delta: float) -> void:
 	)
 
 	_apply_combat_arms(delta)
+	_apply_seated_pose(delta)
+
+
+## Bench rest bends the hips and knees and leans the spine slightly forward.
+## Applied after the locomotion clip each frame so the animation cannot pull the
+## legs back out from under the seated pose.
+func _apply_seated_pose(delta: float) -> void:
+	_seat_blend = move_toward(_seat_blend, 1.0 if _seated else 0.0, delta * 6.0)
+	if _seat_blend <= 0.001:
+		return
+	_pose_bone("thigh_L", -1.42 * _seat_blend)
+	_pose_bone("thigh_R", -1.42 * _seat_blend)
+	_pose_bone("calf_L", 1.50 * _seat_blend)
+	_pose_bone("calf_R", 1.50 * _seat_blend)
+	_pose_bone("foot_L", -0.16 * _seat_blend)
+	_pose_bone("foot_R", -0.16 * _seat_blend)
+	_pose_bone("spine", 0.10 * _seat_blend)
+
+
+func _pose_bone(bone_name: String, angle: float) -> void:
+	if _skeleton == null or not _bone_indices.has(bone_name):
+		return
+	var index: int = _bone_indices[bone_name]
+	var axis: Vector3 = _bone_x_axes.get(bone_name, Vector3.RIGHT)
+	var current := _skeleton.get_bone_pose_rotation(index)
+	_skeleton.set_bone_pose_rotation(index, current * Quaternion(axis, angle))
 
 
 ## The punch animator owns the authoritative combat pose. Its X angle is the

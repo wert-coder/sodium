@@ -1004,6 +1004,19 @@ func _apply_text() -> void:
 		prompt_label.text = InputGlyphs.format(raw if not raw.is_empty() else _prompt_raw)
 
 
+## True when another system currently owns the interaction prompt. Street
+## furniture uses this to stand down near a board, service, or mission marker.
+func has_prompt_override(exclude: Object = null) -> bool:
+	for key in _prompt_overrides:
+		if key == exclude:
+			continue
+		if key is Object and not is_instance_valid(key):
+			continue
+		if not str(_prompt_overrides[key]).is_empty():
+			return true
+	return false
+
+
 func _latest_override(overrides: Dictionary) -> String:
 	var keys := overrides.keys()
 	for index in range(keys.size() - 1, -1, -1):

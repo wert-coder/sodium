@@ -98,7 +98,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if player == null or player.dead or not is_inside_tree():
+	if player == null or player.dead or player.seated or not is_inside_tree():
 		return
 	if event.is_action_pressed("attack"):
 		if try_attack():

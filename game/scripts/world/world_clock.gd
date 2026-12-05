@@ -372,8 +372,9 @@ func _apply_city_lights(factor: float) -> void:
 		if light == null:
 			continue
 		var base := float(light.get_meta("base_energy", light.light_energy))
-		light.light_energy = base * factor
-		light.visible = factor > 0.02
+		var disabled := bool(light.get_meta("user_disabled", false))
+		light.light_energy = 0.0 if disabled else base * factor
+		light.visible = factor > 0.02 and not disabled
 
 
 func _apply_wetness(force: bool) -> void:

@@ -42,6 +42,7 @@ var _sprint_blend := 0.0
 ## first person. The explicit override is what the V key toggles.
 var _view_override := -1
 var _crouch := 0.0
+var _seated := 0.0
 var _landing_offset := 0.0
 var _base_height := 1.95
 var _strafe_input := 0.0
@@ -93,8 +94,9 @@ func _update_view(delta: float) -> void:
 	var target := 1.0 if _first_person and not _driving else 0.0
 	_view_blend = move_toward(_view_blend, target, delta / VIEW_BLEND_TIME)
 	var distance := DRIVE_DISTANCE if _driving else FOOT_DISTANCE
+	distance = lerpf(distance, 3.1, _seated)
 	spring_arm.spring_length = lerpf(distance, 0.0, _view_blend)
-	position.y = lerpf(_base_height, 1.30, _crouch)
+	position.y = lerpf(_base_height, 1.30, _crouch) - 0.46 * _seated
 	camera.position.y = FP_EYE_OFFSET * _view_blend - _landing_offset
 	var want_fov := _base_fov
 	if _aiming:
@@ -103,6 +105,12 @@ func _update_view(delta: float) -> void:
 		want_fov += SPRINT_FOV_BOOST * _sprint_blend
 	_fov = lerpf(_fov, want_fov, 1.0 - exp(-FOV_RESPONSE * delta))
 	camera.fov = _fov
+
+
+## Bench rest lowers the chase camera and shortens the arm without touching
+## the crouch or first-person state. Blended so standing up never snaps.
+func set_seated(value: float) -> void:
+	_seated = clampf(value, 0.0, 1.0)
 
 
 ## True while the camera is requested to sit at the player's eye. Driving

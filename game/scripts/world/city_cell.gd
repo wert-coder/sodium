@@ -18,6 +18,14 @@ var _emissive_materials: Dictionary = {}
 var _facade_trims: Array[Transform3D] = []
 var _awning_transforms: Array[Transform3D] = []
 var _awning_colors: Array[Color] = []
+## World-space furniture the street interactor can query without walking the
+## scene tree or adding one node per bench/lamp. Benches store the same
+## transform used to place the MultiMesh; lamps keep their live light and
+## per-fixture material so one toggle cannot darken a whole cell.
+var interactable_benches: Array[Transform3D] = []
+var interactable_lamps: Array[Dictionary] = []
+var interactable_bins: Array[Transform3D] = []
+var interactable_hydrants: Array[Transform3D] = []
 
 
 func setup(
@@ -504,17 +512,19 @@ func _create_streetlight(spec: Dictionary) -> void:
 	var lamp_box := BoxMesh.new()
 	lamp_box.size = Vector3(0.46, 0.14, 0.3)
 	lamp.mesh = lamp_box
-	lamp.material_override = _neon_material(Color("#FFB25E"), 1.35)
+	# Each fixture gets its own material so a player-toggled lamp does not
+	# switch every practical in the cell through the shared emissive cache.
+	var lamp_material := _neon_material(Color("#FFB25E"), 1.35).duplicate() as StandardMaterial3D
+	lamp.material_override = lamp_material
 	lamp.position = position + Vector3(1.25, 5.3, 0)
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lamp)
 
-	if not bool(spec.get("lit", false)):
-		return
+	var lit := bool(spec.get("lit", false))
 	var light := OmniLight3D.new()
 	light.position = position + Vector3(1.25, 5.15, 0)
 	light.light_color = Color("#FFB25E")
-	light.light_energy = 3.3
+	light.light_energy = 3.3 if lit else 0.0
 	light.omni_range = 22.0
 	light.omni_attenuation = 1.25
 	light.shadow_enabled = false
@@ -523,8 +533,23 @@ func _create_streetlight(spec: Dictionary) -> void:
 	# green blob; the moon, sky, and fill still model the silhouette.
 	light.light_cull_mask = 0xFFFFFFFF & ~(1 << 1)
 	light.add_to_group("city_lights")
-	light.set_meta("base_energy", light.light_energy)
+	light.set_meta("base_energy", 3.3)
+	# A dark fixture stays dark until the player switches it on. The world
+	# clock respects this flag instead of relighting every lamp at dusk.
+	light.set_meta("user_disabled", not lit)
+	light.visible = lit
 	add_child(light)
+
+	interactable_lamps.append({
+		"position": light.global_position if is_inside_tree() else light.position,
+		"base": position,
+		"lamp": lamp,
+		"material": lamp_material,
+		"light": light,
+		"base_emission": 1.35,
+		"base_energy": 3.3,
+		"naturally_lit": lit,
+	})
 
 
 func _create_neon(band: Dictionary) -> void:
@@ -641,14 +666,17 @@ func _create_trees(transforms: Array[Transform3D]) -> void:
 func _create_benches(transforms: Array[Transform3D]) -> void:
 	if transforms.is_empty():
 		return
+	interactable_benches.append_array(transforms)
 	var seats: Array[Transform3D] = []
 	var backs: Array[Transform3D] = []
 	var legs: Array[Transform3D] = []
 	for transform in transforms:
-		seats.append(transform * _scaled_offset(Vector3(1.8, 0.12, 0.5), Vector3(0, 0.45, 0)))
-		backs.append(transform * _scaled_offset(Vector3(1.8, 0.5, 0.1), Vector3(0, 0.76, -0.2)))
-		legs.append(transform * _scaled_offset(Vector3(0.1, 0.45, 0.45), Vector3(-0.7, 0.22, 0)))
-		legs.append(transform * _scaled_offset(Vector3(0.1, 0.45, 0.45), Vector3(0.7, 0.22, 0)))
+		# 0.48 m seat height and 0.45 m depth match a real street bench; the
+		# earlier 0.65 m seat read as bar-stool height at third-person scale.
+		seats.append(transform * _scaled_offset(Vector3(1.8, 0.12, 0.5), Vector3(0, 0.28, 0)))
+		backs.append(transform * _scaled_offset(Vector3(1.8, 0.5, 0.1), Vector3(0, 0.58, -0.2)))
+		legs.append(transform * _scaled_offset(Vector3(0.1, 0.28, 0.45), Vector3(-0.7, 0.14, 0)))
+		legs.append(transform * _scaled_offset(Vector3(0.1, 0.28, 0.45), Vector3(0.7, 0.14, 0)))
 	_add_multimesh(seats, BoxMesh.new(), _materials["bench_wood"], "BenchSeats")
 	_add_multimesh(backs, BoxMesh.new(), _materials["bench_wood"], "BenchBacks")
 	_add_multimesh(legs, BoxMesh.new(), _materials["metal"], "BenchLegs")
@@ -682,7 +710,8 @@ func _create_path_lights(benches: Array[Transform3D]) -> void:
 		head_mesh.radial_segments = 10
 		head_mesh.rings = 5
 		head.mesh = head_mesh
-		head.material_override = _neon_material(Color("#FFD2A0"), 1.1)
+		var head_material := _neon_material(Color("#FFD2A0"), 1.1).duplicate() as StandardMaterial3D
+		head.material_override = head_material
 		head.position = position + Vector3(0, 3.05, 0)
 		head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(head)
@@ -699,7 +728,18 @@ func _create_path_lights(benches: Array[Transform3D]) -> void:
 		light.light_cull_mask = 0xFFFFFFFF & ~(1 << 1)
 		light.add_to_group("city_lights")
 		light.set_meta("base_energy", light.light_energy)
+		light.set_meta("user_disabled", false)
 		add_child(light)
+		interactable_lamps.append({
+			"position": light.position,
+			"base": position,
+			"lamp": head,
+			"material": head_material,
+			"light": light,
+			"base_emission": 1.1,
+			"base_energy": 1.8,
+			"naturally_lit": true,
+		})
 
 
 ## Street hardware is batched per part so each 128 m cell pays a handful of
@@ -715,6 +755,7 @@ func _create_street_furniture(plan: CityCellPlan) -> void:
 func _create_hydrants(transforms: Array[Transform3D]) -> void:
 	if transforms.is_empty():
 		return
+	interactable_hydrants.append_array(transforms)
 	var bases: Array[Transform3D] = []
 	var barrels: Array[Transform3D] = []
 	var domes: Array[Transform3D] = []
@@ -774,6 +815,7 @@ func _create_hydrants(transforms: Array[Transform3D]) -> void:
 func _create_bins(transforms: Array[Transform3D]) -> void:
 	if transforms.is_empty():
 		return
+	interactable_bins.append_array(transforms)
 	var bodies: Array[Transform3D] = []
 	var lids: Array[Transform3D] = []
 	var bands: Array[Transform3D] = []

@@ -43,7 +43,18 @@ func _process(delta: float) -> void:
 
 	var horizontal_speed := Vector2(player.velocity.x, player.velocity.z).length()
 	var grounded := player.is_on_floor()
-	var active := not player.dead and not player.in_vehicle
+	var active := not player.dead and not player.in_vehicle and not player.seated
+
+	# Seated rest lowers the whole visual onto the bench seat. The controller
+	# keeps the root on the walkable surface, so standing up cannot clip.
+	if player.seated:
+		_reset_pose(delta)
+		visual.position.y = lerpf(
+			visual.position.y,
+			-0.50,
+			1.0 - exp(-8.0 * delta)
+		)
+		return
 
 	if active and grounded and horizontal_speed > 0.15:
 		walk_phase += horizontal_speed * delta * WALK_CYCLE_RATE

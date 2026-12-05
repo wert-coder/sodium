@@ -22,6 +22,7 @@ const PauseMenuScript := preload("res://scripts/ui/pause_menu.gd")
 const MinimapScript := preload("res://scripts/ui/minimap.gd")
 const MapScreenScript := preload("res://scripts/ui/map_screen.gd")
 const JobLogScript := preload("res://scripts/ui/job_log.gd")
+const StreetInteractorScript := preload("res://scripts/world/street_interactor.gd")
 
 const SAFEHOUSE_POSITION := Vector3(0.0, 0.13, 36.0)
 const TRAINING_DUMMY_POSITION := Vector3(7.0, 0.13, 36.0)
@@ -45,6 +46,7 @@ var delivery_job: DeliveryJob = null
 var theft_job: TheftJob = null
 var intimidation_job: IntimidationJob = null
 var job_log: JobLog = null
+var street_interactor: StreetInteractor = null
 
 
 func _ready() -> void:
@@ -204,6 +206,13 @@ func _ready() -> void:
 	job_log.name = "JobLog"
 	add_child(job_log)
 	job_log.setup(player, mission)
+
+	# Benches and streetlights are batched per cell; one global interactor
+	# queries those caches and yields to boards, services, and mission prompts.
+	street_interactor = StreetInteractorScript.new()
+	street_interactor.name = "StreetInteractor"
+	add_child(street_interactor)
+	street_interactor.setup(player, hud)
 
 	GameState.show_toast("Welcome to Nightfall City")
 	print("[Main] Sodium ready")

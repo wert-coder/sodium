@@ -24,7 +24,7 @@
 | Jobs & log | `J` | Pause menu → Jobs & Log | Read-only contract desk with category filters, live distances, and notification history |
 | Bandage | `H` | D-pad Up | Stops bleeding and clears recordable wounds; two carried |
 | Enter / exit vehicle | `F` | `Y` / Triangle | Within 4.5 m of a car |
-| Interact | `E` | `X` / Square | Mission markers |
+| Interact | `E` | `X` / Square | Mission markers, benches, bins, hydrants, and streetlight switches |
 | Punch / throw | `LMB` | `RB` / `R1` | Three-hit combo; throws a held target; fists only |
 | Block | `RMB` (hold) | `LB` / `L1` (hold) | Front damage reduced by 85%; drains stamina; fists only |
 | Grab / drop | `G` | D-pad Down | Light targets within 2.2 m and in front |
