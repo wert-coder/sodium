@@ -30,12 +30,12 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 130 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 133 acceptance checks cover the live clock,
    weather, view-mode, crouch, sprint-stamina, bleeding/bandage, save round-trip, street-furniture
-   interaction, job/notification log, enterable ground-floor rooms (open doorway, room volume,
-   batched dressing, practical lighting, solid furniture, walkable floor, and distinct
-   shop/office/lobby floor plans), and the terrain and building contracts (R1-8, R1-9,
-   R2-11–R2-14, R4-10, R4-12, R7-7).
+   interaction (including planned broken and flickering streetlights that stay dark), job/
+   notification log, enterable ground-floor rooms (open doorway, room volume, batched dressing,
+   practical lighting, solid furniture, walkable floor, and distinct shop/office/lobby floor
+   plans), and the terrain and building contracts (R1-8, R1-9, R2-11–R2-14, R4-10, R4-12, R7-7).
 9. Runs `res://tests/police_test.tscn` headlessly; 190 acceptance checks cover E3-5 through E3-7,
    including the aim wind-up, accuracy model, pursuit cruisers, siren lifecycle, and roadblock.
 10. Runs `res://tests/economy_test.tscn` headlessly; 567 acceptance checks cover E4-1 through E4-5

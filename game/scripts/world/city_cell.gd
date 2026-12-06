@@ -1790,19 +1790,31 @@ func _create_streetlights(specs: Array[Dictionary]) -> void:
 
 func _create_streetlight_fixture(spec: Dictionary) -> void:
 	var position: Vector3 = spec["position"]
+	var condition := String(spec.get("condition", "working"))
+	var broken := condition == "broken"
+	var flicker := condition == "flicker"
+	var base_emission := 1.35
 	var lamp := MeshInstance3D.new()
 	var lamp_box := BoxMesh.new()
 	lamp_box.size = Vector3(0.46, 0.14, 0.3)
 	lamp.mesh = lamp_box
 	# Each fixture gets its own material so a player-toggled lamp does not
 	# switch every practical in the cell through the shared emissive cache.
-	var lamp_material := _neon_material(Color("#FFB25E"), 1.35).duplicate() as StandardMaterial3D
+	var lamp_material := _neon_material(
+		Color("#FFB25E"), 0.0 if broken else base_emission
+	).duplicate() as StandardMaterial3D
+	if broken:
+		# A dead sodium head is a dull, slightly sagging box rather than a
+		# glowing lamp. The pole and arm stay intact for the maintenance story.
+		lamp_material.albedo_color = Color(0.20, 0.18, 0.15)
+		lamp_material.emission_energy_multiplier = 0.0
 	lamp.material_override = lamp_material
 	lamp.position = position + Vector3(1.25, 5.3, 0)
+	lamp.rotation.z = 0.16 if broken else 0.0
 	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lamp)
 
-	var lit := bool(spec.get("lit", false))
+	var lit := bool(spec.get("lit", false)) and not broken
 	var light := OmniLight3D.new()
 	light.position = position + Vector3(1.25, 5.15, 0)
 	light.light_color = Color("#FFB25E")
@@ -1816,6 +1828,11 @@ func _create_streetlight_fixture(spec: Dictionary) -> void:
 	light.light_cull_mask = 0xFFFFFFFF & ~(1 << 1)
 	light.add_to_group("city_lights")
 	light.set_meta("base_energy", 3.3)
+	light.set_meta("broken", broken)
+	light.set_meta("flicker", flicker)
+	light.set_meta("flicker_seed", float(spec.get("flicker_seed", 0.0)))
+	light.set_meta("fixture_material", lamp_material)
+	light.set_meta("fixture_emission", base_emission)
 	# A dark fixture stays dark until the player switches it on. The world
 	# clock respects this flag instead of relighting every lamp at dusk.
 	light.set_meta("user_disabled", not lit)
@@ -1828,9 +1845,11 @@ func _create_streetlight_fixture(spec: Dictionary) -> void:
 		"lamp": lamp,
 		"material": lamp_material,
 		"light": light,
-		"base_emission": 1.35,
+		"base_emission": base_emission,
 		"base_energy": 3.3,
 		"naturally_lit": lit,
+		"broken": broken,
+		"flicker": flicker,
 	})
 
 
@@ -2011,6 +2030,10 @@ func _create_path_lights(benches: Array[Transform3D]) -> void:
 		light.add_to_group("city_lights")
 		light.set_meta("base_energy", light.light_energy)
 		light.set_meta("user_disabled", false)
+		light.set_meta("broken", false)
+		light.set_meta("flicker", false)
+		light.set_meta("fixture_material", head_material)
+		light.set_meta("fixture_emission", 1.1)
 		add_child(light)
 		interactable_lamps.append({
 			"position": light.position,
@@ -2021,6 +2044,8 @@ func _create_path_lights(benches: Array[Transform3D]) -> void:
 			"base_emission": 1.1,
 			"base_energy": 1.8,
 			"naturally_lit": true,
+			"broken": false,
+			"flicker": false,
 		})
 
 

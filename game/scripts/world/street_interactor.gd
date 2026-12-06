@@ -115,7 +115,10 @@ func _scan() -> void:
 		"bench":
 			_set_prompt("{interact} — Sit on bench")
 		"lamp":
-			_set_prompt("{interact} — Toggle streetlight")
+			if bool(best_lamp_entry.get("broken", false)):
+				_set_prompt("{interact} — Inspect broken streetlight")
+			else:
+				_set_prompt("{interact} — Toggle streetlight")
 		"bin":
 			_set_prompt("{interact} — Search bin")
 		"hydrant":
@@ -208,6 +211,10 @@ func _inspect(kind: String, transform: Transform3D) -> void:
 func _toggle_lamp(entry: Dictionary) -> void:
 	var light := entry.get("light") as OmniLight3D
 	if light == null or not is_instance_valid(light):
+		return
+	if bool(entry.get("broken", false)):
+		Sfx.play("ui_click", -12.0)
+		GameState.show_toast("The bulb is dead.")
 		return
 	var disable := not bool(light.get_meta("user_disabled", false))
 	light.set_meta("user_disabled", disable)

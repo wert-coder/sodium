@@ -268,6 +268,46 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				job_log.open()
 			else:
 				push_warning("[Screenshot] JobLog not found")
+		"night_street":
+			# Stand in the pool of the nearest working practical, looking back
+			# at the lit head. Broken and flickering fixtures are covered by the
+			# world suite rather than a single unlucky capture.
+			var clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if clock != null:
+				clock.set_hour(21.6, true)
+				clock.set_weather("clear", true)
+				clock.time_scale = 0.0
+			var target := Vector3(18.5, 0.0, -18.5)
+			var best := INF
+			for node in get_tree().get_nodes_in_group("city_lights"):
+				var light := node as OmniLight3D
+				if light == null or not is_instance_valid(light):
+					continue
+				if bool(light.get_meta("broken", false)) \
+						or bool(light.get_meta("user_disabled", false)):
+					continue
+				var base := light.global_position - Vector3(1.25, 5.15, 0)
+				var distance := base.length()
+				if distance < best:
+					best = distance
+					target = base
+			# Stand in the intersection outside the block so the facade does
+			# not crowd the frame; 54 m is the block-plus-road pitch.
+			var block_center := Vector3(
+				round(target.x / 54.0) * 54.0, 0.0,
+				round(target.z / 54.0) * 54.0
+			)
+			var outward := target - block_center
+			outward.y = 0.0
+			outward = outward.normalized()
+			player.global_position = target + outward * 6.2 + Vector3(0.0, 0.2, 0.0)
+			if camera_rig:
+				var to_target := target - player.global_position
+				camera_rig.rotation.y = atan2(-to_target.x, -to_target.z)
+				camera_rig.set("pitch", 0.12)
+				var spring := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
+				if spring != null:
+					spring.rotation.x = 0.12
 		"edge", "coast":
 			var clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
 			if clock != null:

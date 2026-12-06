@@ -1298,11 +1298,35 @@ func _plan_streetlights(center: Vector3, block_rng: RandomNumberGenerator) -> Ar
 		Vector3(18.5, 0.0, 18.5),
 		Vector3(-18.5, 0.0, -18.5),
 	]:
+		var position: Vector3 = center + corner
+		# One roll keeps the block RNG sequence stable: 3.5% broken, 8%
+		# flickering, 2.5% switched off, and the rest working. Derive the
+		# flicker phase from the pole position instead of consuming more RNG.
+		var roll := block_rng.randf()
+		var condition := "working"
+		if roll < 0.035:
+			condition = "broken"
+		elif roll < 0.115:
+			condition = "flicker"
+		var lit := condition == "flicker" or (condition == "working" and roll >= 0.14)
 		lights.append({
-			"position": center + corner,
-			"lit": block_rng.randf() < 0.86,
+			"position": position,
+			"lit": lit,
+			"condition": condition,
+			"flicker_seed": fposmod(position.x * 0.37 + position.z * 0.71, 97.0),
 		})
 	return lights
+
+
+## Counts the planned streetlight conditions across the whole city. Used by
+## acceptance tests and available for a future maintenance job.
+func streetlight_condition_counts() -> Dictionary:
+	var counts := {"working": 0, "flicker": 0, "broken": 0}
+	for block in _blocks:
+		for light in block["streetlights"]:
+			var condition := String(light.get("condition", "working"))
+			counts[condition] = int(counts.get(condition, 0)) + 1
+	return counts
 
 
 func _plan_neon(

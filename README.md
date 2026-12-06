@@ -94,7 +94,8 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`
 `traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `police`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
 `economy`, `carlot`, `courier`, `theft`, `intimidation`, `dawn`, `day`, `dusk`, `rain`, `storm`,
 `first_person`, `crouch`, `jobs`, `bench`, `facade`, `edge`, `coast`, `interior`,
-`interior_boutique`, `interior_cafe`, `interior_home`, `interior_office`, and `storefront`.
+`interior_boutique`, `interior_cafe`, `interior_home`, `interior_office`, `night_street`, and
+`storefront`.
 Images are written to
 `~/Library/Application Support/Godot/app_userdata/Sodium/`
 on macOS (`user://sodium_screenshot_<scenario>.png` in Godot paths). On macOS,
@@ -182,6 +183,10 @@ for deadzones, sensitivity, and the full binding table.
 | Residential entry hall | Office reception |
 | --- | --- |
 | ![Residential lobby with a mailbox bank, console, coat rack, bench, framed art, and elevator](docs/media/screenshot-interior-home.png) | ![Office reception with a desk, whiteboard, waiting bench, plant, and elevator](docs/media/screenshot-interior-office.png) |
+
+| Night street lighting |
+| --- |
+| ![A working sodium streetlight pools warm light on a downtown corner at night, with lit windows, pedestrians, and a marked crossing](docs/media/screenshot-night-street.png) |
 
 | Safehouse services | Service driveway | Used-car lot | Courier board | Chop shop | Shakedown board |
 | --- | --- | --- | --- | --- | --- |

@@ -25,6 +25,11 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Street-lighting conditions (R2-16): planned poles now roll working, flickering, or broken
+  without shifting the block RNG. Broken heads sag dark, never relight, and expose an inspection
+  prompt; flickering sodium lamps pulse and drop out on a deterministic per-pole phase; the world
+  clock refreshes practicals at 10 Hz so those states read while dusk switching and manual toggles
+  still apply. Adds 3 world checks (130 → 133) and the `night_street` screenshot scenario.
 - Interior floor-plan variety (R2-12/R2-13): enterable shops now choose between the
   stocked market, a boutique with side rails and a folded-stock table, and a café with a
   pastry bar, tables, and a menu board; downtown offices use a reception desk or open-plan

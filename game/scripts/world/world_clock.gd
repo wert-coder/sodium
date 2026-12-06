@@ -77,6 +77,9 @@ var _rain: GPUParticles3D = null
 var _rain_audio: AudioStreamPlayer = null
 var _weather_timer := 140.0
 var _light_time := 0.0
+var _flicker_time := 0.0
+var _artificial := 1.0
+var _flicker_lights: Array[OmniLight3D] = []
 var _hud_time := 0.0
 var _sky_time := 0.0
 var _wet_applied := -1.0
@@ -329,6 +332,12 @@ func _apply_lighting() -> void:
 		_apply_city_lights(artificial)
 		window_glow = lerpf(0.14, 1.0, artificial)
 		RenderingServer.global_shader_parameter_set("world_window_glow", window_glow)
+	# Flickering sodium lamps refresh faster than the sky cadence, but only the
+	# handful of flicker fixtures are touched between the full group scans.
+	_flicker_time -= get_process_delta_time()
+	if _flicker_time <= 0.0:
+		_flicker_time = 0.1
+		_apply_flicker()
 
 
 func _apply_sky() -> void:
@@ -372,6 +381,8 @@ func _apply_sky() -> void:
 
 
 func _apply_city_lights(factor: float) -> void:
+	_artificial = factor
+	_flicker_lights.clear()
 	var lights := get_tree().get_nodes_in_group("city_lights")
 	for node in lights:
 		var light := node as OmniLight3D
@@ -379,8 +390,50 @@ func _apply_city_lights(factor: float) -> void:
 			continue
 		var base := float(light.get_meta("base_energy", light.light_energy))
 		var disabled := bool(light.get_meta("user_disabled", false))
-		light.light_energy = 0.0 if disabled else base * factor
-		light.visible = factor > 0.02 and not disabled
+		var broken := bool(light.get_meta("broken", false))
+		if bool(light.get_meta("flicker", false)) and not broken:
+			_flicker_lights.append(light)
+		var energy := 0.0 if disabled or broken else base * factor
+		light.light_energy = energy
+		light.visible = factor > 0.02 and not disabled and not broken
+		var material := light.get_meta("fixture_material") as StandardMaterial3D
+		if material != null:
+			var base_emission := float(light.get_meta("fixture_emission", 0.0))
+			var glow := 0.0
+			if not disabled and not broken:
+				glow = base_emission * maxf(factor, 0.12)
+			material.emission_energy_multiplier = glow
+	# Paint the current flicker phase immediately so a 0.5 s tick never shows
+	# a stuttering fixture at full output.
+	_apply_flicker()
+
+
+## Deterministic per-pole phase with occasional short dropouts. Only the cached
+## flicker fixtures are written, so this can run at 10 Hz without rescanning the
+## city-light group or disturbing steady practicals.
+func _apply_flicker() -> void:
+	if _artificial <= 0.05:
+		return
+	var now := float(Time.get_ticks_msec()) * 0.001
+	for light in _flicker_lights:
+		if not is_instance_valid(light):
+			continue
+		if bool(light.get_meta("user_disabled", false)) \
+				or bool(light.get_meta("broken", false)):
+			continue
+		var base := float(light.get_meta("base_energy", light.light_energy))
+		var seed_value := float(light.get_meta("flicker_seed", 0.0))
+		var pulse := 0.5 + 0.5 * sin(now * 9.0 + seed_value)
+		var dropout := fposmod(now + seed_value * 0.13, 6.0) < 0.16
+		var scale := 0.0 if dropout else lerpf(0.45, 1.0, pulse)
+		light.light_energy = base * _artificial * scale
+		light.visible = scale > 0.02
+		var material := light.get_meta("fixture_material") as StandardMaterial3D
+		if material != null:
+			var base_emission := float(light.get_meta("fixture_emission", 0.0))
+			material.emission_energy_multiplier = (
+				base_emission * scale * maxf(_artificial, 0.12)
+			)
 
 
 func _apply_wetness(force: bool) -> void:

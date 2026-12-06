@@ -80,6 +80,25 @@ func _check_clock() -> void:
 			lit_lamps += 1
 	_check(not lamps.is_empty(), "streamed cells register street lamps")
 	_check(lit_lamps > 0, "street lamps are lit at night")
+	var city := main.get("city") as CityGenerator
+	var conditions: Dictionary = city.streetlight_condition_counts()
+	_check(int(conditions.get("broken", 0)) > 0, "the city plans broken streetlights")
+	_check(int(conditions.get("flicker", 0)) > 0, "the city plans flickering streetlights")
+	var broken_lamps := 0
+	var dark_broken := 0
+	for node in lamps:
+		var lamp := node as OmniLight3D
+		if lamp == null or not bool(lamp.get_meta("broken", false)):
+			continue
+		broken_lamps += 1
+		var fixture := lamp.get_meta("fixture_material") as StandardMaterial3D
+		if not lamp.visible and lamp.light_energy == 0.0 \
+				and (fixture == null or fixture.emission_energy_multiplier == 0.0):
+			dark_broken += 1
+	_check(
+		broken_lamps == 0 or dark_broken == broken_lamps,
+		"broken streetlights stay dark at night"
+	)
 
 	clock.set_hour(13.0, true)
 	await _wait_physics(2)
@@ -311,6 +330,10 @@ func _check_street_furniture() -> void:
 		for entry in cell.interactable_lamps:
 			var light := entry.get("light") as OmniLight3D
 			if light == null or not is_instance_valid(light):
+				continue
+			# Broken fixtures only offer an inspection prompt, so the toggle
+			# checks below need a working practical.
+			if bool(entry.get("broken", false)):
 				continue
 			var base: Vector3 = entry.get("base", Vector3.ZERO)
 			var clear := true
