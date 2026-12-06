@@ -111,7 +111,8 @@ files above; derivatives are rebuilt with `@gltf-transform/cli` `copy` + `dequan
 - Import as a scene; keep separate wheel nodes.
 - LOD0 for the player's owned car, LOD1 for nearby traffic, LOD2 for distant traffic.
 - Collision is authored separately on the vehicle root; never use the render mesh as collision.
-- Check scale in metres, +Y up, forward axis, and wheel pivots before wiring physics.
+- Check scale in metres, +Y up, forward axis, and wheel pivots before wiring physics. The shipped
+  sedan is 4.906 × 2.100 × 1.445 m; see `scale-and-texel-audit.md`.
 - Validate glass transmission and clearcoat under the night environment; fall back to opaque tinted
   glass if transparency cost or sorting is unacceptable.
 
@@ -120,7 +121,8 @@ files above; derivatives are rebuilt with `@gltf-transform/cli` `copy` + `dequan
 - Shared humanoid skeleton where possible.
 - Import all animation clips; build an animation library rather than embedding one clip per scene.
 - LOD0 for the player, LOD1 for foreground pedestrians/officers, LOD2 for the crowd ring.
-- Check origin at feet, facing axis, and 1.7–1.85 m height.
+- Check origin at feet, facing axis, and 1.7–1.85 m height. The 1.593 m walker eye and 1.8 m
+  collision envelope are recorded in `scale-and-texel-audit.md`.
 - Verify skin weights and materials under the night lighting before mass-spawning variants.
 
 ### HDRIs and environment

@@ -53,7 +53,7 @@ The first launch imports assets and may take a few seconds.
 # Melee acceptance (144 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking, input spam, pause, driving lockout)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/melee_test.tscn
 
-# Firearm acceptance (194 checks: bindings, first-person viewmodel, equip/aim, sight alignment, spread bloom, faster fire rate, body/headshot damage, reload, police loot, aimed-pistol panic, reactions, walls, vehicle lockout, police targets, recoil, casings, positional impacts, hitmarker)
+# Firearm acceptance (195 checks: bindings, first-person viewmodel, equip/aim, sight alignment, spread bloom, faster fire rate, body/headshot damage, reload, police loot, aimed-pistol panic, reactions, walls, vehicle lockout, police targets, recoil, casings, positional impacts, hitmarker)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/firearm_test.tscn
 
 # Death and respawn acceptance (76 checks: lethal damage, knockout hold, 10% capped medical bill, safehouse respawn, invulnerability, mission retry)
@@ -286,7 +286,10 @@ the issue tracker, pull requests, CI, and release assets.
   headlights and brake lights
 - Fixed-time traffic signals with visible masts: cars stop on red, commit through yellow, and
   proceed on green; a 10-minute soak verifies no gridlock or missed signals
-- Walkable raised sidewalks and curbs
+- Walkable raised sidewalks and curbs, with a recorded 1:1 scale contract: 1.8 m player and
+  pedestrian envelopes, 1.8 × 2.35 m shop entrances, 2.55–3.05 m interior clear heights, a 14 m
+  boulevard, 0.12 m sidewalks, 0.16 m curbs, and a 4.9 m sedan; the shared asphalt and concrete
+  scans repeat every 2.9 m and 4.5 m so texel density stays consistent across streamed cells
 - A streamed crowd of 160 pedestrians (24 starting near spawn, 48 simulated near the player) that
   navigates a 3,844-node sidewalk graph, crosses only at painted crosswalks, avoids the player and
   cars, waits briefly at destinations, and cannot walk through buildings or parked cars. Distant

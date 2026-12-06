@@ -54,6 +54,7 @@ func _ready() -> void:
 	await _check_upper_floor()
 	await _check_interior_mission()
 	await _check_interior_services()
+	await _check_scale_metrics()
 	await _check_save_round_trip()
 	_finish()
 
@@ -860,6 +861,203 @@ func _check_interior_services() -> void:
 			layouts.has("cafe") and layouts.has("market") and layouts.has("reception"),
 			"the map marks café, market, and front-desk interiors"
 		)
+
+
+## R2-15: pins the playable scale contract to
+## docs/03-technical/scale-and-texel-audit.md. Imported assets are measured in
+## the same metre units as the world, so an import or constant regression is
+## caught here instead of only showing up in a screenshot.
+func _check_scale_metrics() -> void:
+	var city := main.get("city") as CityGenerator
+	_check(city != null, "the city exposes enterable scale data")
+
+	var collision := player.get_node_or_null("Collision") as CollisionShape3D
+	var capsule: CapsuleShape3D = null
+	if collision != null:
+		capsule = collision.shape as CapsuleShape3D
+	_check(
+		capsule != null and absf(capsule.height - 1.8) < 0.01,
+		"player capsule is 1.8 m tall"
+	)
+	_check(
+		capsule != null and absf(capsule.radius - 0.4) < 0.01,
+		"player capsule is 0.8 m wide"
+	)
+	player.crouched = false
+	player.camera_rig.set_crouch(0.0)
+	player.camera_rig.set_seated(0.0)
+	player.camera_rig.set_explicit_view(true)
+	await _wait_physics(12)
+	var eye_height := player.camera_rig.position.y + player.camera_rig.camera.position.y
+	_check(
+		eye_height > 1.58 and eye_height < 1.72,
+		"first-person eye line is 1.65 m"
+	)
+	player.camera_rig.clear_view_override()
+	_check(
+		PlayerController.STEP_HEIGHT >= CityGenerator.CURB_HEIGHT
+		and PlayerController.STEP_HEIGHT <= 0.4,
+		"step assist clears the 0.16 m curb without climbing walls"
+	)
+
+	var pedestrian: Node3D = null
+	var walker_skeleton: Skeleton3D = null
+	for node in get_tree().get_nodes_in_group("pedestrians"):
+		var candidate := node as Node3D
+		if candidate == null:
+			continue
+		var walker := candidate.get_node_or_null("Visual/WalkerLOD2")
+		if walker == null:
+			continue
+		var skeleton := walker.find_child("Skeleton3D", true, false) as Skeleton3D
+		if skeleton != null:
+			pedestrian = candidate
+			walker_skeleton = skeleton
+			break
+	_check(pedestrian != null, "a realistic walker is available for the scale probe")
+	if pedestrian == null or walker_skeleton == null:
+		return
+	var ped_collision := pedestrian.get_node_or_null("Collision") as CollisionShape3D
+	var ped_capsule: CapsuleShape3D = null
+	if ped_collision != null:
+		ped_capsule = ped_collision.shape as CapsuleShape3D
+	_check(
+		ped_capsule != null
+		and ped_capsule.height >= 1.7
+		and ped_collision.position.y + ped_capsule.height * 0.5 >= 1.7,
+		"pedestrian hitbox reaches the visible head line"
+	)
+	var head_height := float(pedestrian.call("firearm_head_height"))
+	_check(
+		head_height >= 1.4 and head_height <= 1.6,
+		"pedestrian headshots start at the neck, not the waist"
+	)
+	var eye_index := walker_skeleton.find_bone("eye_L")
+	var eye_world := (
+		walker_skeleton.global_transform
+		* walker_skeleton.get_bone_global_pose(eye_index).origin
+	)
+	var eye_above_feet := eye_world.y - pedestrian.global_position.y
+	_check(
+		eye_above_feet > 1.45 and eye_above_feet < 1.85,
+		"walker eye line sits at human height above the pavement"
+	)
+	var low_foot := 1.0e9
+	for bone_name in ["toe_L", "toe_R"]:
+		var index := walker_skeleton.find_bone(bone_name)
+		if index < 0:
+			continue
+		var point := (
+			walker_skeleton.global_transform
+			* walker_skeleton.get_bone_global_pose(index).origin
+		)
+		low_foot = minf(low_foot, point.y - pedestrian.global_position.y)
+	_check(
+		low_foot > -0.06 and low_foot < 0.24,
+		"walker feet meet the pavement instead of sinking"
+	)
+
+	var sedan_scene := load(
+		"res://assets/third_party/tevy/family_sedan/lod0.glb"
+	) as PackedScene
+	var sedan := sedan_scene.instantiate() as Node3D
+	add_child(sedan)
+	var sedan_bounds := _mesh_bounds(sedan)
+	_check(
+		sedan_bounds.size.z > 4.7 and sedan_bounds.size.z < 5.1,
+		"sedan is 4.9 m long"
+	)
+	_check(
+		sedan_bounds.size.x > 1.9 and sedan_bounds.size.x < 2.2,
+		"sedan is 2.1 m wide including mirrors"
+	)
+	_check(
+		sedan_bounds.size.y > 1.3 and sedan_bounds.size.y < 1.6,
+		"sedan is 1.44 m tall"
+	)
+	sedan.queue_free()
+
+	_check(
+		absf(CityGenerator.ROAD_WIDTH - 14.0) < 0.01,
+		"boulevard carriageway is 14 m curb to curb"
+	)
+	_check(
+		TrafficCar.LANE_OFFSET >= 2.7 and TrafficCar.LANE_OFFSET <= 3.3,
+		"traffic runs 3 m from the centre line"
+	)
+	_check(
+		sedan_bounds.size.x < TrafficCar.LANE_OFFSET * 2.0 - 2.0,
+		"opposing cars keep more than a metre between their mirrors"
+	)
+	_check(
+		CityGenerator.CURB_HEIGHT >= 0.12 and CityGenerator.CURB_HEIGHT <= 0.2,
+		"curb face is 16 cm above the asphalt"
+	)
+	_check(
+		is_equal_approx(CityCell.SIDEWALK_HEIGHT, SidewalkGraph.SIDEWALK_Y),
+		"the sidewalk slab and walker plane share one height"
+	)
+
+	if city != null and not city.enterable_buildings.is_empty():
+		var doors_ok := true
+		var rooms_ok := true
+		for raw in city.enterable_buildings:
+			var entry := raw as Dictionary
+			var door_w := float(entry.get("door_width", 0.0))
+			var door_h := float(entry.get("door_height", 0.0))
+			var room: Vector3 = entry.get("room_size", Vector3.ZERO)
+			if (
+				door_w < 1.6 or door_w > 2.0
+				or door_h < 2.1 or door_h > 2.45
+			):
+				doors_ok = false
+			if (
+				room.y < 2.5 or room.y > 3.1
+				or room.x < 4.5 or room.z < 4.5
+			):
+				rooms_ok = false
+		_check(
+			doors_ok,
+			"every enterable doorway is 1.8 m wide and 2.35 m high"
+		)
+		_check(
+			rooms_ok,
+			"every enterable room clears 2.5 m and 4.5 m"
+		)
+
+	var asphalt_metres := 1.0 / WorldMaterials.ASPHALT_TILE
+	var concrete_metres := 1.0 / WorldMaterials.CONCRETE_TILE
+	_check(
+		asphalt_metres > 2.5 and asphalt_metres < 3.5,
+		"asphalt repeats every 2.9 m"
+	)
+	_check(
+		concrete_metres > 4.0 and concrete_metres < 5.0,
+		"concrete repeats every 4.5 m"
+	)
+	_check(
+		is_equal_approx(1.0 / WorldMaterials.FACADE_TILE, concrete_metres),
+		"facade and pavement share one texel density"
+	)
+
+
+func _mesh_bounds(node: Node) -> AABB:
+	if node == null:
+		return AABB()
+	var bounds := AABB()
+	var has_bounds := false
+	if node is MeshInstance3D:
+		var mesh := node as MeshInstance3D
+		var box := mesh.global_transform * mesh.get_aabb()
+		bounds = box
+		has_bounds = true
+	for child in node.get_children():
+		var child_box := _mesh_bounds(child)
+		if child_box.size == Vector3.ZERO:
+			continue
+		bounds = bounds.merge(child_box) if has_bounds else child_box
+		has_bounds = true
+	return bounds
 
 
 func _check_save_round_trip() -> void:

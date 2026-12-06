@@ -14,6 +14,9 @@ const WorldMaterialsScript := preload("res://scripts/world/world_materials.gd")
 const SHOP_SIGN_SHADER := preload(
 	"res://assets/materials/world/shop_sign.gdshader"
 )
+## Top of the raised block slab. Kept in sync with SidewalkGraph.SIDEWALK_Y;
+## pedestrians and the player spawn on this plane.
+const SIDEWALK_HEIGHT := 0.12
 
 var _materials: Dictionary = {}
 var _building_materials: Dictionary = {}
@@ -106,11 +109,15 @@ func build(plan: CityCellPlan) -> void:
 func _create_slab(slab: Rect2) -> void:
 	var body := StaticBody3D.new()
 	body.name = "Sidewalk"
-	body.position = Vector3(slab.get_center().x, 0.06, slab.get_center().y)
+	body.position = Vector3(
+		slab.get_center().x,
+		SIDEWALK_HEIGHT * 0.5,
+		slab.get_center().y
+	)
 	body.collision_layer = 1
 	body.collision_mask = 0
 
-	var size := Vector3(slab.size.x, 0.12, slab.size.y)
+	var size := Vector3(slab.size.x, SIDEWALK_HEIGHT, slab.size.y)
 	var mesh := MeshInstance3D.new()
 	var box := BoxMesh.new()
 	box.size = size

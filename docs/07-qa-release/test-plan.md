@@ -30,14 +30,16 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 167 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 190 acceptance checks cover the live clock,
    weather, view-mode, crouch, sprint-stamina, bleeding/bandage, save round-trip, street-furniture
    interaction (including planned broken and flickering streetlights that stay dark), job/
    notification log, enterable ground-floor rooms (open doorway, room volume, batched dressing,
    practical lighting, solid furniture, walkable floor, and distinct shop/office/lobby floor
    plans), stairs and upper floors (climb, standing, carved volume, practical light, and more
-   than one frontage), and the terrain and building contracts (R1-8, R1-9, R2-11–R2-14, R4-10,
-   R4-12, R7-7).
+   than one frontage), the scale and texel-density contract (player and pedestrian envelopes,
+   doorway and room dimensions, lane/curb/sidewalk heights, sedan GLB bounds, and shared material
+   tile sizes), and the terrain and building contracts (R1-8, R1-9, R2-11–R2-15, R4-10, R4-12,
+   R7-7).
 9. Runs `res://tests/police_test.tscn` headlessly; 190 acceptance checks cover E3-5 through E3-7,
    including the aim wind-up, accuracy model, pursuit cruisers, siren lifecycle, and roadblock.
 10. Runs `res://tests/economy_test.tscn` headlessly; 567 acceptance checks cover E4-1 through E4-5
@@ -311,7 +313,7 @@ The pistol starts holstered with a full 12-round magazine and 48 reserve rounds.
 | FA13 | Enter a car with the pistol drawn | The viewmodel swaps out, the chase camera returns, and firing/reloading are refused; exiting restores first person and the viewmodel |
 | FA14 | Die or retry a mission with the pistol drawn | The pistol stays drawn after respawn, aim and reload are cleared, first person returns while armed, and ammo persists for the session |
 | FA15 | Use a gamepad for FA1–FA14 | D-pad Right/Left draws/holsters, `RB`/`R1` fires, `LB`/`L1` aims, D-pad Up reloads; glyphs match the device |
-| FA16 | Run `firearm_test.tscn` | 194 checks pass; shot query stays under 3 ms; ADS sight alignment, spread bloom, positional impacts, and the HUD hitmarker are covered |
+| FA16 | Run `firearm_test.tscn` | 195 checks pass; shot query stays under 3 ms; ADS sight alignment, spread bloom, positional impacts, and the HUD hitmarker are covered |
 | FA17 | Run the smoke test | Firearm controller/HUD/input wiring, first-person draw, viewmodel, one damaging shot, reload state, hitmarker, positional audio, aimed-pistol panic, and the return to third person pass |
 | FA18 | Wait for a failed mission, then press `R` / D-pad Up | The mission retries; the pistol does not start a reload while the failure prompt is active |
 | FA19 | Draw the pistol, then press `1` / D-pad Left | The camera blends back to the chase rig, the spring arm restores its third-person distance, the body reappears, and the world pistol returns to the hand |

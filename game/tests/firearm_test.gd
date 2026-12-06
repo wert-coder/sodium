@@ -424,7 +424,7 @@ func _check_pedestrian_reactions() -> void:
 	await _wait_physics(3)
 	firearm.debug_set_ammo(12, 48)
 	var defeats_before := civilian.defeats
-	_check(_fire_at(spot + Vector3(0.0, 1.15, 0.0)), "headshot at a pedestrian fires")
+	_check(_fire_at(spot + Vector3(0.0, 1.55, 0.0)), "headshot at a pedestrian fires")
 	_check(_last_shot_headshot, "pedestrian headshot is classified")
 	_check(civilian.health == 0.0, "pedestrian headshot is lethal")
 	_check(civilian.state == Pedestrian.State.DEFEATED, "lethal shot defeats the pedestrian")

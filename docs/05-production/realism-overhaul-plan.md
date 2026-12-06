@@ -152,7 +152,7 @@ Status values: `todo`, `active`, `blocked`, `done`.
 | R2-12 | Building archetypes and floor plans: shops, homes, offices, mixed-use | city generator | Buildings differ inside and out; floor heights and cores are plausible | active |
 | R2-13 | Enterable building shells, doors, stairs, and interior transitions | city generator/player | Shops and homes can be entered without a loading-screen seam | active |
 | R2-14 | Interactable street furniture and practicals: benches, bins, hydrants, lamps | city generator/interaction | Context prompts and physical responses work on street hardware | done |
-| R2-15 | Scale and texel-density audit: doors, floors, lanes, curbs, vehicles, people | all city content | Every repeated element matches a recorded metric table | active |
+| R2-15 | Scale and texel-density audit: doors, floors, lanes, curbs, vehicles, people | all city content | Every repeated element matches a recorded metric table | done |
 | R2-16 | Street lighting network: dusk switching, pools, flicker, broken lamps | city generator | Streets are lit by fixtures, not an ambient wash | done |
 | R2-17 | City map source data: blocks, lots, roads, districts, labels | city generator/map | The map is generated from the same data as the world | done |
 
@@ -325,11 +325,12 @@ If a later task reveals a base problem, reopen the base task and fix it before c
 | 2026-12-06 | R2-16 | Completed the street-lighting network: every planned pole now rolls working/flicker/broken from the same single block RNG draw, broken heads sag dark with dead emission and offer an inspection prompt, flickering sodium lamps pulse and briefly drop out on a deterministic per-pole phase, and the world clock refreshes practicals at 10 Hz so the flicker reads while day/night switching and manual toggles still win. Added three world checks (130 → 133) for planned conditions and dark broken fixtures, plus a `night_street` capture | [night street](media/screenshot-night-street.png), `/tmp/world_lighting.log` |
 | 2026-12-06 | R7-9 | Connected enterable rooms to the economy, map, and mission flow: café and market counters sell coffee/snacks that restore stamina and health, the office front desk opens the contract desk, and home mailbox banks return deterministic flavour. Added amber interior-service dots and a legend entry to the full map. The First Job pickup now resolves through a semantic `focus_reception` anchor to the forced spawn office instead of a hardcoded outdoor coordinate, so the mission starts inside a real reception. World suite grew 143 → 163 with service-purchase, front-desk, map-marker, anchor, and in-room pickup checks; the full gate stayed green | [interior service](media/screenshot-interior-service.png), [interior pickup](media/screenshot-interior-pickup.png), [map](media/screenshot-map.png), `/tmp/world_r79c.log` |
 | 2026-12-06 | R7-8 | Finished the contextual prompt audit: every walk-up action now uses the same `{interact}` / `{enter_vehicle}` token language, including the previously silent vehicle hand-off. Cars and traffic expose "Enter vehicle" on foot and "Exit vehicle" while driving through the same bottom-centre prompt and device glyphs, with props, services, boards, and missions keeping precedence. World suite grew 163 → 167; full gate green including traffic soak and streaming p95 6.97 ms | [vehicle prompt](media/screenshot-vehicle-prompt.png), `/tmp/gate_r78b_world_test.log`, `/tmp/gate_r78_streaming2.log` |
+| 2026-12-06 | R2-15 | Recorded the metre and texel-density contract for people, doors, storeys, lanes, curbs, vehicles, and every shared surface. Measured the sedan GLB at 4.906 × 2.100 × 1.445 m and the walker eye at 1.593 m; fixed the pedestrian hitbox from 1.2 m to 1.8 m and the head band from 1.08 m to 1.45 m, which had let chest/head shots pass over the visible model. Exposed door dimensions in enterable records, named the curb and sidewalk constants, and added 23 world checks (167 → 190). Full sequential gate green: smoke 520, melee 144, firearm 195, death 76, cover 48, world 190, police 190, economy 567, traffic soak 0 stalled, streaming p95 6.89 ms / max 8.14 ms / 10,545 peak nodes | [scale audit](../03-technical/scale-and-texel-audit.md), `/tmp/gate_r215_*.log`, `/tmp/gate_r215_streaming_r1.log`, `/tmp/gate_r215_traffic_soak.log` |
 
 ## 11. Immediate next actions
 
-1. Finish R2-15: scale/texel-density audit across doors, floors, lanes, curbs, vehicles, and people.
-2. Continue R2-12/R2-13: the remaining interior transitions and room variants.
-3. Finish R9-2/R9-3: wet-grip handling, puddle dressing, and weather-aware crowd/traffic schedules.
-4. Finish R4-4: the pedestrian/player animation state machine.
+1. Continue R2-12/R2-13: the remaining interior transitions and room variants.
+2. Finish R9-2/R9-3: wet-grip handling, puddle dressing, and weather-aware crowd/traffic schedules.
+3. Finish R4-4: the pedestrian/player animation state machine.
+4. Finish R3-2/R3-3/R3-4: the rigid-body vehicle controller, drivetrain, and grip model.
 5. Re-run the full gate and update evidence after each phase gate.

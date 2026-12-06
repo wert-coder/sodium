@@ -425,12 +425,16 @@ func _build_leg(
 
 
 func _build_collision() -> void:
+	# Match the visible walker, whose eye line sits at 1.59 m before the
+	# per-walker scale roll. A short proxy let upper-body and head shots pass
+	# over pedestrians while the camera was aimed at their chest.
 	_collision = CollisionShape3D.new()
+	_collision.name = "Collision"
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.3
-	shape.height = 1.2
+	shape.height = 1.8
 	_collision.shape = shape
-	_collision.position.y = 0.6
+	_collision.position.y = 0.9
 	add_child(_collision)
 
 
@@ -1021,7 +1025,9 @@ func take_vehicle_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> b
 
 
 func firearm_head_height() -> float:
-	return 1.08
+	# Head bone sits at 1.54 m in the walk clip and the eye at 1.59 m. Start
+	# the head band above the shoulders so chest hits stay body damage.
+	return 1.45
 
 
 func melee_health() -> float:

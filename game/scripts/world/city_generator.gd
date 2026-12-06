@@ -18,6 +18,9 @@ enum District { DOWNTOWN, COMMERCIAL, RESIDENTIAL, INDUSTRIAL }
 const GRID_SIZE := 31
 const BLOCK_SIZE := 40.0
 const ROAD_WIDTH := 14.0
+## Face height from asphalt to curb top. The sidewalk slab is 0.12 m, leaving
+## the curb 4 cm proud so its top face cannot z-fight the slab.
+const CURB_HEIGHT := 0.16
 const PITCH := BLOCK_SIZE + ROAD_WIDTH
 ## Block (15, 15) is the centre of the grid and sits at world origin. Keeping
 ## this anchor means the spawn, safehouse, training dummy, and mission markers
@@ -1001,6 +1004,8 @@ func _attach_interior(
 		"size": size,
 		"focus": is_focus,
 		"door": interior["door_center"],
+		"door_width": door_width,
+		"door_height": door_height,
 		"outward": outward,
 		"tangent": interior["tangent"],
 		"archetype": archetype,
@@ -1945,8 +1950,12 @@ func _append_paint(plan: CityCellPlan) -> void:
 
 
 func _curb_transform(rect: Rect2) -> Transform3D:
-	var size := Vector3(rect.size.x, 0.16, rect.size.y)
-	var center := Vector3(rect.get_center().x, 0.08, rect.get_center().y)
+	var size := Vector3(rect.size.x, CURB_HEIGHT, rect.size.y)
+	var center := Vector3(
+		rect.get_center().x,
+		CURB_HEIGHT * 0.5,
+		rect.get_center().y
+	)
 	return Transform3D(Basis.IDENTITY.scaled(size), center)
 
 

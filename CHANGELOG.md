@@ -25,6 +25,15 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Scale and texel-density audit (R2-15): recorded the metre contract for people, doors, rooms,
+  storeys, lanes, curbs, sidewalks, vehicles, and every shared surface, including the sedan GLB
+  (4.906 × 2.100 × 1.445 m), the 1.593 m walker eye line, and the triplanar tile sizes that keep
+  asphalt at 2.9 m and concrete at 4.5 m per repeat. The pedestrian hitbox was still 1.2 m tall
+  under the 1.59 m walker, so upper-body and head shots could pass over the model; it now matches
+  the player's 1.8 m envelope and the head band starts at 1.45 m. Enterable records expose their
+  door dimensions, curb and sidewalk heights are named constants, and the world suite gained 23
+  checks (167 → 190). Full sequential gate green, including streaming p95 6.89 ms and a 30 s
+  traffic soak with zero stalled windows.
 - Contextual vehicle prompts (R7-8): cars and traffic now show the shared `Enter vehicle` /
   `Exit vehicle` prompt using the active device glyph, with props, services, boards, and missions
   keeping precedence. This closes the last silent walk-up interaction alongside the café, market,
