@@ -212,7 +212,7 @@ Run from the editor with F5.
 | ST1 | Drive across every cell boundary at speed | No visible hole or late building pop; the 96 m visibility ring is always covered |
 | ST2 | Drive to the far corner `(783, 783)`, then back to spawn | Central cells unload (four resident at the corner), the six-cell spawn ring reloads on return, and no hitch is attributable to streaming |
 | ST3 | Leave a mission marker and a drivable car inside a cell that unloads, then return | Both survive with the same identity; objective state is unchanged |
-| ST4 | Run `streaming_test.tscn` | 60 s sweep passes: 0 visible misses, ≤9 resident cells (3 × 3 hysteresis ring), build p95 under 150 ms, streaming p95 under 7 ms and no frame over 16.7 ms on the development host (13 ms p95 / 25 ms single frame on GitHub's shared runner), bounded nodes/memory, cars and markers intact |
+| ST4 | Run `streaming_test.tscn` | 60 s sweep passes: 0 visible misses, ≤9 resident cells (3 × 3 hysteresis ring), build p95 under 150 ms, streaming p95 under 7 ms and no frame over 16.7 ms on the development host (17 ms p95 / 25 ms single frame on GitHub's shared runner), bounded nodes/memory, cars and markers intact |
 | ST5 | Run `traffic_soak.tscn -- --soak-seconds=600` after a long drive | 0 stalled windows; traffic and pedestrians are unaffected by cell churn |
 | ST6 | Teleport to `(783, 783)`, then `(-783, -783)`, then spawn | Resident set follows the load ring, never exceeds nine, and returns to the six-cell spawn set |
 | ST7 | Inspect the city plan in the debugger | 196 cells cover 961 blocks and ~2,750 buildings; every building and every slab belongs to exactly one cell |

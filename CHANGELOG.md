@@ -19,7 +19,7 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   saves and settings from older builds are not migrated automatically.
 - Streaming acceptance keeps the 7 ms p95 budget and 16.7 ms single-frame ceiling on the
   development host. GitHub's shared runners, which are slower and noisier at synchronous node
-  creation, allow 13 ms p95 and a 25 ms single frame; the smoke teleports use the same
+  creation, allow 17 ms p95 and a 25 ms single frame; the smoke teleports use the same
   shared-runner frame allowance. The world clock now registers its window-glow shader global at
   startup, removing the per-material shader warnings.
 
