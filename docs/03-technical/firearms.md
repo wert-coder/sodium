@@ -6,7 +6,7 @@
 `game/scripts/player/camera_rig.gd`, `game/scripts/player/punch_animator.gd`,
 `game/scripts/combat/training_dummy.gd`, `game/scripts/ai/pedestrian.gd`,
 `game/scripts/ai/police_officer.gd`
-**Acceptance:** `game/tests/firearm_test.tscn` (194 checks) and the firearm block in
+**Acceptance:** `game/tests/firearm_test.tscn` (195 checks) and the firearm block in
 `smoke_test.tscn`
 
 ## Scope
@@ -222,7 +222,7 @@ implement both.
 
 ## Tests
 
-`game/tests/firearm_test.tscn` boots the real main scene and runs 194 checks:
+`game/tests/firearm_test.tscn` boots the real main scene and runs 195 checks:
 
 - Bindings: pistol/fists/reload on keyboard and gamepad; attack/block remain on mouse and
   shoulder buttons.

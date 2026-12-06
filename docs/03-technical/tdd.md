@@ -297,7 +297,7 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
   is pure and runs on `WorkerThreadPool` threads.
 - `CityStreamer` loads a cell when its AABB is within 120 m of the player and unloads it beyond
   160 m, giving 40 m of hysteresis. The 96 m visibility threshold is covered by the 24 m load
-  lead. At most one cell is attached per frame, and only while the 4 ms p95 streaming budget has
+  lead. At most one cell is attached per frame, and only while the 7 ms p95 streaming budget has
   room.
   A cell is fully built while detached, then added, so partial cells are never visible.
 - The initial resident set (six cells at spawn) loads synchronously before the first frame.
@@ -687,7 +687,7 @@ buildings and vehicles, and walk through pedestrians.
 
 Targets and measurement method are in [performance-budgets.md](performance-budgets.md). Slice
 expectations: < 250 draw calls, < 300k triangles, 48 traffic cars + 160 pooled / 48 active pedestrians, one shadowed
-directional light, no real-time GI. Streaming is limited to one cell per frame and 4 ms p95 of
+directional light, no real-time GI. Streaming is limited to one cell per frame and 7 ms p95 of
 main-thread work, with a one-frame ceiling; planning runs on workers.
 
 ## 12. Testing and CI
@@ -736,7 +736,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   spam, pause mid-swing, driving lockout, hand-animation pose/extension/alternation, pedestrian
   punch/grab/knockout/recovery, traffic theft and driver ejection, audio registration, and a 2 ms
   strike-query budget.
-- The dedicated firearm acceptance scene adds 194 checks: weapon/reload bindings, initial state,
+- The dedicated firearm acceptance scene adds 195 checks: weapon/reload bindings, initial state,
   first-person blend and viewmodel, hidden body, muzzle alignment, aim FOV and pose, iron-sight
   alignment with the reticle, aimed look-speed scaling, fire-interval gating and buffering, body
   and headshot damage, shot bloom and recovery, reticle bloom, tracers and impact FX, ejected

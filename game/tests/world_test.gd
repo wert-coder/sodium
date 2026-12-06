@@ -635,17 +635,42 @@ func _check_upper_floor() -> void:
 		return
 	var entry: Dictionary = {}
 	var upper_count := 0
+	var upper_kinds := {}
+	var mixed_use := 0
+	var kind_mismatches := 0
 	for raw in city.enterable_buildings:
 		var candidate := raw as Dictionary
 		if not bool(candidate.get("upper", false)):
 			continue
 		upper_count += 1
-		if (candidate["door"] as Vector3).distance_to(Vector3(3.0, 0.2, 36.0)) < 45.0:
+		var kind := String(candidate.get("upper_kind", ""))
+		var archetype := String(candidate.get("archetype", ""))
+		upper_kinds[kind] = true
+		if bool(candidate.get("mixed_use", false)):
+			mixed_use += 1
+		var want := "office" if archetype == "office" else "apartment"
+		if kind != want:
+			kind_mismatches += 1
+		if (
+			entry.is_empty()
+			and (candidate["door"] as Vector3).distance_to(Vector3(3.0, 0.2, 36.0)) < 45.0
+		):
 			entry = candidate
-			break
 	_check(
 		upper_count >= 2,
 		"upper floors appear beyond the forced frontage"
+	)
+	_check(
+		upper_kinds.has("apartment") and upper_kinds.has("office"),
+		"upper floors mix apartments and offices"
+	)
+	_check(
+		kind_mismatches == 0,
+		"the upper floor matches the ground-floor use"
+	)
+	_check(
+		mixed_use >= 1,
+		"at least one shop carries a dwelling above"
 	)
 	_check(not entry.is_empty(), "the spawn frontage has an upper floor")
 	if entry.is_empty():
@@ -658,6 +683,10 @@ func _check_upper_floor() -> void:
 	var upper_size: Vector3 = entry["upper_size"]
 	var upper_floor: float = entry["upper_floor"]
 	var upper_height: float = entry["upper_height"]
+	_check(
+		String(entry.get("upper_kind", "")) == "office",
+		"the spawn office keeps a workroom upstairs"
+	)
 	_check(
 		upper_size.x >= 5.0 and upper_size.z >= 5.0,
 		"the upper room has a walkable footprint"

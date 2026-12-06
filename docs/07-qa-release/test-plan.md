@@ -30,16 +30,16 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 190 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 194 acceptance checks cover the live clock,
    weather, view-mode, crouch, sprint-stamina, bleeding/bandage, save round-trip, street-furniture
    interaction (including planned broken and flickering streetlights that stay dark), job/
    notification log, enterable ground-floor rooms (open doorway, room volume, batched dressing,
    practical lighting, solid furniture, walkable floor, and distinct shop/office/lobby floor
-   plans), stairs and upper floors (climb, standing, carved volume, practical light, and more
-   than one frontage), the scale and texel-density contract (player and pedestrian envelopes,
-   doorway and room dimensions, lane/curb/sidewalk heights, sedan GLB bounds, and shared material
-   tile sizes), and the terrain and building contracts (R1-8, R1-9, R2-11–R2-15, R4-10, R4-12,
-   R7-7).
+   plans), stairs and upper floors (climb, standing, carved volume, practical light, more than
+   one frontage, and apartment/office dressing that matches the ground-floor use), the scale and
+   texel-density contract (player and pedestrian envelopes, doorway and room dimensions,
+   lane/curb/sidewalk heights, sedan GLB bounds, and shared material tile sizes), and the terrain
+   and building contracts (R1-8, R1-9, R2-11–R2-15, R4-10, R4-12, R7-7).
 9. Runs `res://tests/police_test.tscn` headlessly; 190 acceptance checks cover E3-5 through E3-7,
    including the aim wind-up, accuracy model, pursuit cruisers, siren lifecycle, and roadblock.
 10. Runs `res://tests/economy_test.tscn` headlessly; 567 acceptance checks cover E4-1 through E4-5

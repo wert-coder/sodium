@@ -35,6 +35,7 @@ extends Node
 ##   Godot --path game -- --screenshot=dawn|day|dusk|rain|storm
 ##   Godot --path game -- --screenshot=interior|storefront
 ##   Godot --path game -- --screenshot=interior_boutique|interior_cafe|interior_home|interior_office|interior_pickup|interior_service
+##   Godot --path game -- --screenshot=interior_upper|interior_upper_room|interior_apartment
 ##
 ## Output: user://sodium_screenshot_<scenario>.png
 
@@ -365,6 +366,53 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			if camera_rig != null:
 				camera_rig.rotation.y = atan2(outward.x, outward.z)
 				camera_rig.set("pitch", 0.02)
+		"interior_apartment":
+			# Stand in a mixed-use apartment above a shop, looking across the
+			# bed, wardrobe, sofa, and rug toward the street windows.
+			var clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if clock != null:
+				clock.set_hour(17.2, true)
+				clock.set_weather("clear", true)
+				clock.time_scale = 0.0
+			var city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var pick: Dictionary = {}
+			var best := 1.0e12
+			if city != null:
+				for raw in city.enterable_buildings:
+					var entry := raw as Dictionary
+					if (
+						not bool(entry.get("upper", false))
+						or String(entry.get("upper_kind", "")) != "apartment"
+					):
+						continue
+					var distance := (entry["door"] as Vector3).distance_to(
+						player.global_position
+					)
+					if distance < best:
+						best = distance
+						pick = entry
+			if pick.is_empty():
+				push_warning("[Screenshot] No apartment upper found")
+				return
+			var outward: Vector3 = pick["outward"]
+			var tangent: Vector3 = pick["tangent"]
+			var room_center: Vector3 = pick["room_center"]
+			var room_size: Vector3 = pick["room_size"]
+			var upper_size: Vector3 = pick["upper_size"]
+			var controller := player as PlayerController
+			if controller != null:
+				controller.firearm.set_armed(false)
+				controller.camera_rig.set_explicit_view(true)
+			player.global_position = (
+				room_center
+				- outward * (room_size.z * 0.5 - 1.4)
+				- tangent * (upper_size.x * 0.5 - 1.4)
+				+ Vector3(0.0, float(pick["upper_floor"]) + 0.2, 0.0)
+			)
+			if camera_rig != null:
+				var look := (outward + tangent * 0.28).normalized()
+				camera_rig.rotation.y = atan2(-look.x, -look.z)
+				camera_rig.set("pitch", -0.06)
 		"interior_upper_room":
 			# Stand in the upper room looking back at the stair opening and
 			# guard rail, with the work desk and storage in frame.

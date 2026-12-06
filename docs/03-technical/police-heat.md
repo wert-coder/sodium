@@ -255,10 +255,10 @@ rest of the HUD so it tints the scene without hiding labels.
   contract, police collision layer, HUD hitmarker, positional combat audio, siren lifecycle,
   minimap/full-map police blips, gunshot-heat, shakedown-heat, clear-heat, and firearm first-person
   wiring checks; the police acceptance scene covers loot drops.
-- The firearm acceptance scene adds 194 checks, including pistol hitscan against police, two-shot
+- The firearm acceptance scene adds 195 checks, including pistol hitscan against police, two-shot
   officer downs, camera recoil, ejected casings, police loot, aimed-pistol panic, positional
   impacts, the HUD hitmarker, and the first-person viewmodel.
-- The full local gate is verify + smoke 520 + melee 144 + firearm 194 + death 76 + cover 48 +
+- The full local gate is verify + smoke 520 + melee 144 + firearm 195 + death 76 + cover 48 +
   economy 567 + streaming 16 + police 190 + the 60 s traffic soak.
 - `--screenshot=police` captures a wanted standoff with two officers, drawn pistols, a wounded
   officer's health strip, and the HUD tier.

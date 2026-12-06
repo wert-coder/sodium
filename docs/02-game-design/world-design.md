@@ -1,7 +1,7 @@
 # World Design
 
 **Status:** Active
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-06
 
 This document covers city structure, districts, the vertical-slice map, and generation rules.
 
@@ -63,17 +63,24 @@ coordinate — remains the centre of the larger city.
 
 - **Grid:** 31 × 31 blocks, deterministic seed `20261114`.
 - **Block plot:** 40 × 40 m, with a 4 m sidewalk margin. Buildings occupy the inner 32 × 32 m.
-- **Road:** 14 m wide between blocks, two lanes, fixed-time signals at every intersection.
+- **Road:** a 14 m boulevard between blocks with one wide 6.15 m marked travel lane per direction,
+  double-solid centre line, edge lines, zebra crossings, and fixed-time signals at every
+  intersection.
 - **Districts:** downtown (≤ 3.5 blocks), commercial (≤ 8.5), residential (≤ 14), industrial
   (outer ring), each with its own palette, height range, window density, and neon chance.
 - **Block kinds:** buildings, parks (grass, paths, trees, benches), plazas (paving, fountain,
   benches), one fixed landmark tower, and one fixed spawn plaza.
-- **Buildings:** 1–6 per block, 8–150 m tall, tiered setbacks above 32 m and 80 m, rooftop boxes,
-  antennas, water tanks, warm/cool/dark window grids, ground-floor storefronts, and neon bands.
-- **Street furniture:** two streetlights per block, lane dashes, double-yellow centre lines, white
-  edge lines, zebra crosswalks, raised curbs.
-- **Lighting:** fixed dusk. Warm directional sun, cool ambient sky, light purple fog, glowing
-  neon, shopfronts, and headlights.
+- **Buildings:** 1–6 per block, 8–150 m tall, tiered setbacks above 32 m and 80 m, articulated
+  podiums, cornices, balconies, rooftop boxes, antennas, water tanks, warm/cool/dark window grids,
+  ground-floor storefronts, and neon bands.
+- **Interiors:** 528 enterable ground-floor frontages across three archetypes and seven floor
+  plans, with a real doorway, interior collision, batched furniture, and practical lighting. Ten
+  frontages also carry a real stair and upper room, dressed as an apartment or office workroom.
+- **Street furniture:** two streetlights per block plus hydrants, bins, benches, bollards, bus
+  stops, planters, lane dashes, double-yellow centre lines, white edge lines, zebra crosswalks,
+  and raised curbs.
+- **Lighting:** a full day-night cycle drives sun/moon, sky, exposure, window glow, and practicals;
+  five weather states add rain, fog, wet streets, lightning, and thunder.
 - **Ambient population:** 48 traffic cars, a 160-walker pedestrian pool (24 kept around the
   spawn and safehouse, 48 active near the player through distance LOD), plus parked drivable
   cars.
@@ -123,9 +130,13 @@ Distances are tuned so the first mission is a 1–2 minute walk or a 30-second d
 5. **Mission-first, then decorate:** blockouts are tested with the player before art passes.
 6. **No copy-paste blocks:** reuse kits, vary composition, colour, signage, and props.
 
-## Future: streaming and LOD
+## Streaming and LOD
 
-The slice loads one small scene at once. The full city will stream 128 m cells with:
+The city already streams 128 m cells: 196 cells cover the 14 × 14 grid with a 3 × 3 resident
+ring, hysteresis at the edges, and a 7 ms main-thread p95 budget. Buildings and interiors load and
+unload with their cell; cars, pedestrians, and mission state stay global.
+
+Still ahead:
 - 3 LOD levels for buildings (full, simplified, impostor).
 - Collision only within 96 m.
 - Traffic/pedestrian simulation within 150 m; statistical simulation beyond.

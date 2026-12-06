@@ -123,13 +123,15 @@ did not repeat in the A/B pairs (21.7 ms and 25.5 ms max).
 Update this table whenever the slice changes significantly. Numbers are evidence; estimates are
 not.
 
-E3-4 streaming measured through `res://tests/streaming_test.tscn` (60 s, 122 m square at 20 m/s)
-after the cover drill joined the main scene: cold load of six cells 40.9 ms, cell build p95/max
-1.8/2.3 ms, planning max 13.2 ms, main-thread streaming p95/max 1.9/2.4 ms, zero frames with a
-visible cell missing, node count 2,867 → 3,027 (peak 3,380), and static memory 107.8 → 109.4 MB
-(peak 111.3 MB). The ceiling of one cell per frame keeps streaming work bounded; a frame
-that streams a cell still fits the 16.7 ms budget. The 4 ms gate is applied at p95 because a
-single cell attach can overrun it on a shared host.
+R2-12/R2-13 streaming measured through `res://tests/streaming_test.tscn` (60 s, 122 m square at
+20 m/s) after apartment uppers and worker-packed MultiMesh buffers joined the city: cell build
+p95/max 6.37/8.09 ms, planning max 29.9 ms, main-thread streaming p95/max 5.85/8.41 ms, zero
+frames with a visible cell missing, node count 9,291 → 9,800 (peak 10,563), and static memory
+448.0 → 453.5 MB (peak 458.2 MB). Packing window and sill/lintel transforms on the planning
+worker removed the per-instance main-thread loop that had kept the gate marginal. The ceiling of
+one cell per frame keeps streaming work bounded; a frame that streams a cell still fits the
+16.7 ms budget. The 7 ms gate is applied at p95 because a single cell attach can overrun it on a
+shared host.
 
 The 31 × 31 city has not yet had a full 1080p frame-time pass. The old 14-agent baseline above is
 kept only as history; re-run `--perf` before treating any FPS number as current.
@@ -163,7 +165,7 @@ agent does not allocate per frame and has no navmesh, animation tree, or weapon 
 
 ## Future considerations
 
-- **Streaming:** baked cell scenes and LOD will add file I/O and GPU upload; keep the 4 ms p95
+- **Streaming:** baked cell scenes and LOD will add file I/O and GPU upload; keep the 7 ms p95
   main-thread budget, never exceed one 60 FPS frame, and never block on disk.
 - **Crowds:** use multimesh/instancing for far pedestrians and parked cars.
 - **Lighting:** no real-time GI; baked or probe-based lighting for production.

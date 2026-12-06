@@ -25,6 +25,17 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Mixed-use and apartment upper floors (R2-12/R2-13): the nine upper rooms above shops and
+  residential lobbies are now furnished dwellings with a bed, nightstand, wardrobe, sofa, coffee
+  table, sideboard, rug, and wall art; the forced spawn office keeps its workroom. Enterable
+  records expose `upper_kind` and `mixed_use`, the generated city reports 528 enterable frontages
+  across seven ground-floor plans with ten upper floors and one shop-over-dwelling mixed-use
+  frontage, and the world suite grew 190 → 194 checks. The world-generation and world-design
+  documents were rewritten from "no interiors" to the shipped carving, layout, stair, entry, and
+  mixed-use rules. Adds the `interior_apartment` screenshot scenario. Facade window and sill/lintel
+  transforms are now packed into MultiMesh buffers on the planning worker, so the attach frame no
+  longer walks thousands of instances; the full sequential gate is green with streaming p95
+  5.85 ms, a 30 s traffic soak with zero stalled windows, and 160 pedestrians.
 - Scale and texel-density audit (R2-15): recorded the metre contract for people, doors, rooms,
   storeys, lanes, curbs, sidewalks, vehicles, and every shared surface, including the sedan GLB
   (4.906 × 2.100 × 1.445 m), the 1.593 m walker eye line, and the triplanar tile sizes that keep

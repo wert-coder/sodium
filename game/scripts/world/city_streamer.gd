@@ -24,6 +24,10 @@ const FRAME_BUDGET_MS := 7.0
 const SCAN_INTERVAL := 0.2
 const MAX_LOADS_PER_FRAME := 1
 const MAX_LOAD_SAMPLES := 512
+## Plan a few cells ahead, not the whole load ring. Nine concurrent plans
+## saturate the worker pool and steal memory bandwidth from the attach frame;
+## the 24 m load lead still gives the throttled queue seconds of slack.
+const MAX_ACTIVE_PLANS := 3
 
 const CityCellClass := preload("res://scripts/world/city_cell.gd")
 
@@ -65,6 +69,7 @@ var _requests: Dictionary = {}
 var _queue: Array[Vector2i] = []
 var _scan_cooldown := 0.0
 var _last_cell := Vector2i(999999, 999999)
+var _active_plans := 0
 
 
 func setup(city_ref: CityGenerator, target_ref: Node3D) -> void:
@@ -193,9 +198,22 @@ func _request_cell(coord: Vector2i) -> void:
 	request.coord = coord
 	_requests[coord] = request
 	_queue.append(coord)
-	request.task_id = WorkerThreadPool.add_task(
-		_plan_task.bind(request), false, "City cell plan %d,%d" % [coord.x, coord.y]
-	)
+	_start_plans()
+
+
+## Starts worker plans up to the concurrency cap. Requests stay in the queue
+## until their plan is consumed, so idle detection is unchanged.
+func _start_plans() -> void:
+	for coord in _queue:
+		if _active_plans >= MAX_ACTIVE_PLANS:
+			break
+		var request: CellRequest = _requests.get(coord)
+		if request == null or request.task_id >= 0:
+			continue
+		request.task_id = WorkerThreadPool.add_task(
+			_plan_task.bind(request), false, "City cell plan %d,%d" % [coord.x, coord.y]
+		)
+		_active_plans += 1
 
 
 ## Runs on a worker thread. Only reads the immutable block data built at
@@ -235,6 +253,7 @@ func _pump() -> void:
 			# request is only queued for attachment after it reports done.
 			WorkerThreadPool.wait_for_task_completion(request.task_id)
 			request.task_id = -1
+			_active_plans = maxi(0, _active_plans - 1)
 		if plan == null:
 			continue
 		# A request can finish after the player has moved on. Drop it when it
@@ -246,6 +265,9 @@ func _pump() -> void:
 		loaded_now += 1
 		if _elapsed_ms(started) >= FRAME_BUDGET_MS:
 			break
+	# Refill the plan pipeline after the attach, so a new worker task never
+	# starts competing for memory while this frame is building a cell.
+	_start_plans()
 	stats["last_frame_ms"] = _elapsed_ms(started)
 	stats["max_frame_ms"] = maxf(float(stats["max_frame_ms"]), float(stats["last_frame_ms"]))
 	var frame_samples: Array = stats["frame_samples"]

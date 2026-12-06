@@ -1,7 +1,7 @@
 # World Generation
 
-**Status:** Implemented (E2-12); production kits and interiors pending
-**Last updated:** 2026-11-30
+**Status:** Implemented through R2-13; district identity, LOD impostors, and production kits pending
+**Last updated:** 2026-12-06
 
 ## Shape of the city
 
@@ -65,19 +65,56 @@ A building spec contains its base centre, footprint, height, colour, tiers, roof
 settings, and an optional storefront.
 
 - **Tiers.** Buildings over 32 m get two tiers and buildings over 80 m get three. Each tier steps
-  in by 16%, producing a simple setback silhouette instead of a single extruded box.
-- **Windows.** Floors are 3.1 m downtown and 3.4 m elsewhere. Window spacing is 2.2 m downtown and
-  2.8 m elsewhere. Each window is independently warm, cool, or dark; industrial blocks are mostly
-  dark or have no windows.
-- **Storefronts.** Non-industrial buildings have a 3.0–3.9 m podium with a darker facade and a row
-  of bright ground-floor shop windows. Downtown always gets one. This is the main street-level
-  detail and the reason the sidewalk reads as a city rather than a wall.
+  in by 16%, producing a simple setback silhouette instead of a single extruded box. Podiums,
+  parapets, cornices, floor belts, corner quoins, pilasters, balconies, and roof caps carry the
+  massing beyond the extrusion.
+- **Windows.** Floors are 3.1 m downtown and 3.4 m elsewhere; three facade styles use 3.15–3.35 m
+  storeys. Window spacing is 2.2 m downtown and 2.8 m elsewhere. Each window is independently
+  warm, cool, or dark; industrial blocks are mostly dark or have no windows.
+- **Storefronts.** Non-industrial buildings have a 3.0–3.9 m podium with a darker cladding band,
+  framed display glazing, batched pilasters, a fascia, and procedural sign lettering. Downtown
+  always gets one. This is the main street-level detail and the reason the sidewalk reads as a
+  city rather than a wall.
 - **Roofs.** Rooftop boxes appear on every building. Tall buildings may get an antenna; residential
   buildings may get a water tank.
 - **Neon.** Downtown and commercial blocks may get a roof-edge band and one or two vertical strips.
   Neon is emissive and unshaded, batched per cell by colour.
-- **Streetlights.** Two per block; roughly 40% cast an actual `OmniLight3D`. The lamp itself is
-  always emissive, so unlit poles still read at dusk.
+- **Streetlights.** Two per block, each independently working, flickering, broken, or manually
+  switched off. Working and flickering heads cast a pooled `OmniLight3D`; broken heads stay dark
+  and offer an inspection prompt. Practicals follow the world clock and the flicker phase derives
+  from the pole position, not from extra RNG.
+
+## Interiors
+
+A subset of street frontages is genuinely enterable. The plan stores an interior spec with the
+building; the owning cell carves the ground floor when it builds:
+
+- **Carving.** The first-tier mesh and collision split at the storefront band. Solid side and rear
+  masses close the shell, a lintel closes the facade above a **1.8 × 2.35 m** doorway, and two
+  glazed infills frame the opening. A plaster room with floor, ceiling, skirting, threshold, a
+  propped glass leaf, and one practical light is batched into the cell.
+- **Entry chance.** Commercial blocks 34%, downtown 22%, residential 28%. Industrial blocks are
+  not enterable. The frontage across from the spawn plaza is forced to a reception office facing
+  +Z so the First Job always starts indoors.
+- **Ground plans.** Shops use market, boutique, or café floor plans; offices use reception or
+  open-plan; residential buildings use a lobby bank or a home entry hall. Counters, desks,
+  shelving, coolers, benches, mailboxes, plants, and elevators differ per plan, and solid fittings
+  get coarse collision boxes on the building body.
+- **Upper rooms.** Ten frontages currently qualify for a real upper floor: a straight stair with
+  ramp collision, handrail, guard, landing, floor slab, practical light, and a carved room inside
+  the first tier. The room is dressed as an **apartment** above shops and residential lobbies
+  (mixed-use and housing) or as a **workroom** above offices. Home halls are skipped because their
+  rear furniture occupies the stair strip.
+- **Services.** Café and market counters sell coffee and snacks, office front desks open the
+  contract desk, and mailbox banks return flavour. The full map marks these interior services
+  with amber dots; mission JSON can target a semantic anchor such as `focus_reception`.
+- **No seam.** There is no loading screen, trigger volume, or teleport. The doorway is a real hole
+  in the collision shell, the floor is within 5 cm of the sidewalk, and the player walks in under
+  the normal movement controller.
+
+Generated totals for seed `20261114`: **528 enterable frontages**, comprising 180 lobby, 202 home,
+46 market, 49 boutique, 41 café, 5 reception, and 5 open-plan rooms. Ten have upper floors: nine
+apartments and one office, including one shop-over-dwelling mixed-use frontage.
 
 ## Determinism and threading
 
@@ -88,14 +125,16 @@ expands windows from a stored per-building seed.
 
 That contract lets `CityStreamer` plan cells on `WorkerThreadPool` threads without locks around
 the city data. A plan contains only arrays, transforms, and plain dictionaries — no nodes or
-engine resources. The main thread builds the `CityCell` while it is detached and attaches it in
-one step.
+engine resources. Planning also packs the window and sill/lintel transforms into MultiMesh
+buffers, so the main thread copies one finished buffer per facade batch instead of issuing
+thousands of per-instance transform calls. The main thread builds the `CityCell` while it is
+detached and attaches it in one step.
 
 ## What is global and what is streamed
 
 | Owner | Content |
 | --- | --- |
-| `CityCell` (streamed) | Sidewalk slabs, buildings, curbs, streetlights, neon, windows, shopfronts, park furniture, fountains |
+| `CityCell` (streamed) | Sidewalk slabs, buildings, curbs, streetlights, neon, windows, shopfronts, interior shells and batched dressing, park furniture, fountains |
 | `CityGenerator` (global) | Ground plane, lane paint, traffic signals, sidewalk graph, traffic director |
 | Gameplay (global) | Player, drivable cars, ambient traffic, pedestrians, mission markers |
 
@@ -106,18 +145,17 @@ sidewalk nodes around the player as the local working set empties.
 
 ## Budgets and measured results
 
-Measured on the target Apple-silicon machine with Godot 4.7.2 headless (2026-12-02):
+Measured on the target Apple-silicon machine with Godot 4.7.2 headless (2026-12-06, R2-12/R2-13 gate):
 
 | Metric | Result |
 | --- | --- |
-| Cold load at spawn | 6 cells, 40.9 ms |
-| Cell plan max | 13.2 ms |
-| Cell build p95 / max | 1.8 ms / 2.3 ms |
-| Streaming main-thread p95 / max | 1.9 ms / 2.4 ms (budget 4 ms p95) |
+| Cell plan max | 29.9 ms |
+| Cell build p95 / max | 6.37 ms / 8.09 ms |
+| Streaming main-thread p95 / max | 5.85 ms / 8.41 ms (budget 7 ms p95, 16.7 ms ceiling) |
 | Resident cells, peak | 9 (3 × 3 ring with hysteresis) |
 | Missing visible cells | 0 frames |
-| Node count, 60 s sweep | 2,867 → 3,027 (peak 3,380) |
-| Static memory, 60 s sweep | 107.8 → 109.4 MB (peak 111.3 MB) |
+| Node count, 60 s sweep | 9,291 → 9,800 (peak 10,563) |
+| Static memory, 60 s sweep | 448.0 → 453.5 MB (peak 458.2 MB) |
 
 The 60-second acceptance sweep still runs on a 122 m square in the centre, so it exercises cell
 boundaries without spending the whole test crossing the map. A separate manual drive is still the
@@ -137,16 +175,19 @@ right way to judge pop-in at speed across districts.
 
 - Industrial blocks are still plain sheds. Sawtooth roofs, silos, fences, and loading bays are the
   next visual pass.
-- No interiors, LODs, or impostors yet. Every resident cell keeps full meshes.
+- Building LODs and impostors are not implemented; every resident cell keeps full meshes.
+  Interiors are batched per cell but are not portal-culled.
 - Ground and lane paint are global meshes, which is fine at 1.66 km but will need chunking before
   a 4 km² city.
 - Traffic spawns uniformly across the grid, and pedestrian spawns use a 45% central / 55%
   citywide split; density is not yet weighted by district character.
-- Storefronts are emissive boxes, not authored shopfront kits.
+- Storefronts are procedural assemblies rather than authored kits; more sign shapes and bespoke
+  frontages remain.
 
 ## Related
 
 - [World streaming](world-streaming.md)
+- [Scale and texel audit](scale-and-texel-audit.md)
 - [Architecture](architecture.md)
 - [World design](../02-game-design/world-design.md)
 - [ADR-0004: procedural city generation](../06-adr/0004-procedural-city-generation.md)

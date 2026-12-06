@@ -972,6 +972,10 @@ func _attach_interior(
 		and upper_headroom >= 3.35
 		and (is_focus or interior_seed % 29 == 0)
 	):
+		# Commercial ground floors get a dwelling above, which is the city's
+		# mixed-use case. Offices keep an office upstairs. Lobbies are already
+		# residential, so their upper floor is another apartment.
+		var upper_kind := "office" if archetype == "office" else "apartment"
 		upper = {
 			"floor": band_height + 0.12,
 			"height": minf(2.55, upper_headroom - 0.45),
@@ -979,6 +983,7 @@ func _attach_interior(
 			"width": room_width - 0.4,
 			"depth": room_depth - 0.4,
 			"stair_depth": 1.2,
+			"kind": upper_kind,
 		}
 	var interior := {
 		"outward": outward,
@@ -1013,6 +1018,8 @@ func _attach_interior(
 		"room_center": (front + back) * 0.5,
 		"room_size": Vector3(room_width, interior_height, room_depth),
 		"upper": not upper.is_empty(),
+		"upper_kind": String(upper.get("kind", "")),
+		"mixed_use": archetype == "shop" and String(upper.get("kind", "")) == "apartment",
 		"upper_floor": float(upper.get("floor", 0.0)),
 		"upper_height": float(upper.get("height", 0.0)),
 		"upper_size": Vector3(
@@ -1623,6 +1630,7 @@ func plan_cell(coord: Vector2i) -> CityCellPlan:
 		_clip_furniture(plan.drains, furniture["drains"], plan.rect)
 
 	_append_paint(plan)
+	plan.build_buffers()
 	return plan
 
 

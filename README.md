@@ -94,8 +94,9 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`
 `traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `police`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
 `economy`, `carlot`, `courier`, `theft`, `intimidation`, `dawn`, `day`, `dusk`, `rain`, `storm`,
 `first_person`, `crouch`, `jobs`, `bench`, `facade`, `edge`, `coast`, `interior`,
-`interior_boutique`, `interior_cafe`, `interior_home`, `interior_office`, `interior_pickup`,
-`interior_service`, `interior_upper`, `interior_upper_room`, `night_street`, `storefront`, and
+`interior_apartment`, `interior_boutique`, `interior_cafe`, `interior_home`, `interior_office`,
+`interior_pickup`, `interior_service`, `interior_upper`, `interior_upper_room`, `night_street`,
+`storefront`, and
 `vehicle_prompt`.
 Images are written to
 `~/Library/Application Support/Godot/app_userdata/Sodium/`
@@ -189,6 +190,10 @@ for deadzones, sensitivity, and the full binding table.
 | --- | --- |
 | ![A ground-floor office with a reception counter, an open stair rising through the ceiling slot, and a handrail](docs/media/screenshot-interior-upper.png) | ![An upper workroom with a desk, lamp, crates, cabinet, rug, guard rail, and stair opening](docs/media/screenshot-interior-upper-room.png) |
 
+| Mixed-use apartment above a shop |
+| --- |
+| ![An apartment above a shop with a bed, nightstand, wardrobe, sofa, coffee table, rug, and street windows](docs/media/screenshot-interior-apartment.png) |
+
 | Café service counter | First Job pickup |
 | --- | --- |
 | ![A café bar with the coffee counter and a Buy coffee prompt](docs/media/screenshot-interior-service.png) | ![An office reception with a glowing pickup marker, front desk, stairs, and a Pick up package prompt](docs/media/screenshot-interior-pickup.png) |
@@ -276,9 +281,12 @@ the issue tracker, pull requests, CI, and release assets.
   part of this pass
 - Procedurally generated 31 × 31-block city (~1.66 km) with four districts, tiered buildings,
   lit window grids, ground-floor storefronts, rooftop props, neon, parks, plazas, roads,
-  sidewalks, and dusk lighting
+  sidewalks, a full day-night cycle, and five weather states
+- 528 enterable ground-floor frontages across seven shop, office, and home plans, with real
+  carved doorways, batched furniture, practical lighting, and ten climbable upper floors dressed
+  as apartments or workrooms; one shop carries a mixed-use dwelling above it
 - Static city content streamed in 196 128 m cells with asynchronous planning, hysteresis, and a
-  4 ms p95 frame budget; cars, pedestrians, signals, and mission markers persist across unload/reload
+  7 ms p95 frame budget; cars, pedestrians, signals, and mission markers persist across unload/reload
 - Arcade vehicle driving with enter/exit, including carjacking any ambient traffic car: the AI
   driver is pulled out as a fleeing pedestrian and the stolen car stays drivable after exit
 - Ambient traffic that follows the grid, turns at intersections, detours around stopped cars and
@@ -314,10 +322,10 @@ the issue tracker, pull requests, CI, and release assets.
 
 ### What is intentionally not here yet
 
-Interior stairs and upper floors, production art, authored furniture kits, arrests, shop menus,
-vehicle breakdowns, progression, radio, a story campaign, and everything else a full game needs.
-Enterable ground-floor shops, offices, and lobbies are in; the city still uses procedural
-geometry and props rather than authored kits. See
+Production art, authored furniture kits, arrests, shop menus, vehicle breakdowns, progression,
+radio, a story campaign, and everything else a full game needs. Enterable ground-floor shops,
+offices, and lobbies, real stairs, and furnished apartment/workroom upper floors are in; the
+city still uses procedural geometry and props rather than authored kits. See
 [`docs/05-production/roadmap.md`](docs/05-production/roadmap.md).
 
 ---

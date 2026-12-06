@@ -87,10 +87,10 @@ func build(plan: CityCellPlan) -> void:
 	_create_window_sills(plan)
 	_create_awnings(plan.awnings)
 	_create_shop_signs(plan.shop_signs)
-	_create_windows(plan.windows_warm, "WindowsWarm", "window_warm")
-	_create_windows(plan.windows_cool, "WindowsCool", "window_cool")
-	_create_windows(plan.windows_dark, "WindowsDark", "window_dark")
-	_create_windows(plan.windows_shop, "WindowsShop", "window_shop")
+	_create_windows(plan.windows_warm, plan.windows_warm_buffer, "WindowsWarm", "window_warm")
+	_create_windows(plan.windows_cool, plan.windows_cool_buffer, "WindowsCool", "window_cool")
+	_create_windows(plan.windows_dark, plan.windows_dark_buffer, "WindowsDark", "window_dark")
+	_create_windows(plan.windows_shop, plan.windows_shop_buffer, "WindowsShop", "window_shop")
 
 	if not plan.curbs.is_empty():
 		_create_curbs(plan.curbs)
@@ -802,8 +802,9 @@ func _create_upper_floor(
 			Vector3(upper_w, 0.20, 0.08)
 		))
 
-	# Practical light and batched dressing: a work desk, chair, crates, and a
-	# wall cabinet. Everything solid gets a coarse collision box.
+	# Practical light plus a room dressed for its use. Shop and lobby
+	# frontages get a dwelling above (mixed-use and residential); offices keep
+	# a workroom. Everything solid gets a coarse collision box.
 	var light_color := Color(1.0, 0.88, 0.72)
 	if interior["archetype"] == "office":
 		light_color = Color(0.82, 0.90, 1.0)
@@ -818,6 +819,170 @@ func _create_upper_floor(
 		base, basis, 0.0, upper_mid_v, upper_floor + upper_h - 0.035,
 		Vector3(1.4, 0.05, 0.40)
 	))
+	if String(upper.get("kind", "office")) == "apartment":
+		_dress_upper_apartment(
+			body, base, basis, upper_w, upper_front, upper_back, upper_floor
+		)
+	else:
+		_dress_upper_office(
+			body, base, basis, upper_w, upper_front, upper_back, upper_floor
+		)
+
+
+## A furnished studio above a shop or residential lobby: bed, nightstand,
+## wardrobe, sofa, coffee table, sideboard, rug, and wall art. The layout keeps
+## the rear stair strip and its guard clear.
+func _dress_upper_apartment(
+	body: StaticBody3D,
+	base: Vector3,
+	basis: Basis,
+	upper_w: float,
+	upper_front: float,
+	upper_back: float,
+	upper_floor: float
+) -> void:
+	var bed_u := -upper_w * 0.5 + 1.15
+	var bed_v := upper_front - 1.55
+	_int_wood.append(_interior_box(
+		base, basis, bed_u, bed_v, upper_floor + 0.16,
+		Vector3(2.10, 0.32, 1.55)
+	))
+	_add_accent(
+		base, basis, bed_u, bed_v, upper_floor + 0.44,
+		Vector3(1.95, 0.24, 1.40), Color(0.72, 0.67, 0.58)
+	)
+	_int_wood.append(_interior_box(
+		base, basis, -upper_w * 0.5 + 0.10, bed_v, upper_floor + 0.475,
+		Vector3(0.09, 0.95, 1.55)
+	))
+	for side: float in [-0.38, 0.38]:
+		_add_accent(
+			base, basis, -upper_w * 0.5 + 0.55, bed_v + side,
+			upper_floor + 0.61, Vector3(0.55, 0.12, 0.42),
+			Color(0.88, 0.86, 0.80)
+		)
+	_add_upper_blocker(
+		body, base, basis, bed_u, bed_v, upper_floor,
+		Vector3(2.10, 0.58, 1.55)
+	)
+
+	var stand_u := -upper_w * 0.5 + 2.55
+	var stand_v := upper_front - 1.20
+	_int_wood.append(_interior_box(
+		base, basis, stand_u, stand_v, upper_floor + 0.275,
+		Vector3(0.50, 0.55, 0.45)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, stand_u, stand_v, upper_floor + 0.69,
+		Vector3(0.06, 0.28, 0.06)
+	))
+	_int_emissive.append(_interior_box(
+		base, basis, stand_u, stand_v, upper_floor + 0.86,
+		Vector3(0.22, 0.16, 0.22)
+	))
+	_add_upper_blocker(
+		body, base, basis, stand_u, stand_v, upper_floor,
+		Vector3(0.50, 0.55, 0.45)
+	)
+
+	var wardrobe_u := upper_w * 0.5 - 0.35
+	var wardrobe_v := upper_front - 2.45
+	_int_wood.append(_interior_box(
+		base, basis, wardrobe_u, wardrobe_v, upper_floor + 1.0,
+		Vector3(0.55, 2.00, 1.50)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, wardrobe_u - 0.29, wardrobe_v, upper_floor + 0.55,
+		Vector3(0.03, 0.05, 0.05)
+	))
+	_add_upper_blocker(
+		body, base, basis, wardrobe_u, wardrobe_v, upper_floor,
+		Vector3(0.55, 2.00, 1.50)
+	)
+
+	var sofa_u := upper_w * 0.5 - 1.45
+	var sofa_v := upper_front - 0.62
+	_int_wood.append(_interior_box(
+		base, basis, sofa_u, sofa_v, upper_floor + 0.21,
+		Vector3(2.00, 0.42, 0.85)
+	))
+	_add_accent(
+		base, basis, sofa_u, sofa_v + 0.02, upper_floor + 0.45,
+		Vector3(1.80, 0.12, 0.65), Color(0.30, 0.36, 0.34)
+	)
+	_add_accent(
+		base, basis, sofa_u, upper_front - 0.30, upper_floor + 0.72,
+		Vector3(1.90, 0.55, 0.18), Color(0.30, 0.36, 0.34)
+	)
+	for side: float in [-1.0, 1.0]:
+		_int_wood.append(_interior_box(
+			base, basis, sofa_u + side * 0.93, sofa_v, upper_floor + 0.40,
+			Vector3(0.14, 0.55, 0.80)
+		))
+	_add_upper_blocker(
+		body, base, basis, sofa_u, sofa_v, upper_floor,
+		Vector3(2.00, 0.85, 0.85)
+	)
+
+	var table_v := upper_front - 1.45
+	_int_wood.append(_interior_box(
+		base, basis, sofa_u, table_v, upper_floor + 0.40,
+		Vector3(1.00, 0.06, 0.55)
+	))
+	for side: float in [-1.0, 1.0]:
+		_int_metal.append(_interior_box(
+			base, basis, sofa_u + side * 0.38, table_v, upper_floor + 0.19,
+			Vector3(0.06, 0.38, 0.42)
+		))
+	_add_upper_blocker(
+		body, base, basis, sofa_u, table_v, upper_floor,
+		Vector3(1.00, 0.43, 0.55)
+	)
+
+	var board_u := upper_w * 0.5 - 0.30
+	var board_v := upper_back + 1.75
+	_int_wood.append(_interior_box(
+		base, basis, board_u, board_v, upper_floor + 0.425,
+		Vector3(0.52, 0.85, 1.30)
+	))
+	_add_upper_blocker(
+		body, base, basis, board_u, board_v, upper_floor,
+		Vector3(0.52, 0.85, 1.30)
+	)
+	_int_emissive.append(_interior_box(
+		base, basis, board_u, board_v, upper_floor + 0.92,
+		Vector3(0.16, 0.22, 0.16)
+	))
+
+	_add_accent(
+		base, basis, 0.40, upper_front - 2.20, upper_floor + 0.02,
+		Vector3(4.40, 0.02, 3.20), Color(0.30, 0.19, 0.16)
+	)
+	# Art above the bed and the sideboard.
+	_add_accent(
+		base, basis, -upper_w * 0.5 + 0.06, bed_v + 0.18,
+		upper_floor + 1.78, Vector3(0.04, 0.70, 0.90),
+		Color(0.56, 0.44, 0.30)
+	)
+	_add_accent(
+		base, basis, upper_w * 0.5 - 0.06, board_v,
+		upper_floor + 1.55, Vector3(0.04, 0.60, 0.80),
+		Color(0.24, 0.34, 0.40)
+	)
+
+
+## The upper workroom: desk, chair, file crates, cabinet, shelves, and a task
+## lamp. This is the original upper-floor dressing, kept for office frontages.
+func _dress_upper_office(
+	body: StaticBody3D,
+	base: Vector3,
+	basis: Basis,
+	upper_w: float,
+	upper_front: float,
+	upper_back: float,
+	upper_floor: float
+) -> void:
+	var upper_mid_v := (upper_back + upper_front) * 0.5
 	var desk_v := upper_front - 1.7
 	_int_wood.append(_interior_box(
 		base, basis, 0.0, desk_v, upper_floor + 0.76,
@@ -1929,58 +2094,23 @@ func _create_facade_trims() -> void:
 ## them at street level. Upper floors keep the shader frame and skip the extra
 ## triangles.
 func _create_window_sills(plan: CityCellPlan) -> void:
-	var sills: Array[Transform3D] = []
-	var lintels: Array[Transform3D] = []
-	for source in [
-		plan.windows_warm,
-		plan.windows_cool,
-		plan.windows_dark,
-		plan.windows_shop,
-	]:
-		for raw_transform in source:
-			var window_transform: Transform3D = raw_transform
-			if window_transform.origin.y > 26.0:
-				continue
-			var scale_x := window_transform.basis.x.length()
-			var scale_y := window_transform.basis.y.length()
-			var scale_z := window_transform.basis.z.length()
-			if scale_x <= 0.001 or scale_y <= 0.001 or scale_z <= 0.001:
-				continue
-			var sill_size := (
-				Vector3(scale_x * 1.16, 0.09, 0.34)
-				if scale_z < scale_x
-				else Vector3(0.34, 0.09, scale_z * 1.16)
-			)
-			var position := (
-				window_transform.origin
-				+ Vector3(0.0, -scale_y * 0.5 - 0.035, 0.0)
-			)
-			sills.append(Transform3D(Basis.IDENTITY.scaled(sill_size), position))
-			var lintel_size := sill_size
-			lintel_size.y = 0.08
-			if lintel_size.x < 0.5:
-				lintel_size.x = 0.24
-			else:
-				lintel_size.z = 0.24
-			lintels.append(Transform3D(
-				Basis.IDENTITY.scaled(lintel_size),
-				window_transform.origin + Vector3(0.0, scale_y * 0.5 + 0.035, 0.0)
-			))
 	var instance := _add_multimesh(
-		sills,
+		plan.window_sills,
 		BoxMesh.new(),
 		_materials["curb"],
 		"WindowSills",
-		false
+		false,
+		plan.window_sills_buffer
 	)
 	if instance != null:
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var lintel_instance := _add_multimesh(
-		lintels,
+		plan.window_lintels,
 		BoxMesh.new(),
 		_materials["trim"],
 		"WindowLintels",
-		false
+		false,
+		plan.window_lintels_buffer
 	)
 	if lintel_instance != null:
 		lintel_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -2165,6 +2295,7 @@ func _roof_mesh(kind: String) -> Mesh:
 
 func _create_windows(
 	transforms: Array[Transform3D],
+	buffer: PackedFloat32Array,
 	node_name: String,
 	material_key: String
 ) -> void:
@@ -2174,8 +2305,12 @@ func _create_windows(
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = BoxMesh.new()
 	multimesh.instance_count = transforms.size()
-	for index in transforms.size():
-		multimesh.set_instance_transform(index, transforms[index])
+	assert(buffer.size() == transforms.size() * 12, "window buffer does not match its transforms")
+	if buffer.size() == transforms.size() * 12:
+		multimesh.buffer = buffer
+	else:
+		for index in transforms.size():
+			multimesh.set_instance_transform(index, transforms[index])
 
 	var instance := MultiMeshInstance3D.new()
 	instance.name = node_name
@@ -2732,7 +2867,8 @@ func _add_multimesh(
 	mesh: Mesh,
 	material: Material,
 	node_name: String,
-	cast_shadow := true
+	cast_shadow := true,
+	buffer := PackedFloat32Array()
 ) -> MultiMeshInstance3D:
 	if transforms.is_empty():
 		return null
@@ -2740,8 +2876,11 @@ func _add_multimesh(
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = mesh
 	multimesh.instance_count = transforms.size()
-	for index in transforms.size():
-		multimesh.set_instance_transform(index, transforms[index])
+	if buffer.size() == transforms.size() * 12:
+		multimesh.buffer = buffer
+	else:
+		for index in transforms.size():
+			multimesh.set_instance_transform(index, transforms[index])
 
 	var instance := MultiMeshInstance3D.new()
 	instance.name = node_name

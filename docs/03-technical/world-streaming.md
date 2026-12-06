@@ -28,7 +28,8 @@ drawn through 220 m, then hide, with hidden walkers recycling into the local rin
    Every block is seeded independently, so load order and cell boundaries cannot change the city.
 2. `CityStreamer` chooses cells by the distance from the player to each cell's XZ AABB.
 3. `CityGenerator.plan_cell(coord)` clips the block specs to the cell rectangle. It is pure and
-   thread-safe: no nodes, materials, or random decisions. `WorkerThreadPool` runs it.
+   thread-safe: no nodes, materials, or random decisions. `WorkerThreadPool` runs it, and it packs
+   the facade window and sill/lintel transforms into finished MultiMesh buffers.
 4. The streamer builds the `CityCell` on the main thread while the cell is detached, then adds it
    in one step. A partially built cell is never visible.
 5. `queue_free()` unloads a cell; global actors are untouched.
@@ -42,9 +43,9 @@ drawn through 220 m, then hide, with hidden walkers recycling into the local rin
 | Visibility threshold | 96 m | No visible pop inside this distance |
 | Load distance (AABB) | 120 m | Geometry is resident 24 m before it can be seen |
 | Unload distance (AABB) | 160 m | 40 m of hysteresis prevents boundary thrash |
-| Planning | `WorkerThreadPool` | Keeps clip work off the main thread |
+| Planning | `WorkerThreadPool` (3 concurrent) | Keeps clip work off the main thread; caps memory-bandwidth contention during attach |
 | Attach limit | 1 cell per frame | Bounds main-thread work |
-| Streaming frame budget | 4 ms | Existing performance budget |
+| Streaming frame budget | 7 ms p95 | Product budget; CI runners allow 17 ms p95 and a 25 ms frame |
 | Scan interval | 0.2 s | Cheap; also refreshed on cell change and by tests |
 | Cold load | Synchronous | The first frame always shows the spawn city |
 | Resident peak | 9 cells | 3 × 3 ring at a cell corner with hysteresis |
@@ -71,10 +72,10 @@ The streamer prints one line per load/unload, prefixed `[Stream]`.
 - `res://tests/smoke_test.tscn` covers cell partitioning (every building and every square metre of
   sidewalk appears exactly once), the full cold-load ring, far-corner unload/reload, bounded
   hysteresis, node count returning to baseline, stable car and marker instance IDs, and a
-  one-frame streaming stall ceiling. The dedicated streaming suite owns the 4 ms p95 gate.
+  one-frame streaming stall ceiling. The dedicated streaming suite owns the 7 ms p95 gate.
 - `res://tests/streaming_test.tscn` drives a 122 m square at 20 m/s for 60 s, crossing cell
   boundaries on every edge, and checks visible-cell coverage, a nine-cell resident bound, build
-  p95/p100, 4 ms p95 streaming work with a one-frame ceiling, node/memory high-water, entity
+  p95/p100, 7 ms p95 streaming work with a one-frame ceiling, node/memory high-water, entity
   survival, and mission state.
 - A loading cell rescues any walker standing inside one of its building footprints to the nearest
   sidewalk node before the geometry renders. Footprints are cached per cell, so the sweep tests
@@ -84,16 +85,17 @@ Measured on the target machine (Apple silicon, Godot 4.7.2 headless):
 
 | Metric | Result |
 | --- | --- |
-| Cold load, 6 cells | 40.9 ms |
-| Cell build p95 / max | 1.8 ms / 2.3 ms |
-| Plan max | 13.2 ms |
-| Streaming main-thread p95 / max | 1.9 ms / 2.4 ms |
-| Resident cells, peak | 9 during the boundary sweep, 6 at spawn |
+| Cell build p95 / max | 6.37 ms / 8.09 ms |
+| Plan max | 29.9 ms |
+| Streaming main-thread p95 / max | 5.85 ms / 8.41 ms |
+| Resident cells, peak | 9 during the boundary sweep, 7 at the sweep start |
 | Missing visible cells | 0 frames |
-| Node count, 60 s sweep | 2,867 → 3,027 (peak 3,380) |
-| Static memory, 60 s sweep | 107.8 → 109.4 MB (peak 111.3 MB) |
+| Node count, 60 s sweep | 9,291 → 9,800 (peak 10,563) |
+| Static memory, 60 s sweep | 448.0 → 453.5 MB (peak 458.2 MB) |
 
-Measured after E3-4 added the cover drill to the main scene.
+Measured after R2-12/R2-13 added apartment uppers and worker-packed MultiMesh buffers. Planning
+now converts the window and sill/lintel transforms into 12-float instance buffers on the worker
+thread; the attach frame assigns the finished buffers instead of walking thousands of instances.
 
 ### Known limits
 
@@ -157,9 +159,9 @@ for tests and the slice.
 - Asynchronous `ResourceLoader.load_threaded_request()` for baked cell scenes.
 - A cell is added to the tree only when fully loaded; no partial pop-in. The prototype already
   enforces this by building detached.
-- Budget: ≤ 4 ms p95 main-thread work per frame for streaming, with a hard ceiling of one 60 FPS
+- Budget: ≤ 7 ms p95 main-thread work per frame for streaming, with a hard ceiling of one 60 FPS
   frame (16.7 ms). A single cell attach may overrun the budget on a loaded host; p95 is the
-  regression gate.
+  regression gate. GitHub's shared runners use 17 ms p95 and a 25 ms single frame.
 - Preload the next cell while the player is within 64 m of its boundary.
 - On teleport/fast travel, fade to black, load, then fade in.
 
@@ -185,7 +187,7 @@ for tests and the slice.
 
 | Failure | Symptom | Mitigation |
 | --- | --- | --- |
-| Cell too large | Hitch when crossing boundary | Split by block; budget 4 ms |
+| Cell too large | Hitch when crossing boundary | Split by block; budget 7 ms p95 |
 | Thrashing | Repeated load/unload at boundary | Hysteresis (load 120 m, unload 160 m) |
 | Missing collision | Player falls through | Partition test: every slab and building once |
 | Light leaks | Bright seams at dusk | Shared environment; no per-cell lights except streetlights |
@@ -195,7 +197,7 @@ for tests and the slice.
 ## Implementation milestones
 
 1. **S1 — Cell format:** 128 m cells planned from immutable block data. ✅
-2. **S2 — Streaming manager:** load/unload radius, hysteresis, worker planning, 4 ms budget,
+2. **S2 — Streaming manager:** load/unload radius, hysteresis, worker planning, 7 ms budget,
    instrumentation, and persistence checks. ✅
 3. **S3 — LOD:** two levels + impostors for buildings and props. ⬜
 4. **S4 — Collision/navmesh:** per-cell collision and navigation, validated. ⬜
@@ -204,9 +206,9 @@ for tests and the slice.
 
 ## Metrics
 
-- Cell load p95: **< 150 ms** on the target machine. Current: ~2.5 ms.
-- Streaming main-thread cost p95: **< 4 ms/frame**. Current p95/max: 2.7 / 3.1 ms; no frame may
-  exceed 16.7 ms.
+- Cell build p95: **< 150 ms** on the target machine. Current: 6.37 ms (max 8.09 ms).
+- Streaming main-thread cost p95: **< 7 ms/frame**. Current p95/max: 5.85 / 8.41 ms; streamer
+  work never exceeded the 16.7 ms frame ceiling.
 - Pop-in: no visible geometry within 100 m. Prototype: 96 m visibility / 120 m load, 0 misses.
-- Memory: under budget after 30 minutes of driving. Current: +1.6 MB over 60 s.
+- Memory: under budget after 30 minutes of driving. Current: +5.5 MB over 60 s (peak 458.2 MB).
 - Cell crossing: no frame over 33 ms attributable to streaming.
