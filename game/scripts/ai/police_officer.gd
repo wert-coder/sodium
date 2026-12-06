@@ -17,6 +17,17 @@ signal downed
 
 enum State { PATROL, INVESTIGATE, SEARCH, CHASE, STAGGER, DOWN, RETURN }
 
+## Uniform variants. Patrol is the common navy duty kit, traffic wears the
+## hi-vis vest, and the sergeant wears the white shirt with gold rank trim.
+enum Livery { PATROL, TRAFFIC, SERGEANT }
+
+const LIVERY_NAMES := ["patrol", "traffic", "sergeant"]
+const SKIN_TONES := [
+	Color("#B78B6D"),
+	Color("#8D5F43"),
+	Color("#D6A98A"),
+	Color("#6B4630"),
+]
 const PATROL_SPEED := 1.5
 const RESPONSE_SPEED := 3.1
 const CHASE_SPEED := 4.4
@@ -60,6 +71,7 @@ var graph: SidewalkGraph = null
 var state := State.PATROL
 var home_node := -1
 var home_district := 0
+var livery := Livery.PATROL
 var patrol_nodes: Array[int] = []
 var path: Array[int] = []
 var path_index := 0
@@ -103,6 +115,7 @@ var _muzzle_time := 0.0
 var _rng := RandomNumberGenerator.new()
 var _visual: Node3D = null
 var _uniform: StandardMaterial3D = null
+var _skin_tone := Color("#B78B6D")
 var _status_label: Label3D = null
 var _health_root: Node3D = null
 var _health_fill: MeshInstance3D = null
@@ -143,8 +156,29 @@ func setup(
 	player_ref = target_ref
 	_rng.seed = seed_value
 	accuracy_bias = _rng.randf_range(-0.06, 0.06)
+	livery = _livery_from_seed(seed_value)
+	_skin_tone = SKIN_TONES[_rng.randi_range(0, SKIN_TONES.size() - 1)]
 	if graph != null:
 		position = graph.point(start_node)
+
+
+## Picks the uniform before the visual is built. The director overrides this
+## with a fixed patrol/traffic/sergeant mix so all three read in one scene.
+func set_livery(value: int) -> void:
+	livery = clampi(value, 0, LIVERY_NAMES.size() - 1)
+
+
+func livery_name() -> String:
+	return LIVERY_NAMES[clampi(livery, 0, LIVERY_NAMES.size() - 1)]
+
+
+func _livery_from_seed(seed_value: int) -> int:
+	var roll := absi(seed_value) % 10
+	if roll >= 9:
+		return Livery.SERGEANT
+	if roll >= 7:
+		return Livery.TRAFFIC
+	return Livery.PATROL
 
 
 func _ready() -> void:
@@ -837,25 +871,75 @@ func _build_visual() -> void:
 	_visual.name = "Visual"
 	add_child(_visual)
 
+	# Livery palette. The silhouette stays identical so rank reads through
+	# colour and trim instead of a different rig.
+	var shirt_color := Color("#22344F")
+	var vest_color := Color("#141E2C")
+	var accent_color := Color("#6F839B")
+	var high_vis := false
+	var gold_rank := false
+	match livery:
+		Livery.TRAFFIC:
+			shirt_color = Color("#1D2C3E")
+			vest_color = Color("#C7D93F")
+			accent_color = Color("#E6EDF3")
+			high_vis = true
+		Livery.SERGEANT:
+			shirt_color = Color("#DCE1E8")
+			vest_color = Color("#1B2C46")
+			accent_color = Color("#D8B25A")
+			gold_rank = true
+
 	_uniform = StandardMaterial3D.new()
-	_uniform.albedo_color = Color("#1E3352")
-	_uniform.roughness = 0.85
+	_uniform.albedo_color = shirt_color
+	_uniform.roughness = 0.82
 
 	var trouser_material := StandardMaterial3D.new()
 	trouser_material.albedo_color = Color("#111823")
 	trouser_material.roughness = 0.9
 
 	var vest_material := StandardMaterial3D.new()
-	vest_material.albedo_color = Color("#16263E")
-	vest_material.roughness = 0.8
+	vest_material.albedo_color = vest_color
+	vest_material.roughness = 0.72
+	vest_material.metallic = 0.05
+	if high_vis:
+		vest_material.emission_enabled = true
+		vest_material.emission = vest_color
+		vest_material.emission_energy_multiplier = 0.16
 
 	var skin := StandardMaterial3D.new()
-	skin.albedo_color = Color("#B78B6D")
-	skin.roughness = 0.8
+	skin.albedo_color = _skin_tone
+	skin.roughness = 0.78
 
 	var dark := StandardMaterial3D.new()
 	dark.albedo_color = Color("#0B0E14")
 	dark.roughness = 0.9
+
+	var accent := StandardMaterial3D.new()
+	accent.albedo_color = accent_color
+	accent.roughness = 0.42
+	accent.metallic = 0.35 if gold_rank else 0.18
+
+	var reflective := StandardMaterial3D.new()
+	reflective.albedo_color = Color("#E9EFF2")
+	reflective.roughness = 0.26
+	reflective.metallic = 0.55
+	if high_vis:
+		reflective.emission_enabled = true
+		reflective.emission = Color("#DCE8B0")
+		reflective.emission_energy_multiplier = 0.35
+
+	var gold := StandardMaterial3D.new()
+	gold.albedo_color = Color("#F5C451")
+	gold.roughness = 0.35
+	gold.metallic = 0.7
+	gold.emission_enabled = true
+	gold.emission = Color("#F5C451")
+	gold.emission_energy_multiplier = 0.4
+
+	var glove := StandardMaterial3D.new()
+	glove.albedo_color = Color("#151A21")
+	glove.roughness = 0.86
 
 	var hips := MeshInstance3D.new()
 	var hips_mesh := BoxMesh.new()
@@ -874,43 +958,167 @@ func _build_visual() -> void:
 	body.position.y = 1.02
 	_visual.add_child(body)
 
-	var vest := MeshInstance3D.new()
-	var vest_mesh := BoxMesh.new()
-	vest_mesh.size = Vector3(0.47, 0.36, 0.32)
-	vest.mesh = vest_mesh
-	vest.material_override = vest_material
-	vest.position.y = 1.12
-	_visual.add_child(vest)
+	# A tapered plate-carrier shell wraps the torso so the vest reads from
+	# every angle. The front and back panels give the badge, radio, camera,
+	# and label a flat mounting surface.
+	var vest_shell := MeshInstance3D.new()
+	vest_shell.name = "VestShell"
+	var vest_mesh := CylinderMesh.new()
+	vest_mesh.top_radius = 0.275
+	vest_mesh.bottom_radius = 0.305
+	vest_mesh.height = 0.30
+	vest_mesh.radial_segments = 16
+	vest_shell.mesh = vest_mesh
+	vest_shell.material_override = vest_material
+	vest_shell.position.y = 1.10
+	_visual.add_child(vest_shell)
+
+	_add_box(
+		_visual, "VestFront", Vector3(0.30, 0.24, 0.025),
+		Vector3(0.0, 1.10, -0.302), vest_material
+	)
+	_add_box(
+		_visual, "VestBack", Vector3(0.30, 0.24, 0.025),
+		Vector3(0.0, 1.10, 0.302), vest_material
+	)
+	_add_box(
+		_visual, "VestStrapL", Vector3(0.075, 0.04, 0.34),
+		Vector3(-0.13, 1.285, 0.0), vest_material
+	)
+	_add_box(
+		_visual, "VestStrapR", Vector3(0.075, 0.04, 0.34),
+		Vector3(0.13, 1.285, 0.0), vest_material
+	)
+	if high_vis:
+		_add_box(
+			_visual, "ReflectiveStripeA", Vector3(0.30, 0.032, 0.012),
+			Vector3(0.0, 0.99, -0.318), reflective
+		)
+		_add_box(
+			_visual, "ReflectiveStripeB", Vector3(0.30, 0.032, 0.012),
+			Vector3(0.0, 1.18, -0.318), reflective
+		)
+		_add_box(
+			_visual, "ReflectiveStripeC", Vector3(0.30, 0.032, 0.012),
+			Vector3(0.0, 0.99, 0.318), reflective
+		)
+		_add_box(
+			_visual, "ReflectiveStripeD", Vector3(0.30, 0.032, 0.012),
+			Vector3(0.0, 1.18, 0.318), reflective
+		)
+		_add_box(
+			_visual, "ReflectiveShoulderL", Vector3(0.10, 0.025, 0.012),
+			Vector3(-0.14, 1.215, -0.318), reflective
+		)
+		_add_box(
+			_visual, "ReflectiveShoulderR", Vector3(0.10, 0.025, 0.012),
+			Vector3(0.14, 1.215, -0.318), reflective
+		)
+
+	_add_box(
+		_visual, "Badge", Vector3(0.065, 0.075, 0.016),
+		Vector3(-0.10, 1.16, -0.322), gold
+	)
+	_add_box(
+		_visual, "Nameplate", Vector3(0.14, 0.028, 0.012),
+		Vector3(0.06, 1.12, -0.322), reflective
+	)
+	_add_box(
+		_visual, "EpauletteL", Vector3(0.13, 0.028, 0.10),
+		Vector3(-0.265, 1.355, 0.0), accent
+	)
+	_add_box(
+		_visual, "EpauletteR", Vector3(0.13, 0.028, 0.10),
+		Vector3(0.265, 1.355, 0.0), accent
+	)
+
+	_add_box(
+		_visual, "Radio", Vector3(0.07, 0.12, 0.045),
+		Vector3(-0.105, 1.06, -0.322), dark
+	)
+	_add_cylinder(
+		_visual, "RadioAntenna", 0.007, 0.09,
+		Vector3(-0.105, 1.165, -0.322), dark
+	)
+	_add_box(
+		_visual, "Bodycam", Vector3(0.058, 0.048, 0.028),
+		Vector3(0.10, 1.18, -0.322), dark
+	)
+	_add_cylinder(
+		_visual, "BodycamLens", 0.013, 0.012,
+		Vector3(0.10, 1.18, -0.339), reflective,
+		Vector3(PI * 0.5, 0.0, 0.0)
+	)
 
 	var belt := MeshInstance3D.new()
 	var belt_mesh := BoxMesh.new()
-	belt_mesh.size = Vector3(0.45, 0.075, 0.31)
+	belt_mesh.size = Vector3(0.45, 0.075, 0.36)
 	belt.mesh = belt_mesh
 	belt.material_override = dark
 	belt.position.y = 0.77
 	_visual.add_child(belt)
 
-	var radio := MeshInstance3D.new()
-	var radio_mesh := BoxMesh.new()
-	radio_mesh.size = Vector3(0.09, 0.15, 0.06)
-	radio.mesh = radio_mesh
-	radio.material_override = dark
-	radio.position = Vector3(-0.19, 1.20, -0.17)
-	_visual.add_child(radio)
+	_add_box(
+		_visual, "BeltBuckle", Vector3(0.065, 0.05, 0.018),
+		Vector3(0.0, 0.77, -0.19), accent
+	)
+	_add_box(
+		_visual, "MagPouchA", Vector3(0.07, 0.11, 0.05),
+		Vector3(-0.14, 0.70, -0.19), dark
+	)
+	_add_box(
+		_visual, "MagPouchB", Vector3(0.07, 0.11, 0.05),
+		Vector3(-0.055, 0.70, -0.19), dark
+	)
+	_add_box(
+		_visual, "CuffPouch", Vector3(0.09, 0.075, 0.055),
+		Vector3(-0.185, 0.70, 0.16), dark
+	)
+	_add_box(
+		_visual, "Holster", Vector3(0.085, 0.19, 0.075),
+		Vector3(0.205, 0.665, -0.06), dark,
+		Vector3(0.0, 0.0, -0.06)
+	)
+	_add_box(
+		_visual, "HolsterGrip", Vector3(0.032, 0.075, 0.045),
+		Vector3(0.215, 0.775, -0.06), accent,
+		Vector3(0.0, 0.0, -0.35)
+	)
+	_add_cylinder(
+		_visual, "BatonHolster", 0.018, 0.34,
+		Vector3(-0.215, 0.64, 0.09), dark,
+		Vector3(0.0, 0.0, 0.16)
+	)
 
-	var badge_material := StandardMaterial3D.new()
-	badge_material.albedo_color = Color("#F5C451")
-	badge_material.emission_enabled = true
-	badge_material.emission = Color("#F5C451")
-	badge_material.emission_energy_multiplier = 0.5
+	_add_cylinder(
+		_visual, "Collar", 0.115, 0.055,
+		Vector3(0.0, 1.375, 0.0), _uniform
+	)
+	_add_cylinder(
+		_visual, "Neck", 0.075, 0.11,
+		Vector3(0.0, 1.39, 0.0), skin
+	)
 
-	var badge := MeshInstance3D.new()
-	var badge_mesh := BoxMesh.new()
-	badge_mesh.size = Vector3(0.1, 0.1, 0.03)
-	badge.mesh = badge_mesh
-	badge.material_override = badge_material
-	badge.position = Vector3(0.13, 1.17, -0.175)
-	_visual.add_child(badge)
+	# Readable chest and back markings. The label sits just proud of the plate
+	# so it never z-fights, and switches to dark text on the hi-vis vest.
+	var label_color := Color("#1A2230") if high_vis else Color("#E9EEF3")
+	var back_label := Label3D.new()
+	back_label.name = "BackLabel"
+	back_label.text = "POLICE"
+	back_label.font_size = 30
+	back_label.pixel_size = 0.0028
+	back_label.modulate = label_color
+	back_label.position = Vector3(0.0, 1.10, 0.322)
+	_visual.add_child(back_label)
+	var front_label := Label3D.new()
+	front_label.name = "FrontLabel"
+	front_label.text = "POLICE"
+	front_label.font_size = 18
+	front_label.pixel_size = 0.0022
+	front_label.modulate = label_color
+	front_label.position = Vector3(0.0, 1.235, -0.322)
+	front_label.rotation.y = PI
+	_visual.add_child(front_label)
 
 	_head = Node3D.new()
 	_head.name = "HeadPivot"
@@ -925,13 +1133,38 @@ func _build_visual() -> void:
 	head.material_override = skin
 	_head.add_child(head)
 
-	var face := MeshInstance3D.new()
-	var face_mesh := BoxMesh.new()
-	face_mesh.size = Vector3(0.13, 0.035, 0.03)
-	face.mesh = face_mesh
-	face.material_override = dark
-	face.position = Vector3(0.0, 0.0, -0.183)
-	_head.add_child(face)
+	_add_sphere(
+		_head, "EarL", 0.03, Vector3(-0.178, -0.005, 0.0), skin,
+		Vector3(0.5, 0.85, 0.65)
+	)
+	_add_sphere(
+		_head, "EarR", 0.03, Vector3(0.178, -0.005, 0.0), skin,
+		Vector3(0.5, 0.85, 0.65)
+	)
+	_add_sphere(
+		_head, "Nose", 0.036, Vector3(0.0, -0.018, -0.19), skin,
+		Vector3(0.8, 1.0, 1.15)
+	)
+	_add_sphere(
+		_head, "EyeL", 0.017, Vector3(-0.065, 0.038, -0.172), dark,
+		Vector3(1.0, 0.75, 0.55)
+	)
+	_add_sphere(
+		_head, "EyeR", 0.017, Vector3(0.065, 0.038, -0.172), dark,
+		Vector3(1.0, 0.75, 0.55)
+	)
+	_add_box(
+		_head, "BrowL", Vector3(0.055, 0.012, 0.012),
+		Vector3(-0.065, 0.062, -0.176), dark
+	)
+	_add_box(
+		_head, "BrowR", Vector3(0.055, 0.012, 0.012),
+		Vector3(0.065, 0.062, -0.176), dark
+	)
+	_add_box(
+		_head, "Mouth", Vector3(0.075, 0.012, 0.01),
+		Vector3(0.0, -0.085, -0.183), dark
+	)
 
 	var cap_material := StandardMaterial3D.new()
 	cap_material.albedo_color = Color("#101A2B")
@@ -947,6 +1180,19 @@ func _build_visual() -> void:
 	cap.position.y = 0.15
 	_head.add_child(cap)
 
+	_add_sphere(
+		_head, "CapCrown", 0.21, Vector3(0.0, 0.205, 0.0), cap_material,
+		Vector3(1.0, 0.45, 1.0)
+	)
+	_add_cylinder(
+		_head, "CapBand", 0.228, 0.038,
+		Vector3(0.0, 0.113, 0.0), gold if gold_rank else accent
+	)
+	_add_box(
+		_head, "CapBadge", Vector3(0.052, 0.062, 0.014),
+		Vector3(0.0, 0.158, -0.222), gold
+	)
+
 	var brim := MeshInstance3D.new()
 	var brim_mesh := CylinderMesh.new()
 	brim_mesh.top_radius = 0.26
@@ -958,10 +1204,14 @@ func _build_visual() -> void:
 	brim.scale.z = 1.25
 	_head.add_child(brim)
 
-	_arm_l = _build_arm(-1.0, skin)
-	_arm_r = _build_arm(1.0, skin)
-	_leg_l = _build_leg(-1.0, trouser_material)
-	_leg_r = _build_leg(1.0, trouser_material)
+	_arm_l = _build_arm(-1.0, accent, reflective, glove, high_vis)
+	_arm_r = _build_arm(1.0, accent, reflective, glove, high_vis)
+	_leg_l = _build_leg(
+		-1.0, trouser_material, accent, reflective, dark, high_vis
+	)
+	_leg_r = _build_leg(
+		1.0, trouser_material, accent, reflective, dark, high_vis
+	)
 
 	_build_weapons()
 	_build_health_bar()
@@ -978,10 +1228,80 @@ func _build_visual() -> void:
 	add_child(_status_label)
 
 
-func _build_arm(side: float, skin: StandardMaterial3D) -> Node3D:
+func _add_box(
+	parent: Node3D,
+	node_name: String,
+	size: Vector3,
+	pos: Vector3,
+	material: Material,
+	rotation: Vector3 = Vector3.ZERO
+) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	var box := BoxMesh.new()
+	box.size = size
+	instance.mesh = box
+	instance.material_override = material
+	instance.position = pos
+	instance.rotation = rotation
+	parent.add_child(instance)
+	return instance
+
+
+func _add_cylinder(
+	parent: Node3D,
+	node_name: String,
+	radius: float,
+	height: float,
+	pos: Vector3,
+	material: Material,
+	rotation: Vector3 = Vector3.ZERO
+) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = radius
+	cylinder.bottom_radius = radius
+	cylinder.height = height
+	instance.mesh = cylinder
+	instance.material_override = material
+	instance.position = pos
+	instance.rotation = rotation
+	parent.add_child(instance)
+	return instance
+
+
+func _add_sphere(
+	parent: Node3D,
+	node_name: String,
+	radius: float,
+	pos: Vector3,
+	material: Material,
+	scale_factor: Vector3 = Vector3.ONE
+) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.name = node_name
+	var sphere := SphereMesh.new()
+	sphere.radius = radius
+	sphere.height = radius * 2.0
+	instance.mesh = sphere
+	instance.material_override = material
+	instance.position = pos
+	instance.scale = scale_factor
+	parent.add_child(instance)
+	return instance
+
+
+func _build_arm(
+	side: float,
+	accent: StandardMaterial3D,
+	reflective: StandardMaterial3D,
+	glove: StandardMaterial3D,
+	high_vis: bool
+) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.name = "ArmPivotL" if side < 0.0 else "ArmPivotR"
-	pivot.position = Vector3(0.345 * side, 1.34, 0.0)
+	pivot.position = Vector3(0.33 * side, 1.34, 0.0)
 	_visual.add_child(pivot)
 
 	var shoulder := MeshInstance3D.new()
@@ -1002,18 +1322,41 @@ func _build_arm(side: float, skin: StandardMaterial3D) -> Node3D:
 	arm.position.y = -0.25
 	pivot.add_child(arm)
 
+	# Unit patch sits on the outer sleeve, with a reflective band above the
+	# elbow on the traffic livery.
+	_add_box(
+		pivot, "ShoulderPatch", Vector3(0.012, 0.07, 0.055),
+		Vector3(0.082 * side, -0.13, 0.0), accent
+	)
+	if high_vis:
+		_add_box(
+			pivot, "ArmBand", Vector3(0.014, 0.032, 0.142),
+			Vector3(0.082 * side, -0.215, 0.0), reflective
+		)
+	_add_cylinder(
+		pivot, "Cuff", 0.078, 0.035,
+		Vector3(0.0, -0.462, 0.0), glove
+	)
+
 	var hand := MeshInstance3D.new()
 	var hand_mesh := SphereMesh.new()
 	hand_mesh.radius = 0.078
 	hand_mesh.height = 0.156
 	hand.mesh = hand_mesh
-	hand.material_override = skin
+	hand.material_override = glove
 	hand.position.y = -0.50
 	pivot.add_child(hand)
 	return pivot
 
 
-func _build_leg(side: float, trousers: StandardMaterial3D) -> Node3D:
+func _build_leg(
+	side: float,
+	trousers: StandardMaterial3D,
+	accent: StandardMaterial3D,
+	reflective: StandardMaterial3D,
+	dark: StandardMaterial3D,
+	high_vis: bool
+) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.name = "LegPivotL" if side < 0.0 else "LegPivotR"
 	pivot.position = Vector3(0.14 * side, 0.82, 0.0)
@@ -1028,6 +1371,19 @@ func _build_leg(side: float, trousers: StandardMaterial3D) -> Node3D:
 	thigh.position.y = -0.20
 	pivot.add_child(thigh)
 
+	_add_box(
+		pivot, "CargoPocket", Vector3(0.022, 0.13, 0.10),
+		Vector3(0.104 * side, -0.17, 0.0), dark
+	)
+	_add_box(
+		pivot, "CargoFlap", Vector3(0.024, 0.014, 0.10),
+		Vector3(0.105 * side, -0.10, 0.0), accent
+	)
+	_add_box(
+		pivot, "TrouserStripe", Vector3(0.012, 0.34, 0.032),
+		Vector3(0.104 * side, -0.21, 0.055), accent
+	)
+
 	var knee := Node3D.new()
 	knee.name = "KneeL" if side < 0.0 else "KneeR"
 	knee.position.y = -0.42
@@ -1041,6 +1397,16 @@ func _build_leg(side: float, trousers: StandardMaterial3D) -> Node3D:
 	shin.material_override = trousers
 	shin.position.y = -0.18
 	knee.add_child(shin)
+
+	_add_box(
+		knee, "BootShaft", Vector3(0.145, 0.14, 0.175),
+		Vector3(0.0, -0.30, 0.0), dark
+	)
+	if high_vis:
+		_add_box(
+			knee, "ReflectiveStripeCalf", Vector3(0.135, 0.03, 0.012),
+			Vector3(0.0, -0.215, -0.084), reflective
+		)
 
 	var shoe := MeshInstance3D.new()
 	var shoe_mesh := BoxMesh.new()

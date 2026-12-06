@@ -137,6 +137,17 @@ cell attach can overrun it on a shared host.
 The 31 × 31 city has not yet had a full 1080p frame-time pass. The old 14-agent baseline above is
 kept only as history; re-run `--perf` before treating any FPS number as current.
 
+R4-3/R4-4 re-ran the same 60 s sweep after the shared animation state and dressed police uniforms:
+cell build p95/max 4.68/5.01 ms, planning max 22.61 ms, main-thread streaming p95/max 4.79/5.36 ms,
+zero frames with a visible cell missing, node count 9,565 → 10,051 (peak 10,822), and static memory
+454.9 → 460.3 MB (peak 465.2 MB). The dressed officers add about 20 meshes each; with six officers
+always resident that is roughly 256 peak nodes (2.4%) over the R9-2/R9-3 peak, while frame p95
+stayed flat and the 5.36 ms max remains inside the 7 ms p95 gate. The extra detail is confined to
+the six police bodies and does not touch the 160-walker crowd or the traffic pool.
+
+The 31 × 31 city has not yet had a full 1080p frame-time pass. The old 14-agent baseline above is
+kept only as history; re-run `--perf` before treating any FPS number as current.
+
 E3-1 melee adds one target and a four-state controller. The strike query is the only per-swing
 work: a group walk plus one short world ray per candidate. The acceptance probe measured
 **0.024–0.044 ms** per strike over five runs, against a 2 ms test guard. Idle combat costs one

@@ -809,6 +809,49 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 					officer.set_physics_process(false)
 			else:
 				push_warning("[Screenshot] Police director not found")
+		"officers":
+			# Show one officer per livery on the south sidewalk. Freeze the
+			# director and physics so the patrols hold the line-up for capture.
+			var clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if clock != null:
+				clock.set_hour(10.4, true)
+				clock.set_weather("clear", true)
+				clock.time_scale = 0.0
+			player.global_position = Vector3(19.4, 0.32, -16.5)
+			if camera_rig:
+				camera_rig.rotation.y = PI * 0.5
+				camera_rig.set("pitch", -0.20)
+			var controller := player as PlayerController
+			if controller != null:
+				controller.camera_rig.set_explicit_view(true)
+				if controller.firearm != null:
+					controller.firearm.set_armed(false)
+			var police := player.get_parent().get_node_or_null("Police") as PoliceDirector
+			if police != null:
+				var by_livery := {}
+				for officer in police.officers:
+					if not by_livery.has(officer.livery_name()):
+						by_livery[officer.livery_name()] = officer
+				var order := ["patrol", "traffic", "sergeant"]
+				police.set_process(false)
+				for index in order.size():
+					var officer: PoliceOfficer = by_livery.get(order[index])
+					if officer == null:
+						continue
+					officer.state = PoliceOfficer.State.PATROL
+					officer.velocity = Vector3.ZERO
+					officer.global_position = Vector3(
+						16.9,
+						0.32,
+						-15.75 - index * 0.75
+					)
+					officer.rotation.y = -PI * 0.5
+					officer._status_label.visible = false
+					officer._animate_visual(0.2)
+				for officer in police.officers:
+					officer.set_physics_process(false)
+			else:
+				push_warning("[Screenshot] Police director not found")
 		"pursuit":
 			# Stand on the northbound lane facing a lockdown roadblock with two
 			# pursuit cars closing behind it, light bars running, HUD on

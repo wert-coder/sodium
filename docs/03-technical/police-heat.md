@@ -108,6 +108,24 @@ Seven states replace the original four:
 Chase gives up beyond 55 m or after 5 s without line of sight. Giving up falls back to an
 investigation at the last seen position, so officers sweep the area instead of freezing.
 
+### Uniforms and liveries
+
+All six officers share the same articulated procedural rig so the silhouette and animation stay
+identical. `PoliceOfficer.Livery` selects one of three duty kits at spawn: **patrol** (navy shirt,
+dark plate carrier, silver-blue trim), **traffic** (navy shirt, hi-vis lime carrier with reflective
+chest, shoulder, arm, and calf bands), and **sergeant** (white shirt, dark carrier, gold cap band,
+epaulettes, and rank trim). The director fixes the opening mix at four patrol, one traffic, and one
+sergeant so every uniform is visible without waiting for a random roll; standalone officers derive
+a livery from their setup seed. Each officer also gets one of four skin tones from the same seed.
+
+The dress kit is built from the shared rig: a tapered plate-carrier shell with front and back
+panels, shoulder straps, badge, nameplate, chest radio and antenna, bodycam and lens, duty belt with
+magazine and cuff pouches, holster and grip, baton holster, cargo pockets, trouser stripe, boot
+shafts, collar, neck, ears, nose, eyes, brows, mouth, a peaked cap with band, crown, brim, and cap
+badge, plus readable `POLICE` labels on the chest and back. Only six officers exist, so the extra
+meshes stay off the crowd budget. `livery_name()` exposes the selected kit to the acceptance suite
+and debug overlay.
+
 Each officer has 52 health. A body shot deals 26, a headshot deals 52, and a punch deals melee
 damage, so two body shots, one headshot, or a short fist combo puts an officer down. Wounded
 officers show a billboard health strip. A downed officer disables collision, hides the health
@@ -241,16 +259,16 @@ rest of the HUD so it tints the scene without hiding labels.
 
 ## Tests
 
-- `game/tests/police_test.tscn` adds 190 checks: tier math, district mapping and clamping, six
-  patrol spawns, heat accumulation/cap/cross-district routing, decay timing, dispatch counts,
-  patrol/investigate/search/return states, chase movement, aim wind-up, distance/speed accuracy
-  falloff, forced hit/miss branches, muzzle-cover blocking, `shots_missed`, baton and pistol
-  attacks, officer health/damage, down/revive, health strip, one loot drop per down, pickup kind
-  and placement, wanted and lockdown cruiser dispatch, pursuit closing distance, close-range
-  holding and facing, lane spawning, signal bypass, light bar, siren start/stop and carjack
-  silencing, hard-stop tyre cue, roadblock parking and cross-lane yaw, fleet retirement,
-  clear/recall, HUD district filtering, and main-scene gunshot, officer-assault, officer-down,
-  player-damage, safehouse, and HUD wiring.
+- `game/tests/police_test.tscn` adds 195 checks: tier math, district mapping and clamping, six
+  patrol spawns, the three liveries and full duty kit, heat accumulation/cap/cross-district routing,
+  decay timing, dispatch counts, patrol/investigate/search/return states, chase movement, aim
+  wind-up, distance/speed accuracy falloff, forced hit/miss branches, muzzle-cover blocking,
+  `shots_missed`, baton and pistol attacks, officer health/damage, down/revive, health strip, one
+  loot drop per down, pickup kind and placement, wanted and lockdown cruiser dispatch, pursuit
+  closing distance, close-range holding and facing, lane spawning, signal bypass, light bar, siren
+  start/stop and carjack silencing, hard-stop tyre cue, roadblock parking and cross-lane yaw, fleet
+  retirement, clear/recall, HUD district filtering, and main-scene gunshot, officer-assault,
+  officer-down, player-damage, safehouse, and HUD wiring.
 - The smoke suite grows to 520 checks with police director, patrol, graph, combat health, melee
   contract, police collision layer, HUD hitmarker, positional combat audio, siren lifecycle,
   minimap/full-map police blips, gunshot-heat, shakedown-heat, clear-heat, and firearm first-person
@@ -259,7 +277,9 @@ rest of the HUD so it tints the scene without hiding labels.
   officer downs, camera recoil, ejected casings, police loot, aimed-pistol panic, positional
   impacts, the HUD hitmarker, and the first-person viewmodel.
 - The full local gate is verify + smoke 520 + melee 144 + firearm 195 + death 76 + cover 48 +
-  economy 567 + streaming 16 + police 190 + the 60 s traffic soak.
+  economy 567 + streaming 16 + police 195 + the 60 s traffic soak.
+- `--screenshot=officers` captures the patrol, traffic, and sergeant liveries side by side with the
+  full duty kit and readable `POLICE` tabs.
 - `--screenshot=police` captures a wanted standoff with two officers, drawn pistols, a wounded
   officer's health strip, and the HUD tier.
 - `--screenshot=pursuit` captures a lockdown roadblock across the lane with two pursuit cruisers

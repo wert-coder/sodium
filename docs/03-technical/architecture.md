@@ -162,7 +162,7 @@ from the gameplay dependency map above.
 | `cover_agent.gd` | Alert timeout, seek/cover/pinned/return state machine, crouch, re-checks | Shoot, pathfind, or own cover geometry |
 | `cover_drill.gd` | Training-bay layout, trainee, sign, player shot wiring | Contain cover rules |
 | `police_director.gd` | Per-district heat, decay, tier thresholds, officer dispatch, clear/recall | Own movement, combat, or HUD state |
-| `police_officer.gd` | Six-foot patrol routes, investigate/search/return state machine, search label | Shoot, arrest, or own heat |
+| `police_officer.gd` | Six-foot patrol routes, dressed uniforms and liveries, investigate/search/return state machine, search label | Shoot, arrest, or own heat |
 | `police_cruiser.gd` | Cruiser visuals/light bar/siren, lane pursuit steering, signal and reservation bypass, roadblock pose | Spawn itself, own heat, or dispatch the fleet |
 | `training_dummy.gd` | Melee/firearm-target health, stagger, grab/throw response, reset | Handle input or global combat rules |
 | `pedestrian.gd` | Sidewalk routing, avoidance, melee/firearm-target health/reactions | Handle input or global combat rules |

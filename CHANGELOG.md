@@ -25,6 +25,18 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Dressed police uniforms (R4-3): all six foot officers now wear one articulated procedural rig
+  with a tapered plate-carrier shell, badge, nameplate, chest radio and antenna, bodycam, duty belt
+  with magazine and cuff pouches, holster and grip, baton holster, cargo pockets, trouser stripe,
+  boot shafts, facial features, and a peaked cap with band, crown, brim, and cap badge. Three
+  liveries read at patrol distance: navy patrol with silver-blue trim, hi-vis traffic with
+  reflective chest, shoulder, arm, and calf bands, and a white-shirt sergeant with a gold cap band
+  and epaulettes. Every officer carries readable `POLICE` chest and back tabs and one of four skin
+  tones; the director fixes the opening mix at four patrol, one traffic, and one sergeant. Police
+  suite 190 → 195. Full sequential gate green: smoke 520, melee 144, firearm 195, death 76, cover
+  48, world 248, police 195, economy 567, streaming 16; traffic soak 0 stalled windows, 72 turns,
+  152 signal stops, 160 pedestrians, 14 crossings; streaming p95 4.79 ms / max 5.36 ms (build p95
+  4.68 ms), plan max 22.61 ms, peak 10,822 nodes.
 - Shared humanoid animation state machine (R4-4): `CharacterAnimState` resolves idle, walk, run,
   aim, hit, and death from real planar speed and combat state, with walk (0.18 m/s) and run
   (3.40 m/s) entry thresholds, lower exit thresholds, priority death → hit → aim → locomotion, and

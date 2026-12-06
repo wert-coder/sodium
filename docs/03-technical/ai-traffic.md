@@ -255,7 +255,9 @@ Police are a separate director, not ambient traffic. The 0.3 slice implements th
 
 - Heat per district drives the response tier: patrol alert, wanted, or lockdown.
 - Six foot officers walk the shared sidewalk graph, investigate the nearest node to a crime,
-  search for 7 s, and return to their home corner.
+  search for 7 s, and return to their home corner. They share one articulated procedural rig
+  dressed as patrol, traffic (hi-vis with reflective bands), or sergeant (white shirt, gold trim);
+  every officer carries a badge, radio, bodycam, duty belt, holster, and readable `POLICE` tabs.
 - Wanted adds one `PoliceCruiser` that follows the same lane graph but ignores signals and scores
   turns toward the player. Lockdown adds a second pursuit car and one parked roadblock across the
   approach lane. Officers still fight on foot; cars provide pursuit pressure and a physical block.

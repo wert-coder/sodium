@@ -142,6 +142,63 @@ func _check_officers() -> void:
 	_check(all_patrolling, "officers begin on patrol")
 	_check(labels_hidden, "search labels stay hidden during patrol")
 	_check(rigged, "every officer has an articulated rig and a sidearm")
+
+	# R4-3: all three liveries, full duty kit, and rank trim that reads at
+	# patrol distance. The director fixes the mix so one scene shows each one.
+	var liveries := {}
+	var dressed := true
+	var traffic_bands := 0
+	var sergeant_trim := false
+	var patrol_color := Color.BLACK
+	var sergeant_color := Color.BLACK
+	for officer in director.officers:
+		liveries[officer.livery_name()] = true
+		for part in [
+			"Visual/VestFront",
+			"Visual/VestBack",
+			"Visual/Badge",
+			"Visual/Nameplate",
+			"Visual/Radio",
+			"Visual/RadioAntenna",
+			"Visual/Bodycam",
+			"Visual/Holster",
+			"Visual/BatonHolster",
+			"Visual/HeadPivot/CapBadge",
+			"Visual/HeadPivot/CapCrown",
+			"Visual/BackLabel",
+			"Visual/FrontLabel",
+		]:
+			if officer.get_node_or_null(part) == null:
+				dressed = false
+		if officer.livery_name() == "patrol":
+			patrol_color = officer._uniform.albedo_color
+		elif officer.livery_name() == "sergeant":
+			sergeant_color = officer._uniform.albedo_color
+		elif officer.livery_name() == "traffic":
+			if (officer.get_node_or_null("Visual/ReflectiveStripeA") != null
+				and officer.get_node_or_null("Visual/ReflectiveStripeB") != null
+				and officer.get_node_or_null(
+					"Visual/LegPivotL/KneeL/ReflectiveStripeCalf"
+				) != null):
+				traffic_bands += 1
+		if officer.livery_name() == "sergeant":
+			var epaulette := officer.get_node_or_null(
+				"Visual/EpauletteL"
+			) as MeshInstance3D
+			if epaulette != null:
+				var accent := epaulette.material_override as StandardMaterial3D
+				if accent != null:
+					var color := accent.albedo_color
+					sergeant_trim = (
+						color.r > 0.7
+						and color.g > 0.55
+						and color.b < 0.5
+					)
+	_check(liveries.size() == 3, "officers wear patrol, traffic, and sergeant liveries")
+	_check(dressed, "every officer wears a full duty kit with badge, radio, and holster")
+	_check(traffic_bands == 1, "the traffic livery carries reflective vest, arm, and calf bands")
+	_check(sergeant_trim, "the sergeant livery carries gold rank trim")
+	_check(patrol_color != sergeant_color, "liveries change the shirt colour")
 	_check(
 		director.officers[0].global_position.distance_to(
 			city.sidewalk_graph.point(director.officers[0].home_node)

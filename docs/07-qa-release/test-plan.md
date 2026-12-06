@@ -42,8 +42,9 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    texel-density contract (player and pedestrian envelopes, doorway and room dimensions,
    lane/curb/sidewalk heights, sedan GLB bounds, and shared material tile sizes), and the terrain
    and building contracts (R1-8, R1-9, R2-11–R2-15, R4-4, R4-10, R4-12, R7-7, R9-2, R9-3).
-9. Runs `res://tests/police_test.tscn` headlessly; 190 acceptance checks cover E3-5 through E3-7,
-   including the aim wind-up, accuracy model, pursuit cruisers, siren lifecycle, and roadblock.
+9. Runs `res://tests/police_test.tscn` headlessly; 195 acceptance checks cover E3-5 through E3-7,
+   including the three officer liveries, duty kit, aim wind-up, accuracy model, pursuit cruisers,
+   siren lifecycle, and roadblock.
 10. Runs `res://tests/economy_test.tscn` headlessly; 567 acceptance checks cover E4-1 through E4-5
    ammo sales, reserve caps, repair quotes, a real drive through the service driveway into the
    garage, car/wall crash condition, used-car purchase and owned-vehicle persistence, courier runs
@@ -373,6 +374,7 @@ manoeuvres, tactical squads, and wanted persistence are not.
 | ID | Steps | Expected |
 | --- | --- | --- |
 | PL1 | Launch the game and look at the top-left HUD | `DOWNTOWN · CALM`, an empty heat bar, and `0 / 100 HEAT`; six officers are visibly walking the nearby sidewalks |
+| PL1a | Find the patrol, traffic, and sergeant officers | Patrol wears navy with silver trim, traffic wears the hi-vis lime vest with reflective bands, and the sergeant wears a white shirt with a gold cap band and epaulettes; every officer carries a badge, radio, bodycam, duty belt, holster, and readable `POLICE` tab |
 | PL2 | Fire the pistol once | Heat rises to 20 and the panel changes to `DOWNTOWN · INVESTIGATING`; two officers turn and move toward the shot |
 | PL3 | Follow the responding officers with the pistol holstered | They reach the nearest sidewalk node, search for about 7 s with a `SEARCHING` label, then walk home and the label disappears |
 | PL4 | Fire again while an officer can see you | The officer switches to `POLICE`, chases you, and swings a baton at close range; your health drops and the screen edge flashes red |
@@ -383,7 +385,7 @@ manoeuvres, tactical squads, and wanted persistence are not.
 | PL9 | Stop committing crimes and wait in the district | Heat holds for 8 s, then falls at about 3/s until the panel returns to `CALM` and officers recall |
 | PL10 | Build heat, then step into the safehouse | Heat clears immediately, the HUD returns to `CALM`, and the matching safehouse summary toast appears |
 | PL11 | Build heat, then die | Respawning at the safehouse clears heat before the next crime |
-| PL12 | Run `police_test.tscn` | 190 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, aim wind-up, accuracy falloff, forced misses/hits, cover blocking, baton/pistol damage, officer health/down/revive, loot drops, cruiser composition, lane spawning, signal bypass, siren lifecycle, roadblock physics and yaw, fleet retirement, HUD filtering, and main wiring are covered |
+| PL12 | Run `police_test.tscn` | 195 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, the three liveries and duty kit, aim wind-up, accuracy falloff, forced misses/hits, cover blocking, baton/pistol damage, officer health/down/revive, loot drops, cruiser composition, lane spawning, signal bypass, siren lifecycle, roadblock physics and yaw, fleet retirement, HUD filtering, and main wiring are covered |
 | PL13 | Stand still at close range under police fire, then sprint at long range | Close, slow targets are hit most of the time; a sprinting target at range sees more misses, and every miss traces visibly past the player |
 | PL14 | Break line of sight for a second while an officer is winding up | The officer's aim decays and the shot is lost; staying behind cover prevents damage even when the officer had a clear chest-level check before the player moved |
 | PL15 | Commit crimes until heat reaches 50, then look down the street | A black-and-white cruiser with a flashing roof bar enters the lane within a few seconds and closes on the player instead of stopping at red lights |

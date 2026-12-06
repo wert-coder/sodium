@@ -37,6 +37,9 @@ const PATROL_RADIUS := 110.0
 const MAX_PATROL_NODES := 10
 const DISTRICT_NAMES := ["DOWNTOWN", "COMMERCIAL", "RESIDENTIAL", "INDUSTRIAL"]
 const STATE_NAMES := ["CALM", "INVESTIGATING", "WANTED", "LOCKDOWN"]
+## Four patrol officers plus one traffic and one sergeant guarantee all three
+## uniforms are visible in the opening foot patrol.
+const OFFICER_LIVERIES := [0, 0, 0, 0, 1, 2]
 const RESPONDER_COUNTS := [0, 2, 3, 6]
 ## No pursuit cars at alert; one at wanted; two pursuits plus one roadblock at
 ## lockdown.
@@ -549,6 +552,7 @@ func _spawn_officer(index: int) -> void:
 		OFFICER_SEED + index * 3571 + node * 17,
 		player
 	)
+	officer.set_livery(OFFICER_LIVERIES[index % OFFICER_LIVERIES.size()])
 	officer.downed.connect(_on_officer_downed.bind(officer))
 	add_child(officer)
 	officers.append(officer)

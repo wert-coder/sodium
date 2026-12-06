@@ -62,7 +62,7 @@ The first launch imports assets and may take a few seconds.
 # Cover acceptance (48 checks: low/high classification, sight lines, scoring, agent states, drill wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/cover_test.tscn
 
-# Police acceptance (190 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, siren lifecycle, lockdown roadblock, capped knockback, HUD, main wiring)
+# Police acceptance (195 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, three liveries and duty kit, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, siren lifecycle, lockdown roadblock, capped knockback, HUD, main wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/police_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries
@@ -91,7 +91,7 @@ The first launch imports assets and may take a few seconds.
 ```
 
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
-`traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `police`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
+`traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `police`, `officers`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
 `economy`, `carlot`, `courier`, `theft`, `intimidation`, `dawn`, `day`, `dusk`, `rain`, `storm`,
 `first_person`, `crouch`, `jobs`, `bench`, `facade`, `edge`, `coast`, `interior`,
 `interior_apartment`, `interior_boutique`, `interior_cafe`, `interior_home`, `interior_office`,
@@ -165,6 +165,10 @@ for deadzones, sensitivity, and the full binding table.
 | Police response | Police pursuit and roadblock | Police loot drop |
 | --- | --- | --- |
 | ![Two officers holding a street with pistols drawn while the HUD shows WANTED heat; one officer has a depleted health strip](docs/media/screenshot-police.png) | ![A police cruiser parked across the lane with a red and blue light bar while a second cruiser closes, the minimap shows red/blue police blips, and the HUD shows LOCKDOWN heat](docs/media/screenshot-pursuit.png) | ![A downed officer leaves a glowing pistol pickup on the road while the HUD shows WANTED heat](docs/media/screenshot-loot.png) |
+
+| Police uniforms |
+| --- |
+| ![Patrol, traffic, and sergeant officers standing side by side in navy, hi-vis lime, and white shirts with dark vests, badges, radios, duty belts, holsters, and readable POLICE tabs](docs/media/screenshot-officers.png) |
 
 | Downtown avenue | Long skyline |
 | --- | --- |
@@ -277,11 +281,13 @@ the issue tracker, pull requests, CI, and release assets.
   saved with the player, and loading returns the owned car to its lot
 - Per-district police heat: gunshots and pedestrian assaults raise a local meter that holds for
   8 s, then decays at 3/s. Six visible foot patrols walk the sidewalk graph with articulated rigs
-  and low-ready pistols; crossing patrol alert, wanted, or lockdown sends up to six officers to
-  search the scene before returning home. Wanted adds a black-and-white pursuit cruiser that
-  ignores signals and takes turns toward the player; lockdown adds a second cruiser and parks one
-  across the approach lane with its light bar running. The HUD shows the current district's tier
-  and heat, and the safehouse or a respawn clears the response. Arrests and PIT manoeuvres are not
+  dressed as patrol, hi-vis traffic, or white-shirt sergeant officers, each with a badge, radio,
+  bodycam, duty belt, holster, and readable `POLICE` tabs; crossing patrol alert, wanted, or
+  lockdown sends up to six officers to search the scene before returning home. Wanted adds a
+  black-and-white pursuit cruiser that ignores signals and takes turns toward the player; lockdown
+  adds a second cruiser and parks one across the approach lane with its light bar running. The HUD
+  shows the current district's tier and heat, and the safehouse or a respawn clears the response.
+  Arrests and PIT manoeuvres are not
   part of this pass
 - Procedurally generated 31 × 31-block city (~1.66 km) with four districts, tiered buildings,
   lit window grids, ground-floor storefronts, rooftop props, neon, parks, plazas, roads,
