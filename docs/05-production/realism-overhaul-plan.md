@@ -228,7 +228,7 @@ Status values: `todo`, `active`, `blocked`, `done`.
 
 | R7-6 | City map: projected geometry, district labels, street names, icons, zoom/pan | map/HUD | Map scale, labels, and textures match the world | done |
 | R7-7 | Job and notification UI: categories, filters, detail panel, tracking, badges | HUD/missions/jobs | Jobs are browsable and readable without overlapping toasts | done |
-| R7-8 | Unified contextual interaction prompts and controller glyphs | interaction/HUD | Every interactable exposes the same clear action language | active |
+| R7-8 | Unified contextual interaction prompts and controller glyphs | interaction/HUD | Every interactable exposes the same clear action language | done |
 | R7-9 | Shop/home interior service and job integration | interiors/jobs | Interiors connect to the economy, map, and mission flow | done |
 
 ### Phase R8 — Audio, UI, performance, and QA
@@ -324,11 +324,12 @@ If a later task reveals a base problem, reopen the base task and fix it before c
 | 2026-12-06 | R2-12/R2-13 | Added real stairs and upper floors to a small subset of wide enterable frontages, including the forced spawn office. The first tier is rebuilt as solid masses around a carved upper room with a straight stair, ramp collision, handrail, guard, landing, floor slab, practical light, and batched workroom dressing. Ground-floor layouts clear the stair strip (the reception counter slides aside, rear fittings move), and the ceiling gets a thin plaster header. World suite grew 133 → 143 with stair-climb, standing, collision, headroom, and multiple-frontage checks; the full sequential gate stayed green including traffic soak (0 stalled windows) and streaming p95 6.22 ms, max 7.34 ms, 10,542 peak nodes | [upper floor](media/screenshot-interior-upper.png), [upper room](media/screenshot-interior-upper-room.png), `/tmp/world_stairs5.log`, `/tmp/gate_stairs_streaming_test.log` |
 | 2026-12-06 | R2-16 | Completed the street-lighting network: every planned pole now rolls working/flicker/broken from the same single block RNG draw, broken heads sag dark with dead emission and offer an inspection prompt, flickering sodium lamps pulse and briefly drop out on a deterministic per-pole phase, and the world clock refreshes practicals at 10 Hz so the flicker reads while day/night switching and manual toggles still win. Added three world checks (130 → 133) for planned conditions and dark broken fixtures, plus a `night_street` capture | [night street](media/screenshot-night-street.png), `/tmp/world_lighting.log` |
 | 2026-12-06 | R7-9 | Connected enterable rooms to the economy, map, and mission flow: café and market counters sell coffee/snacks that restore stamina and health, the office front desk opens the contract desk, and home mailbox banks return deterministic flavour. Added amber interior-service dots and a legend entry to the full map. The First Job pickup now resolves through a semantic `focus_reception` anchor to the forced spawn office instead of a hardcoded outdoor coordinate, so the mission starts inside a real reception. World suite grew 143 → 163 with service-purchase, front-desk, map-marker, anchor, and in-room pickup checks; the full gate stayed green | [interior service](media/screenshot-interior-service.png), [interior pickup](media/screenshot-interior-pickup.png), [map](media/screenshot-map.png), `/tmp/world_r79c.log` |
+| 2026-12-06 | R7-8 | Finished the contextual prompt audit: every walk-up action now uses the same `{interact}` / `{enter_vehicle}` token language, including the previously silent vehicle hand-off. Cars and traffic expose "Enter vehicle" on foot and "Exit vehicle" while driving through the same bottom-centre prompt and device glyphs, with props, services, boards, and missions keeping precedence. World suite grew 163 → 167; full gate green including traffic soak and streaming p95 6.97 ms | [vehicle prompt](media/screenshot-vehicle-prompt.png), `/tmp/gate_r78b_world_test.log`, `/tmp/gate_r78_streaming2.log` |
 
 ## 11. Immediate next actions
 
-1. Finish R7-8: unify contextual prompts and controller glyphs across the new interior counters and mission anchors.
-2. Finish R2-15: scale/texel-density audit across doors, floors, lanes, curbs, vehicles, and people.
+1. Finish R2-15: scale/texel-density audit across doors, floors, lanes, curbs, vehicles, and people.
+2. Continue R2-12/R2-13: the remaining interior transitions and room variants.
 3. Finish R9-2/R9-3: wet-grip handling, puddle dressing, and weather-aware crowd/traffic schedules.
 4. Finish R4-4: the pedestrian/player animation state machine.
 5. Re-run the full gate and update evidence after each phase gate.

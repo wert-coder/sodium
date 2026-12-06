@@ -25,6 +25,11 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Contextual vehicle prompts (R7-8): cars and traffic now show the shared `Enter vehicle` /
+  `Exit vehicle` prompt using the active device glyph, with props, services, boards, and missions
+  keeping precedence. This closes the last silent walk-up interaction alongside the café, market,
+  front-desk, mailbox, bench, lamp, bin, hydrant, mission, courier, theft, and shakedown prompts.
+  Adds 4 world checks (163 → 167) and the `vehicle_prompt` screenshot scenario.
 - Interior service and mission integration (R7-9): café and market counters sell coffee
   ($6) and snacks ($4) that restore stamina and a little health, the office front desk opens the
   contract desk, and residential mailbox banks return deterministic flavour lines. The full map

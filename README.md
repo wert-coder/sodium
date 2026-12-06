@@ -95,7 +95,8 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`
 `economy`, `carlot`, `courier`, `theft`, `intimidation`, `dawn`, `day`, `dusk`, `rain`, `storm`,
 `first_person`, `crouch`, `jobs`, `bench`, `facade`, `edge`, `coast`, `interior`,
 `interior_boutique`, `interior_cafe`, `interior_home`, `interior_office`, `interior_pickup`,
-`interior_service`, `interior_upper`, `interior_upper_room`, `night_street`, and `storefront`.
+`interior_service`, `interior_upper`, `interior_upper_room`, `night_street`, `storefront`, and
+`vehicle_prompt`.
 Images are written to
 `~/Library/Application Support/Godot/app_userdata/Sodium/`
 on macOS (`user://sodium_screenshot_<scenario>.png` in Godot paths). On macOS,
@@ -191,6 +192,10 @@ for deadzones, sensitivity, and the full binding table.
 | Café service counter | First Job pickup |
 | --- | --- |
 | ![A café bar with the coffee counter and a Buy coffee prompt](docs/media/screenshot-interior-service.png) | ![An office reception with a glowing pickup marker, front desk, stairs, and a Pick up package prompt](docs/media/screenshot-interior-pickup.png) |
+
+| Vehicle entry prompt |
+| --- |
+| ![A red sedan at dusk with the player beside it and an Enter vehicle prompt](docs/media/screenshot-vehicle-prompt.png) |
 
 | Night street lighting |
 | --- |

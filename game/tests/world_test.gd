@@ -49,6 +49,7 @@ func _ready() -> void:
 	await _check_injury_and_bandage()
 	await _check_job_log()
 	await _check_street_furniture()
+	await _check_vehicle_prompt()
 	await _check_interiors()
 	await _check_upper_floor()
 	await _check_interior_mission()
@@ -470,6 +471,35 @@ func _check_street_furniture() -> void:
 ## Interiors are carved out of the ground floor, so the checks look for a real
 ## hole in the facade (ray through the doorway), a dressed room in the loaded
 ## cell, and a player capsule that can stand on the room floor.
+func _check_vehicle_prompt() -> void:
+	var interactor := main.get("street_interactor") as StreetInteractor
+	var cars := get_tree().get_nodes_in_group("cars")
+	if cars.is_empty():
+		cars = get_tree().get_nodes_in_group("traffic")
+	_check(not cars.is_empty(), "the city exposes an enterable vehicle")
+	if interactor == null or cars.is_empty():
+		return
+	var car := cars[0] as Vehicle
+	player.teleport_to(
+		car.global_position + car.global_basis.x * 1.8 + Vector3.UP * 0.2
+	)
+	await _wait_physics(12)
+	_check(interactor.current_kind() == "vehicle", "a nearby car claims the prompt")
+	var prompt_label := hud.get("prompt_label") as Label
+	_check(
+		prompt_label != null and prompt_label.text.contains("Enter vehicle"),
+		"the car prompt names the enter action"
+	)
+	player.enter_vehicle(car)
+	await _wait_physics(12)
+	_check(
+		prompt_label != null and prompt_label.text.contains("Exit vehicle"),
+		"the driving prompt names the exit action"
+	)
+	player.exit_vehicle()
+	await _wait_physics(4)
+
+
 func _check_interiors() -> void:
 	var city := main.get("city") as CityGenerator
 	_check(city != null, "main scene owns the city generator")

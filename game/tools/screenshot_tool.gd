@@ -640,6 +640,31 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				debug.set_enabled(true)
 			else:
 				push_warning("[Screenshot] TrafficDebug not found")
+		"vehicle_prompt":
+			# Stand beside a parked car at dusk so the shared contextual prompt
+			# shows the vehicle action with the car in frame.
+			var clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if clock != null:
+				clock.set_hour(17.6, true)
+				clock.set_weather("clear", true)
+				clock.time_scale = 0.0
+			var controller := player as PlayerController
+			if controller != null:
+				controller.firearm.set_armed(false)
+				controller.camera_rig.set_explicit_view(false)
+			var cars := get_tree().get_nodes_in_group("cars")
+			if cars.is_empty():
+				push_warning("[Screenshot] No cars in scene")
+				return
+			var car := cars[0] as Vehicle
+			var side := car.global_basis.x.normalized()
+			player.global_position = (
+				car.global_position + side * 2.35 + Vector3.UP * 0.2
+			)
+			var to_car := car.global_position - player.global_position
+			if camera_rig != null:
+				camera_rig.rotation.y = atan2(-to_car.x, -to_car.z)
+				camera_rig.set("pitch", -0.08)
 		"car":
 			var cars := get_tree().get_nodes_in_group("cars")
 			if cars.is_empty():

@@ -12,6 +12,7 @@ const LAMP_RANGE := 2.8
 const BIN_RANGE := 2.1
 const HYDRANT_RANGE := 2.1
 const SERVICE_RANGE := 2.3
+const VEHICLE_RANGE := 4.5
 const LAMP_PROMPT_BIAS := 0.8
 const SCAN_INTERVAL := 0.12
 const COFFEE_STAMINA := 30.0
@@ -67,7 +68,16 @@ func _process(delta: float) -> void:
 func _scan() -> void:
 	_target = {}
 	_kind = ""
-	if player.dead or player.in_vehicle:
+	if player.in_vehicle:
+		# A theft hand-over or a drive step still owns the prompt while the
+		# player is seated; only fall back to the vehicle action when free.
+		if (hud != null and hud.has_prompt_override(self)) or _mission_owns_interaction():
+			_clear_prompt()
+			return
+		_kind = "vehicle"
+		_set_prompt("{enter_vehicle} — Exit vehicle")
+		return
+	if player.dead:
 		_clear_prompt()
 		return
 	if hud != null and hud.has_prompt_override(self):
@@ -128,6 +138,8 @@ func _scan() -> void:
 				best_lamp_entry = entry
 				_kind = "lamp"
 
+	if _kind.is_empty() and _nearest_vehicle() != null:
+		_kind = "vehicle"
 	_target = (
 		best_lamp_entry
 		if _kind == "lamp"
@@ -145,6 +157,8 @@ func _scan() -> void:
 			_set_prompt("{interact} — Search bin")
 		"hydrant":
 			_set_prompt("{interact} — Inspect hydrant")
+		"vehicle":
+			_set_prompt("{enter_vehicle} — Enter vehicle")
 		"service":
 			var service_kind := String(best_service.get("kind", ""))
 			if service_kind == "work":
@@ -161,6 +175,24 @@ func _scan() -> void:
 				)
 		_:
 			_clear_prompt()
+
+
+## Vehicles keep their own `enter_vehicle` action rather than overloading
+## interact, but the prompt still lives here so every contextual action uses
+## the same bottom-centre language. Props and services win when both are close.
+func _nearest_vehicle() -> Vehicle:
+	var nearest: Vehicle = null
+	var best := VEHICLE_RANGE
+	for group in ["cars", "traffic"]:
+		for node in get_tree().get_nodes_in_group(group):
+			var car := node as Vehicle
+			if car == null or not is_instance_valid(car):
+				continue
+			var distance := player.global_position.distance_to(car.global_position)
+			if distance < best:
+				best = distance
+				nearest = car
+	return nearest
 
 
 ## The mission runner handles `interact` directly and does not publish a HUD
