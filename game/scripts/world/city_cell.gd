@@ -29,6 +29,10 @@ var interactable_benches: Array[Transform3D] = []
 var interactable_lamps: Array[Dictionary] = []
 var interactable_bins: Array[Transform3D] = []
 var interactable_hydrants: Array[Transform3D] = []
+## Walk-up counters inside enterable rooms. Each entry stores a world-space
+## position plus its service kind, price, and label, so the global interactor
+## can offer coffee, snacks, the front desk, or mail without per-room nodes.
+var interactable_services: Array[Dictionary] = []
 ## Interior dressing is accumulated while buildings are created and emitted as
 ## a handful of MultiMeshes per cell. A shop therefore costs collision shapes
 ## and a light, not twenty draw calls of shelving and stock.
@@ -967,6 +971,9 @@ func _dress_shop(
 		base, basis, counter_u, counter_v, 1.26,
 		Vector3(0.40, 0.30, 0.50)
 	))
+	_add_interior_service(
+		base, basis, counter_u + 0.95, counter_v, "snack", 4, "snack"
+	)
 	var shelf_u := room_w * 0.5 - 0.52
 	_int_wood.append(_interior_box(
 		base, basis, shelf_u + 0.20, front_v - room_d * 0.55, 1.0,
@@ -1101,6 +1108,9 @@ func _dress_cafe(
 		base, basis, bar_u, bar_v, 1.09,
 		Vector3(1.16, 0.07, 3.30)
 	))
+	_add_interior_service(
+		base, basis, bar_u + 1.05, bar_v, "coffee", 6, "coffee"
+	)
 	_int_metal.append(_interior_box(
 		base, basis, bar_u + 0.08, bar_v - 0.95, 1.40,
 		Vector3(0.48, 0.55, 0.68)
@@ -1253,6 +1263,9 @@ func _dress_home_lobby(
 				0.52 + row * 0.36,
 				Vector3(0.05, 0.26, 0.58), accent.lightened(0.18)
 			)
+	_add_interior_service(
+		base, basis, bank_u + 0.85, bank_v, "mail", 0, "mail"
+	)
 	_add_accent(
 		base, basis, 0.0, front_v - room_d * 0.50, 0.035,
 		Vector3(3.20, 0.02, 2.20), accent.darkened(0.28)
@@ -1354,6 +1367,9 @@ func _dress_office(
 		base, basis, counter_u, counter_v, 0.99,
 		Vector3(3.2, 0.07, 0.92)
 	))
+	_add_interior_service(
+		base, basis, counter_u, counter_v + 0.95, "work", 0, "front desk"
+	)
 	if not stair:
 		_add_accent(
 			base, basis, 0.0, back_v + 0.10, 1.25,
@@ -1497,6 +1513,30 @@ func _add_accent(
 ) -> void:
 	_int_accent.append(_interior_box(base, basis, u, v, y, size))
 	_int_accent_colors.append(color)
+
+
+## Records a walk-up counter in world space. The global interactor owns the
+## prompt and the transaction; the cell only says where the counter is.
+func _add_interior_service(
+	base: Vector3,
+	basis: Basis,
+	u: float,
+	v: float,
+	kind: String,
+	price: int,
+	label: String
+) -> void:
+	# The counter sits behind the customer position: -u for side counters,
+	# -v for the reception desk. Screenshots and future facing checks can use
+	# the stored direction without re-deriving the room layout.
+	var facing := -basis.x if kind != "work" else -basis.z
+	interactable_services.append({
+		"position": base + basis * Vector3(u, 0.2, v),
+		"facing": facing,
+		"kind": kind,
+		"price": price,
+		"label": label,
+	})
 
 
 ## Scales each local axis independently. [method Basis.scaled] scales in world

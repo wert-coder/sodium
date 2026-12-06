@@ -31,6 +31,7 @@ const VEHICLE := Color("#7CC7FF")
 const POLICE := Color("#FF4D5E")
 const POLICE_BLUE := Color("#4D8DFF")
 const SAFEHOUSE := Color("#45E0D0")
+const INTERIOR_SERVICE := Color("#E0A458")
 const MUTED := Color("#93A4B1")
 const STREET_LABEL := Color(0.610, 0.690, 0.750, 0.82)
 const DISTRICT_LABEL := Color(0.850, 0.900, 0.930, 0.10)
@@ -206,6 +207,42 @@ static func draw_landmarks(
 		if view_rect.size.x > 0.0 and not view_rect.has_point(screen):
 			continue
 		canvas.draw_circle(screen, maxf(1.2, float(entry["radius"]) * pixels_per_meter), WATER_FILL)
+
+
+## Amber dots mark enterable counters that offer a service: cafés, markets,
+## and office front desks. Positions come from the same building records the
+## streamer uses, so the map is complete before those rooms are loaded.
+static func draw_interior_services(
+	canvas: CanvasItem,
+	city: CityGenerator,
+	center: Vector2,
+	origin: Vector2,
+	pixels_per_meter: float,
+	view_rect := Rect2()
+) -> void:
+	if city == null or pixels_per_meter < 0.9:
+		return
+	for position in interior_service_points(city):
+		var point := origin + (Vector2(position.x, position.z) - center) * pixels_per_meter
+		if view_rect.size.x > 0.0 and not view_rect.has_point(point):
+			continue
+		canvas.draw_circle(point, 3.2, OUTLINE)
+		canvas.draw_circle(point, 2.0, INTERIOR_SERVICE)
+
+
+## World positions of enterable service counters. Shared by the full map and
+## its tests so the dots and the world prompts cannot drift apart.
+static func interior_service_points(city: CityGenerator) -> Array[Vector3]:
+	var points: Array[Vector3] = []
+	if city == null:
+		return points
+	for raw in city.enterable_buildings:
+		var entry := raw as Dictionary
+		var layout := String(entry.get("layout", ""))
+		if layout != "cafe" and layout != "market" and layout != "reception":
+			continue
+		points.append(entry["room_center"] as Vector3)
+	return points
 
 
 ## Street names for the full map. They appear only when the zoom makes the

@@ -11,8 +11,13 @@ const BENCH_RANGE := 2.4
 const LAMP_RANGE := 2.8
 const BIN_RANGE := 2.1
 const HYDRANT_RANGE := 2.1
+const SERVICE_RANGE := 2.3
 const LAMP_PROMPT_BIAS := 0.8
 const SCAN_INTERVAL := 0.12
+const COFFEE_STAMINA := 30.0
+const COFFEE_HEALTH := 5.0
+const SNACK_STAMINA := 18.0
+const SNACK_HEALTH := 3.0
 
 const BIN_FLAVOR := [
 	"Empty. Someone even lined it.",
@@ -23,6 +28,11 @@ const HYDRANT_FLAVOR := [
 	"Paint is chipped, pressure is nominal.",
 	"1970s pattern. The cap turns freely.",
 	"Stencilled: NIGHTFALL WATER DEPT.",
+]
+const MAIL_FLAVOR := [
+	"Bills, a takeaway menu, and a key you do not recognise.",
+	"A postcard from the bay. No stamp.",
+	"Junk mail for the previous tenant.",
 ]
 
 var player: PlayerController = null
@@ -70,6 +80,7 @@ func _scan() -> void:
 	var best_distance := 1.0e9
 	var best_transform := Transform3D()
 	var best_lamp_entry: Dictionary = {}
+	var best_service: Dictionary = {}
 	for node in get_tree().get_nodes_in_group("city_cells"):
 		var cell := node as CityCell
 		if cell == null:
@@ -92,6 +103,13 @@ func _scan() -> void:
 				best_distance = distance
 				best_transform = transform
 				_kind = "hydrant"
+		for entry in cell.interactable_services:
+			var service_position: Vector3 = entry.get("position", Vector3.ZERO)
+			var distance := player.global_position.distance_to(service_position)
+			if distance < SERVICE_RANGE and distance < best_distance:
+				best_distance = distance
+				best_service = entry
+				_kind = "service"
 		for entry in cell.interactable_lamps:
 			var light := entry.get("light") as OmniLight3D
 			if light == null or not is_instance_valid(light):
@@ -110,7 +128,11 @@ func _scan() -> void:
 				best_lamp_entry = entry
 				_kind = "lamp"
 
-	_target = best_lamp_entry if _kind == "lamp" else {"transform": best_transform}
+	_target = (
+		best_lamp_entry
+		if _kind == "lamp"
+		else best_service if _kind == "service" else {"transform": best_transform}
+	)
 	match _kind:
 		"bench":
 			_set_prompt("{interact} — Sit on bench")
@@ -123,6 +145,20 @@ func _scan() -> void:
 			_set_prompt("{interact} — Search bin")
 		"hydrant":
 			_set_prompt("{interact} — Inspect hydrant")
+		"service":
+			var service_kind := String(best_service.get("kind", ""))
+			if service_kind == "work":
+				_set_prompt("{interact} — Ask about work")
+			elif service_kind == "mail":
+				_set_prompt("{interact} — Check mail")
+			else:
+				_set_prompt(
+					"{interact} — Buy %s ($%d)"
+					% [
+						String(best_service.get("label", "item")),
+						int(best_service.get("price", 0)),
+					]
+				)
 		_:
 			_clear_prompt()
 
@@ -181,6 +217,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif _kind == "bin" or _kind == "hydrant":
 		_inspect(_kind, _target.get("transform", Transform3D()))
 		get_viewport().set_input_as_handled()
+	elif _kind == "service":
+		_use_service(_target)
+		get_viewport().set_input_as_handled()
 
 
 func _sit_on(transform: Transform3D) -> void:
@@ -206,6 +245,56 @@ func _inspect(kind: String, transform: Transform3D) -> void:
 	var line := str(lines[seed_value % lines.size()])
 	Sfx.play("ui_click", -12.0)
 	GameState.show_toast(line)
+
+
+## Interior counters share one interaction path. Coffee and snacks restore
+## stamina and a little health; the front desk opens the contract log; a
+## residential mailbox returns a deterministic line of flavour.
+func _use_service(entry: Dictionary) -> void:
+	var service_kind := String(entry.get("kind", ""))
+	if service_kind == "work":
+		var job_log := get_tree().get_first_node_in_group("job_log") as JobLog
+		if job_log != null:
+			job_log.open()
+		else:
+			GameState.show_toast("The front desk has no work posted.")
+		return
+	if service_kind == "mail":
+		var mail_position: Vector3 = entry.get("position", Vector3.ZERO)
+		var mail_seed := int(absf(mail_position.x * 7.0 + mail_position.z * 13.0))
+		Sfx.play("ui_click", -12.0)
+		GameState.show_toast(str(MAIL_FLAVOR[mail_seed % MAIL_FLAVOR.size()]))
+		return
+	if player == null or player.melee == null:
+		return
+	var price := int(entry.get("price", 0))
+	var label := String(entry.get("label", "snack"))
+	var stamina_gain := COFFEE_STAMINA if service_kind == "coffee" else SNACK_STAMINA
+	var health_gain := COFFEE_HEALTH if service_kind == "coffee" else SNACK_HEALTH
+	if (
+		player.health >= PlayerController.MAX_HEALTH - 0.5
+		and player.melee.stamina >= MeleeController.MAX_STAMINA - 0.5
+	):
+		_deny_service("Already at full health and stamina")
+		return
+	if GameState.money < price:
+		_deny_service("Need $%d for %s" % [price, label])
+		return
+	GameState.set_money(GameState.money - price)
+	player.melee.add_stamina(stamina_gain)
+	player.health = minf(PlayerController.MAX_HEALTH, player.health + health_gain)
+	if player.hud != null:
+		player.hud.set_health(player.health)
+	Sfx.play("cash", -6.0, 0.96)
+	GameState.show_toast(
+		"%s — +%d stamina, +%d health ($%d)"
+		% [label.capitalize(), int(stamina_gain), int(health_gain), price]
+	)
+
+
+func _deny_service(reason: String) -> void:
+	Sfx.play("error", -9.0)
+	GameState.show_toast(reason)
 
 
 func _toggle_lamp(entry: Dictionary) -> void:
@@ -245,6 +334,9 @@ func interact_with_nearest() -> bool:
 		return true
 	if _kind == "bin" or _kind == "hydrant":
 		_inspect(_kind, _target.get("transform", Transform3D()))
+		return true
+	if _kind == "service":
+		_use_service(_target)
 		return true
 	return false
 

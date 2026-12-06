@@ -642,6 +642,15 @@ func _spawn_impact(position: Vector3, heavy: bool) -> void:
 	tween.chain().tween_callback(root.queue_free)
 
 
+## Restores stamina from a consumable or rest and notifies the HUD once.
+func add_stamina(amount: float) -> void:
+	if amount <= 0.0:
+		return
+	stamina = clampf(stamina + amount, 0.0, MAX_STAMINA)
+	_regen_delay = 0.0
+	_emit_stamina(true)
+
+
 ## Test and screenshot helper: overrides stamina and notifies the HUD.
 func debug_set_stamina(value: float) -> void:
 	stamina = clampf(value, 0.0, MAX_STAMINA)

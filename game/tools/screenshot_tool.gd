@@ -34,7 +34,7 @@ extends Node
 ##   Godot --path game -- --screenshot=crouch
 ##   Godot --path game -- --screenshot=dawn|day|dusk|rain|storm
 ##   Godot --path game -- --screenshot=interior|storefront
-##   Godot --path game -- --screenshot=interior_boutique|interior_cafe|interior_home|interior_office
+##   Godot --path game -- --screenshot=interior_boutique|interior_cafe|interior_home|interior_office|interior_pickup|interior_service
 ##
 ## Output: user://sodium_screenshot_<scenario>.png
 
@@ -406,6 +406,78 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			if camera_rig != null:
 				var look := (-outward + tangent * 0.40).normalized()
 				camera_rig.rotation.y = atan2(-look.x, -look.z)
+				camera_rig.set("pitch", -0.03)
+		"interior_service":
+			# Stand at a loaded café bar with the coffee counter in reach, so
+			# the capture shows the diegetic prompt and the bar itself.
+			var clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if clock != null:
+				clock.set_hour(18.45, true)
+				clock.set_weather("clear", true)
+				clock.time_scale = 0.0
+			var controller := player as PlayerController
+			if controller != null:
+				controller.firearm.set_armed(false)
+				controller.camera_rig.set_explicit_view(true)
+			var best := 1.0e12
+			var coffee: Dictionary = {}
+			for node in get_tree().get_nodes_in_group("city_cells"):
+				var cell := node as CityCell
+				for raw in cell.interactable_services:
+					var service := raw as Dictionary
+					if String(service.get("kind", "")) != "coffee":
+						continue
+					var distance := player.global_position.distance_to(
+						service["position"] as Vector3
+					)
+					if distance < best:
+						best = distance
+						coffee = service
+			if coffee.is_empty():
+				push_warning("[Screenshot] No loaded café counter found")
+				return
+			var position: Vector3 = coffee["position"]
+			var facing: Vector3 = coffee.get("facing", Vector3.FORWARD)
+			# `facing` points from the customer spot at the counter, so step
+			# back along it to frame the bar instead of standing inside it.
+			player.global_position = position - facing * 1.45 + Vector3(0.0, 0.2, 0.0)
+			if camera_rig != null:
+				camera_rig.rotation.y = atan2(-facing.x, -facing.z)
+				camera_rig.set("pitch", -0.08)
+		"interior_pickup":
+			# The First Job now starts inside the focus reception. Stand just
+			# inside the doorway so the capture shows the doorway framing, the
+			# front desk, and the live pickup marker together.
+			var clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if clock != null:
+				clock.set_hour(17.2, true)
+				clock.set_weather("clear", true)
+				clock.time_scale = 0.0
+			var controller := player as PlayerController
+			if controller != null:
+				controller.firearm.set_armed(false)
+				controller.camera_rig.set_explicit_view(true)
+			var city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var focus: Dictionary = {}
+			if city != null:
+				for raw in city.enterable_buildings:
+					var entry := raw as Dictionary
+					if bool(entry.get("focus", false)):
+						focus = entry
+						break
+			if focus.is_empty():
+				push_warning("[Screenshot] No focus reception found")
+				return
+			var outward: Vector3 = (focus["outward"] as Vector3).normalized()
+			var room_center: Vector3 = focus["room_center"]
+			var tangent: Vector3 = (focus["tangent"] as Vector3).normalized()
+			player.global_position = (
+				room_center + outward * 1.90 + tangent * 1.00 + Vector3.UP * 0.2
+			)
+			if camera_rig != null:
+				# Look in from the door, biased toward the reception counter on
+				# the left wall so the desk, stair, and marker share the frame.
+				camera_rig.rotation.y = atan2(outward.x, outward.z) + 0.32
 				camera_rig.set("pitch", -0.03)
 		"interior", "interior_boutique", "interior_cafe", "interior_home", "interior_office", "storefront":
 			var main := player.get_parent()

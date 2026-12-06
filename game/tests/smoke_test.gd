@@ -2431,7 +2431,9 @@ func _check_economy_wiring(
 
 
 func _check_checkpoint_save(target: MissionManager) -> void:
-	player.global_position = Vector3(18.0, 0.2, 18.0)
+	player.global_position = (
+		target.get_step_position("pickup") + Vector3(0.0, 0.2, 0.0)
+	)
 	await _wait_frames(2)
 	var started := target.start_mission("res://data/missions/first_job.json")
 	_check(started, "First Job restarts for the checkpoint save")

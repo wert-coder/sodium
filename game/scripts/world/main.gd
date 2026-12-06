@@ -142,7 +142,7 @@ func _ready() -> void:
 	var mission: MissionManager = MissionManagerScript.new()
 	mission.name = "Mission"
 	add_child(mission)
-	mission.setup(player, hud)
+	mission.setup(player, hud, city)
 
 	# Walk-up economy services near the safehouse plaza. They are added after
 	# the mission so their interact handler runs first when the player is in

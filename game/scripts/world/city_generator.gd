@@ -162,6 +162,7 @@ var building_bounds: Array[AABB] = []
 ## tool, and a future map POI layer can find a real enterable shop without
 ## walking the scene tree.
 var enterable_buildings: Array[Dictionary] = []
+
 ## Building footprints indexed by streamed cell. The load-time pedestrian
 ## rescue only has to test the handful of buildings in the cell that just
 ## arrived instead of every building in the city.
@@ -190,6 +191,19 @@ var _blocks: Array[Dictionary] = []
 var _cell_coords: Array[Vector2i] = []
 var _lane_segment_cache: Array[Vector2] = []
 var _traffic_director: TrafficDirector = null
+
+
+## Resolves a semantic mission anchor to a stable world position. Mission JSON
+## names a place ("focus_reception") instead of baking coordinates that only
+## hold for one city layout; an unknown anchor returns ZERO so the step keeps
+## its authored fallback.
+func interior_anchor(anchor: String) -> Vector3:
+	if anchor == "focus_reception":
+		for raw in enterable_buildings:
+			var entry := raw as Dictionary
+			if bool(entry.get("focus", false)):
+				return entry["room_center"] as Vector3
+	return Vector3.ZERO
 
 
 func generate() -> void:
@@ -985,6 +999,7 @@ func _attach_interior(
 	return {
 		"center": base,
 		"size": size,
+		"focus": is_focus,
 		"door": interior["door_center"],
 		"outward": outward,
 		"tangent": interior["tangent"],

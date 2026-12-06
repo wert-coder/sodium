@@ -62,6 +62,7 @@ static func from_dictionary(data: Dictionary, source := "mission") -> MissionDef
 			"position": Vector3(
 				float(position_data[0]), float(position_data[1]), float(position_data[2])
 			),
+			"anchor": str(step.get("anchor", "")).strip_edges(),
 			"radius": float(step.get("radius", DEFAULT_RADIUS)),
 			"time_limit": float(step.get("time_limit", 0.0)),
 			"vehicle_required": bool(step.get("vehicle_required", false)),
@@ -117,6 +118,8 @@ static func validate(data: Dictionary) -> PackedStringArray:
 			errors.append("steps[%d].objective is required" % index)
 		if str(step.get("prompt", "")).strip_edges().is_empty():
 			errors.append("steps[%d].prompt is required" % index)
+		if step.has("anchor") and typeof(step["anchor"]) != TYPE_STRING:
+			errors.append("steps[%d].anchor must be a string" % index)
 		if not _is_position(step.get("position")):
 			errors.append("steps[%d].position must be [x, y, z]" % index)
 		if float(step.get("radius", DEFAULT_RADIUS)) <= 0.0:

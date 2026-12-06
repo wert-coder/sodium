@@ -25,6 +25,13 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Interior service and mission integration (R7-9): café and market counters sell coffee
+  ($6) and snacks ($4) that restore stamina and a little health, the office front desk opens the
+  contract desk, and residential mailbox banks return deterministic flavour lines. The full map
+  gains amber interior-service dots and a legend entry. The First Job pickup resolves through a
+  `focus_reception` anchor to the forced spawn office, so the mission now starts inside a real
+  reception instead of an outdoor coordinate. Adds 20 world checks (143 → 163) and the
+  `interior_service` and `interior_pickup` screenshot scenarios.
 - Stairs and upper floors (R2-12/R2-13): a small subset of wide enterable frontages,
   including the forced spawn office, now rebuilds its first tier around a carved upper
   workroom. A straight stair with ramp collision, handrail, guard, landing, and a

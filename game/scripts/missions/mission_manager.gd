@@ -17,6 +17,7 @@ var state := ""
 var step_index := 0
 var player: PlayerController = null
 var hud: HUD = null
+var city: CityGenerator = null
 var markers: Array[Node3D] = []
 
 var failed := false
@@ -33,9 +34,14 @@ func _ready() -> void:
 	add_to_group("mission")
 
 
-func setup(player_ref: PlayerController, hud_ref: HUD) -> void:
+func setup(
+	player_ref: PlayerController,
+	hud_ref: HUD,
+	city_ref: CityGenerator = null
+) -> void:
 	player = player_ref
 	hud = hud_ref
+	city = city_ref
 	if player and not player.died.is_connected(_on_player_died):
 		player.died.connect(_on_player_died)
 	if not start_mission(DEFAULT_MISSION_PATH):
@@ -54,6 +60,7 @@ func start_mission(path: String) -> bool:
 
 	_clear_markers()
 	definition = loaded
+	_resolve_step_anchors()
 	failed = false
 	failure_reason = ""
 	reward_paid = false
@@ -66,6 +73,21 @@ func start_mission(path: String) -> bool:
 	_refresh_objective()
 	SaveManager.autosave("mission start")
 	return true
+
+
+## Steps may name a semantic interior anchor instead of baking a coordinate
+## into JSON. Resolve before the first step so markers, prompts, and checkpoints
+## all agree with the generated city; a missing city keeps authored fallbacks.
+func _resolve_step_anchors() -> void:
+	if city == null or definition == null:
+		return
+	for step in definition.steps:
+		var anchor := String(step.get("anchor", ""))
+		if anchor.is_empty():
+			continue
+		var position := city.interior_anchor(anchor)
+		if position != Vector3.ZERO:
+			step["position"] = position
 
 
 func _process(delta: float) -> void:

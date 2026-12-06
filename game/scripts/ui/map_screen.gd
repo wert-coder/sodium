@@ -173,6 +173,9 @@ func draw_map(canvas: Control) -> void:
 	if city != null:
 		CityMap.draw_buildings(canvas, city, center_world, origin, pixels_per_meter, view_rect)
 		CityMap.draw_landmarks(canvas, city, center_world, origin, pixels_per_meter, view_rect)
+		CityMap.draw_interior_services(
+			canvas, city, center_world, origin, pixels_per_meter, view_rect
+		)
 		CityMap.draw_district_labels(canvas, city, center_world, origin, pixels_per_meter, view_rect)
 		CityMap.draw_street_labels(canvas, city, center_world, origin, pixels_per_meter, view_rect)
 
@@ -572,6 +575,7 @@ func _build_ui() -> void:
 	_add_legend(legend, "Vehicle", CityMap.VEHICLE)
 	_add_legend(legend, "Police", CityMap.POLICE)
 	_add_legend(legend, "Safehouse", CityMap.SAFEHOUSE)
+	_add_legend(legend, "Interior service", CityMap.INTERIOR_SERVICE)
 	_add_legend(legend, "Park", CityMap.PARK_FILL)
 	_add_legend(legend, "Plaza", CityMap.PLAZA_FILL)
 
@@ -642,6 +646,12 @@ func _refresh_header() -> void:
 		]
 	else:
 		_header_subtitle.text = "%s · NORTH-UP" % district
+
+
+## World positions of the interior-service dots, for tests and map focus.
+func interior_service_points() -> Array[Vector3]:
+	var city := get_tree().get_first_node_in_group("city") as CityGenerator
+	return CityMap.interior_service_points(city)
 
 
 func _add_legend(parent: HBoxContainer, text: String, color: Color) -> void:

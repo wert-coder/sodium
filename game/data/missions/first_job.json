@@ -11,7 +11,8 @@
       "prompt": "{interact} — Pick up package",
       "toast": "Package secured",
       "sound": "ui_confirm",
-      "position": [18.0, 0.13, 18.0],
+      "position": [0.0, 0.12, 2.5],
+      "anchor": "focus_reception",
       "radius": 3.0,
       "marker_color": "#FFC857"
     },

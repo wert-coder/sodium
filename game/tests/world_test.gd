@@ -51,6 +51,8 @@ func _ready() -> void:
 	await _check_street_furniture()
 	await _check_interiors()
 	await _check_upper_floor()
+	await _check_interior_mission()
+	await _check_interior_services()
 	await _check_save_round_trip()
 	_finish()
 
@@ -697,6 +699,137 @@ func _check_upper_floor() -> void:
 		absf(player.global_position.y - (door.y + upper_floor)) < 0.25,
 		"the player can stand on the upper floor"
 	)
+
+
+func _check_interior_mission() -> void:
+	var mission := get_tree().get_first_node_in_group("mission") as MissionManager
+	var city := main.get("city") as CityGenerator
+	_check(mission != null, "main scene exposes the mission runner")
+	if mission == null or city == null:
+		return
+	var focus: Dictionary = {}
+	for raw in city.enterable_buildings:
+		var entry := raw as Dictionary
+		if bool(entry.get("focus", false)):
+			focus = entry
+			break
+	_check(not focus.is_empty(), "the spawn block owns a focus frontage")
+	if focus.is_empty():
+		return
+
+	var room_center: Vector3 = focus["room_center"]
+	var pickup := mission.get_step_position("pickup")
+	_check(
+		pickup.distance_to(room_center) < 0.01,
+		"the First Job pickup resolves inside the focus reception"
+	)
+	_check(
+		pickup.distance_to(city.interior_anchor("focus_reception")) < 0.01,
+		"the focus reception anchor matches the map record"
+	)
+	_check(
+		city.interior_anchor("missing_anchor") == Vector3.ZERO,
+		"unknown anchors keep the authored fallback"
+	)
+
+	# Approach from the door side: the pickup must claim E inside the room,
+	# not the front desk or a bench that happens to share the block.
+	var outward: Vector3 = (focus["outward"] as Vector3).normalized()
+	player.teleport_to(room_center + outward * 1.6 + Vector3.UP * 0.2)
+	await _wait_physics(12)
+	_check(mission.state == "pickup", "the First Job starts at the interior pickup")
+	var prompt_label := hud.get("prompt_label") as Label
+	_check(
+		prompt_label != null and prompt_label.text.contains("Pick up package"),
+		"the interior pickup publishes its prompt"
+	)
+	var event := InputEventAction.new()
+	event.action = "interact"
+	event.pressed = true
+	get_viewport().push_input(event)
+	await _wait_physics(4)
+	_check(mission.state == "deliver", "interacting inside the reception advances the job")
+
+
+func _check_interior_services() -> void:
+	var interactor := main.get("street_interactor") as StreetInteractor
+	if interactor == null:
+		return
+	var coffee: Dictionary = {}
+	var front_desk: Dictionary = {}
+	for node in get_tree().get_nodes_in_group("city_cells"):
+		var cell := node as CityCell
+		for raw in cell.interactable_services:
+			var service := raw as Dictionary
+			if coffee.is_empty() and String(service.get("kind", "")) == "coffee":
+				coffee = service
+			if front_desk.is_empty() and String(service.get("kind", "")) == "work":
+				front_desk = service
+	_check(not coffee.is_empty(), "a loaded café exposes a coffee counter")
+	_check(not front_desk.is_empty(), "the spawn front desk exposes a work counter")
+
+	if not coffee.is_empty():
+		var service_position: Vector3 = coffee["position"]
+		player.teleport_to(Vector3(service_position.x, 0.2, service_position.z))
+		GameState.set_money(100)
+		player.health = 50.0
+		player.hud.set_health(player.health)
+		player.melee.debug_set_stamina(10.0)
+		await _wait_physics(12)
+		_check(
+			interactor.current_kind() == "service",
+			"the café counter claims the interaction prompt"
+		)
+		var before_stamina := player.melee.stamina
+		var before_health := player.health
+		_check(interactor.interact_with_nearest(), "the coffee purchase runs")
+		_check(GameState.money == 94, "coffee costs $6")
+		_check(
+			player.melee.stamina > before_stamina + 20.0,
+			"coffee restores stamina"
+		)
+		_check(player.health > before_health + 3.0, "coffee restores health")
+		player.health = PlayerController.MAX_HEALTH
+		player.hud.set_health(player.health)
+		player.melee.debug_set_stamina(MeleeController.MAX_STAMINA)
+		GameState.set_money(100)
+		interactor.interact_with_nearest()
+		_check(GameState.money == 100, "a full player is not charged for coffee")
+
+	if not front_desk.is_empty():
+		var desk_position: Vector3 = front_desk["position"]
+		player.teleport_to(Vector3(desk_position.x, 0.2, desk_position.z))
+		await _wait_physics(12)
+		_check(
+			interactor.current_kind() == "service",
+			"the front desk claims the interaction prompt"
+		)
+		interactor.interact_with_nearest()
+		var job_log := get_tree().get_first_node_in_group("job_log") as JobLog
+		_check(
+			job_log != null and job_log.is_open(),
+			"the front desk opens the contract desk"
+		)
+		if job_log != null and job_log.is_open():
+			job_log.close()
+
+	var map := get_tree().get_first_node_in_group("map_screen") as MapScreen
+	_check(map != null, "the map screen is available")
+	if map != null:
+		var points := map.interior_service_points()
+		var layouts := {}
+		var city := main.get("city") as CityGenerator
+		for raw in city.enterable_buildings:
+			var entry := raw as Dictionary
+			var center: Vector3 = entry["room_center"]
+			for point in points:
+				if point.distance_to(center) < 0.01:
+					layouts[String(entry.get("layout", ""))] = true
+					break
+		_check(
+			layouts.has("cafe") and layouts.has("market") and layouts.has("reception"),
+			"the map marks café, market, and front-desk interiors"
+		)
 
 
 func _check_save_round_trip() -> void:

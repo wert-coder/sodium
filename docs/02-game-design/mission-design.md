@@ -129,7 +129,8 @@ Missions are plain JSON so content can be edited without touching GDScript:
       "prompt": "{interact} — Pick up package",
       "toast": "Package secured",
       "sound": "ui_confirm",
-      "position": [18.0, 0.13, 18.0],
+      "position": [0.0, 0.12, 2.5],
+      "anchor": "focus_reception",
       "radius": 3.0,
       "marker_color": "#FFC857"
     }
@@ -150,7 +151,8 @@ Missions are plain JSON so content can be edited without touching GDScript:
 | `steps[].prompt` | yes | Interaction prompt shown inside the radius; `{interact}` / `{retry_mission}` tokens resolve to the active device glyph |
 | `steps[].toast` | no | Toast shown when the step completes |
 | `steps[].sound` | no | Name from the `Sfx` library |
-| `steps[].position` | yes | `[x, y, z]` world position |
+| `steps[].position` | yes | `[x, y, z]` fallback world position; an anchor replaces it when it resolves |
+| `steps[].anchor` | no | Semantic interior anchor resolved against the generated city. `focus_reception` targets the forced spawn-office reception; unknown anchors keep the authored position |
 | `steps[].radius` | no | Positive interaction radius; default 3 m |
 | `steps[].time_limit` | no | Seconds allowed for the step; omitted/0 disables the timer |
 | `steps[].vehicle_required` | no | Boolean. Once the player enters a vehicle, exiting fails the step; default false |
@@ -161,6 +163,10 @@ path; the runner refuses to start an invalid mission instead of crashing. `test_
 one-step example used by the smoke test to prove a second mission runs through the same code;
 `checkpoint_run.json` adds a vehicle-required step, a timed step, and a reward for the
 failure/retry checks.
+
+Anchors keep mission content independent of the city layout: the First Job pickup asks for
+`focus_reception`, and the runner resolves it to the reception room centre before building markers
+or checkpoints. An unknown anchor leaves the authored fallback in place.
 
 Each mission starts with a checkpoint at the player's position. Completing an objective moves the
 checkpoint to that objective and records the next active step. Death, leaving a vehicle-required

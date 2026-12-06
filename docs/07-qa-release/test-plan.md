@@ -30,7 +30,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 143 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 163 acceptance checks cover the live clock,
    weather, view-mode, crouch, sprint-stamina, bleeding/bandage, save round-trip, street-furniture
    interaction (including planned broken and flickering streetlights that stay dark), job/
    notification log, enterable ground-floor rooms (open doorway, room volume, batched dressing,
@@ -238,8 +238,10 @@ Run from the editor with F5.
 | WT4i | Launch `--screenshot=interior_office` | Reception desk, whiteboard, waiting bench, plant, and elevator read as an office frontage |
 | WT4j | Launch `--screenshot=interior_upper` | The ground-floor room shows the open stair, handrail, ceiling slot, and a clear path past the reception counter |
 | WT4k | Launch `--screenshot=interior_upper_room` | The upper workroom shows the desk, lamp, crates, cabinet, rug, guard rail, and stair opening |
+| WT4l | Launch `--screenshot=interior_service` | The café bar shows the coffee counter and the `Buy coffee ($6)` prompt |
+| WT4m | Launch `--screenshot=interior_pickup` | The focus reception shows the open doorway, stairs, front desk, pickup marker, and `Pick up package` prompt |
 | WT5 | Walk or drive from downtown to the outer ring | Building heights drop, palettes shift, storefronts disappear, and industrial sheds replace towers |
-| WT6 | Open `M` and the minimap | The full map fits the 1.66 km city; parks are green, plazas grey, and the player/objective/car/police icons stay on their world positions |
+| WT6 | Open `M` and the minimap | The full map fits the 1.66 km city; parks are green, plazas grey, amber interior-service dots mark cafés/markets/receptions, and the player/objective/car/police icons stay on their world positions |
 | WT7 | Run `--perf` at 1080p in each district | Record avg/p95/max; investigate anything above the 16.7 ms budget before the next milestone |
 | WT8 | Run the 30 s traffic soak | 48 cars and the 160-walker pool still produce ≥3 moving cars and ≥6 moving pedestrians per window, with no gridlock |
 

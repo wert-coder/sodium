@@ -94,8 +94,8 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`
 `traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `police`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
 `economy`, `carlot`, `courier`, `theft`, `intimidation`, `dawn`, `day`, `dusk`, `rain`, `storm`,
 `first_person`, `crouch`, `jobs`, `bench`, `facade`, `edge`, `coast`, `interior`,
-`interior_boutique`, `interior_cafe`, `interior_home`, `interior_office`, `interior_upper`,
-`interior_upper_room`, `night_street`, and `storefront`.
+`interior_boutique`, `interior_cafe`, `interior_home`, `interior_office`, `interior_pickup`,
+`interior_service`, `interior_upper`, `interior_upper_room`, `night_street`, and `storefront`.
 Images are written to
 `~/Library/Application Support/Godot/app_userdata/Sodium/`
 on macOS (`user://sodium_screenshot_<scenario>.png` in Godot paths). On macOS,
@@ -187,6 +187,10 @@ for deadzones, sensitivity, and the full binding table.
 | Stair from the shop floor | Upper workroom |
 | --- | --- |
 | ![A ground-floor office with a reception counter, an open stair rising through the ceiling slot, and a handrail](docs/media/screenshot-interior-upper.png) | ![An upper workroom with a desk, lamp, crates, cabinet, rug, guard rail, and stair opening](docs/media/screenshot-interior-upper-room.png) |
+
+| Café service counter | First Job pickup |
+| --- | --- |
+| ![A café bar with the coffee counter and a Buy coffee prompt](docs/media/screenshot-interior-service.png) | ![An office reception with a glowing pickup marker, front desk, stairs, and a Pick up package prompt](docs/media/screenshot-interior-pickup.png) |
 
 | Night street lighting |
 | --- |
