@@ -183,6 +183,8 @@ var crowd_relocations := 0
 var _crowd_active := 0
 var _crowd_visible := 0
 var _crowd_timer := 0.0
+var _crowd_visible_radius := PEDESTRIAN_VISIBLE_RADIUS
+var _world_clock: WorldClock = null
 var _player_ref: Node3D = null
 var cells: Node3D = null
 var streamer: CityStreamer = null
@@ -285,6 +287,15 @@ func _process(delta: float) -> void:
 func refresh_crowd() -> void:
 	if _player_ref == null or not is_instance_valid(_player_ref):
 		return
+	if _world_clock == null or not is_instance_valid(_world_clock):
+		_world_clock = get_tree().get_first_node_in_group("world_clock") as WorldClock
+	_crowd_visible_radius = PEDESTRIAN_VISIBLE_RADIUS
+	if _world_clock != null:
+		_crowd_visible_radius = CitySchedule.crowd_visible_radius(
+			PEDESTRIAN_VISIBLE_RADIUS,
+			_world_clock.hour,
+			_world_clock.wetness
+		)
 	var center := _player_ref.global_position
 	var active := 0
 	var visible := 0
@@ -299,7 +310,7 @@ func refresh_crowd() -> void:
 			elif distance >= PEDESTRIAN_SLEEP_RADIUS:
 				pedestrian.set_population_active(false)
 		pedestrian.set_population_visible(
-			pedestrian.is_population_active() or distance <= PEDESTRIAN_VISIBLE_RADIUS
+			pedestrian.is_population_active() or distance <= _crowd_visible_radius
 		)
 		if pedestrian.is_population_active():
 			active += 1
@@ -358,10 +369,15 @@ func _relocate_pedestrian(pedestrian: Pedestrian, center: Vector3) -> bool:
 
 ## Snapshot used by the smoke test and future debug tooling.
 func crowd_stats() -> Dictionary:
+	var phase := "DAY"
+	if _world_clock != null and is_instance_valid(_world_clock):
+		phase = CitySchedule.phase_label(_world_clock.hour, _world_clock.wetness)
 	return {
 		"total": pedestrians.size(),
 		"active": _crowd_active,
 		"visible": _crowd_visible,
+		"visible_radius": _crowd_visible_radius,
+		"phase": phase,
 		"relocations": crowd_relocations,
 	}
 
@@ -1630,6 +1646,7 @@ func plan_cell(coord: Vector2i) -> CityCellPlan:
 		_clip_furniture(plan.drains, furniture["drains"], plan.rect)
 
 	_append_paint(plan)
+	_append_puddles(plan)
 	plan.build_buffers()
 	return plan
 
@@ -1955,6 +1972,95 @@ func _append_paint(plan: CityCellPlan) -> void:
 						stripe_size,
 						PI * 0.5
 					))
+
+
+## Scatters shallow puddles along the gutters and wheel ruts of every road
+## segment in the cell. Planning is deterministic per cell, so streaming a cell
+## back in always produces the same puddles. Visibility is weather-driven at
+## attach time; the geometry itself never changes.
+func _append_puddles(plan: CityCellPlan) -> void:
+	var puddle_rng := RandomNumberGenerator.new()
+	puddle_rng.seed = (
+		(plan.coord.x * 73856093)
+		^ (plan.coord.y * 19349663)
+		^ SEED
+	)
+
+	for z in road_centers:
+		if z < plan.rect.position.y or z >= plan.rect.end.y:
+			continue
+		for segment in _lane_segment_cache:
+			var start := maxf(segment.x, plan.rect.position.x)
+			var end := minf(segment.y, plan.rect.end.x)
+			var length := end - start
+			if length <= 5.0:
+				continue
+			for _index in clampi(int(length / 12.0) + 1, 1, 4):
+				if puddle_rng.randf() < 0.18:
+					continue
+				var x := puddle_rng.randf_range(start + 1.0, end - 1.0)
+				var side := -1.0 if puddle_rng.randf() < 0.5 else 1.0
+				var gutter := puddle_rng.randf() < 0.72
+				var offset := side * (
+					puddle_rng.randf_range(4.9, 5.9)
+					if gutter
+					else puddle_rng.randf_range(1.4, 2.6)
+				)
+				var along := puddle_rng.randf_range(1.0, 2.0)
+				var across := (
+					puddle_rng.randf_range(0.55, 1.0)
+					if gutter
+					else puddle_rng.randf_range(0.35, 0.7)
+				)
+				plan.puddles.append(_puddle_transform(
+					Vector3(x, 0.026, z + offset),
+					along,
+					across,
+					0.0
+				))
+
+	for x in road_centers:
+		if x < plan.rect.position.x or x >= plan.rect.end.x:
+			continue
+		for segment in _lane_segment_cache:
+			var start := maxf(segment.x, plan.rect.position.y)
+			var end := minf(segment.y, plan.rect.end.y)
+			var length := end - start
+			if length <= 5.0:
+				continue
+			for _index in clampi(int(length / 12.0) + 1, 1, 4):
+				if puddle_rng.randf() < 0.18:
+					continue
+				var z := puddle_rng.randf_range(start + 1.0, end - 1.0)
+				var side := -1.0 if puddle_rng.randf() < 0.5 else 1.0
+				var gutter := puddle_rng.randf() < 0.72
+				var offset := side * (
+					puddle_rng.randf_range(4.9, 5.9)
+					if gutter
+					else puddle_rng.randf_range(1.4, 2.6)
+				)
+				var along := puddle_rng.randf_range(1.0, 2.0)
+				var across := (
+					puddle_rng.randf_range(0.55, 1.0)
+					if gutter
+					else puddle_rng.randf_range(0.35, 0.7)
+				)
+				plan.puddles.append(_puddle_transform(
+					Vector3(x + offset, 0.026, z),
+					along,
+					across,
+					PI * 0.5
+				))
+
+
+func _puddle_transform(
+	position: Vector3,
+	along: float,
+	across: float,
+	yaw: float
+) -> Transform3D:
+	var basis := Basis(Vector3.UP, yaw).scaled(Vector3(along, 1.0, across))
+	return Transform3D(basis, position)
 
 
 func _curb_transform(rect: Rect2) -> Transform3D:

@@ -17,6 +17,9 @@ const SHOP_SIGN_SHADER := preload(
 ## Top of the raised block slab. Kept in sync with SidewalkGraph.SIDEWALK_Y;
 ## pedestrians and the player spawn on this plane.
 const SIDEWALK_HEIGHT := 0.12
+## Puddles appear once the road has taken real rain, not on a merely overcast
+## day. The cell toggles one MultiMesh instead of rebuilding geometry.
+const PUDDLE_WETNESS := 0.45
 
 var _materials: Dictionary = {}
 var _building_materials: Dictionary = {}
@@ -50,6 +53,8 @@ var _int_accent: Array[Transform3D] = []
 var _int_accent_colors: Array[Color] = []
 var _int_lights: Array[Dictionary] = []
 var _interior_materials: Dictionary = {}
+var _puddles: MultiMeshInstance3D = null
+var _puddle_visible := false
 
 
 func setup(
@@ -70,6 +75,7 @@ func build(plan: CityCellPlan) -> void:
 	_create_paint(plan.paint_center, "paint_center", "centerline")
 	_create_paint(plan.paint_edge, "paint_edge", "lane")
 	_create_paint(plan.paint_crosswalk, "paint_crosswalk", "lane")
+	_create_puddles(plan.puddles)
 
 	for slab in plan.slabs:
 		_create_slab(slab)
@@ -2336,6 +2342,39 @@ func _create_paint(transforms: Array[Transform3D], node_name: String, material_k
 	instance.material_override = _materials[material_key]
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
+
+
+## One flattened cylinder MultiMesh per wet cell. Clear weather keeps the node
+## hidden; the per-frame check only compares a boolean.
+func _create_puddles(transforms: Array[Transform3D]) -> void:
+	if transforms.is_empty():
+		return
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 1.0
+	mesh.bottom_radius = 1.0
+	mesh.height = 0.012
+	mesh.radial_segments = 16
+	mesh.rings = 1
+	_puddles = _add_multimesh(
+		transforms,
+		mesh,
+		_materials["puddle"],
+		"Puddles",
+		false
+	)
+	if _puddles != null:
+		_puddle_visible = WorldMaterialsScript.current_wetness > PUDDLE_WETNESS
+		_puddles.visible = _puddle_visible
+
+
+func _process(_delta: float) -> void:
+	if _puddles == null:
+		return
+	var wet := WorldMaterialsScript.current_wetness > PUDDLE_WETNESS
+	if wet == _puddle_visible:
+		return
+	_puddle_visible = wet
+	_puddles.visible = wet
 
 
 func _create_curbs(transforms: Array[Transform3D]) -> void:

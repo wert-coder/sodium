@@ -11,6 +11,14 @@ const TOP_SPEED := 22.0
 const ACCELERATION := 12.0
 const BRAKE_FORCE := 25.0
 const TURN_SPEED := 1.8
+## Rain handling. The road stays drivable, but a wet carriageway costs
+## acceleration, top speed, steering response, and braking distance. The
+## factors are pure so the HUD and tests can compare them without a car.
+const WET_GRIP_FLOOR := 0.72
+const WET_BRAKE_FLOOR := 0.58
+const WET_STEER_FLOOR := 0.72
+const WET_TOP_SPEED_FLOOR := 0.90
+const WEATHER_SAMPLE_INTERVAL := 0.4
 ## Below this closing speed a bumper touch is a nudge, not a crash. This is
 ## what keeps a parked or stopped car from hurting someone who walks into it.
 const PEDESTRIAN_IMPACT_SPEED := 3.2
@@ -31,11 +39,34 @@ var condition := MAX_CONDITION
 var pedestrians_hit := 0
 var crashes := 0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+## Sampled from the world clock so handling follows the same rain the player
+## sees on the road. Ambient traffic samples it too, but only the player car
+## feeds it into the driving loop.
+var road_wetness := 0.0
+var _weather_clock: WorldClock = null
+var _weather_timer := 0.0
+var _steer_input := 0.0
 var _pedestrian_hits: Dictionary = {}
 var _crash_cooldown := 0.0
 var _pre_move_velocity := Vector3.ZERO
 var _ped_shape: BoxShape3D = null
 var _ped_query: PhysicsShapeQueryParameters3D = null
+
+
+static func grip_for(wetness: float) -> float:
+	return lerpf(1.0, WET_GRIP_FLOOR, clampf(wetness, 0.0, 1.0))
+
+
+static func brake_for(wetness: float) -> float:
+	return lerpf(BRAKE_FORCE, BRAKE_FORCE * WET_BRAKE_FLOOR, clampf(wetness, 0.0, 1.0))
+
+
+static func steer_for(wetness: float) -> float:
+	return lerpf(TURN_SPEED, TURN_SPEED * WET_STEER_FLOOR, clampf(wetness, 0.0, 1.0))
+
+
+static func top_speed_for(wetness: float) -> float:
+	return lerpf(TOP_SPEED, TOP_SPEED * WET_TOP_SPEED_FLOOR, clampf(wetness, 0.0, 1.0))
 
 
 ## Called by the player controller after it has moved the camera into the car.
@@ -50,12 +81,43 @@ func set_driver(value: bool) -> void:
 		Sfx.stop_engine()
 		speed = 0.0
 		velocity = Vector3.ZERO
+		_steer_input = 0.0
 
 
 func _physics_process(delta: float) -> void:
+	_tick_weather(delta)
 	if not driver:
 		return
 	_drive(delta)
+
+
+## Binds once to the city clock, then refreshes slowly. Weather changes are
+## signalled immediately, so a test or save load never drives one frame on the
+## previous road state.
+func _tick_weather(delta: float) -> void:
+	_weather_timer -= delta
+	if _weather_clock == null or not is_instance_valid(_weather_clock):
+		_weather_clock = get_tree().get_first_node_in_group("world_clock") as WorldClock
+		if _weather_clock == null:
+			return
+		if not _weather_clock.weather_changed.is_connected(_on_weather_changed):
+			_weather_clock.weather_changed.connect(_on_weather_changed)
+		road_wetness = _weather_clock.wetness
+		_weather_timer = WEATHER_SAMPLE_INTERVAL
+		return
+	if _weather_timer > 0.0:
+		return
+	_weather_timer = WEATHER_SAMPLE_INTERVAL
+	road_wetness = _weather_clock.wetness
+
+
+func _on_weather_changed(_state: String) -> void:
+	if _weather_clock != null and is_instance_valid(_weather_clock):
+		road_wetness = _weather_clock.wetness
+
+
+func is_wet_handling() -> bool:
+	return road_wetness > 0.45
 
 
 ## Player-driven arcade physics. Kept here so a parked car and a stolen traffic
@@ -63,15 +125,24 @@ func _physics_process(delta: float) -> void:
 func _drive(delta: float) -> void:
 	var throttle := Input.get_action_strength("accelerate") - Input.get_action_strength("brake_reverse")
 	var steer := Input.get_action_strength("move_left") - Input.get_action_strength("move_right")
+	var wet := road_wetness
+	var grip := grip_for(wet)
 
-	var target_speed := throttle * TOP_SPEED
-	var rate := ACCELERATION if absf(target_speed) > 0.1 else BRAKE_FORCE
+	var target_speed := throttle * top_speed_for(wet)
+	var rate := ACCELERATION * grip if absf(target_speed) > 0.1 else brake_for(wet)
 	speed = move_toward(speed, target_speed, rate * delta)
 
 	if absf(speed) > 0.1:
+		# Dry steering answers immediately. A wet wheel takes a moment to bite,
+		# so the same input produces a softer, more progressive turn.
+		_steer_input = move_toward(
+			_steer_input,
+			steer,
+			delta * lerpf(30.0, 3.2, clampf(wet, 0.0, 1.0))
+		)
 		var speed_factor := clampf(absf(speed) / 6.0, 0.0, 1.0)
 		var reverse_sign := 1.0 if speed > 0.0 else -1.0
-		rotation.y += steer * TURN_SPEED * speed_factor * reverse_sign * delta
+		rotation.y += _steer_input * steer_for(wet) * speed_factor * reverse_sign * delta
 
 	var forward := -global_transform.basis.z
 	velocity.x = forward.x * speed

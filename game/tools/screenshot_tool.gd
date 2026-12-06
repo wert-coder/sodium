@@ -236,6 +236,18 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.global_position = Vector3(18.6, 0.32, -16.5)
 			if camera_rig:
 				camera_rig.rotation.y = -PI * 0.5
+		"puddles":
+			# Rain at dusk, looking along the gutter so the wet asphalt, puddle
+			# reflections, and lane paint all read in one frame.
+			var puddle_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if puddle_clock != null:
+				puddle_clock.set_hour(16.4, true)
+				puddle_clock.set_weather("rain", true)
+				puddle_clock.time_scale = 0.0
+			player.global_position = Vector3(17.0, 0.32, -8.0)
+			if camera_rig:
+				camera_rig.rotation.y = -PI * 0.5
+				camera_rig.set("pitch", -0.34)
 		"facade":
 			# Look straight up the storefront wall from the opposite curb so
 			# glazing, signs, awnings, pilasters, sills, and cornices read.

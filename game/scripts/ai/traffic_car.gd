@@ -88,6 +88,8 @@ var _rear_sensor: RayCast3D
 var _visual_root: Node3D = null
 var _taillight_material: StandardMaterial3D
 var _driver_visual: Node3D = null
+var _headlight_beam: SpotLight3D = null
+var _schedule_speed_scale := 1.0
 var _braking := false
 var _rng := RandomNumberGenerator.new()
 
@@ -196,6 +198,7 @@ func _build_visual() -> void:
 	# turns the whole crown neon, so traffic headlights skip it.
 	beam.light_cull_mask = 0xFFFFFFFF & ~(1 << 1)
 	visual.add_child(beam)
+	_headlight_beam = beam
 
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -298,11 +301,13 @@ func _build_sensor() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_tick_weather(delta)
 	if driver:
 		_drive(delta)
 		return
 	if _abandoned:
 		return
+	_tick_schedule()
 	_player_hit_cooldown = maxf(0.0, _player_hit_cooldown - delta)
 	if _path.is_empty():
 		_plan_next_leg()
@@ -352,6 +357,10 @@ func _physics_process(delta: float) -> void:
 			target_speed *= lerpf(1.0, 0.55, clampf(heading_error / PI, 0.0, 1.0))
 
 	_braking = target_speed < speed - 0.1
+	# Rush hour moves the grid faster; after dark and in rain the same lane
+	# carries a slower, more spaced-out flow. Waiting and reversing scale too,
+	# so a wet car creeps rather than lunges.
+	target_speed *= _schedule_speed_scale
 	var rate := BRAKE_DECELERATION if target_speed < speed else CRUISE_ACCELERATION
 	speed = move_toward(speed, target_speed, rate * delta)
 	_set_brake_lights(_braking)
@@ -402,6 +411,23 @@ func _physics_process(delta: float) -> void:
 	_handle_player_impact()
 	if _wrap_at_bounds():
 		_plan_next_leg()
+
+
+## Ambient traffic follows the same timetable as the crowd: rush hour speeds
+## the flow up, night thins it out, and rain slows it down. Headlight beams are
+## only necessary after dark or in heavy weather, so daytime traffic stops
+## paying for 48 spotlights.
+func _tick_schedule() -> void:
+	if _weather_clock == null or not is_instance_valid(_weather_clock):
+		return
+	_schedule_speed_scale = CitySchedule.traffic_speed_multiplier(
+		_weather_clock.hour,
+		road_wetness
+	)
+	if _headlight_beam != null:
+		_headlight_beam.visible = (
+			_weather_clock.night_factor > 0.18 or road_wetness > 0.5
+		)
 
 
 ## Hands the car to the player: stop AI, release the intersection, hide the

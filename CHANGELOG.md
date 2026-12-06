@@ -25,6 +25,18 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Weather-aware streets and schedules (R9-2/R9-3): every vehicle now samples the world clock and
+  applies wet-road grip, braking, steering, and top-speed factors, so rain lengthens stopping
+  distances and softens turn-in instead of only darkening the asphalt. Road cells plan
+  deterministic gutter and wheel-rut puddles as one MultiMesh, and the batch is hidden whenever
+  road wetness is below 0.45; ambient traffic dims its spot beams in daylight. `CitySchedule`
+  drives the crowd and traffic: commuters hurry during rush hour, late-night walkers linger,
+  rain strips most loitering out of the street and shrinks the visible crowd ring while keeping
+  at least 24 foreground walkers active, and traffic slows after dark and on wet roads. Adds 27
+  world checks (194 → 221) and the `puddles` screenshot scenario. Full sequential gate green:
+  smoke 520, melee 144, firearm 195, death 76, cover 48, world 221, police 190, economy 567;
+  traffic soak 0 stalled windows with 160 pedestrians and 14 crossings; streaming p95 5.16 ms /
+  max 5.52 ms (build p95 5.13 ms), 10,554 peak nodes.
 - Mixed-use and apartment upper floors (R2-12/R2-13): the nine upper rooms above shops and
   residential lobbies are now furnished dwellings with a bed, nightstand, wardrobe, sofa, coffee
   table, sideboard, rug, and wall art; the forced spawn office keeps its workroom. Enterable

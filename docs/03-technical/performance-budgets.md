@@ -1,7 +1,7 @@
 # Performance Budgets
 
 **Status:** Active
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-06
 
 ## Target hardware
 
@@ -123,15 +123,16 @@ did not repeat in the A/B pairs (21.7 ms and 25.5 ms max).
 Update this table whenever the slice changes significantly. Numbers are evidence; estimates are
 not.
 
-R2-12/R2-13 streaming measured through `res://tests/streaming_test.tscn` (60 s, 122 m square at
-20 m/s) after apartment uppers and worker-packed MultiMesh buffers joined the city: cell build
-p95/max 6.37/8.09 ms, planning max 29.9 ms, main-thread streaming p95/max 5.85/8.41 ms, zero
-frames with a visible cell missing, node count 9,291 → 9,800 (peak 10,563), and static memory
-448.0 → 453.5 MB (peak 458.2 MB). Packing window and sill/lintel transforms on the planning
-worker removed the per-instance main-thread loop that had kept the gate marginal. The ceiling of
-one cell per frame keeps streaming work bounded; a frame that streams a cell still fits the
-16.7 ms budget. The 7 ms gate is applied at p95 because a single cell attach can overrun it on a
-shared host.
+R9-2/R9-3 streaming measured through `res://tests/streaming_test.tscn` (60 s, 122 m square at
+20 m/s) after wet-weather puddles and the time/weather schedules joined the city: cell build
+p95/max 4.86/4.98 ms, planning max 24.83 ms, main-thread streaming p95/max 4.97/5.22 ms, zero
+frames with a visible cell missing, node count 9,297 → 9,789 (peak 10,566), and static memory
+448.2 → 453.5 MB (peak 458.5 MB). Puddles add one MultiMesh per wet cell; the cell hides it in
+dry weather with a boolean check, so clear streets pay no puddle draw calls. Packing window and
+sill/lintel transforms on the planning worker still keeps the per-instance main-thread loop out
+of the attach frame. The ceiling of one cell per frame keeps streaming work bounded; a frame that
+streams a cell still fits the 16.7 ms budget. The 7 ms gate is applied at p95 because a single
+cell attach can overrun it on a shared host.
 
 The 31 × 31 city has not yet had a full 1080p frame-time pass. The old 14-agent baseline above is
 kept only as history; re-run `--perf` before treating any FPS number as current.

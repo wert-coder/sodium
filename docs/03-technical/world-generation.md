@@ -1,6 +1,6 @@
 # World Generation
 
-**Status:** Implemented through R2-13; district identity, LOD impostors, and production kits pending
+**Status:** Implemented through R9-3; district identity, LOD impostors, and production kits pending
 **Last updated:** 2026-12-06
 
 ## Shape of the city
@@ -119,9 +119,11 @@ apartments and one office, including one shop-over-dwelling mixed-use frontage.
 ## Determinism and threading
 
 `CityGenerator.generate()` runs once on the main thread and produces immutable block dictionaries.
-All random decisions happen there, using `SEED` plus a per-block hash. Cell planning never rolls
-random numbers: it clips the stored rectangles, assigns buildings by their centre point, and
-expands windows from a stored per-building seed.
+All citywide random decisions happen there, using `SEED` plus a per-block hash. Cell planning never
+consumes the shared city RNG: it clips the stored rectangles, assigns buildings by their centre
+point, and expands windows from a stored per-building seed. Puddle placement is the one exception
+that rolls its own local RNG, seeded from the cell coordinate, so the result is deterministic and
+safe to run on any worker thread.
 
 That contract lets `CityStreamer` plan cells on `WorkerThreadPool` threads without locks around
 the city data. A plan contains only arrays, transforms, and plain dictionaries — no nodes or
@@ -130,11 +132,17 @@ buffers, so the main thread copies one finished buffer per facade batch instead 
 thousands of per-instance transform calls. The main thread builds the `CityCell` while it is
 detached and attaches it in one step.
 
+Wet-weather puddles are planned with the road paint: each cell gets a handful of flattened
+ellipses in the gutters and wheel ruts, packed into one MultiMesh. The shared puddle material is
+a low-roughness dielectric with the asphalt normal map, and the cell hides the whole batch when
+`WorldMaterials.current_wetness` is below 0.45. Clear weather therefore pays one visibility check
+per cell and no puddle draw calls.
+
 ## What is global and what is streamed
 
 | Owner | Content |
 | --- | --- |
-| `CityCell` (streamed) | Sidewalk slabs, buildings, curbs, streetlights, neon, windows, shopfronts, interior shells and batched dressing, park furniture, fountains |
+| `CityCell` (streamed) | Sidewalk slabs, buildings, curbs, streetlights, neon, windows, shopfronts, interior shells and batched dressing, park furniture, fountains, wet-weather puddle batches |
 | `CityGenerator` (global) | Ground plane, lane paint, traffic signals, sidewalk graph, traffic director |
 | Gameplay (global) | Player, drivable cars, ambient traffic, pedestrians, mission markers |
 
@@ -145,17 +153,17 @@ sidewalk nodes around the player as the local working set empties.
 
 ## Budgets and measured results
 
-Measured on the target Apple-silicon machine with Godot 4.7.2 headless (2026-12-06, R2-12/R2-13 gate):
+Measured on the target Apple-silicon machine with Godot 4.7.2 headless (2026-12-06, R9-2/R9-3 gate):
 
 | Metric | Result |
 | --- | --- |
-| Cell plan max | 29.9 ms |
-| Cell build p95 / max | 6.37 ms / 8.09 ms |
-| Streaming main-thread p95 / max | 5.85 ms / 8.41 ms (budget 7 ms p95, 16.7 ms ceiling) |
+| Cell plan max | 24.83 ms |
+| Cell build p95 / max | 4.86 ms / 4.98 ms |
+| Streaming main-thread p95 / max | 4.97 ms / 5.22 ms (budget 7 ms p95, 16.7 ms ceiling) |
 | Resident cells, peak | 9 (3 × 3 ring with hysteresis) |
 | Missing visible cells | 0 frames |
-| Node count, 60 s sweep | 9,291 → 9,800 (peak 10,563) |
-| Static memory, 60 s sweep | 448.0 → 453.5 MB (peak 458.2 MB) |
+| Node count, 60 s sweep | 9,297 → 9,789 (peak 10,566) |
+| Static memory, 60 s sweep | 448.2 → 453.5 MB (peak 458.5 MB) |
 
 The 60-second acceptance sweep still runs on a 122 m square in the centre, so it exercises cell
 boundaries without spending the whole test crossing the map. A separate manual drive is still the

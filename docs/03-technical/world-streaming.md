@@ -1,7 +1,7 @@
 # World Streaming
 
 **Status:** District-scale streaming implemented (E2-11, E2-12); baked cell pipeline pending
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-06
 
 ## Implemented district streaming (0.2–0.3)
 
@@ -85,17 +85,18 @@ Measured on the target machine (Apple silicon, Godot 4.7.2 headless):
 
 | Metric | Result |
 | --- | --- |
-| Cell build p95 / max | 6.37 ms / 8.09 ms |
-| Plan max | 29.9 ms |
-| Streaming main-thread p95 / max | 5.85 ms / 8.41 ms |
+| Cell build p95 / max | 4.86 ms / 4.98 ms |
+| Plan max | 24.83 ms |
+| Streaming main-thread p95 / max | 4.97 ms / 5.22 ms |
 | Resident cells, peak | 9 during the boundary sweep, 7 at the sweep start |
 | Missing visible cells | 0 frames |
-| Node count, 60 s sweep | 9,291 → 9,800 (peak 10,563) |
-| Static memory, 60 s sweep | 448.0 → 453.5 MB (peak 458.2 MB) |
+| Node count, 60 s sweep | 9,297 → 9,789 (peak 10,566) |
+| Static memory, 60 s sweep | 448.2 → 453.5 MB (peak 458.5 MB) |
 
-Measured after R2-12/R2-13 added apartment uppers and worker-packed MultiMesh buffers. Planning
-now converts the window and sill/lintel transforms into 12-float instance buffers on the worker
-thread; the attach frame assigns the finished buffers instead of walking thousands of instances.
+Measured after R9-2/R9-3 added wet-weather puddles and the time/weather schedules. Puddles add
+one MultiMesh per wet cell and one visibility check per frame; dry weather draws nothing. The
+window and sill/lintel transforms are still packed into 12-float instance buffers on the worker
+thread, so the attach frame assigns finished buffers instead of walking thousands of instances.
 
 ### Known limits
 
@@ -206,9 +207,9 @@ for tests and the slice.
 
 ## Metrics
 
-- Cell build p95: **< 150 ms** on the target machine. Current: 6.37 ms (max 8.09 ms).
-- Streaming main-thread cost p95: **< 7 ms/frame**. Current p95/max: 5.85 / 8.41 ms; streamer
+- Cell build p95: **< 150 ms** on the target machine. Current: 4.86 ms (max 4.98 ms).
+- Streaming main-thread cost p95: **< 7 ms/frame**. Current p95/max: 4.97 / 5.22 ms; streamer
   work never exceeded the 16.7 ms frame ceiling.
 - Pop-in: no visible geometry within 100 m. Prototype: 96 m visibility / 120 m load, 0 misses.
-- Memory: under budget after 30 minutes of driving. Current: +5.5 MB over 60 s (peak 458.2 MB).
+- Memory: under budget after 30 minutes of driving. Current: +5.3 MB over 60 s (peak 458.5 MB).
 - Cell crossing: no frame over 33 ms attributable to streaming.

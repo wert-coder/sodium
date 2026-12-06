@@ -106,6 +106,10 @@ const HAIR_COLORS := [
 var graph: SidewalkGraph = null
 var walk_speed := 1.4
 var idle_chance := IDLE_CHANCE
+## Sampled from the world clock. Rush hour, nightlife, and rain are expressed
+## as multipliers so the authored walk speed and idle chance stay readable.
+var schedule_speed_scale := 1.0
+var schedule_idle_scale := 1.0
 var jacket_color := Color(0.2, 0.24, 0.32)
 var display_name := "Civilian"
 var current_node := -1
@@ -119,6 +123,8 @@ var hit_count := 0
 var defeats := 0
 
 var _rng := RandomNumberGenerator.new()
+var _schedule_clock: WorldClock = null
+var _schedule_timer := 0.0
 var _idle_time := 0.0
 var _idle_yaw := 0.0
 var _avoid_timer := 0.0
@@ -609,6 +615,7 @@ func _tick_realistic_walker(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	_tick_flash(delta)
+	_tick_schedule(delta)
 	_animate_visual(delta)
 	_tick_realistic_walker(delta)
 	if state == State.WALK or state == State.IDLE:
@@ -652,7 +659,7 @@ func _physics_process(delta: float) -> void:
 	if avoidance_offset.length_squared() > 0.0001:
 		direction = (desired + avoidance_offset).normalized()
 
-	var speed := walk_speed
+	var speed := walk_speed * schedule_speed_scale
 	if avoidance_offset.length() > 0.05:
 		speed *= 0.85
 	velocity.x = direction.x * speed
@@ -666,6 +673,29 @@ func _physics_process(delta: float) -> void:
 	)
 	if direction.length_squared() > 0.001:
 		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 8.0 * delta)
+
+
+## Time-and-weather response is sampled twice a second off the shared clock.
+## The micromanagement stays out of the movement loop: one multiplier speeds a
+## commuter up, one keeps a nightlife loiterer standing, and heavy rain cuts
+## the loitering down while the streamer shelters distant walkers indoors.
+func _tick_schedule(delta: float) -> void:
+	_schedule_timer -= delta
+	if _schedule_timer > 0.0:
+		return
+	_schedule_timer = 0.5
+	if _schedule_clock == null or not is_instance_valid(_schedule_clock):
+		_schedule_clock = get_tree().get_first_node_in_group("world_clock") as WorldClock
+	if _schedule_clock == null:
+		return
+	schedule_speed_scale = CitySchedule.pedestrian_speed_multiplier(
+		_schedule_clock.hour,
+		_schedule_clock.wetness
+	)
+	schedule_idle_scale = CitySchedule.pedestrian_idle_multiplier(
+		_schedule_clock.hour,
+		_schedule_clock.wetness
+	)
 
 
 ## Pedestrians notice a drawn and aimed pistol before it fires. The check runs
@@ -1087,12 +1117,16 @@ func _arrive_at_node() -> void:
 	velocity = Vector3.ZERO
 
 	if path_index < path.size():
-		if _rng.randf() < idle_chance:
+		if _rng.randf() < idle_chance * schedule_idle_scale:
 			_begin_idle(_rng.randf_range(1.0, 3.2), _rng.randf_range(-0.9, 0.9))
 		return
 
 	# Destination reached: always pause briefly before choosing a new route.
-	_begin_idle(_rng.randf_range(0.6, 2.2), _rng.randf_range(-0.6, 0.6))
+	# Rain shortens the pause; nightlife stretches it.
+	_begin_idle(
+		_rng.randf_range(0.6, 2.2) * clampf(schedule_idle_scale, 0.5, 1.5),
+		_rng.randf_range(-0.6, 0.6)
+	)
 
 
 func _begin_idle(duration: float, yaw_offset: float) -> void:

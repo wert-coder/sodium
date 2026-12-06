@@ -77,6 +77,9 @@ var drains: Array[Transform3D] = []
 var paint_center: Array[Transform3D] = []
 var paint_edge: Array[Transform3D] = []
 var paint_crosswalk: Array[Transform3D] = []
+## Rain puddles in the gutters and wheel ruts. They are hidden when the road is
+## dry, so the dry city carries no visible puddle geometry.
+var puddles: Array[Transform3D] = []
 
 
 func is_empty() -> bool:

@@ -206,6 +206,10 @@ for deadzones, sensitivity, and the full binding table.
 | --- |
 | ![A working sodium streetlight pools warm light on a downtown corner at night, with lit windows, pedestrians, and a marked crossing](docs/media/screenshot-night-street.png) |
 
+| Rain puddles and wet asphalt |
+| --- |
+| ![A rainy dusk street with bright puddle reflections along the gutter, lane paint, storefronts, and falling rain](docs/media/screenshot-puddles.png) |
+
 | Safehouse services | Service driveway | Used-car lot | Courier board | Chop shop | Shakedown board |
 | --- | --- | --- | --- | --- | --- |
 | ![Ammo counter with a buy prompt, garage repair bay, and safehouse ring on the plaza](docs/media/screenshot-economy.png) | ![A car on the marked service entrance from the west road, with the entrance sign, garage, and used-car lot beyond](docs/media/screenshot-driveway.png) | ![The orange used-car lot with the Marrow 4-door sign, the purchased car in its stall, the repair bay, and the owned-car prompt](docs/media/screenshot-carlot.png) | ![Amber courier board in the safehouse plaza with its start-run prompt and the First Job objective on the HUD](docs/media/screenshot-courier.png) | ![Gold chop-shop shutter with its sign, a marked Vulture GT, the target marker, and the live theft objective](docs/media/screenshot-theft.png) | ![Violet shakedown board on the west sidewalk with its sign, a debtor under a violet marker, and the live hold-at-gunpoint objective](docs/media/screenshot-intimidation.png) |
@@ -281,7 +285,9 @@ the issue tracker, pull requests, CI, and release assets.
   part of this pass
 - Procedurally generated 31 × 31-block city (~1.66 km) with four districts, tiered buildings,
   lit window grids, ground-floor storefronts, rooftop props, neon, parks, plazas, roads,
-  sidewalks, a full day-night cycle, and five weather states
+  sidewalks, a full day-night cycle, five weather states, wet-grip handling, and rain puddles
+- Time-and-weather schedules: rush-hour commuters hurry, nightlife lingers, rain sends the crowd
+  indoors and shrinks the visible ring, and traffic flow follows the clock and road wetness
 - 528 enterable ground-floor frontages across seven shop, office, and home plans, with real
   carved doorways, batched furniture, practical lighting, and ten climbable upper floors dressed
   as apartments or workrooms; one shop carries a mixed-use dwelling above it

@@ -43,6 +43,9 @@ func _ready() -> void:
 
 	await _check_clock()
 	await _check_weather()
+	await _check_weather_handling()
+	await _check_weather_schedule()
+	await _check_puddles()
 	await _check_view_modes()
 	await _check_crouch()
 	await _check_sprint_stamina()
@@ -149,6 +152,148 @@ func _check_weather() -> void:
 
 	clock.set_weather("clear", true)
 	await _wait_physics(2)
+
+
+## R9-2: wet grip is a pure factor of road wetness, and every car samples the
+## live clock rather than carrying its own weather state.
+func _check_weather_handling() -> void:
+	_check(
+		Vehicle.grip_for(0.9) < Vehicle.grip_for(0.0),
+		"wet roads reduce available grip"
+	)
+	_check(
+		Vehicle.brake_for(0.9) < Vehicle.brake_for(0.0),
+		"wet brakes need a longer distance"
+	)
+	_check(
+		Vehicle.steer_for(0.9) < Vehicle.steer_for(0.0),
+		"wet steering is softer"
+	)
+	_check(
+		Vehicle.top_speed_for(0.9) < Vehicle.top_speed_for(0.0),
+		"wet top speed is lower"
+	)
+
+	var car := get_tree().get_first_node_in_group("traffic") as Vehicle
+	_check(car != null, "traffic is available for the wet-grip probe")
+	if car == null:
+		return
+	clock.set_weather("rain", true)
+	await _wait_physics(3)
+	_check(car.road_wetness > 0.7, "traffic samples the wet road")
+	_check(car.is_wet_handling(), "traffic reports wet handling")
+	clock.set_weather("clear", true)
+	await _wait_physics(3)
+	_check(car.road_wetness < 0.1, "traffic dries with the weather")
+
+
+## R9-3: rush hour, nightlife, and rain change the street schedule.
+func _check_weather_schedule() -> void:
+	_check(
+		CitySchedule.pedestrian_speed_multiplier(8.0, 0.0)
+		> CitySchedule.pedestrian_speed_multiplier(3.0, 0.0),
+		"commuters walk faster than the late-night crowd"
+	)
+	_check(
+		CitySchedule.pedestrian_idle_multiplier(3.0, 0.0)
+		> CitySchedule.pedestrian_idle_multiplier(8.0, 0.0),
+		"nightlife lingers longer than rush hour"
+	)
+	_check(
+		CitySchedule.pedestrian_idle_multiplier(8.0, 0.9)
+		< CitySchedule.pedestrian_idle_multiplier(8.0, 0.0) * 0.4,
+		"rain strips the loitering out of the street"
+	)
+	_check(
+		CitySchedule.traffic_speed_multiplier(8.0, 0.0)
+		> CitySchedule.traffic_speed_multiplier(3.0, 0.0),
+		"rush-hour traffic moves faster than night traffic"
+	)
+	_check(
+		CitySchedule.crowd_visible_radius(220.0, 8.0, 0.9)
+		< CitySchedule.crowd_visible_radius(220.0, 8.0, 0.0),
+		"rain shrinks the visible crowd ring"
+	)
+
+	clock.set_weather("clear", true)
+	clock.set_hour(8.0, true)
+	await _wait_physics(40)
+	var walker := get_tree().get_first_node_in_group("pedestrians") as Pedestrian
+	_check(walker != null, "a walker is available for the schedule probe")
+	if walker != null:
+		_check(
+			walker.schedule_speed_scale > 1.0,
+			"rush-hour walkers hurry"
+		)
+		_check(
+			walker.schedule_idle_scale < 0.9,
+			"rush-hour walkers stop loitering"
+		)
+		clock.set_weather("rain", true)
+		await _wait_physics(40)
+		_check(
+			walker.schedule_idle_scale < 0.35,
+			"rain sends the crowd indoors"
+		)
+
+	var city := main.get("city") as CityGenerator
+	if city != null:
+		clock.set_weather("clear", true)
+		clock.set_hour(12.0, true)
+		city.refresh_crowd()
+		var clear_radius := float(city.crowd_stats()["visible_radius"])
+		clock.set_weather("rain", true)
+		city.refresh_crowd()
+		var rain_radius := float(city.crowd_stats()["visible_radius"])
+		_check(rain_radius < clear_radius, "the streamed crowd shelters in rain")
+		_check(
+			String(city.crowd_stats()["phase"]) == "SHELTER",
+			"the crowd reports its shelter schedule"
+		)
+		_check(
+			float(city.crowd_stats()["active"]) >= 24.0,
+			"rain keeps at least 24 foreground walkers active"
+		)
+
+	clock.set_weather("clear", true)
+	clock.set_hour(21.0, true)
+	await _wait_physics(2)
+
+
+## R9-2: puddles are deterministic per cell and only draw when the road is wet.
+func _check_puddles() -> void:
+	var city := main.get("city") as CityGenerator
+	_check(city != null, "the city is available for the puddle probe")
+	if city == null:
+		return
+	var coord := city.cell_coord_at(Vector3.ZERO)
+	var plan := city.plan_cell(coord)
+	_check(not plan.puddles.is_empty(), "road cells plan rain puddles")
+	var again := city.plan_cell(coord)
+	_check(
+		again.puddles.size() == plan.puddles.size(),
+		"puddle layout is deterministic per cell"
+	)
+	if not plan.puddles.is_empty():
+		var first: Transform3D = plan.puddles[0]
+		_check(
+			first.origin.y > 0.02 and first.origin.y < 0.04,
+			"puddles sit on the asphalt surface"
+		)
+
+	clock.set_weather("rain", true)
+	await _wait_physics(4)
+	var puddles: MultiMeshInstance3D = null
+	for node in get_tree().get_nodes_in_group("city_cells"):
+		puddles = node.get_node_or_null("Puddles") as MultiMeshInstance3D
+		if puddles != null:
+			break
+	_check(puddles != null, "streamed cells carry puddle geometry")
+	if puddles != null:
+		_check(puddles.visible, "rain reveals the puddles")
+		clock.set_weather("clear", true)
+		await _wait_physics(4)
+		_check(not puddles.visible, "clear weather hides the puddles")
 
 
 func _check_view_modes() -> void:

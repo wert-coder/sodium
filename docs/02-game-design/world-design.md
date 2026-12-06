@@ -79,11 +79,15 @@ coordinate — remains the centre of the larger city.
 - **Street furniture:** two streetlights per block plus hydrants, bins, benches, bollards, bus
   stops, planters, lane dashes, double-yellow centre lines, white edge lines, zebra crosswalks,
   and raised curbs.
-- **Lighting:** a full day-night cycle drives sun/moon, sky, exposure, window glow, and practicals;
-  five weather states add rain, fog, wet streets, lightning, and thunder.
+- **Lighting and weather:** a full day-night cycle drives sun/moon, sky, exposure, window glow, and
+  practicals; five weather states add rain, fog, wet streets, deterministic gutter puddles,
+  lightning, and thunder. Wet asphalt cuts grip, acceleration, steering response, and braking;
+  ambient traffic brakes earlier and dims its spot beams in daylight.
 - **Ambient population:** 48 traffic cars, a 160-walker pedestrian pool (24 kept around the
   spawn and safehouse, 48 active near the player through distance LOD), plus parked drivable
-  cars.
+  cars. The `CitySchedule` rules hurry commuters during rush hour, let the crowd linger at
+  night, send walkers indoors when it rains, and slow the traffic flow after dark and on wet
+  roads.
 - **Landmarks:** the 150 m tower on block `(16, 15)` and the safehouse plaza on `(15, 16)`.
 
 ### Spawn and mission geography

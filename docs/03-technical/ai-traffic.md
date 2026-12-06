@@ -1,7 +1,7 @@
 # AI and Traffic
 
 **Status:** Active for the slice; target design is proposed
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-06
 
 ## Current implementation (0.1 + post-release polish)
 
@@ -30,6 +30,9 @@
   intersection. It builds nothing while hidden.
 - Moves with `move_and_slide()` on collision layer 8, masking world, player, drivable cars, and
   other traffic.
+- `CitySchedule` drives the ambient pace: +10% during the morning/evening commute, -12% after
+  dark, and a further ×0.82 on a fully wet road. The spot beam is only drawn at night or in
+  heavy weather, so daytime traffic does not pay for 48 extra lights.
 - Wraps to the opposite edge at ±842 m (city extent + 12 m), then plans its next leg from there.
 - Solid against the player, drivable cars, and other traffic.
 - A 9 m forward `RayCast3D` brakes for the world, drivable cars, and other traffic; the red tail
@@ -67,6 +70,10 @@
   `pedestrians` and `melee_targets`, so it can be punched, grabbed, or thrown like any walker.
 - Throttle, steering, braking, gravity, and engine audio then come from the shared `Vehicle`
   driving loop, so a stolen car handles exactly like a parked one.
+- Every vehicle samples `WorldClock.wetness` and applies it to the same handling factors:
+  0.72 grip, 0.58 braking force, 0.72 steering rate, and 0.90 top speed at full wetness. Dry
+  handling keeps the authored arcade feel; rain lengthens stopping distances and softens the
+  steering response instead of turning the car into ice.
 - Exiting sets `driver = false`, stops the engine, zeroes speed, and leaves the car in `cars`; it
   can be entered again and does not rejoin ambient traffic.
 
@@ -95,8 +102,8 @@ Godot --headless --fixed-fps 60 --path game res://tests/traffic_soak.tscn -- --s
 ```
 
 `--fixed-fps 60` simulates the same physics ticks without waiting in real time. The current
-60-second gate passes with 0 stalled windows, 137 turns, 275 signal stops, 0 ambient detours,
-0 reverse recoveries, 160 pedestrians, and 27 pedestrian crossings; the forced-obstruction check
+30-second gate passes with 0 stalled windows, 72 turns, 152 signal stops, 0 ambient detours,
+0 reverse recoveries, 160 pedestrians, and 14 pedestrian crossings; the forced-obstruction check
 records one detour and a clean pass.
 
 **Known limitations:**
@@ -174,7 +181,8 @@ zero stalled windows.
 - Pedestrians cross regardless of the light state and do not yet queue at corners.
 - Avoidance is a local steering nudge, not a full crowd simulation; a blocked walker can be
   pushed onto the road edge.
-- The crowd uses distance rings and pooling, not district-aware schedules or multimesh impostors.
+- The crowd uses distance rings and pooling, but its visible ring now follows the night and rain
+  schedule; it is not yet weighted by district character or landmark footfall.
   Walkers beyond 165 m are dormant and walkers beyond 220 m are hidden, and there is no
   per-district density weighting beyond the 45% central spawn split.
 
