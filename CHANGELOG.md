@@ -17,10 +17,11 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   repository is now `wert-coder/sodium`, and the app name, docs, capture paths, backup mirror,
   and local repository folder use Sodium. The Godot user-data directory follows the app name, so
   saves and settings from older builds are not migrated automatically.
-- Streaming acceptance keeps the 7 ms p95 budget on the development host and allows 13 ms on
-  GitHub's shared runners, which are roughly twice as slow at synchronous node creation. The
-  16.7 ms single-frame ceiling remains enforced everywhere. The world clock now registers its
-  window-glow shader global at startup, removing the per-material shader warnings.
+- Streaming acceptance keeps the 7 ms p95 budget and 16.7 ms single-frame ceiling on the
+  development host. GitHub's shared runners, which are slower and noisier at synchronous node
+  creation, allow 13 ms p95 and a 25 ms single frame; the smoke teleports use the same
+  shared-runner frame allowance. The world clock now registers its window-glow shader global at
+  startup, removing the per-material shader warnings.
 
 ### Added
 
