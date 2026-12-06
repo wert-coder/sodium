@@ -2,7 +2,7 @@
 
 **Status:** Active
 **Version:** 0.4-dev
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-07
 
 ## Test levels
 
@@ -30,8 +30,9 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 221 acceptance checks cover the live clock,
-   weather, wet-road grip and puddles, time-and-weather crowd/traffic schedules, view-mode, crouch,
+8. Runs `res://tests/world_test.tscn` headlessly; 248 acceptance checks cover the live clock,
+   weather, wet-road grip and puddles, time-and-weather crowd/traffic schedules, the shared
+   idle/walk/run/aim/hit/death animation state on the player, crowd, and police, view-mode, crouch,
    sprint-stamina, bleeding/bandage, save round-trip, street-furniture
    interaction (including planned broken and flickering streetlights that stay dark), job/
    notification log, enterable ground-floor rooms (open doorway, room volume, batched dressing,
@@ -40,7 +41,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    one frontage, and apartment/office dressing that matches the ground-floor use), the scale and
    texel-density contract (player and pedestrian envelopes, doorway and room dimensions,
    lane/curb/sidewalk heights, sedan GLB bounds, and shared material tile sizes), and the terrain
-   and building contracts (R1-8, R1-9, R2-11–R2-15, R4-10, R4-12, R7-7, R9-2, R9-3).
+   and building contracts (R1-8, R1-9, R2-11–R2-15, R4-4, R4-10, R4-12, R7-7, R9-2, R9-3).
 9. Runs `res://tests/police_test.tscn` headlessly; 190 acceptance checks cover E3-5 through E3-7,
    including the aim wind-up, accuracy model, pursuit cruisers, siren lifecycle, and roadblock.
 10. Runs `res://tests/economy_test.tscn` headlessly; 567 acceptance checks cover E4-1 through E4-5
@@ -74,6 +75,9 @@ Run from the editor with F5.
 - [ ] At 08:00 the crowd walks briskly and traffic moves faster; after 22:00 walkers linger and
       traffic slows; in heavy rain most loitering stops and the distant crowd thins out while the
       foreground stays populated.
+- [ ] Sprinting leans the body into the run and speeds the walk cycle; releasing settles back to a
+      walk then idle. A guard raises the hands, a hit rocks the torso back, and a downed body stays
+      collapsed until it revives.
 - [ ] A heavy hit records a wound and starts bleeding; `H` consumes a bandage, stops the bleeding,
       and the HUD condition strip reports BLEEDING, LIMPING, EXHAUSTED, and CROUCHED correctly.
 - [ ] `J` opens the contract desk; the mission and three side jobs are categorised, the active one is

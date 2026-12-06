@@ -50,6 +50,10 @@ const LOST_SIGHT_SECONDS := 5.0
 const DOWN_SECONDS := 25.0
 const HIT_FLASH_TIME := 0.18
 const MUZZLE_TIME := 0.06
+## Procedural run/hit body lean. Imported crowd and the player use the same
+## state machine, so the three feel related without sharing a skeleton.
+const RUN_LEAN := 0.10
+const HIT_LEAN := -0.16
 const LootPickupScript := preload("res://scripts/combat/loot_pickup.gd")
 
 var graph: SidewalkGraph = null
@@ -118,6 +122,7 @@ var _arm_r: Node3D = null
 var _walk_phase := 0.0
 var _walk_amount := 0.0
 var _anim_clock := 0.0
+var _anim_state := CharacterAnimState.new()
 var _strafe_clock := 0.0
 
 
@@ -1144,11 +1149,18 @@ func _animate_visual(delta: float) -> void:
 	if _visual == null or _leg_l == null or _leg_r == null:
 		return
 	_anim_clock += delta
+	var speed := Vector2(velocity.x, velocity.z).length()
+	_anim_state.update(
+		delta,
+		speed,
+		_pistol != null and _pistol.visible,
+		state == State.STAGGER,
+		state == State.DOWN
+	)
 	if state == State.DOWN:
 		return
-	var speed := Vector2(velocity.x, velocity.z).length()
 	if speed > 0.12:
-		_walk_phase += speed * delta * 2.15
+		_walk_phase += speed * delta * (2.15 + 0.9 * _anim_state.run_blend)
 		_walk_amount = move_toward(
 			_walk_amount,
 			clampf(speed / CHASE_SPEED, 0.0, 1.3),
@@ -1195,9 +1207,23 @@ func _animate_visual(delta: float) -> void:
 
 	var bob := absf(sin(_walk_phase * 2.0)) * 0.022 * _walk_amount
 	_visual.position.y = lerpf(_visual.position.y, bob, blend)
+	_visual.rotation.x = lerpf(
+		_visual.rotation.x,
+		RUN_LEAN * _anim_state.run_blend + HIT_LEAN * _anim_state.hit_blend,
+		blend
+	)
 	if _head != null:
 		var look := sin(_anim_clock * 0.8) * 0.18 * (1.0 - _walk_amount)
 		_head.rotation.y = lerpf(_head.rotation.y, look, blend)
+
+
+## Read helpers for the acceptance suite and the debug overlay.
+func animation_state_name() -> String:
+	return _anim_state.state_name()
+
+
+func animation_locomotion_name() -> String:
+	return _anim_state.locomotion_name()
 
 
 func _build_health_bar() -> void:

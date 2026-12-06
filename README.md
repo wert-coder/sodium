@@ -288,6 +288,9 @@ the issue tracker, pull requests, CI, and release assets.
   sidewalks, a full day-night cycle, five weather states, wet-grip handling, and rain puddles
 - Time-and-weather schedules: rush-hour commuters hurry, nightlife lingers, rain sends the crowd
   indoors and shrinks the visible ring, and traffic flow follows the clock and road wetness
+- Shared humanoid animation state machine: idle, walk, run, aim, hit, and death resolve from real
+  speed and combat state with hysteresis; the player and crowd scale their walk cycles and lean
+  into a run while guards, flinches, knockdowns, and respawns blend cleanly
 - 528 enterable ground-floor frontages across seven shop, office, and home plans, with real
   carved doorways, batched furniture, practical lighting, and ten climbable upper floors dressed
   as apartments or workrooms; one shop carries a mixed-use dwelling above it

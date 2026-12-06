@@ -83,6 +83,11 @@ const WALKER_NEAR_DISTANCE := 28.0
 const WALKER_FAR_DISTANCE := 36.0
 const WALKER_LOD_INTERVAL := 0.25
 const WALKER_WALK_METRES_PER_SECOND := 1.35
+## The imported crowd has no run clip. A faster walk cycle plus a small
+## forward lean sells a flee without playing the clip at an absurd rate.
+const WALKER_RUN_MAX_SCALE := 1.85
+const WALKER_RUN_LEAN := 0.11
+const WALKER_HIT_LEAN := -0.08
 
 const SKIN_COLORS := [
 	Color(0.70, 0.54, 0.43),
@@ -153,6 +158,7 @@ var _respawn_time := 0.0
 var _anim_phase := 0.0
 var _anim_amount := 0.0
 var _anim_clock := 0.0
+var _anim_state := CharacterAnimState.new()
 var _reaction_timer := 0.0
 var _last_destination := -1
 var _population_active := true
@@ -579,6 +585,15 @@ func _tick_realistic_walker(delta: float) -> void:
 		or state == State.GRABBED
 		or state == State.THROWN
 	)
+	var speed := Vector2(velocity.x, velocity.z).length()
+	_anim_state.update(
+		delta,
+		speed,
+		false,
+		state == State.THROWN or _flash > 0.2,
+		state == State.DEFEATED
+	)
+	_apply_walker_lean(delta, frozen)
 	if frozen or not _population_visible or not _population_active:
 		_pause_walker(true)
 		return
@@ -596,8 +611,7 @@ func _tick_realistic_walker(delta: float) -> void:
 		elif _walker_near and distance > WALKER_FAR_DISTANCE:
 			_set_walker_near(false)
 
-	var speed := Vector2(velocity.x, velocity.z).length()
-	var moving := speed > 0.15
+	var moving := _anim_state.is_moving()
 	var clip := "walk" if moving else "idle"
 	var anim := _walker_active_anim
 	if anim == null:
@@ -607,10 +621,43 @@ func _tick_realistic_walker(delta: float) -> void:
 		anim.play(clip, 0.22)
 		anim.seek(_walker_walk_offset * (1.03 if clip == "walk" else 5.03), true)
 	anim.speed_scale = (
-		clampf(speed / WALKER_WALK_METRES_PER_SECOND, 0.62, 1.55)
+		CharacterAnimState.speed_scale(
+			speed,
+			WALKER_WALK_METRES_PER_SECOND,
+			0.62,
+			WALKER_RUN_MAX_SCALE if _anim_state.is_running() else 1.55
+		)
 		if moving
 		else 1.0
 	)
+
+
+## The model root leans into a run and rocks back on an impact. Death and
+## knockdown rotations stay on the parent Visual, so this never fights them.
+func _apply_walker_lean(delta: float, frozen: bool) -> void:
+	if _visual == null:
+		return
+	var target := 0.0
+	if not frozen and _population_visible:
+		target = (
+			WALKER_RUN_LEAN * _anim_state.run_blend
+			+ WALKER_HIT_LEAN * _anim_state.hit_blend
+		)
+	var blend := 1.0 - exp(-12.0 * delta)
+	_visual.rotation.x = lerpf(_visual.rotation.x, target, blend)
+
+
+## Read helpers for the acceptance suite and the debug overlay.
+func animation_state_name() -> String:
+	return _anim_state.state_name()
+
+
+func animation_locomotion_name() -> String:
+	return _anim_state.locomotion_name()
+
+
+func animation_speed_scale() -> float:
+	return _walker_active_anim.speed_scale if _walker_active_anim != null else 1.0
 
 
 func _physics_process(delta: float) -> void:

@@ -3,7 +3,7 @@
 **Status:** Active
 **Version:** 0.1
 **Engine:** Godot 4.7.2 (standard, GDScript)
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-07
 
 This document describes how the game is built. Gameplay intent lives in the
 [GDD](../02-game-design/gdd.md). Decisions with long-term consequences are recorded as
@@ -390,6 +390,15 @@ to keep material count low.
   walkers can be recycled onto sidewalk nodes 105–135 m from the player, six per refresh, until 48
   are active. Walkers held by melee, defeated, or placed by a debug helper are exempt from
   recycling. `crowd_stats()` exposes total/active/visible/relocation counts to the smoke test.
+- All three humanoid bodies feed `CharacterAnimState` once per frame. The shared machine applies
+  walk (0.18 m/s) and run (3.40 m/s) entry thresholds with lower exit thresholds, then resolves
+  the pose priority death → hit → aim → locomotion. Owners only translate the result into their
+  own body: the player and crowd select imported `idle`/`walk` clips and scale the walk cycle from
+  real speed, while the police pose procedural pivots. The player adds a sprint lean, a guard and
+  weapon arm overlay, a backward flinch, and a death pitch; the crowd adds a run lean and a faster
+  walk cadence; the officer leans into pursuit, rocks back when staggered, and lies down when
+  downed. Aiming while running keeps the run legs and reports AIM, so the upper-body pose never
+  stops the feet.
 
 ### 8.7 Mission system
 

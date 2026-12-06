@@ -49,6 +49,7 @@ func _ready() -> void:
 	await _check_view_modes()
 	await _check_crouch()
 	await _check_sprint_stamina()
+	await _check_animation_state()
 	await _check_injury_and_bandage()
 	await _check_job_log()
 	await _check_street_furniture()
@@ -369,6 +370,154 @@ func _check_sprint_stamina() -> void:
 	var settled_lean := absf(player.camera_rig.camera.rotation.z)
 	_check(lean > 0.002, "strafing banks the camera")
 	_check(settled_lean < lean, "camera lean settles after the strafe")
+
+
+func _check_animation_state() -> void:
+	# The shared state machine first: thresholds, hysteresis, and priority.
+	var anim := CharacterAnimState.new()
+	anim.update(0.1, 0.0, false, false, false)
+	_check(anim.state_name() == "IDLE", "the animation state starts idle")
+	anim.update(0.1, 2.0, false, false, false)
+	_check(anim.state_name() == "WALK", "walking speed selects the walk state")
+	anim.update(0.1, 3.5, false, false, false)
+	_check(anim.state_name() == "RUN", "running speed selects the run state")
+	anim.update(0.1, 3.1, false, false, false)
+	_check(anim.state_name() == "RUN", "run hysteresis holds through a small slowdown")
+	anim.update(0.1, 2.5, false, false, false)
+	_check(anim.state_name() == "WALK", "a larger slowdown drops back to walk")
+	anim.update(0.1, 0.12, false, false, false)
+	_check(anim.state_name() == "WALK", "walk hysteresis holds near a stop")
+	anim.update(0.1, 0.0, false, false, false)
+	_check(anim.state_name() == "IDLE", "stopping returns the body to idle")
+	anim.update(0.1, 4.0, true, false, false)
+	_check(anim.state_name() == "AIM", "aiming wins over locomotion")
+	anim.update(0.1, 4.0, false, true, false)
+	_check(anim.state_name() == "HIT", "a hit interrupts the aim pose")
+	anim.update(0.1, 0.0, false, true, true)
+	_check(anim.state_name() == "DEATH", "death outranks every other state")
+	_check(anim.death_blend > 0.0, "death eases the body toward the ground")
+	_check(
+		CharacterAnimState.speed_scale(6.6, 3.3, 0.72, 2.2)
+		> CharacterAnimState.speed_scale(1.65, 3.3, 0.72, 2.2),
+		"the walk cycle speeds up with movement"
+	)
+	_check(
+		is_equal_approx(
+			CharacterAnimState.speed_scale(0.0, 3.3, 0.62, 2.2), 0.62
+		),
+		"the walk cycle respects its minimum rate"
+	)
+
+	# Player: guard reports aim, sprint reports run, and releasing settles back.
+	player.global_position = Vector3(27.0, 0.2, 27.0)
+	player.velocity = Vector3.ZERO
+	await _wait_physics(4)
+	_check(
+		player.player_rig.animation_state_name() == "IDLE",
+		"a standing player reports the idle state"
+	)
+	Input.action_press("block")
+	await _wait_physics(3)
+	_check(
+		player.player_rig.animation_state_name() == "AIM",
+		"a raised guard reports the aim state"
+	)
+	Input.action_release("block")
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	await _wait_physics(20)
+	_check(
+		player.player_rig.animation_locomotion_name() == "RUN",
+		"a sprinting player reports the run state"
+	)
+	_check(
+		player.player_rig.animation_speed_scale() > 1.5,
+		"the player's walk clip speeds up at a run"
+	)
+	Input.action_release("sprint")
+	Input.action_release("move_forward")
+	await _wait_physics(30)
+	_check(
+		player.player_rig.animation_state_name() != "RUN",
+		"releasing sprint leaves the run state"
+	)
+
+	# Crowd: a fleeing walker uses the run state and a faster walk cycle.
+	var city := main.get("city") as CityGenerator
+	_check(city != null, "the city is available for the animation probe")
+	var walker: Pedestrian = null
+	if city != null:
+		for candidate in city.pedestrians:
+			if candidate.can_recycle():
+				walker = candidate
+				break
+	_check(walker != null, "an idle walker is available for the crowd probe")
+	if walker != null and city != null:
+		var node := city.sidewalk_graph.nearest_node(player.global_position)
+		walker.debug_place(node, node)
+		await _wait_physics(2)
+		walker.panic_from(walker.global_position + Vector3(2.0, 0.0, 0.0), 2.0)
+		await _wait_physics(20)
+		_check(
+			walker.animation_locomotion_name() == "RUN",
+			"a fleeing pedestrian reports the run state"
+		)
+		_check(
+			walker.animation_speed_scale() > 1.5,
+			"the crowd's walk clip speeds up into a flee"
+		)
+		walker.rescue_to_sidewalk(node)
+		await _wait_physics(2)
+
+	# Police: pursuit runs, stagger hits, down is death, and revive recovers.
+	# Pause the director so its no-heat recall cannot overwrite the probe states.
+	var director := main.get("police") as PoliceDirector
+	if director != null:
+		director.set_physics_process(false)
+	var officer: PoliceOfficer = null
+	var best_distance := INF
+	if director != null:
+		for candidate in director.officers:
+			var distance := candidate.global_position.distance_to(
+				player.global_position
+			)
+			# Stay inside the chase give-up radius but outside baton reach, so
+			# the probe measures running rather than an immediate recall.
+			if distance >= 8.0 and distance < 45.0 and distance < best_distance:
+				best_distance = distance
+				officer = candidate
+		if officer == null and not director.officers.is_empty():
+			officer = director.officers[0]
+	_check(officer != null, "an officer is available for the animation probe")
+	if officer != null:
+		officer.pursue(player, 1)
+		await _wait_physics(6)
+		_check(
+			officer.animation_locomotion_name() == "RUN",
+			"a pursuing officer reports the run state"
+		)
+		officer.state = PoliceOfficer.State.STAGGER
+		officer._stagger_timer = 0.4
+		await _wait_physics(2)
+		_check(
+			officer.animation_state_name() == "HIT",
+			"a staggered officer reports the hit state"
+		)
+		officer.state = PoliceOfficer.State.DOWN
+		officer._down_timer = 1.0
+		await _wait_physics(2)
+		_check(
+			officer.animation_state_name() == "DEATH",
+			"a downed officer reports the death state"
+		)
+		officer.revive()
+		await _wait_physics(2)
+		_check(
+			officer.animation_state_name() != "DEATH",
+			"reviving an officer clears the death state"
+		)
+	if director != null:
+		director.set_physics_process(true)
 
 
 func _check_injury_and_bandage() -> void:

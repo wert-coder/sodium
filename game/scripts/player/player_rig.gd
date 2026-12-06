@@ -16,6 +16,11 @@ const IDLE_CLIP := "idle"
 const WALK_CYCLE_SPEED := 3.3
 const ARM_BLEND_RATE := 12.0
 const REST_ARM_X := 0.08
+## Forward spine lean at a full sprint, and the backward flinch when hit.
+const RUN_LEAN := 0.13
+const HIT_LEAN := -0.16
+## The body pitches most of the way to horizontal during the death hold.
+const DEATH_FALL_ANGLE := 1.32
 
 @onready var player: PlayerController = get_parent() as PlayerController
 @onready var punch: PunchAnimator = get_node_or_null("../PunchAnimator") as PunchAnimator
@@ -25,6 +30,7 @@ var _visual: Node3D = null
 var _model: Node3D = null
 var _skeleton: Skeleton3D = null
 var _anim: AnimationPlayer = null
+var _state := CharacterAnimState.new()
 var _clip := ""
 var _arm_blend := 0.0
 var _bone_indices := {}
@@ -124,23 +130,77 @@ func _process(delta: float) -> void:
 
 	var speed := Vector2(player.velocity.x, player.velocity.z).length()
 	var grounded := player.is_on_floor()
-	var moving := grounded and speed > 0.18 and not player.dead
+	_state.update(delta, speed, _is_aiming(), _is_hit(), player.dead)
+
+	var moving := grounded and _state.is_moving() and not player.dead
 	var clip := WALK_CLIP if moving else IDLE_CLIP
-	if clip != _clip:
+	if player.dead:
+		# Freeze the body in the last locomotion pose; the death blend pitches
+		# it onto the ground while the timer runs.
+		if _clip != IDLE_CLIP:
+			_clip = IDLE_CLIP
+			_anim.play(IDLE_CLIP, 0.12)
+		_anim.speed_scale = 0.0
+	elif clip != _clip:
 		_clip = clip
 		_anim.play(clip, 0.20)
 		_anim.seek(
 			_walk_offset * (1.03 if clip == WALK_CLIP else 5.03),
 			true
 		)
-	_anim.speed_scale = (
-		clampf(speed / WALK_CYCLE_SPEED, 0.72, 2.2)
-		if moving
-		else 1.0
-	)
+	if not player.dead:
+		_anim.speed_scale = (
+			CharacterAnimState.speed_scale(
+				speed, WALK_CYCLE_SPEED, 0.72, 2.2
+			)
+			if moving
+			else 1.0
+		)
 
+	_apply_locomotion_pose()
 	_apply_combat_arms(delta)
 	_apply_seated_pose(delta)
+	_apply_death_pose()
+
+
+func _is_aiming() -> bool:
+	if player.firearm != null and player.firearm.is_armed():
+		return true
+	return melee != null and (melee.is_blocking() or melee.is_holding())
+
+
+func _is_hit() -> bool:
+	if melee != null and melee.is_staggered():
+		return true
+	return float(player.get("_knockback_time")) > 0.0
+
+
+## Run and impact weight are added to the spine after the clip has posed the
+## skeleton, so they survive locomotion changes without fighting the clip.
+func _apply_locomotion_pose() -> void:
+	var lean := RUN_LEAN * _state.run_blend + HIT_LEAN * _state.hit_blend
+	if absf(lean) <= 0.0005:
+		return
+	_pose_bone("spine", lean)
+
+
+func _apply_death_pose() -> void:
+	if _model == null:
+		return
+	_model.rotation.x = DEATH_FALL_ANGLE * _state.death_blend
+
+
+## Read helpers for the acceptance suite and the debug overlay.
+func animation_state_name() -> String:
+	return _state.state_name()
+
+
+func animation_locomotion_name() -> String:
+	return _state.locomotion_name()
+
+
+func animation_speed_scale() -> float:
+	return _anim.speed_scale if _anim != null else 1.0
 
 
 ## Bench rest bends the hips and knees and leans the spine slightly forward.
@@ -180,6 +240,8 @@ func _apply_combat_arms(delta: float) -> void:
 			or melee.is_holding()
 			or melee.is_staggered()
 		)
+	if player.firearm != null and player.firearm.is_armed():
+		combat = true
 	_arm_blend = move_toward(
 		_arm_blend,
 		1.0 if combat else 0.0,

@@ -1,7 +1,7 @@
 # Architecture
 
 **Status:** Active
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-07
 
 This is the map of the codebase: what exists, who owns what, and which direction dependencies may
 flow. Keep it current when modules move.
@@ -153,6 +153,7 @@ from the gameplay dependency map above.
 | --- | --- | --- |
 | `main.gd` | Wiring, environment, spawn order | Contain gameplay rules |
 | `death_penalty.gd` | Medical bill, knockout overlay, respawn autosave | Own health, movement, or mission state |
+| `character_anim_state.gd` | Shared idle/walk/run/aim/hit/death thresholds, hysteresis, blend weights, and speed-matched cycle rate | Own nodes, clips, or gameplay state |
 | `player.gd` | Movement, camera input, vehicle transition, health, death hold, safehouse respawn | Know about missions or money |
 | `punch_animator.gd` | Procedural shoulder/fist poses driven by melee phases | Own combat state or input |
 | `melee_controller.gd` | Stamina, combo/block/grab/throw state, hit arc, strike query | Own target health or UI |

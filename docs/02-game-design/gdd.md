@@ -3,7 +3,7 @@
 **Status:** Active (living document)
 **Version:** 0.1
 **Owner:** Design
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-07
 
 This is the master design reference. It describes the intended game, not only the current build.
 Where the slice differs, it is called out explicitly. Technical implementation lives in the
@@ -99,6 +99,12 @@ superhero. They get tired, bleed, and can be talked out of a job.
 | Stealth | — | Crouch, takedown, visibility meter |
 | Phone | — | Contacts, jobs, map, camera |
 | Inventory | — | Small, diegetic (pockets, trunk) |
+
+The player, crowd, and police share one animation state machine: idle, walk, run, aim, hit, and
+death are resolved against real speed and combat state, with hysteresis so a body does not flicker
+between clips at a threshold. The player's imported walk cycle speeds up into a sprint and leans
+into it, the third-person body raises its guard or pistol arms, a hit rocks the torso back, and a
+knockout pitches the body to the ground before the safehouse respawn stands it back up.
 
 ### 5.3 Health and failure
 

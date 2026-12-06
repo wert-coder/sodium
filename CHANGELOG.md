@@ -25,6 +25,17 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Shared humanoid animation state machine (R4-4): `CharacterAnimState` resolves idle, walk, run,
+  aim, hit, and death from real planar speed and combat state, with walk (0.18 m/s) and run
+  (3.40 m/s) entry thresholds, lower exit thresholds, priority death → hit → aim → locomotion, and
+  eased blend weights. The player, crowd, and police use the same machine: imported walk cycles
+  scale with movement, the player and crowd lean into a run, the player raises guard or pistol arms
+  in third person, a hit rocks the torso back, the player's death hold pitches the body down, and
+  police pursuit, stagger, down, and revive map to run, hit, death, and idle. Adds 27 world checks
+  (221 → 248). Full sequential gate green: smoke 520, melee 144, firearm 195, death 76, cover 48,
+  world 248, police 190, economy 567, streaming 16; traffic soak 0 stalled windows, 72 turns, 152
+  signal stops, 160 pedestrians, 14 crossings; streaming p95 4.80 ms / max 4.93 ms (build p95
+  4.68 ms), peak 10,566 nodes.
 - Weather-aware streets and schedules (R9-2/R9-3): every vehicle now samples the world clock and
   applies wet-road grip, braking, steering, and top-speed factors, so rain lengthens stopping
   distances and softens turn-in instead of only darkening the asphalt. Road cells plan
