@@ -328,6 +328,85 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				if camera_rig != null:
 					camera_rig.rotation.y = PI * 0.5
 					camera_rig.set("pitch", -0.03)
+		"interior_upper":
+			# Stand just inside a stair frontage and look across the room at
+			# the rear stair, open ceiling slot, and upper landing.
+			var clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if clock != null:
+				clock.set_hour(17.2, true)
+				clock.set_weather("clear", true)
+				clock.time_scale = 0.0
+			var city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var pick: Dictionary = {}
+			var best := 1.0e12
+			if city != null:
+				for raw in city.enterable_buildings:
+					var entry := raw as Dictionary
+					if not bool(entry.get("upper", false)):
+						continue
+					var distance := (entry["door"] as Vector3).distance_to(
+						player.global_position
+					)
+					if distance < best:
+						best = distance
+						pick = entry
+			if pick.is_empty():
+				push_warning("[Screenshot] No upper-floor frontage found")
+				return
+			var door: Vector3 = pick["door"]
+			var outward: Vector3 = pick["outward"]
+			var controller := player as PlayerController
+			if controller != null:
+				controller.firearm.set_armed(false)
+				controller.camera_rig.set_explicit_view(true)
+			player.global_position = (
+				door - outward * 2.0 + Vector3(0.0, 0.2, 0.0)
+			)
+			if camera_rig != null:
+				camera_rig.rotation.y = atan2(outward.x, outward.z)
+				camera_rig.set("pitch", 0.02)
+		"interior_upper_room":
+			# Stand in the upper room looking back at the stair opening and
+			# guard rail, with the work desk and storage in frame.
+			var clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if clock != null:
+				clock.set_hour(17.2, true)
+				clock.set_weather("clear", true)
+				clock.time_scale = 0.0
+			var city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var pick: Dictionary = {}
+			var best := 1.0e12
+			if city != null:
+				for raw in city.enterable_buildings:
+					var entry := raw as Dictionary
+					if not bool(entry.get("upper", false)):
+						continue
+					var distance := (entry["door"] as Vector3).distance_to(
+						player.global_position
+					)
+					if distance < best:
+						best = distance
+						pick = entry
+			if pick.is_empty():
+				push_warning("[Screenshot] No upper-floor frontage found")
+				return
+			var outward: Vector3 = pick["outward"]
+			var tangent: Vector3 = pick["tangent"]
+			var room_center: Vector3 = pick["room_center"]
+			var room_size: Vector3 = pick["room_size"]
+			var controller := player as PlayerController
+			if controller != null:
+				controller.firearm.set_armed(false)
+				controller.camera_rig.set_explicit_view(true)
+			player.global_position = (
+				room_center + outward * (room_size.z * 0.5 - 0.8)
+				+ tangent * (-room_size.x * 0.5 + 0.8)
+				+ Vector3(0.0, float(pick["upper_floor"]) + 0.2, 0.0)
+			)
+			if camera_rig != null:
+				var look := (-outward + tangent * 0.40).normalized()
+				camera_rig.rotation.y = atan2(-look.x, -look.z)
+				camera_rig.set("pitch", -0.03)
 		"interior", "interior_boutique", "interior_cafe", "interior_home", "interior_office", "storefront":
 			var main := player.get_parent()
 			var clock := main.get_node_or_null("WorldClock") as WorldClock

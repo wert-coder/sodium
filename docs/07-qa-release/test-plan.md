@@ -30,12 +30,14 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 133 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 143 acceptance checks cover the live clock,
    weather, view-mode, crouch, sprint-stamina, bleeding/bandage, save round-trip, street-furniture
    interaction (including planned broken and flickering streetlights that stay dark), job/
    notification log, enterable ground-floor rooms (open doorway, room volume, batched dressing,
    practical lighting, solid furniture, walkable floor, and distinct shop/office/lobby floor
-   plans), and the terrain and building contracts (R1-8, R1-9, R2-11–R2-14, R4-10, R4-12, R7-7).
+   plans), stairs and upper floors (climb, standing, carved volume, practical light, and more
+   than one frontage), and the terrain and building contracts (R1-8, R1-9, R2-11–R2-14, R4-10,
+   R4-12, R7-7).
 9. Runs `res://tests/police_test.tscn` headlessly; 190 acceptance checks cover E3-5 through E3-7,
    including the aim wind-up, accuracy model, pursuit cruisers, siren lifecycle, and roadblock.
 10. Runs `res://tests/economy_test.tscn` headlessly; 567 acceptance checks cover E4-1 through E4-5
@@ -234,6 +236,8 @@ Run from the editor with F5.
 | WT4g | Launch `--screenshot=interior_cafe` | The service bar, pastry case, menu board, tables, and street doorway read as a café |
 | WT4h | Launch `--screenshot=interior_home` | Mailbox bank, console, coat rack, bench, framed art, and elevator read as a residential entry hall |
 | WT4i | Launch `--screenshot=interior_office` | Reception desk, whiteboard, waiting bench, plant, and elevator read as an office frontage |
+| WT4j | Launch `--screenshot=interior_upper` | The ground-floor room shows the open stair, handrail, ceiling slot, and a clear path past the reception counter |
+| WT4k | Launch `--screenshot=interior_upper_room` | The upper workroom shows the desk, lamp, crates, cabinet, rug, guard rail, and stair opening |
 | WT5 | Walk or drive from downtown to the outer ring | Building heights drop, palettes shift, storefronts disappear, and industrial sheds replace towers |
 | WT6 | Open `M` and the minimap | The full map fits the 1.66 km city; parks are green, plazas grey, and the player/objective/car/police icons stay on their world positions |
 | WT7 | Run `--perf` at 1080p in each district | Record avg/p95/max; investigate anything above the 16.7 ms budget before the next milestone |

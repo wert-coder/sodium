@@ -25,6 +25,12 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Stairs and upper floors (R2-12/R2-13): a small subset of wide enterable frontages,
+  including the forced spawn office, now rebuilds its first tier around a carved upper
+  workroom. A straight stair with ramp collision, handrail, guard, landing, and a
+  practical light climbs through an open ceiling slot; the ground floor clears the stair
+  strip and keeps a finished header. Adds 10 world checks (133 → 143) and the
+  `interior_upper` and `interior_upper_room` screenshot scenarios.
 - Street-lighting conditions (R2-16): planned poles now roll working, flickering, or broken
   without shifting the block RNG. Broken heads sag dark, never relight, and expose an inspection
   prompt; flickering sodium lamps pulse and drop out on a deterministic per-pole phase; the world

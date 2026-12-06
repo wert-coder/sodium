@@ -941,6 +941,28 @@ func _attach_interior(
 		layout = "reception" if is_focus else ["reception", "open"][interior_seed % 2]
 	else:
 		layout = "lobby" if is_focus else ["lobby", "home"][interior_seed % 2]
+	# A subset of wide frontages gets a real upper floor. The first tier must
+	# carry a stair rise plus a room and its top slab; home halls are skipped
+	# because their rear furniture already occupies the stair strip.
+	var first_tier: Dictionary = (building["tiers"] as Array)[0]
+	var first_tier_height: float = (first_tier["size"] as Vector3).y
+	var upper_headroom := first_tier_height - band_height
+	var upper := {}
+	if (
+		layout != "home"
+		and room_width >= 6.0
+		and room_depth >= 6.5
+		and upper_headroom >= 3.35
+		and (is_focus or interior_seed % 29 == 0)
+	):
+		upper = {
+			"floor": band_height + 0.12,
+			"height": minf(2.55, upper_headroom - 0.45),
+			"tier_top": first_tier_height,
+			"width": room_width - 0.4,
+			"depth": room_depth - 0.4,
+			"stair_depth": 1.2,
+		}
 	var interior := {
 		"outward": outward,
 		"tangent": Vector3(outward.z, 0.0, -outward.x),
@@ -957,6 +979,7 @@ func _attach_interior(
 		"layout": layout,
 		"accent": accent,
 		"seed": interior_seed,
+		"upper": upper,
 	}
 	building["enterable"] = interior
 	return {
@@ -969,6 +992,14 @@ func _attach_interior(
 		"layout": layout,
 		"room_center": (front + back) * 0.5,
 		"room_size": Vector3(room_width, interior_height, room_depth),
+		"upper": not upper.is_empty(),
+		"upper_floor": float(upper.get("floor", 0.0)),
+		"upper_height": float(upper.get("height", 0.0)),
+		"upper_size": Vector3(
+			float(upper.get("width", 0.0)),
+			float(upper.get("height", 0.0)),
+			float(upper.get("depth", 0.0))
+		),
 	}
 
 

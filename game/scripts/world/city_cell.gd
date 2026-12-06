@@ -152,6 +152,7 @@ func _create_building(spec: Dictionary) -> void:
 	var material := _building_material(color)
 	var tiers: Array = spec.get("tiers", [])
 	var interior: Dictionary = spec.get("enterable", {})
+	var upper: Dictionary = interior.get("upper", {})
 	var band_height: float = float(interior.get("band_height", 0.0))
 	if tiers.is_empty():
 		var mesh := MeshInstance3D.new()
@@ -175,8 +176,11 @@ func _create_building(spec: Dictionary) -> void:
 			if split_ground and tier_center.y - tier_size.y * 0.5 <= base_center.y + 0.01:
 				# The street-level room replaces the bottom of the first tier.
 				# Keep the same top and footprint, but start the mass above the
-				# shopfront band so the doorway is a real hole.
+				# shopfront band so the doorway is a real hole. Stair buildings
+				# rebuild the whole tier as solid masses around the upper room.
 				split_ground = false
+				if not upper.is_empty():
+					continue
 				var remaining := tier_size.y - band_height
 				if remaining <= 0.4:
 					continue
@@ -245,7 +249,7 @@ func _create_building(spec: Dictionary) -> void:
 			body.add_child(band)
 		else:
 			_create_enterable_ground_floor(
-				body, spec, interior, storefront
+				body, spec, interior, storefront, material
 			)
 		# Projecting cornice over the shopfront glazing.
 		_add_trim_box(
@@ -257,15 +261,26 @@ func _create_building(spec: Dictionary) -> void:
 
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
+	var add_collision := true
 	if interior.is_empty():
 		shape.size = size
+	elif not upper.is_empty():
+		# The first tier is rebuilt as masses around the upper room; this box
+		# keeps the rest of the building solid above that tier.
+		var tier_top := float(upper.get("tier_top", band_height))
+		if size.y - tier_top <= 0.1:
+			add_collision = false
+		else:
+			shape.size = Vector3(size.x, size.y - tier_top, size.z)
+			collision.position.y = tier_top * 0.5
 	else:
 		# Ground-floor collision comes from the three solid band masses. This
 		# shape keeps the tower solid from the shopfront band upward.
 		shape.size = Vector3(size.x, size.y - band_height, size.z)
 		collision.position.y = band_height * 0.5
-	collision.shape = shape
-	body.add_child(collision)
+	if add_collision:
+		collision.shape = shape
+		body.add_child(collision)
 
 	_append_facade_relief(base_center, size, tiers, spec)
 	add_child(body)
@@ -280,7 +295,8 @@ func _create_enterable_ground_floor(
 	body: StaticBody3D,
 	spec: Dictionary,
 	interior: Dictionary,
-	storefront: Dictionary
+	storefront: Dictionary,
+	building_material: Material
 ) -> void:
 	var base: Vector3 = spec["center"]
 	var size: Vector3 = spec["size"]
@@ -363,10 +379,29 @@ func _create_enterable_ground_floor(
 		base, basis, 0.0, back_v + 0.10, 0.10,
 		Vector3(room_w, 0.20, 0.08)
 	))
-	_int_plaster.append(_interior_box(
-		base, basis, 0.0, front_v - room_d * 0.5, ceil_h - 0.03,
-		Vector3(room_w, 0.06, room_d)
-	))
+	var upper: Dictionary = interior.get("upper", {})
+	if upper.is_empty():
+		_int_plaster.append(_interior_box(
+			base, basis, 0.0, front_v - room_d * 0.5, ceil_h - 0.03,
+			Vector3(room_w, 0.06, room_d)
+		))
+	else:
+		# The stair strip along the rear wall is open to the upper floor, so
+		# the ground ceiling stops short and gets a finished header.
+		var stair_depth := float(upper["stair_depth"])
+		var cover_d := room_d - stair_depth
+		_int_plaster.append(_interior_box(
+			base, basis, 0.0, back_v + stair_depth + cover_d * 0.5,
+			ceil_h - 0.03, Vector3(room_w, 0.06, cover_d)
+		))
+		_int_plaster.append(_interior_box(
+			base, basis, 0.0, back_v + stair_depth - 0.02,
+			ceil_h - 0.06, Vector3(room_w, 0.12, 0.10)
+		))
+		_int_wood.append(_interior_box(
+			base, basis, 0.0, back_v + stair_depth - 0.07,
+			ceil_h - 0.115, Vector3(room_w, 0.035, 0.05)
+		))
 
 	# Dark reveal, threshold and a leaf propped open into the room.
 	for side: float in [-1.0, 1.0]:
@@ -420,25 +455,30 @@ func _create_enterable_ground_floor(
 			Vector3(1.5, 0.05, 0.42)
 		))
 
+	var stair := not upper.is_empty()
 	match archetype:
 		"lobby":
 			_dress_lobby(
 				base, basis, room_w, room_d, front_v, back_v,
-				accent, layout, rng
+				accent, layout, rng, stair
 			)
 		"office":
 			_dress_office(
 				base, basis, room_w, room_d, front_v, back_v,
-				accent, layout, rng
+				accent, layout, rng, stair
 			)
 		_:
 			_dress_shop(
 				base, basis, room_w, room_d, front_v, back_v,
-				accent, layout, rng
+				accent, layout, rng, stair
 			)
 	_add_interior_blockers(
 		body, base, basis, room_w, room_d, front_v, archetype, layout
 	)
+	if not upper.is_empty():
+		_create_upper_floor(
+			body, spec, interior, upper, basis, building_material, rng
+		)
 
 
 ## Solid furniture is part of the room, not decoration: a counter you can walk
@@ -551,6 +591,319 @@ func _add_ground_blocker(
 	body.add_child(collision)
 
 
+## Builds the upper room inside the first tier and the stair that reaches it.
+## _create_building skipped the first-tier box for these buildings; the solid
+## masses below rebuild it around a real void, so the facade stays closed and
+## the landing has collision without a second building body.
+func _create_upper_floor(
+	body: StaticBody3D,
+	spec: Dictionary,
+	interior: Dictionary,
+	upper: Dictionary,
+	basis: Basis,
+	building_material: Material,
+	rng: RandomNumberGenerator
+) -> void:
+	var base: Vector3 = spec["center"]
+	var size: Vector3 = spec["size"]
+	var outward: Vector3 = interior["outward"]
+	var room_w: float = interior["room_width"]
+	var room_d: float = interior["room_depth"]
+	var band_h: float = interior["band_height"]
+	var along_x := absf(outward.x) > 0.5
+	var half_span := (size.z if along_x else size.x) * 0.5
+	var half_depth := (size.x if along_x else size.z) * 0.5
+	var front_v := half_depth + 0.25
+	var back_v := front_v - room_d
+	var outer_span := half_span + 0.25
+	var outer_depth := half_depth + 0.25
+	var upper_w: float = upper["width"]
+	var upper_floor: float = upper["floor"]
+	var upper_h: float = upper["height"]
+	var tier_top: float = upper["tier_top"]
+	var stair_depth: float = upper["stair_depth"]
+	var upper_front := front_v - 0.2
+	var upper_back := back_v
+	var upper_d := upper_front - upper_back
+	var stair_v := back_v + stair_depth * 0.5
+	var run_start := -room_w * 0.5 + 0.35
+	var run_end := room_w * 0.5 - 1.35
+	var run_len := run_end - run_start
+	var rise_total := upper_floor - 0.02
+	var angle := atan2(rise_total, run_len)
+	var ramp_len := sqrt(run_len * run_len + rise_total * rise_total)
+	var tier_h := tier_top - band_h
+
+	# Solid first-tier masses: full-height sides, front, and rear around the
+	# room, plus a slab above its ceiling. The stair strip stays open.
+	var left_w := outer_span - upper_w * 0.5
+	for side: float in [-1.0, 1.0]:
+		_add_ground_mass(
+			body, base, basis, side * (upper_w * 0.5 + outer_span) * 0.5,
+			0.0, left_w, outer_depth * 2.0, tier_h, building_material, band_h
+		)
+	var front_d := outer_depth - upper_front
+	_add_ground_mass(
+		body, base, basis, 0.0, (upper_front + outer_depth) * 0.5,
+		upper_w, front_d, tier_h, building_material, band_h
+	)
+	var rear_d := upper_back + outer_depth
+	_add_ground_mass(
+		body, base, basis, 0.0, (upper_back - outer_depth) * 0.5,
+		upper_w, rear_d, tier_h, building_material, band_h
+	)
+	var top_h := tier_top - (upper_floor + upper_h)
+	if top_h > 0.05:
+		_add_ground_mass(
+			body, base, basis, 0.0, (upper_back + upper_front) * 0.5,
+			upper_w, upper_d, top_h, building_material,
+			upper_floor + upper_h
+		)
+
+	# Floor slab, with the stair strip left open except for a top landing.
+	var floor_array := (
+		_int_floor_wood if interior["archetype"] == "lobby" else _int_floor_tile
+	)
+	var slab_v := (back_v + stair_depth + upper_front) * 0.5
+	var slab_d := upper_front - (back_v + stair_depth)
+	floor_array.append(_interior_box(
+		base, basis, 0.0, slab_v, upper_floor - 0.07,
+		Vector3(upper_w, 0.14, slab_d)
+	))
+	_add_upper_blocker(
+		body, base, basis, 0.0, slab_v, upper_floor - 0.14,
+		Vector3(upper_w, 0.14, slab_d)
+	)
+	var landing_u := run_end + 0.6
+	floor_array.append(_interior_box(
+		base, basis, landing_u, stair_v, upper_floor - 0.07,
+		Vector3(1.2, 0.14, stair_depth)
+	))
+	_add_upper_blocker(
+		body, base, basis, landing_u, stair_v, upper_floor - 0.14,
+		Vector3(1.2, 0.14, stair_depth)
+	)
+
+	# Treads are batched; one rotated box carries the walkable ramp collision.
+	var step_count := 18
+	var step_run := run_len / step_count
+	var step_rise := rise_total / step_count
+	for index in step_count:
+		_int_wood.append(_interior_box(
+			base, basis, run_start + (index + 0.5) * step_run, stair_v,
+			0.02 + (index + 0.5) * step_rise,
+			Vector3(step_run + 0.03, step_rise, stair_depth - 0.12)
+		))
+	var ramp_basis := Basis(basis.z, angle) * basis
+	var ramp_start := base + basis * Vector3(run_start, 0.02, stair_v)
+	var ramp_end := base + basis * Vector3(run_end, upper_floor, stair_v)
+	var ramp_center := (ramp_start + ramp_end) * 0.5 - ramp_basis.y * 0.09
+	var ramp_collision := CollisionShape3D.new()
+	var ramp_shape := BoxShape3D.new()
+	ramp_shape.size = Vector3(ramp_len, 0.18, stair_depth - 0.08)
+	ramp_collision.shape = ramp_shape
+	ramp_collision.transform = Transform3D(
+		ramp_basis, ramp_center - body.position
+	)
+	body.add_child(ramp_collision)
+
+	# Handrail and guard stop short of the landing so the player can step into
+	# the room; the collision panel follows the same run.
+	var rail_v := back_v + stair_depth - 0.04
+	var rail_start := base + basis * Vector3(run_start, 0.02, rail_v)
+	var rail_end := base + basis * Vector3(run_end, upper_floor, rail_v)
+	var rail_len := ramp_len - 1.5
+	if rail_len > 0.6:
+		var rail_b := rail_start.lerp(rail_end, rail_len / ramp_len)
+		var rail_center := (rail_start + rail_b) * 0.5 + ramp_basis.y * 0.95
+		_int_metal.append(Transform3D(
+			_scaled_basis(ramp_basis, Vector3(rail_len, 0.06, 0.06)),
+			rail_center
+		))
+		for t in [0.08, 0.32, 0.56, 0.80]:
+			var point := rail_start.lerp(rail_b, t)
+			_int_metal.append(Transform3D(
+				_scaled_basis(basis, Vector3(0.05, 0.95, 0.05)),
+				point + Vector3.UP * 0.475
+			))
+		var rail_collision := CollisionShape3D.new()
+		var rail_shape := BoxShape3D.new()
+		rail_shape.size = Vector3(rail_len, 0.90, 0.06)
+		rail_collision.shape = rail_shape
+		rail_collision.transform = Transform3D(
+			ramp_basis,
+			rail_center - ramp_basis.y * 0.50 - body.position
+		)
+		body.add_child(rail_collision)
+
+	var guard_end := run_end - 1.35
+	var guard_start := -upper_w * 0.5
+	var guard_len := guard_end - guard_start
+	if guard_len > 0.4:
+		var guard_v := back_v + stair_depth + 0.03
+		var guard_mid := (guard_start + guard_end) * 0.5
+		_int_metal.append(_interior_box(
+			base, basis, guard_mid, guard_v, upper_floor + 0.95,
+			Vector3(guard_len, 0.06, 0.06)
+		))
+		for t in [0.08, 0.30, 0.52, 0.74, 0.94]:
+			_int_metal.append(_interior_box(
+				base, basis, lerpf(guard_start, guard_end, t), guard_v,
+				upper_floor + 0.475, Vector3(0.05, 0.95, 0.05)
+			))
+		var guard_collision := CollisionShape3D.new()
+		var guard_shape := BoxShape3D.new()
+		guard_shape.size = Vector3(guard_len, 0.95, 0.06)
+		guard_collision.shape = guard_shape
+		guard_collision.transform = Transform3D(
+			basis,
+			base + basis * Vector3(guard_mid, upper_floor + 0.475, guard_v)
+			- body.position
+		)
+		body.add_child(guard_collision)
+
+	# Plaster liners turn the carved tier into a room rather than a hole.
+	var upper_mid_v := (upper_back + upper_front) * 0.5
+	_int_plaster.append(_interior_box(
+		base, basis, 0.0, upper_back + 0.03, upper_floor + upper_h * 0.5,
+		Vector3(upper_w, upper_h, 0.06)
+	))
+	_int_plaster.append(_interior_box(
+		base, basis, 0.0, upper_front - 0.03, upper_floor + upper_h * 0.5,
+		Vector3(upper_w, upper_h, 0.06)
+	))
+	for side: float in [-1.0, 1.0]:
+		_int_plaster.append(_interior_box(
+			base, basis, side * (upper_w * 0.5 - 0.03), upper_mid_v,
+			upper_floor + upper_h * 0.5, Vector3(0.06, upper_h, upper_d)
+		))
+		_int_wood.append(_interior_box(
+			base, basis, side * (upper_w * 0.5 - 0.10), upper_mid_v,
+			upper_floor + 0.10, Vector3(0.08, 0.20, upper_d)
+		))
+	_int_plaster.append(_interior_box(
+		base, basis, 0.0, upper_mid_v, upper_floor + upper_h - 0.03,
+		Vector3(upper_w, 0.06, upper_d)
+	))
+	for v in [upper_back + 0.10, upper_front - 0.10]:
+		_int_wood.append(_interior_box(
+			base, basis, 0.0, v, upper_floor + 0.10,
+			Vector3(upper_w, 0.20, 0.08)
+		))
+
+	# Practical light and batched dressing: a work desk, chair, crates, and a
+	# wall cabinet. Everything solid gets a coarse collision box.
+	var light_color := Color(1.0, 0.88, 0.72)
+	if interior["archetype"] == "office":
+		light_color = Color(0.82, 0.90, 1.0)
+	_int_lights.append({
+		"position": base + basis * Vector3(
+			0.0, upper_floor + upper_h - 0.22, upper_mid_v
+		),
+		"color": light_color,
+		"energy": 1.7,
+	})
+	_int_emissive.append(_interior_box(
+		base, basis, 0.0, upper_mid_v, upper_floor + upper_h - 0.035,
+		Vector3(1.4, 0.05, 0.40)
+	))
+	var desk_v := upper_front - 1.7
+	_int_wood.append(_interior_box(
+		base, basis, 0.0, desk_v, upper_floor + 0.76,
+		Vector3(1.9, 0.08, 0.8)
+	))
+	for side: float in [-1.0, 1.0]:
+		_int_metal.append(_interior_box(
+			base, basis, side * 0.82, desk_v, upper_floor + 0.38,
+			Vector3(0.08, 0.76, 0.7)
+		))
+	_add_upper_blocker(
+		body, base, basis, 0.0, desk_v, upper_floor, Vector3(1.9, 0.80, 0.8)
+	)
+	var chair_v := upper_front - 0.95
+	_int_wood.append(_interior_box(
+		base, basis, 0.0, chair_v, upper_floor + 0.46,
+		Vector3(0.55, 0.08, 0.55)
+	))
+	_int_wood.append(_interior_box(
+		base, basis, 0.0, chair_v + 0.28, upper_floor + 0.75,
+		Vector3(0.55, 0.55, 0.08)
+	))
+	_add_upper_blocker(
+		body, base, basis, 0.0, chair_v, upper_floor, Vector3(0.55, 0.95, 0.55)
+	)
+	for spot: Vector2 in [
+		Vector2(-upper_w * 0.5 + 0.75, upper_back + 1.9),
+		Vector2(-upper_w * 0.5 + 1.55, upper_back + 1.9),
+		Vector2(-upper_w * 0.5 + 0.75, upper_back + 2.7),
+	]:
+		_int_wood.append(_interior_box(
+			base, basis, spot.x, spot.y, upper_floor + 0.35,
+			Vector3(0.68, 0.70, 0.68)
+		))
+		_add_upper_blocker(
+			body, base, basis, spot.x, spot.y, upper_floor,
+			Vector3(0.68, 0.70, 0.68)
+		)
+	var cabinet_u := upper_w * 0.5 - 0.45
+	_int_metal.append(_interior_box(
+		base, basis, cabinet_u, upper_back + 1.8, upper_floor + 0.90,
+		Vector3(0.50, 1.80, 1.10)
+	))
+	_add_upper_blocker(
+		body, base, basis, cabinet_u, upper_back + 1.8, upper_floor,
+		Vector3(0.50, 1.80, 1.10)
+	)
+	_add_accent(
+		base, basis, 0.0, upper_mid_v - 0.9, upper_floor + 0.02,
+		Vector3(2.6, 0.02, 1.8), Color(0.20, 0.18, 0.16)
+	)
+	_add_accent(
+		base, basis, upper_w * 0.5 - 0.10, upper_mid_v + 0.55,
+		upper_floor + 1.48, Vector3(0.05, 0.85, 1.15),
+		Color(0.12, 0.10, 0.08)
+	)
+	_add_accent(
+		base, basis, upper_w * 0.5 - 0.13, upper_mid_v + 0.55,
+		upper_floor + 1.48, Vector3(0.03, 0.65, 0.95),
+		Color(0.64, 0.59, 0.49)
+	)
+	_int_metal.append(_interior_box(
+		base, basis, -0.55, desk_v, upper_floor + 0.90,
+		Vector3(0.16, 0.28, 0.16)
+	))
+	_int_emissive.append(_interior_box(
+		base, basis, -0.55, desk_v, upper_floor + 1.03,
+		Vector3(0.20, 0.10, 0.20)
+	))
+	# A couple of wall shelves read as storage from the stair.
+	for shelf_y in [upper_floor + 1.35, upper_floor + 1.75]:
+		_int_wood.append(_interior_box(
+			base, basis, 0.0, upper_back + 0.12, shelf_y,
+			Vector3(2.2, 0.06, 0.28)
+		))
+
+
+func _add_upper_blocker(
+	body: StaticBody3D,
+	base: Vector3,
+	basis: Basis,
+	u: float,
+	v: float,
+	y_base: float,
+	size: Vector3
+) -> void:
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	collision.transform = Transform3D(
+		basis,
+		base + basis * Vector3(u, y_base + size.y * 0.5, v) - body.position
+	)
+	body.add_child(collision)
+
+
 ## One solid ground-floor block. The body hosts both the visual box and its
 ## collision, so a whole shopfront adds nodes but no extra physics bodies.
 func _add_ground_mass(
@@ -591,13 +944,18 @@ func _dress_shop(
 	back_v: float,
 	accent: Color,
 	layout: String,
-	rng: RandomNumberGenerator
+	rng: RandomNumberGenerator,
+	stair := false
 ) -> void:
 	if layout == "boutique":
-		_dress_boutique(base, basis, room_w, room_d, front_v, back_v, accent)
+		_dress_boutique(
+			base, basis, room_w, room_d, front_v, back_v, accent, stair
+		)
 		return
 	if layout == "cafe":
-		_dress_cafe(base, basis, room_w, room_d, front_v, back_v, accent, rng)
+		_dress_cafe(
+			base, basis, room_w, room_d, front_v, back_v, accent, rng, stair
+		)
 		return
 	var counter_u := -room_w * 0.5 + 1.35
 	var counter_v := front_v - room_d * 0.60
@@ -633,7 +991,8 @@ func _dress_shop(
 			base, basis, shelf_u - 0.10, product_v, product_y,
 			Vector3(0.30, 0.28, 0.30), palette[index % palette.size()]
 		)
-	var cooler_v := back_v + 1.10
+	var rear_v := back_v + (1.55 if stair else 0.0)
+	var cooler_v := rear_v + 1.10
 	_int_metal.append(_interior_box(
 		base, basis, -room_w * 0.5 + 0.95, cooler_v, 1.10,
 		Vector3(0.90, 2.20, 1.50)
@@ -642,7 +1001,9 @@ func _dress_shop(
 		base, basis, -room_w * 0.5 + 1.42, cooler_v, 1.10,
 		Vector3(0.04, 1.70, 1.25)
 	))
-	_dress_plant(base, basis, room_w * 0.5 - 0.55, back_v + 0.65)
+	_dress_plant(
+		base, basis, room_w * 0.5 - 0.55, back_v + (2.0 if stair else 0.65)
+	)
 
 
 ## A clothing shop: parallel rails of hanging stock, a low shoe shelf, a
@@ -654,7 +1015,8 @@ func _dress_boutique(
 	room_d: float,
 	front_v: float,
 	back_v: float,
-	accent: Color
+	accent: Color,
+	stair := false
 ) -> void:
 	var palette := [
 		accent,
@@ -702,15 +1064,18 @@ func _dress_boutique(
 			Vector3(0.30, 0.12, 0.42),
 			palette[(index + 1) % palette.size()]
 		)
-	_int_metal.append(_interior_box(
-		base, basis, room_w * 0.5 - 1.5, back_v + 0.08, 1.15,
-		Vector3(1.20, 2.10, 0.07)
-	))
-	_int_glass.append(_interior_box(
-		base, basis, room_w * 0.5 - 1.5, back_v + 0.12, 1.15,
-		Vector3(1.04, 1.94, 0.02)
-	))
-	_dress_plant(base, basis, -room_w * 0.5 + 0.55, back_v + 0.65)
+	if not stair:
+		_int_metal.append(_interior_box(
+			base, basis, room_w * 0.5 - 1.5, back_v + 0.08, 1.15,
+			Vector3(1.20, 2.10, 0.07)
+		))
+		_int_glass.append(_interior_box(
+			base, basis, room_w * 0.5 - 1.5, back_v + 0.12, 1.15,
+			Vector3(1.04, 1.94, 0.02)
+		))
+	_dress_plant(
+		base, basis, -room_w * 0.5 + 0.55, back_v + (2.0 if stair else 0.65)
+	)
 
 
 ## A small café: service bar and pastry case on the left, two square tables
@@ -723,7 +1088,8 @@ func _dress_cafe(
 	front_v: float,
 	back_v: float,
 	accent: Color,
-	_rng: RandomNumberGenerator
+	_rng: RandomNumberGenerator,
+	stair := false
 ) -> void:
 	var bar_u := -room_w * 0.5 + 1.10
 	var bar_v := front_v - room_d * 0.48
@@ -760,12 +1126,15 @@ func _dress_cafe(
 		var table_u := 0.95 + float(index) * 1.25
 		var table_v := front_v - room_d * (0.42 if index == 0 else 0.66)
 		_dress_cafe_table(base, basis, table_u, table_v)
-	var menu_u := room_w * 0.5 - 1.35
-	_add_accent(
-		base, basis, menu_u, back_v + 0.08, 1.85,
-		Vector3(1.75, 0.95, 0.07), Color(0.12, 0.10, 0.08)
+	if not stair:
+		var menu_u := room_w * 0.5 - 1.35
+		_add_accent(
+			base, basis, menu_u, back_v + 0.08, 1.85,
+			Vector3(1.75, 0.95, 0.07), Color(0.12, 0.10, 0.08)
+		)
+	_dress_plant(
+		base, basis, room_w * 0.5 - 0.55, back_v + (2.0 if stair else 0.65)
 	)
-	_dress_plant(base, basis, room_w * 0.5 - 0.55, back_v + 0.65)
 
 
 func _dress_cafe_table(
@@ -825,7 +1194,8 @@ func _dress_lobby(
 	back_v: float,
 	accent: Color,
 	layout: String,
-	rng: RandomNumberGenerator
+	rng: RandomNumberGenerator,
+	stair := false
 ) -> void:
 	if layout == "home":
 		_dress_home_lobby(
@@ -847,8 +1217,13 @@ func _dress_lobby(
 				Vector3(0.06, 0.30, 0.56), accent.lightened(0.10)
 			)
 	_dress_bench(base, basis, room_w * 0.5 - 0.55, front_v - room_d * 0.42)
-	_dress_elevator(base, basis, back_v, accent)
-	_dress_plant(base, basis, room_w * 0.5 - 0.55, back_v + 0.65)
+	if stair:
+		_dress_elevator_side(base, basis, -room_w * 0.5 + 0.07, back_v + 2.2)
+	else:
+		_dress_elevator(base, basis, back_v, accent)
+	_dress_plant(
+		base, basis, room_w * 0.5 - 0.55, back_v + (2.0 if stair else 0.65)
+	)
 
 
 ## A residential entry hall: brass mailboxes, a console with a lamp, a coat
@@ -931,6 +1306,27 @@ func _dress_home_lobby(
 	_dress_plant(base, basis, -room_w * 0.5 + 0.55, back_v + 0.65)
 
 
+## A side-wall elevator for stair frontages, where the rear wall is the stair.
+func _dress_elevator_side(
+	base: Vector3,
+	basis: Basis,
+	u: float,
+	v: float
+) -> void:
+	for side: float in [-1.0, 1.0]:
+		_int_metal.append(_interior_box(
+			base, basis, u, v + side * 0.58, 1.18,
+			Vector3(0.10, 2.30, 1.10)
+		))
+	_int_metal.append(_interior_box(
+		base, basis, u, v, 2.42, Vector3(0.14, 0.12, 2.5)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, u + 0.07, v + 1.45, 1.22,
+		Vector3(0.08, 0.28, 0.16)
+	))
+
+
 func _dress_office(
 	base: Vector3,
 	basis: Basis,
@@ -940,26 +1336,29 @@ func _dress_office(
 	back_v: float,
 	accent: Color,
 	layout: String,
-	rng: RandomNumberGenerator
+	rng: RandomNumberGenerator,
+	stair := false
 ) -> void:
 	if layout == "open":
 		_dress_open_office(
-			base, basis, room_w, room_d, front_v, back_v, accent, rng
+			base, basis, room_w, room_d, front_v, back_v, accent, rng, stair
 		)
 		return
 	var counter_v := front_v - room_d * 0.56
+	var counter_u := -room_w * 0.22 if stair else 0.0
 	_int_wood.append(_interior_box(
-		base, basis, 0.0, counter_v, 0.48,
+		base, basis, counter_u, counter_v, 0.48,
 		Vector3(3.0, 0.96, 0.80)
 	))
 	_int_metal.append(_interior_box(
-		base, basis, 0.0, counter_v, 0.99,
+		base, basis, counter_u, counter_v, 0.99,
 		Vector3(3.2, 0.07, 0.92)
 	))
-	_add_accent(
-		base, basis, 0.0, back_v + 0.10, 1.25,
-		Vector3(2.2, 2.2, 0.10), accent.darkened(0.35)
-	)
+	if not stair:
+		_add_accent(
+			base, basis, 0.0, back_v + 0.10, 1.25,
+			Vector3(2.2, 2.2, 0.10), accent.darkened(0.35)
+		)
 	_add_accent(
 		base, basis, -room_w * 0.5 + 0.10,
 		front_v - room_d * 0.58, 1.55,
@@ -970,8 +1369,13 @@ func _dress_office(
 		base, basis, room_w * 0.5 - 0.04, front_v - room_d * 0.48, 2.18,
 		Vector3(0.04, 0.42, 0.42), Color(0.10, 0.11, 0.13)
 	)
-	_dress_elevator(base, basis, back_v, accent)
-	_dress_plant(base, basis, room_w * 0.5 - 0.55, back_v + 0.65)
+	if stair:
+		_dress_elevator_side(base, basis, -room_w * 0.5 + 0.07, back_v + 2.2)
+	else:
+		_dress_elevator(base, basis, back_v, accent)
+	_dress_plant(
+		base, basis, room_w * 0.5 - 0.55, back_v + (2.0 if stair else 0.65)
+	)
 
 
 ## An open-plan office: two rows of desks with monitors, low partitions, a
@@ -984,7 +1388,8 @@ func _dress_open_office(
 	front_v: float,
 	back_v: float,
 	accent: Color,
-	_rng: RandomNumberGenerator
+	_rng: RandomNumberGenerator,
+	stair := false
 ) -> void:
 	var desk_u := 1.15
 	for row in 2:
@@ -1012,15 +1417,18 @@ func _dress_open_office(
 			base, basis, 0.0, desk_v + 0.42, 1.14,
 			Vector3(3.60, 0.55, 0.06), accent.darkened(0.30)
 		)
-	_add_accent(
-		base, basis, 0.0, back_v + 0.10, 1.55,
-		Vector3(2.60, 1.35, 0.08), Color(0.88, 0.89, 0.87)
+	if not stair:
+		_add_accent(
+			base, basis, 0.0, back_v + 0.10, 1.55,
+			Vector3(2.60, 1.35, 0.08), Color(0.88, 0.89, 0.87)
+		)
+		_int_metal.append(_interior_box(
+			base, basis, 0.0, back_v + 0.07, 2.30,
+			Vector3(2.80, 0.08, 0.12)
+		))
+	_dress_plant(
+		base, basis, -room_w * 0.5 + 0.55, back_v + (2.0 if stair else 0.65)
 	)
-	_int_metal.append(_interior_box(
-		base, basis, 0.0, back_v + 0.07, 2.30,
-		Vector3(2.80, 0.08, 0.12)
-	))
-	_dress_plant(base, basis, -room_w * 0.5 + 0.55, back_v + 0.65)
 
 
 func _dress_bench(

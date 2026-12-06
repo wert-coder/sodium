@@ -50,6 +50,7 @@ func _ready() -> void:
 	await _check_job_log()
 	await _check_street_furniture()
 	await _check_interiors()
+	await _check_upper_floor()
 	await _check_save_round_trip()
 	_finish()
 
@@ -593,6 +594,109 @@ func _check_interiors() -> void:
 		"the player can stand inside the room"
 	)
 	_check(player.global_position.y >= 0.0 and player.global_position.y < 0.8, "the room floor carries the player")
+
+
+func _check_upper_floor() -> void:
+	var city := main.get("city") as CityGenerator
+	if city == null:
+		return
+	var entry: Dictionary = {}
+	var upper_count := 0
+	for raw in city.enterable_buildings:
+		var candidate := raw as Dictionary
+		if not bool(candidate.get("upper", false)):
+			continue
+		upper_count += 1
+		if (candidate["door"] as Vector3).distance_to(Vector3(3.0, 0.2, 36.0)) < 45.0:
+			entry = candidate
+			break
+	_check(
+		upper_count >= 2,
+		"upper floors appear beyond the forced frontage"
+	)
+	_check(not entry.is_empty(), "the spawn frontage has an upper floor")
+	if entry.is_empty():
+		return
+	var door: Vector3 = entry["door"]
+	var outward: Vector3 = entry["outward"]
+	var tangent: Vector3 = entry["tangent"]
+	var room_center: Vector3 = entry["room_center"]
+	var room_size: Vector3 = entry["room_size"]
+	var upper_size: Vector3 = entry["upper_size"]
+	var upper_floor: float = entry["upper_floor"]
+	var upper_height: float = entry["upper_height"]
+	_check(
+		upper_size.x >= 5.0 and upper_size.z >= 5.0,
+		"the upper room has a walkable footprint"
+	)
+	_check(
+		upper_floor > room_size.y + 0.2,
+		"the upper floor sits above the ground room"
+	)
+	_check(upper_height >= 2.2, "the upper room has standing headroom")
+
+	# The upper volume must be empty, and a downward ray must land on its slab.
+	var upper_point := room_center + Vector3(
+		0.0, upper_floor + upper_height * 0.5, 0.0
+	)
+	var point := PhysicsPointQueryParameters3D.new()
+	point.position = upper_point
+	point.collision_mask = 1
+	var overlaps := get_world_3d().direct_space_state.intersect_point(point)
+	_check(overlaps.is_empty(), "the upper room volume is carved out of the tier")
+	var floor_from := room_center + Vector3(0.0, upper_floor + 1.0, 0.0)
+	var floor_to := room_center + Vector3(0.0, upper_floor - 0.5, 0.0)
+	var query := PhysicsRayQueryParameters3D.create(floor_from, floor_to)
+	query.collision_mask = 1
+	query.exclude = [player.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	_check(
+		not hit.is_empty()
+		and absf((hit["position"] as Vector3).y - (door.y + upper_floor)) < 0.25,
+		"the upper floor carries collision"
+	)
+
+	# A practical lights the windowless upper room.
+	var coord := city.cell_coord_at(room_center)
+	var owning_cell: CityCell = null
+	for node in get_tree().get_nodes_in_group("city_cells"):
+		var cell := node as CityCell
+		if cell != null and cell.coord == coord:
+			owning_cell = cell
+			break
+	var upper_lights := 0
+	if owning_cell != null:
+		for child in owning_cell.get_children():
+			var light := child as OmniLight3D
+			if light != null and light.global_position.y > door.y + upper_floor - 0.4:
+				upper_lights += 1
+	_check(upper_lights > 0, "the upper room has its own practical")
+
+	# Walk the real stair: face along the tangent from its low end and hold
+	# forward. The ramp collision should carry the capsule to the landing.
+	var stair_v := door - outward * (room_size.z - 0.6)
+	var stair_start := stair_v + tangent * (-room_size.x * 0.5 + 0.45)
+	player.teleport_to(stair_start + Vector3(0.0, 0.2, 0.0))
+	player.camera_rig.rotation.y = atan2(-tangent.x, -tangent.z)
+	await _wait_physics(4)
+	Input.action_press("move_forward")
+	await _wait_physics(150)
+	Input.action_release("move_forward")
+	await _wait_physics(10)
+	var climbed := player.global_position.y - door.y
+	_check(
+		climbed > upper_floor * 0.75,
+		"the stair carries the player up to the landing"
+	)
+
+	# The landing and slab hold the capsule at rest.
+	var stand := room_center + Vector3(0.0, upper_floor + 0.25, 0.0)
+	player.teleport_to(stand)
+	await _wait_physics(10)
+	_check(
+		absf(player.global_position.y - (door.y + upper_floor)) < 0.25,
+		"the player can stand on the upper floor"
+	)
 
 
 func _check_save_round_trip() -> void:
