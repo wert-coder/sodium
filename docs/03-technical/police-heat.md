@@ -126,6 +126,11 @@ badge, plus readable `POLICE` labels on the chest and back. Only six officers ex
 meshes stay off the crowd budget. `livery_name()` exposes the selected kit to the acceptance suite
 and debug overlay.
 
+Officers use the same upward-only `FootGrounding.ground_lift()` as the crowd, sampling the sidewalk
+graph height so a patrol stepping from road to curb rises onto the slab. The police acceptance
+scene drives `_animate_visual()` directly with physics disabled to check the RUN, HIT, DEATH, and
+revive poses deterministically, independent of patrol movement.
+
 Each officer has 52 health. A body shot deals 26, a headshot deals 52, and a punch deals melee
 damage, so two body shots, one headshot, or a short fist combo puts an officer down. Wounded
 officers show a billboard health strip. A downed officer disables collision, hides the health

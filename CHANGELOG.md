@@ -25,6 +25,19 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Foot grounding and slope adaptation (R4-5): a shared pure `FootGrounding` helper now owns the
+  walker stance windows, curb lift, slope tilt, reach clamp, knee solve, and foot-aim maths. The
+  player's imported walker pins only the authored stance foot, moves the toe onto a raycast ground
+  sample while preserving the clip's heel-off, and rolls the sole onto ramps through a
+  `GroundTilt` pivot. Crowd and police use an upward-only `ground_lift()` against the sidewalk
+  graph, so they step onto curbs without per-foot rays or sinking into the road. The player's leg
+  chain propagates rotations manually and runs one bone update per frame. World suite grew
+  248 → 271, including curb, ramp, slope-tilt, reach, stance-window, upper-slab, and manual
+  propagation checks; the police animation probe now drives poses with physics disabled.
+  Full sequential gate green: smoke 520, melee 144, firearm 195, death 76, cover 48, world 271,
+  police 195, economy 567, streaming 16; traffic soak 0 stalled windows, 72 turns, 152 signal
+  stops, 160 pedestrians, 14 crossings; streaming p95 5.25 ms / max 5.48 ms (build p95 4.99 ms),
+  plan max 24.13 ms, peak 10,841 nodes.
 - Dressed police uniforms (R4-3): all six foot officers now wear one articulated procedural rig
   with a tapered plate-carrier shell, badge, nameplate, chest radio and antenna, bodycam, duty belt
   with magazine and cuff pouches, holster and grip, baton holster, cargo pockets, trouser stripe,

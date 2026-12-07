@@ -146,6 +146,10 @@ records one detour and a clean pass.
   run; the seed mixes the city seed, the spawn index, and the start node.
 - Speed 1.2–1.8 m/s; the walker turns smoothly toward its movement direction and follows the
   slab height (0.12 m on sidewalks, 0.0 m on the road) at 1.2 m/s of vertical smoothing.
+- `FootGrounding.ground_lift()` adds an upward-only correction against the sidewalk graph height,
+  so a walker crossing a curb plants on the raised slab instead of hovering over it. The lift is
+  capped at the curb height and never pushes a walker into the road; crowd agents do not cast
+  per-foot rays.
 - Collision layer 16, masking the drivable and traffic layers (`4 | 8`). Cars are solid, so a
   pedestrian cannot phase through a parked or moving car. The mask excludes the player and the
   traffic/player masks exclude pedestrians, so walkers never block a car or the player.

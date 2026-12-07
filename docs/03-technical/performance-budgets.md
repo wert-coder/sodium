@@ -145,6 +145,14 @@ always resident that is roughly 256 peak nodes (2.4%) over the R9-2/R9-3 peak, w
 stayed flat and the 5.36 ms max remains inside the 7 ms p95 gate. The extra detail is confined to
 the six police bodies and does not touch the 160-walker crowd or the traffic pool.
 
+R4-5 re-ran the same sweep with foot IK and curb lift active: cell build p95/max 4.99/5.17 ms,
+planning max 24.13 ms, main-thread streaming p95/max 5.25/5.48 ms, zero frames with a visible cell
+missing, node count 9,566 → 10,076 (peak 10,841), and static memory 455.1 → 461.0 MB (peak
+465.4 MB). The player's IK is two ground rays per frame when grounded and at most one skeleton
+refresh; the 160-walker crowd and six officers add no rays and reuse the sidewalk graph height, so
+the frame cost stays flat. The longest wall frame was 41.5 ms on a loaded host, not streamer work;
+the frame p95 remains well inside the 7 ms gate.
+
 The 31 × 31 city has not yet had a full 1080p frame-time pass. The old 14-agent baseline above is
 kept only as history; re-run `--perf` before treating any FPS number as current.
 

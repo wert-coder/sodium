@@ -30,9 +30,10 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 248 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 271 acceptance checks cover the live clock,
    weather, wet-road grip and puddles, time-and-weather crowd/traffic schedules, the shared
-   idle/walk/run/aim/hit/death animation state on the player, crowd, and police, view-mode, crouch,
+   idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
+   foot IK and slope tilt plus crowd/police curb lift, view-mode, crouch,
    sprint-stamina, bleeding/bandage, save round-trip, street-furniture
    interaction (including planned broken and flickering streetlights that stay dark), job/
    notification log, enterable ground-floor rooms (open doorway, room volume, batched dressing,
@@ -41,7 +42,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    one frontage, and apartment/office dressing that matches the ground-floor use), the scale and
    texel-density contract (player and pedestrian envelopes, doorway and room dimensions,
    lane/curb/sidewalk heights, sedan GLB bounds, and shared material tile sizes), and the terrain
-   and building contracts (R1-8, R1-9, R2-11–R2-15, R4-4, R4-10, R4-12, R7-7, R9-2, R9-3).
+   and building contracts (R1-8, R1-9, R2-11–R2-15, R4-4, R4-5, R4-10, R4-12, R7-7, R9-2, R9-3).
 9. Runs `res://tests/police_test.tscn` headlessly; 195 acceptance checks cover E3-5 through E3-7,
    including the three officer liveries, duty kit, aim wind-up, accuracy model, pursuit cruisers,
    siren lifecycle, and roadblock.
@@ -132,6 +133,8 @@ Run from the editor with F5.
 | M4 | Walk into a building | Player stops; no clipping |
 | M5 | Rotate camera 180°, press W | Player moves toward camera-forward |
 | M6 | Run off the sidewalk edge | Player remains grounded, no fall |
+| M7 | Walk along a curb, up a ramp, and across the sloped park lawn in third person | The stance foot stays planted while the body passes over it; feet do not sink into or hover above the curb or slope, and the foot rolls with the incline |
+| M8 | Climb the stairs into an upper room and stop | Both soles settle flat on the upper slab within 7 cm and the feet stay grounded while turning |
 
 ### Camera
 

@@ -50,6 +50,7 @@ func _ready() -> void:
 	await _check_crouch()
 	await _check_sprint_stamina()
 	await _check_animation_state()
+	await _check_foot_grounding()
 	await _check_injury_and_bandage()
 	await _check_job_log()
 	await _check_street_furniture()
@@ -490,34 +491,218 @@ func _check_animation_state() -> void:
 			officer = director.officers[0]
 	_check(officer != null, "an officer is available for the animation probe")
 	if officer != null:
-		officer.pursue(player, 1)
-		await _wait_physics(6)
+		# Drive the shared state machine directly. The director's pathing can
+		# briefly zero velocity at a corner, which made the animation probe
+		# depend on where the nearest officer happened to be standing.
+		var was_physics := officer.is_physics_processing()
+		officer.set_physics_process(false)
+		officer.state = PoliceOfficer.State.CHASE
+		officer.velocity = Vector3(0.0, 0.0, PoliceOfficer.CHASE_SPEED)
+		for _frame in 6:
+			officer.call("_animate_visual", 1.0 / 60.0)
 		_check(
 			officer.animation_locomotion_name() == "RUN",
 			"a pursuing officer reports the run state"
 		)
 		officer.state = PoliceOfficer.State.STAGGER
 		officer._stagger_timer = 0.4
-		await _wait_physics(2)
+		officer.velocity = Vector3.ZERO
+		for _frame in 2:
+			officer.call("_animate_visual", 1.0 / 60.0)
 		_check(
 			officer.animation_state_name() == "HIT",
 			"a staggered officer reports the hit state"
 		)
 		officer.state = PoliceOfficer.State.DOWN
 		officer._down_timer = 1.0
-		await _wait_physics(2)
+		for _frame in 2:
+			officer.call("_animate_visual", 1.0 / 60.0)
 		_check(
 			officer.animation_state_name() == "DEATH",
 			"a downed officer reports the death state"
 		)
 		officer.revive()
-		await _wait_physics(2)
+		officer.call("_animate_visual", 1.0 / 60.0)
 		_check(
 			officer.animation_state_name() != "DEATH",
 			"reviving an officer clears the death state"
 		)
+		officer.set_physics_process(was_physics)
 	if director != null:
 		director.set_physics_process(true)
+
+
+func _check_foot_grounding() -> void:
+	# Shared stance/contact maths first: the player, police, and crowd all use
+	# these helpers, so a regression here would silently unplant every rig.
+	_check(
+		FootGrounding.stance_weight(0.20, true) > 0.99,
+		"the left foot is planted early in the walk cycle"
+	)
+	_check(
+		FootGrounding.stance_weight(0.20, false) < 0.01,
+		"the right foot is swinging early in the walk cycle"
+	)
+	_check(
+		FootGrounding.stance_weight(0.80, false) > 0.99,
+		"the right foot takes over the stance late in the cycle"
+	)
+	_check(
+		FootGrounding.ground_lift(0.0, CityGenerator.CURB_HEIGHT) > 0.15,
+		"a delayed curb step lifts the visible body onto the slab"
+	)
+	_check(
+		is_zero_approx(FootGrounding.ground_lift(0.16, 0.0)),
+		"grounding never pushes a body down through a lower surface"
+	)
+	var knee := FootGrounding.solve_knee(
+		Vector3.ZERO,
+		Vector3(0.0, -0.60, 0.0),
+		Vector3(0.0, 0.0, 0.20),
+		0.40,
+		0.40
+	)
+	_check(
+		is_equal_approx(knee.distance_to(Vector3.ZERO), 0.40)
+		and is_equal_approx(knee.distance_to(Vector3(0.0, -0.60, 0.0)), 0.40),
+		"two-bone IK keeps both leg segments at their rest length"
+	)
+	var slope_normal := Vector3(0.28, 0.96, 0.0).normalized()
+	var slope_quat := FootGrounding.slope_quaternion(slope_normal)
+	_check(
+		(slope_quat * Vector3.UP).angle_to(slope_normal) < 0.01,
+		"the body tilt matches the ground normal"
+	)
+	var steep := FootGrounding.slope_quaternion(Vector3(0.0, 0.10, 0.99).normalized())
+	_check(
+		(steep * Vector3.UP).angle_to(Vector3.UP)
+		<= FootGrounding.MAX_GROUND_ANGLE + 0.001,
+		"steep faces clamp the body tilt instead of folding the character"
+	)
+	var flat := FootGrounding.project_on_plane(Vector3(1.0, -0.3, 0.0), Vector3.UP)
+	_check(
+		absf(flat.y) < 0.001 and flat.x > 0.9,
+		"the foot plane projection removes the slope component"
+	)
+
+	# Flat-ground plant: both feet should sit on the pavement while idle.
+	player.global_position = Vector3(27.0, 0.2, 27.0)
+	player.velocity = Vector3.ZERO
+	player.camera_rig.set_explicit_view(true)
+	player.camera_rig.set_first_person(false)
+	await _wait_physics(30)
+	_check(player.player_rig.foot_ik_active(), "idle foot IK is active on flat ground")
+	var flat_left := player.player_rig.foot_ground_clearance("foot_L")
+	var flat_right := player.player_rig.foot_ground_clearance("foot_R")
+	_check(
+		absf(flat_left) < 0.055 and absf(flat_right) < 0.055,
+		"both idle feet meet the pavement"
+	)
+
+	# Raised slab: the capsule and both feet must find the 16 cm curb top.
+	var slab := _spawn_test_slab(Vector3(24.0, 0.0, 24.0), Vector3(6.0, 0.16, 6.0), 0.0)
+	player.global_position = Vector3(24.0, 1.4, 24.0)
+	player.velocity = Vector3.ZERO
+	await _wait_physics(45)
+	_check(player.is_on_floor(), "the player lands on the test slab")
+	var slab_left := player.player_rig.foot_ground_clearance("foot_L")
+	var slab_right := player.player_rig.foot_ground_clearance("foot_R")
+	_check(
+		absf(slab_left) < 0.06 and absf(slab_right) < 0.06,
+		"both feet plant on the raised slab"
+	)
+	slab.queue_free()
+	await _wait_physics(2)
+
+	# Ramp: the body tips into the slope and both feet still find contact.
+	var ramp := _spawn_test_slab(
+		Vector3(24.0, 1.0, 24.0), Vector3(6.0, 0.16, 6.0), -0.35
+	)
+	player.global_position = Vector3(24.0, 2.4, 24.0)
+	player.velocity = Vector3.ZERO
+	await _wait_physics(60)
+	_check(player.is_on_floor(), "the player stands on the test ramp")
+	_check(
+		absf(player.player_rig.slope_tilt_angle() - 0.35) < 0.09,
+		"the body leans with the ramp normal"
+	)
+	var ramp_left := player.player_rig.foot_ground_clearance("foot_L")
+	var ramp_right := player.player_rig.foot_ground_clearance("foot_R")
+	_check(
+		absf(ramp_left) < 0.07 and absf(ramp_right) < 0.07,
+		"both feet follow the ramp instead of hovering or sinking"
+	)
+	ramp.queue_free()
+	await _wait_physics(2)
+
+	# Airborne: planting must switch off so the jump arc is not glued down.
+	player.global_position = Vector3(27.0, 3.0, 27.0)
+	player.velocity = Vector3(0.0, 2.0, 0.0)
+	await _wait_physics(3)
+	_check(
+		not player.player_rig.foot_ik_active(),
+		"foot IK releases while airborne"
+	)
+
+	# Crowd and police share the upward-only curb lift. Force their roots below
+	# the slab and tick the visible body once, then check the correction.
+	var city := main.get("city") as CityGenerator
+	_check(city != null, "the city is available for the grounding probe")
+	if city != null:
+		var walker: Pedestrian = null
+		for candidate in city.pedestrians:
+			if candidate.can_recycle():
+				walker = candidate
+				break
+		if walker != null:
+			var node := city.sidewalk_graph.nearest_node(player.global_position)
+			walker.debug_place(node, node)
+			await _wait_physics(2)
+			var sidewalk := city.sidewalk_graph.sidewalk_height(walker.global_position)
+			walker.global_position.y = sidewalk - CityGenerator.CURB_HEIGHT
+			walker.call("_tick_realistic_walker", 0.05)
+			_check(
+				walker.ground_lift() > 0.02,
+				"a crowd walker lifts its visible feet onto a delayed curb"
+			)
+			walker.rescue_to_sidewalk(node)
+		else:
+			_check(false, "a walker is available for the grounding probe")
+		var director := main.get("police") as PoliceDirector
+		var officer: PoliceOfficer = null
+		if director != null and not director.officers.is_empty():
+			officer = director.officers[0]
+		_check(officer != null, "an officer is available for the grounding probe")
+		if officer != null:
+			var officer_sidewalk := city.sidewalk_graph.sidewalk_height(
+				officer.global_position
+			)
+			officer.global_position.y = officer_sidewalk - CityGenerator.CURB_HEIGHT
+			officer.call("_animate_visual", 0.05)
+			_check(
+				officer.ground_lift() > 0.02,
+				"an officer lifts its boots onto a delayed curb"
+			)
+
+	player.global_position = PlayerController.SPAWN_POSITION
+	player.velocity = Vector3.ZERO
+	await _wait_physics(20)
+
+
+func _spawn_test_slab(center: Vector3, size: Vector3, pitch: float) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = "FootGroundingProbe"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.position = center + Vector3(0.0, size.y * 0.5, 0.0)
+	body.rotation.x = pitch
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	main.add_child(body)
+	return body
 
 
 func _check_injury_and_bandage() -> void:
@@ -1052,6 +1237,16 @@ func _check_upper_floor() -> void:
 	_check(
 		absf(player.global_position.y - (door.y + upper_floor)) < 0.25,
 		"the player can stand on the upper floor"
+	)
+	_check(
+		player.player_rig.foot_ik_active(),
+		"foot IK stays active on the upper floor"
+	)
+	var upper_left := player.player_rig.foot_ground_clearance("foot_L")
+	var upper_right := player.player_rig.foot_ground_clearance("foot_R")
+	_check(
+		absf(upper_left) < 0.07 and absf(upper_right) < 0.07,
+		"both feet plant on the upper-floor slab"
 	)
 
 

@@ -710,6 +710,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 | Cover | `tests/cover_test.tscn` | Low/high classification, sight lines, scoring, agent states, drill wiring |
 | Police | `tests/police_test.tscn` | Per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, officer health/down/revive, HUD, main wiring |
 | Economy | `tests/economy_test.tscn` | Ammo packs and cap, repair quotes, garage drive-in and transactions, car/wall crash condition, car purchase and persistence, safehouse rest, prompt precedence, ammo persistence |
+| World | `tests/world_test.tscn` | Clock/weather, schedules, animation state, foot grounding/IK, view modes, injury, furniture, interiors, scale contract, save round-trip |
 | Streaming | `tests/streaming_test.tscn` | Cell coverage, budgets, entity persistence |
 | Traffic soak | `tests/traffic_soak.tscn` | Traffic deadlock/stall soak |
 
@@ -739,6 +740,12 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
   mission fixtures, plus a simulated gamepad-only First Job run (520 checks).
+- The dedicated world acceptance scene adds 271 checks: clock/weather state, deterministic puddle
+  and wet-grip behaviour, `CitySchedule` crowd/traffic rules, the shared animation state on the
+  player/crowd/police, toe-based player stance planting with slope tilt, crowd and police curb
+  lift, view-mode and crouch switching, sprint stamina, bleeding/bandaging, street-furniture
+  interaction, enterable ground-floor and upper-floor rooms, interior services and mission
+  anchors, the scale/texel contract, and the save round-trip.
 - The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   guard break and stagger recovery, grab/hold/throw/landing damage, dummy defeat and reset, input

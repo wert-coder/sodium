@@ -10,6 +10,7 @@ extends Node
 ##   Godot --path game -- --screenshot=car
 ##   Godot --path game -- --screenshot=spawn
 ##   Godot --path game -- --screenshot=sidewalk
+##   Godot --path game -- --screenshot=footing
 ##   Godot --path game -- --screenshot=pause
 ##   Godot --path game -- --screenshot=failed
 ##   Godot --path game -- --screenshot=traffic
@@ -236,6 +237,24 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.global_position = Vector3(18.6, 0.32, -16.5)
 			if camera_rig:
 				camera_rig.rotation.y = -PI * 0.5
+		"footing":
+			# Daylight profile close-up of the stance foot on the raised slab,
+			# with the curb edge and road in frame for height reference.
+			var footing_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if footing_clock != null:
+				footing_clock.set_hour(11.2, true)
+				footing_clock.set_weather("clear", true)
+				footing_clock.time_scale = 0.0
+			player.global_position = Vector3(19.8, 0.32, -14.2)
+			if camera_rig:
+				camera_rig.rotation.y = PI * 0.5
+				camera_rig.position.y = 0.74
+				camera_rig.set("pitch", -0.04)
+				var footing_arm := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
+				if footing_arm:
+					footing_arm.spring_length = 2.15
+					footing_arm.rotation.x = -0.04
+				camera_rig.set_process(false)
 		"puddles":
 			# Rain at dusk, looking along the gutter so the wet asphalt, puddle
 			# reflections, and lane paint all read in one frame.

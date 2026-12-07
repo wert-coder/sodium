@@ -65,6 +65,7 @@ const MUZZLE_TIME := 0.06
 ## state machine, so the three feel related without sharing a skeleton.
 const RUN_LEAN := 0.10
 const HIT_LEAN := -0.16
+const GROUND_LIFT_RATE := 3.0
 const LootPickupScript := preload("res://scripts/combat/loot_pickup.gd")
 
 var graph: SidewalkGraph = null
@@ -133,6 +134,7 @@ var _knee_r: Node3D = null
 var _arm_l: Node3D = null
 var _arm_r: Node3D = null
 var _walk_phase := 0.0
+var _ground_lift := 0.0
 var _walk_amount := 0.0
 var _anim_clock := 0.0
 var _anim_state := CharacterAnimState.new()
@@ -401,6 +403,8 @@ func revive() -> void:
 	collision_layer = BODY_LAYER
 	collision_mask = SOLID_MASK
 	_visual.rotation = Vector3.ZERO
+	_visual.position.y = 0.0
+	_ground_lift = 0.0
 	velocity = Vector3.ZERO
 	_clear_engagement()
 	_update_health_bar()
@@ -676,6 +680,8 @@ func _down() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	_visual.rotation.z = PI * 0.5
+	_visual.position.y = 0.0
+	_ground_lift = 0.0
 	_status_label.visible = false
 	_health_root.visible = false
 	if _pistol != null:
@@ -1572,7 +1578,18 @@ func _animate_visual(delta: float) -> void:
 		_pistol.rotation.x = lerpf(_pistol.rotation.x, pistol_target, blend)
 
 	var bob := absf(sin(_walk_phase * 2.0)) * 0.022 * _walk_amount
-	_visual.position.y = lerpf(_visual.position.y, bob, blend)
+	var lift_target := 0.0
+	if graph != null:
+		lift_target = FootGrounding.ground_lift(
+			global_position.y,
+			graph.sidewalk_height(global_position)
+		)
+	_ground_lift = move_toward(
+		_ground_lift, lift_target, GROUND_LIFT_RATE * delta
+	)
+	_visual.position.y = lerpf(
+		_visual.position.y, bob + _ground_lift, blend
+	)
 	_visual.rotation.x = lerpf(
 		_visual.rotation.x,
 		RUN_LEAN * _anim_state.run_blend + HIT_LEAN * _anim_state.hit_blend,
@@ -1590,6 +1607,12 @@ func animation_state_name() -> String:
 
 func animation_locomotion_name() -> String:
 	return _anim_state.locomotion_name()
+
+
+## Upward visual correction that keeps boots on a raised slab while the root
+## catches up to the curb height.
+func ground_lift() -> float:
+	return _ground_lift
 
 
 func _build_health_bar() -> void:

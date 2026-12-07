@@ -83,6 +83,10 @@ const WALKER_NEAR_DISTANCE := 28.0
 const WALKER_FAR_DISTANCE := 36.0
 const WALKER_LOD_INTERVAL := 0.25
 const WALKER_WALK_METRES_PER_SECOND := 1.35
+## The walker root tracks slab height at 1.2 m/s, so a curb step briefly leaves
+## the feet under the raised slab. This upward-only visual offset closes that
+## gap without ever dropping a body through the pavement.
+const GROUND_LIFT_RATE := 3.0
 ## The imported crowd has no run clip. A faster walk cycle plus a small
 ## forward lean sells a flee without playing the clip at an absurd rate.
 const WALKER_RUN_MAX_SCALE := 1.85
@@ -177,6 +181,7 @@ var _walker_near := false
 var _walker_paused := false
 var _walker_clip := ""
 var _walker_walk_offset := 0.0
+var _walker_lift := 0.0
 var _walker_lod_timer := 0.0
 var _walker_scale := 1.0
 var _walker_materials: Array[StandardMaterial3D] = []
@@ -594,6 +599,19 @@ func _tick_realistic_walker(delta: float) -> void:
 		state == State.DEFEATED
 	)
 	_apply_walker_lean(delta, frozen)
+	var lift_target := 0.0
+	if not frozen and graph != null:
+		lift_target = FootGrounding.ground_lift(
+			global_position.y,
+			graph.sidewalk_height(global_position)
+		)
+	_walker_lift = move_toward(
+		_walker_lift, lift_target, GROUND_LIFT_RATE * delta
+	)
+	if _walker_lod2 != null:
+		_walker_lod2.position.y = _walker_lift
+	if _walker_lod1 != null:
+		_walker_lod1.position.y = _walker_lift
 	if frozen or not _population_visible or not _population_active:
 		_pause_walker(true)
 		return
@@ -658,6 +676,12 @@ func animation_locomotion_name() -> String:
 
 func animation_speed_scale() -> float:
 	return _walker_active_anim.speed_scale if _walker_active_anim != null else 1.0
+
+
+## Upward visual correction applied to the realistic walker on a delayed curb
+## step. Zero means the root and slab agree.
+func ground_lift() -> float:
+	return _walker_lift
 
 
 func _physics_process(delta: float) -> void:
