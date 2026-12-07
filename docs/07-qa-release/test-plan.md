@@ -30,11 +30,12 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 284 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 326 acceptance checks cover the live clock,
    weather, wet-road grip and puddles, time-and-weather crowd/traffic schedules, the shared
    idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
    foot IK and slope tilt plus crowd/police curb lift, directional hit reactions and authored
-   falls, view-mode, crouch, sprint-stamina, bleeding/bandage, save round-trip, street-furniture
+   falls, vehicle enter/exit door glides with exit clearance, the doorway threshold camera tuck,
+   view-mode, crouch, sprint-stamina, bleeding/bandage, save round-trip, street-furniture
    interaction (including planned broken and flickering streetlights that stay dark), job/
    notification log, enterable ground-floor rooms (open doorway, room volume, batched dressing,
    practical lighting, solid furniture, walkable floor, and distinct shop/office/lobby floor
@@ -42,7 +43,8 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    one frontage, and apartment/office dressing that matches the ground-floor use), the scale and
    texel-density contract (player and pedestrian envelopes, doorway and room dimensions,
    lane/curb/sidewalk heights, sedan GLB bounds, and shared material tile sizes), and the terrain
-   and building contracts (R1-8, R1-9, R2-11–R2-15, R4-4, R4-5, R4-10, R4-12, R7-7, R9-2, R9-3).
+   and building contracts (R1-8, R1-9, R2-11–R2-15, R4-4, R4-5, R4-10, R4-12, R4-13, R7-7,
+   R9-2, R9-3).
 9. Runs `res://tests/police_test.tscn` headlessly; 197 acceptance checks cover E3-5 through E3-7,
    including the three officer liveries, duty kit, aim wind-up, accuracy model, pursuit cruisers,
    siren lifecycle, and roadblock.
@@ -259,6 +261,7 @@ Run from the editor with F5.
 | WT4m | Launch `--screenshot=interior_pickup` | The focus reception shows the open doorway, stairs, front desk, pickup marker, and `Pick up package` prompt |
 | WT4n | Launch `--screenshot=vehicle_prompt` | The player stands beside a car with the `Enter vehicle` prompt in the shared bottom-centre language |
 | WT4o | Launch `--screenshot=knockdown` | A civilian lies on the pavement after a shot, tilted along the impact direction with boots clear of the slab instead of sinking or snapping flat |
+| WT4p | Launch `--screenshot=vehicle_exit` | The body is caught mid-step out of the sedan with the chase camera still framing the car, proving the exit glide runs instead of teleporting |
 | WT5 | Walk or drive from downtown to the outer ring | Building heights drop, palettes shift, storefronts disappear, and industrial sheds replace towers |
 | WT6 | Open `M` and the minimap | The full map fits the 1.66 km city; parks are green, plazas grey, amber interior-service dots mark cafés/markets/receptions, and the player/objective/car/police icons stay on their world positions |
 | WT7 | Run `--perf` at 1080p in each district | Record avg/p95/max; investigate anything above the 16.7 ms budget before the next milestone |

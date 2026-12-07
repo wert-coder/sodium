@@ -48,6 +48,11 @@ const SEATED_HEAL_RATE := 3.0
 ## World (1) + drivable cars (4) + traffic (8) + melee targets (32) + police (128).
 const ON_FOOT_MASK := 45 | 128
 
+
+## The body glides through the door opening before the seat snap, so entering
+## or leaving a car never teleports the camera across the pavement.
+enum RideTransition { NONE, ENTERING, EXITING }
+
 @onready var camera_rig: CameraRig = $CameraRig
 @onready var visual: Node3D = $Visual
 @onready var melee: MeleeController = $Melee
@@ -83,6 +88,20 @@ var _crouch_blend := 0.0
 var _exhausted := false
 var _condition_timer := 0.0
 var _was_on_floor := true
+var _ride_transition := RideTransition.NONE
+var _ride_time := 0.0
+var _ride_from := Vector3.ZERO
+var _ride_via := Vector3.ZERO
+var _ride_exit := Vector3.ZERO
+var _ride_side := 1.0
+var _ride_car: Vehicle = null
+var _ride_yaw_from := 0.0
+var _ride_yaw_to := 0.0
+var _doorway_blend := 0.0
+var _doorway_scan := 0.0
+var _in_doorway := false
+var _door_sound_cooldown := 0.0
+var _city_cache: CityGenerator = null
 
 
 func _ready() -> void:
@@ -226,6 +245,10 @@ func _physics_process(delta: float) -> void:
 			respawn()
 		return
 
+	if _ride_transition != RideTransition.NONE:
+		_tick_ride_transition(delta)
+		return
+
 	if in_vehicle:
 		_follow_vehicle(delta)
 		return
@@ -362,6 +385,7 @@ func _physics_process(delta: float) -> void:
 		Sfx.play("footstep_2", -12.0 + impact * 5.0, 0.82)
 	_update_footsteps(delta)
 	_was_on_floor = is_on_floor()
+	_tick_doorway(delta)
 	_update_visual_visibility()
 	_condition_timer -= delta
 	if _condition_timer <= 0.0:
@@ -457,6 +481,8 @@ func try_enter_vehicle() -> void:
 func enter_vehicle(car: Vehicle) -> void:
 	if car == null or in_vehicle:
 		return
+	if _ride_transition != RideTransition.NONE:
+		_cancel_ride_transition()
 	if seated:
 		stand_up()
 	if melee:
@@ -468,6 +494,9 @@ func enter_vehicle(car: Vehicle) -> void:
 	crouched = false
 	_crouch_blend = 0.0
 	camera_rig.set_crouch(0.0)
+	_doorway_blend = 0.0
+	_doorway_scan = 0.0
+	camera_rig.set_doorway(0.0)
 	visual.visible = false
 	collision_layer = 0
 	collision_mask = 0
@@ -477,35 +506,267 @@ func enter_vehicle(car: Vehicle) -> void:
 	if car is TrafficCar and car.consume_carjack_notice():
 		Sfx.play("melee_grab", -5.0, 0.92)
 		GameState.show_toast("Carjacked — driver pulled out")
-	camera_rig.rotation.y = car.rotation.y
 	camera_rig.set_driving(true)
-	global_position = car.global_position + Vector3.UP * 0.9
+	_ride_from = global_position
+	_ride_side = _side_for(car, global_position)
+	_ride_car = car
+	_ride_yaw_from = camera_rig.rotation.y
+	_ride_yaw_to = car.rotation.y
+	_ride_time = 0.0
+	_ride_transition = RideTransition.ENTERING
+	_ride_via = VehicleTransition.door_point(
+		car.global_position, _vehicle_right(car), _ride_side
+	)
+	# A test or save can already stand exactly at the seat. Skip the glide
+	# instead of playing a zero-length curve.
+	if global_position.distance_squared_to(
+		VehicleTransition.seat_point(car.global_position)
+	) < 0.01:
+		_finish_ride_transition()
 
 
 func exit_vehicle() -> void:
+	if _ride_transition == RideTransition.ENTERING:
+		_finish_ride_transition()
 	if not in_vehicle:
 		return
 
 	var car := current_car
 	in_vehicle = false
 	current_car = null
+	velocity = Vector3.ZERO
+	Sfx.play("door", -8.0, 1.05)
+	if hud:
+		hud.set_speed(0.0)
+
+	if not is_instance_valid(car):
+		_ride_transition = RideTransition.NONE
+		_ride_car = null
+		visual.visible = true
+		collision_layer = 2
+		collision_mask = ON_FOOT_MASK
+		camera_rig.set_driving(false)
+		global_position += Vector3.UP
+		return
+
+	# The chase camera stays on the door path until the body has stepped
+	# clear, so it never cuts through the car shell. Collision and the body
+	# itself return at once so interaction and save contracts stay immediate.
+	_ride_from = global_position
+	_ride_side = _side_for(car, global_position)
+	_ride_via = VehicleTransition.door_point(
+		car.global_position, _vehicle_right(car), _ride_side
+	)
+	_ride_exit = _find_exit_point(car, _ride_side)
+	_ride_car = car
+	_ride_yaw_from = camera_rig.rotation.y
+	_ride_yaw_to = car.rotation.y
+	_ride_time = 0.0
+	_ride_transition = RideTransition.EXITING
+	# Collision and the body return at once so existing interaction, traffic,
+	# and save contracts stay immediate; only the camera path is animated.
 	visual.visible = true
 	collision_layer = 2
 	collision_mask = ON_FOOT_MASK
+	car.set_driver(false)
+	camera_rig.set_driving(true)
+	if global_position.distance_squared_to(_ride_exit) < 0.01:
+		_finish_ride_transition()
+
+
+## Advances the door glide. Public state readers below let the acceptance suite
+## assert that the body travels instead of teleporting.
+func _tick_ride_transition(delta: float) -> void:
+	var car := _ride_car
+	if not is_instance_valid(car):
+		_cancel_ride_transition()
+		return
+	_ride_time += delta
+	var duration := (
+		VehicleTransition.ENTER_SECONDS
+		if _ride_transition == RideTransition.ENTERING
+		else VehicleTransition.EXIT_SECONDS
+	)
+	var t := clampf(_ride_time / maxf(duration, 0.01), 0.0, 1.0)
+	var target := _ride_exit
+	if _ride_transition == RideTransition.ENTERING:
+		target = VehicleTransition.seat_point(car.global_position)
+		_ride_via = VehicleTransition.door_point(
+			car.global_position, _vehicle_right(car), _ride_side
+		)
+	global_position = VehicleTransition.path_point(_ride_from, _ride_via, target, t)
+	camera_rig.rotation.y = lerp_angle(
+		_ride_yaw_from, _ride_yaw_to, VehicleTransition.eased(t)
+	)
+	if t >= 1.0:
+		_finish_ride_transition()
+
+
+func _finish_ride_transition() -> void:
+	var finished := _ride_transition
+	_ride_transition = RideTransition.NONE
+	_ride_car = null
 	velocity = Vector3.ZERO
-	Sfx.play("door", -8.0, 1.05)
-
-	if is_instance_valid(car):
-		var side := car.global_basis.x.normalized()
-		global_position = car.global_position + side * -EXIT_OFFSET + Vector3.UP * 0.15
-		car.set_driver(false)
-		camera_rig.rotation.y = car.rotation.y
+	if finished == RideTransition.ENTERING:
+		if is_instance_valid(current_car):
+			global_position = VehicleTransition.seat_point(current_car.global_position)
+		visual.visible = false
+		collision_layer = 0
+		collision_mask = 0
+		camera_rig.set_driving(true)
+	elif finished == RideTransition.EXITING:
+		global_position = _ride_exit
+		visual.visible = true
+		collision_layer = 2
+		collision_mask = ON_FOOT_MASK
 		camera_rig.set_driving(false)
-	else:
-		global_position += Vector3.UP
 
-	if hud:
-		hud.set_speed(0.0)
+
+## Drops a transition without animating, used by teleports, retries, and death.
+func _cancel_ride_transition() -> void:
+	if _ride_transition == RideTransition.NONE:
+		return
+	var was_entering := _ride_transition == RideTransition.ENTERING
+	_ride_transition = RideTransition.NONE
+	_ride_car = null
+	velocity = Vector3.ZERO
+	if was_entering and in_vehicle:
+		visual.visible = false
+		collision_layer = 0
+		collision_mask = 0
+		camera_rig.set_driving(true)
+	else:
+		visual.visible = true
+		collision_layer = 2
+		collision_mask = ON_FOOT_MASK
+		camera_rig.set_driving(false)
+
+
+func is_vehicle_transition_active() -> bool:
+	return _ride_transition != RideTransition.NONE
+
+
+## 0–1 progress through the current enter or exit glide.
+func vehicle_transition_progress() -> float:
+	if _ride_transition == RideTransition.NONE:
+		return 0.0
+	var duration := (
+		VehicleTransition.ENTER_SECONDS
+		if _ride_transition == RideTransition.ENTERING
+		else VehicleTransition.EXIT_SECONDS
+	)
+	return clampf(_ride_time / maxf(duration, 0.01), 0.0, 1.0)
+
+
+func _vehicle_right(car: Vehicle) -> Vector3:
+	var right := car.global_basis.x
+	right.y = 0.0
+	return right.normalized() if right.length_squared() > 0.000001 else Vector3.RIGHT
+
+
+func _vehicle_forward(car: Vehicle) -> Vector3:
+	var forward := car.global_basis.z
+	forward.y = 0.0
+	return forward.normalized() if forward.length_squared() > 0.000001 else Vector3.FORWARD
+
+
+## Which side of the car the body is on, so the door glide uses the near door.
+func _side_for(car: Vehicle, point: Vector3) -> float:
+	var offset := point - car.global_position
+	offset.y = 0.0
+	var side := signf(offset.dot(_vehicle_right(car)))
+	return side if absf(side) > 0.01 else 1.0
+
+
+## Walk-out point on the nearest clear side of the car. A short downward ray
+## finds the pavement, then a capsule query rejects walls, poles, and benches.
+func _find_exit_point(car: Vehicle, preferred_side: float) -> Vector3:
+	var right := _vehicle_right(car)
+	var forward := _vehicle_forward(car)
+	var space := get_world_3d().direct_space_state
+	for direction in VehicleTransition.exit_directions(right, forward, preferred_side):
+		var probe := car.global_position + direction * VehicleTransition.exit_offset()
+		var ray := PhysicsRayQueryParameters3D.create(
+			probe + Vector3.UP * 1.4, probe - Vector3.UP * 2.5, 1
+		)
+		ray.exclude = [car.get_rid()]
+		var hit := space.intersect_ray(ray)
+		if hit.is_empty():
+			continue
+		var point: Vector3 = hit["position"] + Vector3.UP * 0.18
+		if _exit_clear(space, point, car):
+			return point
+	# Every side is blocked (rare): fall back to the old fixed offset so the
+	# player still leaves the vehicle instead of becoming stuck.
+	return car.global_position + right * preferred_side * -EXIT_OFFSET + Vector3.UP * 0.15
+
+
+func _exit_clear(space: PhysicsDirectSpaceState3D, point: Vector3, car: Vehicle) -> bool:
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.32
+	shape.height = 1.4
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(Basis.IDENTITY, point + Vector3.UP * 0.72)
+	query.collision_mask = 1
+	query.exclude = [car.get_rid()]
+	return space.intersect_shape(query, 1).is_empty()
+
+
+## True while the body is crossing a shop/office doorway. The camera tucks in
+## slightly so the frame and lintel cannot clip through the lens.
+func is_in_doorway() -> bool:
+	return _detect_doorway()
+
+
+func doorway_blend() -> float:
+	return _doorway_blend
+
+
+func _tick_doorway(delta: float) -> void:
+	_door_sound_cooldown = maxf(0.0, _door_sound_cooldown - delta)
+	_doorway_scan -= delta
+	if _doorway_scan <= 0.0:
+		_doorway_scan = 0.2
+		var was_inside := _in_doorway
+		_in_doorway = _detect_doorway()
+		if _in_doorway and not was_inside and _door_sound_cooldown <= 0.0:
+			Sfx.play("door", -16.0, 1.25)
+			_door_sound_cooldown = 0.8
+	var target := 1.0 if _in_doorway else 0.0
+	_doorway_blend = move_toward(_doorway_blend, target, delta * 4.0)
+	camera_rig.set_doorway(_doorway_blend)
+
+
+func _detect_doorway() -> bool:
+	if _city_cache == null or not is_instance_valid(_city_cache):
+		# The city registers itself so tests that add main.tscn as a child of
+		# another scene still resolve the doorway records.
+		_city_cache = get_tree().get_first_node_in_group("city") as CityGenerator
+		if _city_cache == null:
+			_city_cache = get_tree().current_scene.get_node_or_null("City") as CityGenerator
+	if _city_cache == null:
+		return false
+	for raw in _city_cache.enterable_buildings:
+		var entry := raw as Dictionary
+		var door: Vector3 = entry.get("door", Vector3.ZERO)
+		var planar := door - global_position
+		planar.y = 0.0
+		if planar.length_squared() > 4.0:
+			continue
+		var offset := global_position - door
+		offset.y = 0.0
+		var outward: Vector3 = entry.get("outward", Vector3.FORWARD)
+		var tangent: Vector3 = entry.get("tangent", Vector3.RIGHT)
+		var half_width := float(entry.get("door_width", 1.8)) * 0.5
+		if absf(global_position.y - door.y) > 2.2:
+			continue
+		if absf(offset.dot(outward)) > 0.9:
+			continue
+		if absf(offset.dot(tangent)) > half_width + 0.15:
+			continue
+		return true
+	return false
 
 
 ## Facing used by the minimap and full map. While driving this is the car's
@@ -613,6 +874,7 @@ func teleport_to(target: Vector3) -> void:
 		stand_up()
 	if in_vehicle:
 		exit_vehicle()
+	_cancel_ride_transition()
 	if melee:
 		melee.cancel_action()
 	if firearm:
@@ -660,6 +922,7 @@ func _die() -> void:
 		stand_up()
 	if in_vehicle:
 		exit_vehicle()
+	_cancel_ride_transition()
 	dead = true
 	health = 0.0
 	bleeding = 0.0
@@ -693,6 +956,7 @@ func respawn() -> void:
 		return
 	if seated:
 		stand_up()
+	_cancel_ride_transition()
 	dead = false
 	_death_time_left = 0.0
 	collision_layer = 2

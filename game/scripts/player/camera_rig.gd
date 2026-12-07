@@ -22,6 +22,10 @@ const SPRINT_FOV_BOOST := 4.0
 const TURN_LEAN_LIMIT := 0.038
 const STRAFE_LEAN_LIMIT := 0.020
 const LEAN_RESPONSE := 7.0
+## Doorway tuck: pull the chase camera in and down a touch while the body
+## crosses a shop/office threshold, so the lintel and reveal cannot clip it.
+const DOORWAY_PULL := 0.75
+const DOORWAY_DROP := 0.10
 
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
@@ -43,6 +47,7 @@ var _sprint_blend := 0.0
 var _view_override := -1
 var _crouch := 0.0
 var _seated := 0.0
+var _doorway := 0.0
 var _landing_offset := 0.0
 var _base_height := 1.95
 var _strafe_input := 0.0
@@ -94,9 +99,14 @@ func _update_view(delta: float) -> void:
 	var target := 1.0 if _first_person and not _driving else 0.0
 	_view_blend = move_toward(_view_blend, target, delta / VIEW_BLEND_TIME)
 	var distance := DRIVE_DISTANCE if _driving else FOOT_DISTANCE
+	distance -= DOORWAY_PULL * _doorway
 	distance = lerpf(distance, 3.1, _seated)
 	spring_arm.spring_length = lerpf(distance, 0.0, _view_blend)
-	position.y = lerpf(_base_height, 1.30, _crouch) - 0.46 * _seated
+	position.y = (
+		lerpf(_base_height, 1.30, _crouch)
+		- 0.46 * _seated
+		- DOORWAY_DROP * _doorway
+	)
 	camera.position.y = FP_EYE_OFFSET * _view_blend - _landing_offset
 	var want_fov := _base_fov
 	if _aiming:
@@ -111,6 +121,15 @@ func _update_view(delta: float) -> void:
 ## the crouch or first-person state. Blended so standing up never snaps.
 func set_seated(value: float) -> void:
 	_seated = clampf(value, 0.0, 1.0)
+
+
+## Doorway tuck blend, 0 outdoors and 1 at a shop/office threshold.
+func set_doorway(value: float) -> void:
+	_doorway = clampf(value, 0.0, 1.0)
+
+
+func doorway_blend() -> float:
+	return _doorway
 
 
 ## True while the camera is requested to sit at the player's eye. Driving

@@ -96,8 +96,7 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`
 `first_person`, `crouch`, `jobs`, `bench`, `facade`, `edge`, `coast`, `interior`,
 `interior_apartment`, `interior_boutique`, `interior_cafe`, `interior_home`, `interior_office`,
 `interior_pickup`, `interior_service`, `interior_upper`, `interior_upper_room`, `night_street`,
-`storefront`, and
-`vehicle_prompt`.
+`storefront`, `vehicle_prompt`, and `vehicle_exit`.
 Images are written to
 `~/Library/Application Support/Godot/app_userdata/Sodium/`
 on macOS (`user://sodium_screenshot_<scenario>.png` in Godot paths). On macOS,
@@ -302,8 +301,9 @@ the issue tracker, pull requests, CI, and release assets.
   as apartments or workrooms; one shop carries a mixed-use dwelling above it
 - Static city content streamed in 196 128 m cells with asynchronous planning, hysteresis, and a
   7 ms p95 frame budget; cars, pedestrians, signals, and mission markers persist across unload/reload
-- Arcade vehicle driving with enter/exit, including carjacking any ambient traffic car: the AI
-  driver is pulled out as a fleeing pedestrian and the stolen car stays drivable after exit
+- Arcade vehicle driving with animated enter/exit door glides, including carjacking any ambient
+  traffic car: the AI driver is pulled out as a fleeing pedestrian and the stolen car stays
+  drivable after exit
 - Ambient traffic that follows the grid, turns at intersections, detours around stopped cars and
   small obstructions when a side is clear, and hits the player instead of braking for them, with
   headlights and brake lights

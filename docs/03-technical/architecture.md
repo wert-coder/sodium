@@ -156,7 +156,8 @@ from the gameplay dependency map above.
 | `character_anim_state.gd` | Shared idle/walk/run/aim/hit/death thresholds, hysteresis, blend weights, and speed-matched cycle rate | Own nodes, clips, or gameplay state |
 | `foot_grounding.gd` | Pure foot-plant maths: stance windows, curb/sidewalk lift, slope tilt, ankle targets, and two-bone IK | Own nodes, raycasts, or animation state |
 | `fall_reaction.gd` | Authored fall/recovery timeline: local fall axis, eased angle, pavement lift, and pure impact tilt | Own nodes, raycasts, damage, or AI state |
-| `player.gd` | Movement, camera input, vehicle transition, health, death hold, safehouse respawn | Know about missions or money |
+| `vehicle_transition.gd` | Pure door-glide path, easing, seat/door/exposed-exit geometry, and candidate exit directions | Own nodes, raycasts, or vehicle state |
+| `player.gd` | Movement, camera input, enter/exit door glide, doorway camera tuck, health, death hold, safehouse respawn | Know about missions or money |
 | `punch_animator.gd` | Procedural shoulder/fist poses driven by melee phases | Own combat state or input |
 | `melee_controller.gd` | Stamina, combo/block/grab/throw state, hit arc, strike query | Own target health or UI |
 | `firearm_controller.gd` | Weapon selection, aim/fire/reload, ammo, hitscan, gun visual and shot FX | Own target health or UI |
@@ -168,7 +169,7 @@ from the gameplay dependency map above.
 | `police_cruiser.gd` | Cruiser visuals/light bar/siren, lane pursuit steering, signal and reservation bypass, roadblock pose | Spawn itself, own heat, or dispatch the fleet |
 | `training_dummy.gd` | Melee/firearm-target health, stagger, grab/throw response, reset | Handle input or global combat rules |
 | `pedestrian.gd` | Sidewalk routing, avoidance, melee/firearm-target health/reactions | Handle input or global combat rules |
-| `camera_rig.gd` | Yaw/pitch, spring arm behaviour | Move the player |
+| `camera_rig.gd` | Yaw/pitch, spring arm behaviour, doorway tuck | Move the player |
 | `vehicle.gd` | Shared player-driven throttle, steering, braking, gravity, engine audio, condition and collision damage | Spawn itself, run AI, or charge the player |
 | `car.gd` | Parked car paint and `cars` registration | Spawn itself; manage traffic |
 | `city_generator.gd` | 31 × 31 immutable block specs, districts, global ground/paint, ambient spawns, cell planning API | Hold gameplay state or build cells directly |

@@ -470,7 +470,9 @@ func _check_wall_and_vehicle() -> void:
 		"driving restores the third-person camera distance"
 	)
 	player.exit_vehicle()
-	await _wait_physics(18)
+	# The exit glide keeps the chase camera for 0.34 s, so give the body time
+	# to step clear before expecting the pistol view to return.
+	await _wait_physics(26)
 	_check(player.camera_rig.is_first_person(), "leaving the car returns to first person")
 	_check(firearm.is_viewmodel_active(), "the pistol viewmodel returns after driving")
 	_check(firearm.try_fire(), "pistol fires again after leaving the car")

@@ -162,6 +162,14 @@ Low Power Mode; re-running the R4-5 commit under the same throttle measured 7.80
 5.25 ms on AC), so the overage is environmental rather than an R4-6 regression. CI keeps its 17 ms
 shared-runner allowance for streaming p95.
 
+R4-13 re-ran the sweep with the door glide and doorway scan active. The transition itself is
+event-driven: one quadratic path evaluation per frame only while entering or exiting, and a 5 Hz
+doorway check over the 528 enterable records within 2 m. Two runs on the same battery/Low Power
+host reported streaming p95/max 7.63/9.54 ms and 7.46/7.67 ms, build p95 up to 8.38 ms, planning
+max 32.99 ms, 10,823 peak nodes, and 465.8 MB peak static memory, with zero visible misses and all
+node/memory/ceiling checks green. Only the strict 7 ms local p95 overran, matching the R4-6
+environmental throttle; CI keeps its 17 ms shared-runner allowance.
+
 The 31 × 31 city has not yet had a full 1080p frame-time pass. The old 14-agent baseline above is
 kept only as history; re-run `--perf` before treating any FPS number as current.
 

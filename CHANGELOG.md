@@ -25,6 +25,23 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Vehicle and doorway transitions (R4-13): a pure `VehicleTransition` helper now defines a
+  quadratic door path, easing, seat/door geometry, exposed exit offsets, and candidate walk-out
+  directions. Entering rides the curve for 0.42 s with the body hidden and collision paused;
+  exiting rides it for 0.34 s, restores the body and on-foot collision immediately, and keeps the
+  chase camera until the body is clear. The walk-out point checks the entry side, far side, nose,
+  and tail with a downward ground ray and a capsule clearance query, falling back to a fixed
+  offset only if every side is blocked. A 5 Hz doorway scan detects the 0.9 m threshold strip
+  within 2 m and eases a 0.75 m/0.10 m camera tuck at 4/s, with a quieter door cue. Teleport,
+  death, respawn, and a second enter cancel an active glide. World suite grew 284 → 326 with pure
+  curve endpoints, no-snap enter, seat finish, immediate state handoff, exit clearance, pavement
+  landing, threshold, blend, and camera-tuck checks; the firearm suite waits out the exit glide.
+  Adds a `--screenshot=vehicle_exit` capture. Full functional gate green: smoke 520, melee 144,
+  firearm 195, death 76, cover 48, world 326, police 197, economy 567; traffic soak 0 stalled
+  windows, 72 turns, 152 signal stops, 160 pedestrians, 14 crossings. Streaming ran twice on the
+  battery/Low Power host at 7.63/9.54 ms and 7.46/7.67 ms p95/max with zero visible misses; only
+  the strict 7 ms local p95 overran under the same environmental throttle documented for R4-6,
+  while CI keeps its 17 ms shared-runner allowance.
 - Hit reactions and authored knockdowns (R4-6): a shared pure `FallReaction` helper now owns the
   local impact axis, eased 0.30 s fall, pavement lift, 0.32 s rise, and short directional tilt.
   Shot, punched, thrown, and vehicle-struck pedestrians fall along the impulse, hold the ground

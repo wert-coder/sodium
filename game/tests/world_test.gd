@@ -56,6 +56,8 @@ func _ready() -> void:
 	await _check_job_log()
 	await _check_street_furniture()
 	await _check_vehicle_prompt()
+	await _check_vehicle_transition()
+	await _check_doorway_camera()
 	await _check_interiors()
 	await _check_upper_floor()
 	await _check_interior_mission()
@@ -1077,6 +1079,171 @@ func _check_vehicle_prompt() -> void:
 	)
 	player.exit_vehicle()
 	await _wait_physics(4)
+
+
+func _check_vehicle_transition() -> void:
+	# Pure path maths: the acceptance suite can prove the door curve without
+	# depending on frame timing or the physics server.
+	var from := Vector3(2.0, 0.0, 1.0)
+	var via := Vector3(1.0, 0.55, 2.0)
+	var to := Vector3(0.0, 0.9, 0.0)
+	_check(VehicleTransition.eased(0.0) == 0.0, "door easing starts at zero")
+	_check(VehicleTransition.eased(1.0) == 1.0, "door easing ends at one")
+	_check(
+		VehicleTransition.path_point(from, via, to, 0.0).is_equal_approx(from),
+		"the enter curve starts at the standing spot"
+	)
+	_check(
+		VehicleTransition.path_point(from, via, to, 1.0).is_equal_approx(to),
+		"the enter curve ends at the seat"
+	)
+	var midpoint := VehicleTransition.path_point(from, via, to, 0.5)
+	var straight := from.lerp(to, 0.5)
+	_check(
+		midpoint.distance_to(straight) > 0.1,
+		"the door curve bows out through the opening"
+	)
+	var seat := VehicleTransition.seat_point(Vector3(4.0, 0.0, -2.0))
+	_check(
+		seat.is_equal_approx(Vector3(4.0, VehicleTransition.SEAT_HEIGHT, -2.0)),
+		"the seat point sits one seat height above the car origin"
+	)
+	var door := VehicleTransition.door_point(Vector3.ZERO, Vector3.RIGHT, 1.0)
+	_check(
+		is_equal_approx(
+			door.x, VehicleTransition.HALF_WIDTH + VehicleTransition.DOOR_GAP
+		),
+		"the door point clears the bodywork"
+	)
+	var exits := VehicleTransition.exit_directions(
+		Vector3.RIGHT, Vector3.FORWARD, -1.0
+	)
+	_check(exits[0].is_equal_approx(Vector3.LEFT), "exit prefers the entry side")
+	_check(exits[1].is_equal_approx(Vector3.RIGHT), "exit can cross to the far side")
+	_check(exits[2].is_equal_approx(Vector3.FORWARD), "exit can use the nose")
+	_check(exits[3].is_equal_approx(Vector3.BACK), "exit can use the tail")
+	_check(
+		VehicleTransition.exit_offset() > VehicleTransition.HALF_WIDTH,
+		"the exit offset stands clear of the shell"
+	)
+
+	var cars := get_tree().get_nodes_in_group("cars")
+	var car: Vehicle = null
+	for node in cars:
+		var candidate := node as Vehicle
+		if candidate != null and absf(candidate.speed) < 0.5:
+			car = candidate
+			break
+	if car == null and not cars.is_empty():
+		car = cars[0] as Vehicle
+	_check(car != null, "a settled car is available for the door glide")
+	if car == null:
+		return
+
+	var right := car.global_basis.x
+	right.y = 0.0
+	right = right.normalized()
+	player.teleport_to(
+		car.global_position + right * 2.0 + Vector3.UP * 0.05
+	)
+	await _wait_physics(10)
+	var standing := player.global_position
+	var seat_now := VehicleTransition.seat_point(car.global_position)
+	_check(
+		standing.distance_to(seat_now) > 0.5,
+		"the player starts beside the car, not in the seat"
+	)
+
+	player.enter_vehicle(car)
+	_check(player.in_vehicle, "enter flips the riding state immediately")
+	_check(car.driver, "the car takes its driver immediately")
+	_check(player.is_vehicle_transition_active(), "enter begins a door glide")
+	_check(not player.get_node("Visual").visible, "the body hides for the glide")
+	_check(player.collision_layer == 0, "collision pauses during the glide")
+	_check(
+		player.global_position.distance_to(standing) < 0.05,
+		"enter does not snap the body to the seat"
+	)
+	await _wait_physics(8)
+	var mid := player.vehicle_transition_progress()
+	_check(mid > 0.0 and mid < 1.0, "the enter glide is in flight")
+	_check(
+		player.global_position.distance_to(standing) > 0.05,
+		"the body travels toward the door"
+	)
+	await _wait_physics(30)
+	_check(not player.is_vehicle_transition_active(), "the enter glide completes")
+	_check(
+		player.global_position.distance_to(
+			VehicleTransition.seat_point(car.global_position)
+		) < 0.05,
+		"enter ends at the seat"
+	)
+	_check(player.in_vehicle and car.driver, "the car stays under control")
+
+	player.exit_vehicle()
+	_check(not player.in_vehicle, "exit flips the riding state immediately")
+	_check(not car.driver, "the driver releases immediately")
+	_check(player.is_vehicle_transition_active(), "exit begins a door glide")
+	_check(player.get_node("Visual").visible, "the body returns on the exit frame")
+	_check(player.collision_layer == 2, "collision returns on the exit frame")
+	await _wait_physics(26)
+	_check(not player.is_vehicle_transition_active(), "the exit glide completes")
+	var planar := player.global_position - car.global_position
+	planar.y = 0.0
+	_check(
+		planar.length() > VehicleTransition.HALF_WIDTH,
+		"the body finishes outside the car shell"
+	)
+	_check(
+		player.collision_mask == PlayerController.ON_FOOT_MASK,
+		"on-foot collision is restored after the glide"
+	)
+	await _wait_physics(4)
+	_check(player.is_on_floor(), "the body lands on the pavement after exiting")
+
+
+func _check_doorway_camera() -> void:
+	var city := main.get("city") as CityGenerator
+	_check(city != null, "the doorway scan has a city")
+	if city == null or city.enterable_buildings.is_empty():
+		_fail("the city exposes an enterable doorway")
+		return
+	var entry: Dictionary = {}
+	for raw in city.enterable_buildings:
+		var candidate := raw as Dictionary
+		if bool(candidate.get("focus", false)):
+			entry = candidate
+			break
+	if entry.is_empty():
+		entry = city.enterable_buildings[0]
+	var door: Vector3 = entry["door"]
+	var outward: Vector3 = entry["outward"]
+	player.teleport_to(door + outward * 0.35 + Vector3.UP * 0.05)
+	await _wait_physics(2)
+	_check(player.is_in_doorway(), "the threshold strip reads as a doorway")
+	player.camera_rig.set_doorway(0.0)
+	await _wait_physics(20)
+	_check(player.doorway_blend() > 0.6, "the doorway blend rises in the opening")
+	_check(
+		player.camera_rig.doorway_blend() > 0.6,
+		"the camera receives the doorway tuck"
+	)
+	var tucked := player.camera_rig.doorway_blend()
+	_check(
+		absf(tucked - player.doorway_blend()) < 0.02,
+		"the camera follows the doorway blend"
+	)
+	player.teleport_to(door + outward * 4.0 + Vector3.UP * 0.1)
+	# The threshold scan runs at 5 Hz, then the tuck eases out at 4/s, so
+	# releasing takes roughly 0.45 s rather than one frame.
+	await _wait_physics(40)
+	_check(not player.is_in_doorway(), "open pavement is not a doorway")
+	_check(player.doorway_blend() < 0.05, "the doorway blend releases outside")
+	_check(
+		player.camera_rig.doorway_blend() < 0.05,
+		"the camera tuck releases outside"
+	)
 
 
 func _check_interiors() -> void:

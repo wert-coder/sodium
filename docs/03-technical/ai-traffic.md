@@ -74,8 +74,19 @@
   0.72 grip, 0.58 braking force, 0.72 steering rate, and 0.90 top speed at full wetness. Dry
   handling keeps the authored arcade feel; rain lengthens stopping distances and softens the
   steering response instead of turning the car into ice.
-- Exiting sets `driver = false`, stops the engine, zeroes speed, and leaves the car in `cars`; it
-  can be entered again and does not rejoin ambient traffic.
+- Entering plays a 0.42 s door glide and exiting a 0.34 s glide, both on the pure
+  `VehicleTransition` quadratic path from the pavement through the open door to the seat. The
+  public riding state and driver handoff still flip on the first frame so saves, missions, and
+  carjacking contracts stay immediate; only the body and camera move. The body is hidden and
+  collision paused while entering, and the chase camera stays up until an exit steps clear.
+- Exiting finds the walk-out spot on the entry side, the opposite side, or the nose/tail, using a
+  downward ray for the pavement and a capsule query that rejects walls and props; a fixed offset
+  is the fallback when every side is blocked. It then sets `driver = false`, stops the engine,
+  zeroes speed, and leaves the car in `cars`; it can be entered again and does not rejoin ambient
+  traffic.
+- Crossing a shop/office doorway runs a 5 Hz threshold check; the camera eases inward by 0.75 m
+  and down by 0.10 m at 4/s so the frame and lintel cannot clip the lens. Teleport, death,
+  respawn, and a second enter cancel an active glide without leaving collision disabled.
 
 **Purpose:** make the streets read as alive, physical, and navigable: traffic follows the grid
 instead of sliding on rails, intersections resolve without gridlock, and a car that hits you is a

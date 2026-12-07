@@ -246,7 +246,7 @@ implement both.
   shots put the officer down, downed officer stops blocking, revive restores the target.
 - Wall blocking and vehicle lockout.
 - Driving: viewmodel swap, forced chase camera, restored third-person distance, and first-person
-  return after leaving the car.
+  return after the 0.34 s exit glide finishes.
 - Animation: aim pose, recoil kick and settle, reload pose.
 - Switch back to fists: third-person blend, restored body and spring arm, world pistol back in the
   hand, 12-damage melee, then redraw into first person.

@@ -12,6 +12,7 @@ extends Node
 ##   Godot --path game -- --screenshot=sidewalk
 ##   Godot --path game -- --screenshot=footing
 ##   Godot --path game -- --screenshot=knockdown
+##   Godot --path game -- --screenshot=vehicle_exit
 ##   Godot --path game -- --screenshot=pause
 ##   Godot --path game -- --screenshot=failed
 ##   Godot --path game -- --screenshot=traffic
@@ -47,6 +48,7 @@ const PUNCH_CAPTURE_FRAMES := 9
 var _scenario := ""
 var _active := false
 var _knockdown_walker: Node3D = null
+var _vehicle_exit_car: Vehicle = null
 
 
 func _ready() -> void:
@@ -129,6 +131,15 @@ func _run() -> void:
 				await get_tree().physics_frame
 			await get_tree().process_frame
 			controller.set_physics_process(false)
+	elif _scenario == "vehicle_exit" and _vehicle_exit_car != null:
+		# The body is hidden while riding; exit restores it and plays the door
+		# glide, so capture mid-step with the chase camera still framing the car.
+		var exit_controller := player as PlayerController
+		if exit_controller != null:
+			exit_controller.exit_vehicle()
+			for frame in 9:
+				await get_tree().physics_frame
+			await get_tree().process_frame
 	elif _scenario == "knockdown" and _knockdown_walker != null:
 		# Stage the hit after warm-up so the capture lands on the grounded
 		# beat of the authored fall rather than after the walker has fled.
@@ -817,6 +828,35 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.call("enter_vehicle", car)
 			if camera_rig:
 				camera_rig.rotation.y = car.rotation.y
+		"vehicle_exit":
+			# Start seated in a parked sedan; the capture stage exits so the
+			# body and chase camera show the door glide instead of an empty car.
+			var exit_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if exit_clock != null:
+				exit_clock.set_hour(10.9, true)
+				exit_clock.set_weather("clear", true)
+				exit_clock.time_scale = 0.0
+			var parked_cars := get_tree().get_nodes_in_group("cars")
+			if parked_cars.is_empty():
+				push_warning("[Screenshot] No cars in scene")
+				return
+			_vehicle_exit_car = parked_cars[0] as Vehicle
+			if _vehicle_exit_car == null:
+				push_warning("[Screenshot] No vehicle for the exit capture")
+				return
+			var exit_right := _vehicle_exit_car.global_basis.x
+			exit_right.y = 0.0
+			exit_right = exit_right.normalized()
+			var controller := player as PlayerController
+			if controller != null:
+				controller.global_position = (
+					_vehicle_exit_car.global_position
+					+ exit_right * 2.0
+					+ Vector3.UP * 0.25
+				)
+				controller.enter_vehicle(_vehicle_exit_car)
+			if camera_rig:
+				camera_rig.rotation.y = _vehicle_exit_car.rotation.y
 		"punch":
 			# Stand in front of the training dummy facing -Z. The camera sits
 			# behind the right shoulder so the extended straight arm reads in
