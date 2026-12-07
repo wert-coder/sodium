@@ -155,6 +155,7 @@ from the gameplay dependency map above.
 | `death_penalty.gd` | Medical bill, knockout overlay, respawn autosave | Own health, movement, or mission state |
 | `character_anim_state.gd` | Shared idle/walk/run/aim/hit/death thresholds, hysteresis, blend weights, and speed-matched cycle rate | Own nodes, clips, or gameplay state |
 | `foot_grounding.gd` | Pure foot-plant maths: stance windows, curb/sidewalk lift, slope tilt, ankle targets, and two-bone IK | Own nodes, raycasts, or animation state |
+| `fall_reaction.gd` | Authored fall/recovery timeline: local fall axis, eased angle, pavement lift, and pure impact tilt | Own nodes, raycasts, damage, or AI state |
 | `player.gd` | Movement, camera input, vehicle transition, health, death hold, safehouse respawn | Know about missions or money |
 | `punch_animator.gd` | Procedural shoulder/fist poses driven by melee phases | Own combat state or input |
 | `melee_controller.gd` | Stamina, combo/block/grab/throw state, hit arc, strike query | Own target health or UI |

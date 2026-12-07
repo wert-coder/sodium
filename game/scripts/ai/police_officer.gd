@@ -135,6 +135,7 @@ var _arm_l: Node3D = null
 var _arm_r: Node3D = null
 var _walk_phase := 0.0
 var _ground_lift := 0.0
+var _fall := FallReaction.new()
 var _walk_amount := 0.0
 var _anim_clock := 0.0
 var _anim_state := CharacterAnimState.new()
@@ -345,7 +346,7 @@ func take_firearm_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> b
 	_update_health_bar()
 	_aim_timer = 0.0
 	if health <= 0.0:
-		_down()
+		_down(impulse)
 		return true
 	_react_to_attacker()
 	_stagger_timer = 0.25
@@ -363,7 +364,7 @@ func take_melee_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> boo
 	_update_health_bar()
 	_aim_timer = 0.0
 	if health <= 0.0:
-		_down()
+		_down(impulse)
 		return true
 	_react_to_attacker()
 	_stagger_timer = 0.35
@@ -405,6 +406,8 @@ func revive() -> void:
 	_visual.rotation = Vector3.ZERO
 	_visual.position.y = 0.0
 	_ground_lift = 0.0
+	_fall.reset()
+	_visual.quaternion = Quaternion.IDENTITY
 	velocity = Vector3.ZERO
 	_clear_engagement()
 	_update_health_bar()
@@ -670,7 +673,7 @@ func _react_to_attacker() -> void:
 		_show_label("POLICE", Color("#E5484D"))
 
 
-func _down() -> void:
+func _down(impulse := Vector3.ZERO) -> void:
 	state = State.DOWN
 	down_count += 1
 	health = 0.0
@@ -679,7 +682,9 @@ func _down() -> void:
 	velocity = Vector3.ZERO
 	collision_layer = 0
 	collision_mask = 0
-	_visual.rotation.z = PI * 0.5
+	var local := global_basis.inverse() * impulse
+	local.y = 0.0
+	_fall.begin(local)
 	_visual.position.y = 0.0
 	_ground_lift = 0.0
 	_status_label.visible = false
@@ -710,6 +715,8 @@ func _drop_loot() -> void:
 
 func _tick_down(delta: float) -> void:
 	_down_timer = maxf(0.0, _down_timer - delta)
+	if _down_timer <= FallReaction.RISE_SECONDS:
+		_fall.recover()
 	if _down_timer <= 0.0:
 		revive()
 
@@ -1521,6 +1528,7 @@ func _animate_visual(delta: float) -> void:
 	if _visual == null or _leg_l == null or _leg_r == null:
 		return
 	_anim_clock += delta
+	_fall.tick(delta)
 	var speed := Vector2(velocity.x, velocity.z).length()
 	_anim_state.update(
 		delta,
@@ -1530,6 +1538,8 @@ func _animate_visual(delta: float) -> void:
 		state == State.DOWN
 	)
 	if state == State.DOWN:
+		_visual.position.y = _fall.lift
+		_visual.quaternion = _fall.quaternion()
 		return
 	if speed > 0.12:
 		_walk_phase += speed * delta * (2.15 + 0.9 * _anim_state.run_blend)
@@ -1613,6 +1623,11 @@ func animation_locomotion_name() -> String:
 ## catches up to the curb height.
 func ground_lift() -> float:
 	return _ground_lift
+
+
+## Current authored fall angle in radians. Zero is upright, 1.47 is grounded.
+func fall_angle() -> float:
+	return _fall.angle
 
 
 func _build_health_bar() -> void:

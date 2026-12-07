@@ -162,8 +162,9 @@ records one detour and a clean pass.
 - `F3` adds the sidewalk graph to the overlay: blue ring edges, violet crossings, and cyan
   remaining pedestrian routes. Nothing is built while the overlay is hidden.
 - Every walker joins `melee_targets` and implements the shared target contract: 30 health, punch
-  and throw damage, grab/drop, a 4.5 s flee reaction, a knocked-out state with collision disabled,
-  and recovery after 12 s. A driver ejected from a carjacked traffic car uses the same class and
+  and throw damage, grab/drop, directional hit reactions, a 4.5 s flee reaction, an authored
+  0.30 s fall into a short grounded beat, a knocked-out state with collision disabled, and
+  recovery after 12 s. A driver ejected from a carjacked traffic car uses the same class and
   contract.
 - `Pedestrian.debug_place()` puts an agent on a known edge for screenshots and tests;
   `crossings_made` counts completed crossing edges for the soak metrics.

@@ -11,6 +11,7 @@ extends Node
 ##   Godot --path game -- --screenshot=spawn
 ##   Godot --path game -- --screenshot=sidewalk
 ##   Godot --path game -- --screenshot=footing
+##   Godot --path game -- --screenshot=knockdown
 ##   Godot --path game -- --screenshot=pause
 ##   Godot --path game -- --screenshot=failed
 ##   Godot --path game -- --screenshot=traffic
@@ -45,6 +46,7 @@ const PUNCH_CAPTURE_FRAMES := 9
 
 var _scenario := ""
 var _active := false
+var _knockdown_walker: Node3D = null
 
 
 func _ready() -> void:
@@ -127,6 +129,26 @@ func _run() -> void:
 				await get_tree().physics_frame
 			await get_tree().process_frame
 			controller.set_physics_process(false)
+	elif _scenario == "knockdown" and _knockdown_walker != null:
+		# Stage the hit after warm-up so the capture lands on the grounded
+		# beat of the authored fall rather than after the walker has fled.
+		# The player body is hidden and its physics paused so it cannot
+		# re-show itself in front of the fallen walker.
+		var knockdown_controller := player as PlayerController
+		if knockdown_controller != null:
+			if knockdown_controller.visual != null:
+				knockdown_controller.visual.visible = false
+			knockdown_controller.set_physics_process(false)
+		_knockdown_walker.call(
+			"take_firearm_hit",
+			10.0,
+			Vector3.BACK,
+			_knockdown_walker.global_position + Vector3.UP
+		)
+		for frame in 20:
+			_knockdown_walker.call("_tick_realistic_walker", 1.0 / 60.0)
+			await get_tree().physics_frame
+		await get_tree().process_frame
 
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
@@ -255,6 +277,48 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 					footing_arm.spring_length = 2.15
 					footing_arm.rotation.x = -0.04
 				camera_rig.set_process(false)
+		"knockdown":
+			# Daylight street view of a civilian going down from a shot. The
+			# walker is frozen and ticked manually after warm-up so the fall,
+			# ground beat, and pavement lift are deterministic in the capture.
+			var knockdown_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if knockdown_clock != null:
+				knockdown_clock.set_hour(11.4, true)
+				knockdown_clock.set_weather("clear", true)
+				knockdown_clock.time_scale = 0.0
+			var city := player.get_parent().get_node_or_null("City") as CityGenerator
+			if city != null:
+				for candidate in city.pedestrians:
+					if candidate.can_recycle():
+						_knockdown_walker = candidate
+						break
+			player.global_position = Vector3(22.0, 0.2, 37.7)
+			if camera_rig:
+				camera_rig.rotation.y = 0.0
+				camera_rig.set("pitch", -0.12)
+			if _knockdown_walker != null:
+				_knockdown_walker.set_physics_process(false)
+				var spot := Vector3(22.0, 0.2, 36.0)
+				if city != null:
+					var node := city.sidewalk_graph.nearest_node(spot)
+					if node >= 0:
+						spot = city.sidewalk_graph.point(node)
+				_knockdown_walker.call("debug_reset_at", spot)
+				_knockdown_walker.rotation.y = PI
+				# Stand close so the lying walker is the subject. The player
+				# body is hidden at capture time, after warm-up.
+				player.global_position = spot + Vector3(1.7, 0.02, 2.3)
+				if camera_rig:
+					camera_rig.rotation.y = 0.64
+					camera_rig.position.y = 1.05
+					camera_rig.set("pitch", -0.3)
+					var knockdown_arm := camera_rig.get_node_or_null(
+						"SpringArm3D"
+					) as SpringArm3D
+					if knockdown_arm:
+						knockdown_arm.spring_length = 2.2
+						knockdown_arm.rotation.x = -0.3
+					camera_rig.set_process(false)
 		"puddles":
 			# Rain at dusk, looking along the gutter so the wet asphalt, puddle
 			# reflections, and lane paint all read in one frame.

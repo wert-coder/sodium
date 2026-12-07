@@ -71,6 +71,9 @@ var _seat_rest_time := 0.0
 var _death_time_left := 0.0
 var _hit_cooldown := 0.0
 var _knockback_time := 0.0
+## World-space direction the most recent impact pushes the body toward. The rig
+## converts it to local space and leans the body away from the hit.
+var _hit_direction := Vector3.ZERO
 var _step_distance := 0.0
 var _step_variant := 0
 var _coyote_time := 0.0
@@ -531,6 +534,7 @@ func take_melee_hit(damage: float, source_position: Vector3, impulse := Vector3.
 	else:
 		_knockback_time = minf(KNOCKBACK_TIME, MELEE_HIT_STUN)
 		velocity = Vector3(impulse.x, 0.0, impulse.z).limit_length(MELEE_KNOCKBACK_SPEED)
+		_hit_direction = _knockback_direction(impulse, source_position)
 	health = maxf(0.0, health - final_damage)
 	if not blocked:
 		_record_wound(final_damage, source_position, "melee")
@@ -553,6 +557,7 @@ func take_firearm_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> f
 		stand_up()
 	_knockback_time = FIREARM_HIT_STUN
 	velocity = Vector3(impulse.x, 0.0, impulse.z).limit_length(FIREARM_KNOCKBACK_SPEED)
+	_hit_direction = _knockback_direction(impulse)
 	health = maxf(0.0, health - damage)
 	_record_wound(damage, global_position - impulse.normalized(), "firearm")
 	Sfx.play("impact", -4.0, 0.78)
@@ -562,6 +567,22 @@ func take_firearm_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> f
 	if health <= 0.0:
 		_die()
 	return damage
+
+
+## Direction the most recent impact pushes the body toward, for the rig's
+## directional flinch. Zero means no recent directional hit.
+func hit_direction() -> Vector3:
+	return _hit_direction
+
+
+func _knockback_direction(impulse: Vector3, source_position := Vector3.ZERO) -> Vector3:
+	var planar := Vector3(impulse.x, 0.0, impulse.z)
+	if planar.length_squared() < 0.000001:
+		planar = global_position - source_position
+		planar.y = 0.0
+	if planar.length_squared() < 0.000001:
+		return Vector3.ZERO
+	return planar.normalized()
 
 
 ## Called by ambient traffic on body contact. Applies knockback and damage; the
@@ -574,6 +595,7 @@ func hit_by_vehicle(impulse: Vector3, damage: float) -> void:
 	_hit_cooldown = HIT_COOLDOWN
 	_knockback_time = KNOCKBACK_TIME
 	velocity = impulse
+	_hit_direction = _knockback_direction(impulse)
 	health = maxf(0.0, health - damage)
 	_record_wound(damage, source_position_for(impulse), "blunt")
 	Sfx.play("impact", -2.0, 0.9)
@@ -598,6 +620,7 @@ func teleport_to(target: Vector3) -> void:
 	global_position = target
 	velocity = Vector3.ZERO
 	_knockback_time = 0.0
+	_hit_direction = Vector3.ZERO
 	_hit_cooldown = 0.0
 	if hud:
 		hud.set_speed(0.0)
@@ -647,6 +670,7 @@ func _die() -> void:
 	_sprint_blend = 0.0
 	camera_rig.set_sprint_blend(0.0)
 	_knockback_time = 0.0
+	_hit_direction = Vector3.ZERO
 	_hit_cooldown = DEATH_DELAY + RESPAWN_INVULNERABILITY
 	collision_layer = 0
 	collision_mask = 0
@@ -684,6 +708,7 @@ func respawn() -> void:
 	_crouch_blend = 0.0
 	camera_rig.set_crouch(0.0)
 	_knockback_time = 0.0
+	_hit_direction = Vector3.ZERO
 	_hit_cooldown = RESPAWN_INVULNERABILITY
 	# Face west, back toward the safehouse.
 	camera_rig.rotation.y = PI * 0.5
@@ -764,6 +789,7 @@ func load_save_data(data: Dictionary) -> void:
 	velocity = Vector3.ZERO
 	_hit_cooldown = 0.0
 	_knockback_time = 0.0
+	_hit_direction = Vector3.ZERO
 	if melee:
 		melee.reset_state()
 	if firearm:

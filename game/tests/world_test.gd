@@ -51,6 +51,7 @@ func _ready() -> void:
 	await _check_sprint_stamina()
 	await _check_animation_state()
 	await _check_foot_grounding()
+	await _check_hit_reactions()
 	await _check_injury_and_bandage()
 	await _check_job_log()
 	await _check_street_furniture()
@@ -136,6 +137,7 @@ func _check_weather() -> void:
 
 	clock.set_weather("rain", true)
 	await _wait_physics(2)
+	await _settle_weather()
 	_check(clock.rain_intensity > 0.8, "rain reaches full intensity")
 	_check(clock.wetness > 0.7, "rain wets the streets")
 	_check(environment.fog_density > clear_fog, "rain thickens the fog")
@@ -149,6 +151,7 @@ func _check_weather() -> void:
 
 	clock.set_weather("fog", true)
 	await _wait_physics(2)
+	await _settle_weather()
 	_check(environment.fog_density > clear_fog * 1.5, "fog weather is visibly denser")
 	_check(hud.weather_label.text.contains("FOG"), "HUD reports fog")
 
@@ -295,6 +298,7 @@ func _check_puddles() -> void:
 		_check(puddles.visible, "rain reveals the puddles")
 		clock.set_weather("clear", true)
 		await _wait_physics(4)
+		await _settle_weather()
 		_check(not puddles.visible, "clear weather hides the puddles")
 
 
@@ -687,6 +691,101 @@ func _check_foot_grounding() -> void:
 	player.global_position = PlayerController.SPAWN_POSITION
 	player.velocity = Vector3.ZERO
 	await _wait_physics(20)
+
+
+func _check_hit_reactions() -> void:
+	# Pure reaction maths: the tilt axis must point along the knockback
+	# direction, and a full fall must ease down, hold, and rise cleanly.
+	var side := FallReaction.tilt_quaternion(Vector3.FORWARD, PI * 0.5)
+	_check(
+		(side * Vector3.UP).angle_to(Vector3.FORWARD) < 0.01,
+		"a directional reaction tips the body toward the impact"
+	)
+	var fall := FallReaction.new()
+	fall.begin(Vector3.BACK)
+	fall.tick(0.12)
+	_check(
+		fall.angle > 0.15 and fall.angle < FallReaction.MAX_ANGLE,
+		"an authored fall eases through the first beat"
+	)
+	fall.tick(0.40)
+	_check(
+		fall.phase == FallReaction.Phase.GROUNDED
+		and absf(fall.angle - FallReaction.MAX_ANGLE) < 0.01
+		and fall.lift > 0.1,
+		"the body settles onto the pavement instead of snapping flat"
+	)
+	var grounded_angle := fall.angle
+	fall.begin(Vector3.LEFT)
+	fall.tick(0.016)
+	_check(
+		fall.angle >= grounded_angle - 0.005 and fall.lift > 0.1,
+		"a second hit keeps a grounded body down instead of popping upright"
+	)
+	fall.recover()
+	fall.tick(FallReaction.RISE_SECONDS + 0.05)
+	_check(
+		fall.is_upright() and absf(fall.angle) < 0.001 and fall.lift < 0.001,
+		"the stand-up clears the fall and its pavement lift"
+	)
+
+	# Player: a side hit stores its direction and leans the whole body away,
+	# then the flinch relaxes without leaving the rig tilted.
+	player.camera_rig.set_explicit_view(false)
+	player.teleport_to(Vector3(27.0, 0.2, 27.0))
+	player.velocity = Vector3.ZERO
+	player.restore_health()
+	player.melee.reset_state()
+	await _wait_physics(20)
+	var source := player.global_position + Vector3(2.0, 0.0, 0.0)
+	player.take_melee_hit(6.0, source)
+	await _wait_physics(10)
+	_check(
+		player.hit_direction().dot(Vector3.LEFT) > 0.9,
+		"the player stores the knockback direction"
+	)
+	_check(
+		player.player_rig.slope_tilt_angle() > 0.03,
+		"the player leans away from a side impact"
+	)
+	await _wait_physics(70)
+	_check(
+		player.player_rig.slope_tilt_angle() < 0.01,
+		"the player flinch settles back to upright"
+	)
+
+	# Crowd: a non-lethal shot drives a directional fall, holds the body on the
+	# ground for the knockdown beat, then stands it up before fleeing.
+	var city := main.get("city") as CityGenerator
+	var walker: Pedestrian = null
+	if city != null:
+		for candidate in city.pedestrians:
+			if candidate.can_recycle():
+				walker = candidate
+				break
+	_check(walker != null, "a walker is available for the hit-reaction probe")
+	if walker == null:
+		return
+	walker.set_physics_process(false)
+	walker.debug_reset_at(Vector3(22.0, 0.2, 36.0))
+	walker.take_firearm_hit(
+		10.0, Vector3.BACK, walker.global_position + Vector3.UP
+	)
+	for _frame in 30:
+		walker.call("_tick_realistic_walker", 1.0 / 60.0)
+	_check(walker.fall_angle() > 1.2, "a shot civilian falls over")
+	_check(walker.state == Pedestrian.State.DOWN, "the civilian holds the ground beat")
+	for _frame in 80:
+		walker.call("_tick_realistic_walker", 1.0 / 60.0)
+		if walker.state == Pedestrian.State.DOWN:
+			walker.call("_tick_down", 1.0 / 60.0)
+	_check(
+		walker.state == Pedestrian.State.FLEE,
+		"the civilian gets up and flees after the fall"
+	)
+	_check(walker.fall_angle() < 0.02, "the civilian stand-up clears the fall")
+	walker.set_physics_process(true)
+	walker.rescue_to_sidewalk(city.sidewalk_graph.nearest_node(walker.global_position))
 
 
 func _spawn_test_slab(center: Vector3, size: Vector3, pitch: float) -> StaticBody3D:
@@ -1621,6 +1720,13 @@ func _dispatch_action(action: String) -> void:
 func _wait_physics(count: int) -> void:
 	for index in count:
 		await get_tree().physics_frame
+
+
+## Process-driven weather effects (fog, audio, puddle visibility) advance on
+## the 0.1 s sky cadence, which can lag physics on a busy host. Wait real
+## process time so those checks stay meaningful at any frame rate.
+func _settle_weather() -> void:
+	await get_tree().create_timer(0.2).timeout
 
 
 func _check(condition: bool, label: String) -> void:

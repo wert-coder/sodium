@@ -553,10 +553,22 @@ func _check_combat() -> void:
 			"police loot is a sidearm or ammo"
 		)
 
+	var down_angle := officer.fall_angle()
+	for _frame in 24:
+		officer.call("_animate_visual", 1.0 / 60.0)
+	_check(
+		down_angle < 0.05 and officer.fall_angle() > 1.2,
+		"a downed officer falls over instead of snapping flat"
+	)
+
 	officer.revive()
 	if pickup != null and is_instance_valid(pickup):
 		pickup.queue_free()
 	_check(not officer.is_down(), "an officer gets back up after the down timer")
+	_check(
+		absf(officer.fall_angle()) < 0.001,
+		"reviving an officer clears the authored fall"
+	)
 	_check(
 		is_equal_approx(officer.health, PoliceOfficer.MAX_HEALTH),
 		"a revived officer has full health"

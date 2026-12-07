@@ -129,7 +129,9 @@ and debug overlay.
 Officers use the same upward-only `FootGrounding.ground_lift()` as the crowd, sampling the sidewalk
 graph height so a patrol stepping from road to curb rises onto the slab. The police acceptance
 scene drives `_animate_visual()` directly with physics disabled to check the RUN, HIT, DEATH, and
-revive poses deterministically, independent of patrol movement.
+revive poses deterministically, independent of patrol movement. A killing blow stores the impact
+direction and plays a 0.30 s authored fall; the body holds flat, then rises over the last 0.32 s
+of the 25 s down timer so the revive starts from an upright pose.
 
 Each officer has 52 health. A body shot deals 26, a headshot deals 52, and a punch deals melee
 damage, so two body shots, one headshot, or a short fist combo puts an officer down. Wounded

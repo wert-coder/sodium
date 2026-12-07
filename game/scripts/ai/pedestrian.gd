@@ -182,6 +182,8 @@ var _walker_paused := false
 var _walker_clip := ""
 var _walker_walk_offset := 0.0
 var _walker_lift := 0.0
+var _walker_lean := 0.0
+var _fall := FallReaction.new()
 var _walker_lod_timer := 0.0
 var _walker_scale := 1.0
 var _walker_materials: Array[StandardMaterial3D] = []
@@ -584,6 +586,7 @@ func _pause_walker(should_pause: bool) -> void:
 func _tick_realistic_walker(delta: float) -> void:
 	if _walker_lod2 == null:
 		return
+	_fall.tick(delta)
 	var frozen := (
 		state == State.DOWN
 		or state == State.DEFEATED
@@ -650,8 +653,9 @@ func _tick_realistic_walker(delta: float) -> void:
 	)
 
 
-## The model root leans into a run and rocks back on an impact. Death and
-## knockdown rotations stay on the parent Visual, so this never fights them.
+## The model root leans into a run and rocks back on an impact. A knockdown
+## composes its directional fall with that lean on the same pivot, so the body
+## never snaps between an authored fall and the walk cycle.
 func _apply_walker_lean(delta: float, frozen: bool) -> void:
 	if _visual == null:
 		return
@@ -662,7 +666,11 @@ func _apply_walker_lean(delta: float, frozen: bool) -> void:
 			+ WALKER_HIT_LEAN * _anim_state.hit_blend
 		)
 	var blend := 1.0 - exp(-12.0 * delta)
-	_visual.rotation.x = lerpf(_visual.rotation.x, target, blend)
+	_walker_lean = lerpf(_walker_lean, target, blend)
+	_visual.quaternion = _fall.quaternion() * Quaternion(
+		Vector3.RIGHT, _walker_lean
+	)
+	_visual.position.y = _fall.lift
 
 
 ## Read helpers for the acceptance suite and the debug overlay.
@@ -682,6 +690,20 @@ func animation_speed_scale() -> float:
 ## step. Zero means the root and slab agree.
 func ground_lift() -> float:
 	return _walker_lift
+
+
+## Current authored fall angle in radians. Zero is upright, 1.47 is grounded.
+func fall_angle() -> float:
+	return _fall.angle
+
+
+## Convert a world-space impulse into the body's local fall direction.
+func _local_knockdown(impulse: Vector3) -> Vector3:
+	var local := global_basis.inverse() * impulse
+	local.y = 0.0
+	if local.length_squared() < 0.000001:
+		local = Vector3.FORWARD
+	return local.normalized()
 
 
 func _physics_process(delta: float) -> void:
@@ -863,6 +885,7 @@ func _tick_thrown(delta: float) -> void:
 	move_and_slide()
 	if global_position.y > 0.18 or velocity.y > 0.0:
 		return
+	var landing_velocity := velocity
 	var floor_y := 0.0
 	if graph != null:
 		floor_y = graph.sidewalk_height(global_position)
@@ -873,16 +896,18 @@ func _tick_thrown(delta: float) -> void:
 	_flash = 1.0
 	_down_time = DOWN_TIME
 	state = State.DOWN
-	_visual.rotation.z = PI * 0.5
+	_fall.begin(_local_knockdown(landing_velocity))
 	if health <= 0.0:
-		_defeat()
+		_defeat(landing_velocity)
 
 
 func _tick_down(delta: float) -> void:
 	_down_time = maxf(0.0, _down_time - delta)
 	if _down_time > 0.0:
 		return
-	_visual.rotation.z = 0.0
+	if not _fall.is_upright():
+		_fall.recover()
+		return
 	state = State.FLEE
 	_flee_time = FLEE_TIME
 	var threat := get_tree().get_first_node_in_group("player") as Node3D
@@ -899,7 +924,11 @@ func _tick_defeated(delta: float) -> void:
 	health = MAX_HEALTH
 	_flash = 0.0
 	state = State.WALK
-	_visual.rotation = Vector3.ZERO
+	_fall.reset()
+	_walker_lean = 0.0
+	if _visual != null:
+		_visual.quaternion = Quaternion.IDENTITY
+		_visual.position.y = 0.0
 	_collision.disabled = false
 	collision_layer = 16
 	collision_mask = WALK_MASK
@@ -931,8 +960,11 @@ func rescue_to_sidewalk(node: int) -> void:
 	_collision.disabled = not _population_active
 	collision_layer = 16
 	collision_mask = WALK_MASK
+	_fall.reset()
+	_walker_lean = 0.0
 	if _visual != null:
-		_visual.rotation = Vector3.ZERO
+		_visual.quaternion = Quaternion.IDENTITY
+		_visual.position.y = 0.0
 	_set_panic_mark(false)
 	global_position = graph.point(node)
 	_choose_destination()
@@ -1036,7 +1068,7 @@ func _tick_flash(delta: float) -> void:
 		material.emission_energy_multiplier = _flash * 1.6
 
 
-func _defeat() -> void:
+func _defeat(direction := Vector3.ZERO) -> void:
 	health = 0.0
 	state = State.DEFEATED
 	defeats += 1
@@ -1045,7 +1077,7 @@ func _defeat() -> void:
 	_collision.disabled = true
 	collision_layer = 0
 	collision_mask = 0
-	_visual.rotation.z = PI * 0.5
+	_fall.begin(_local_knockdown(direction))
 	_set_panic_mark(false)
 
 
@@ -1054,21 +1086,28 @@ func _defeat() -> void:
 func take_melee_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> bool:
 	if state == State.DEFEATED or state == State.GRABBED:
 		return false
+	var knockdown := _local_knockdown(impulse)
 	health = maxf(0.0, health - damage)
 	hit_count += 1
 	_flash = 1.0
 	_threat_position = global_position - impulse.normalized() * 2.0
 	_flee_time = FLEE_TIME
-	state = State.FLEE
 	velocity = Vector3(impulse.x, 0.0, impulse.z)
 	path.clear()
 	path_index = 0
 	collision_mask = SOLID_MASK
-	if _visual != null:
-		_visual.rotation.z = 0.0
-	_set_panic_mark(true)
 	if health <= 0.0:
-		_defeat()
+		_defeat(impulse)
+		return true
+	if state == State.DOWN:
+		# A kick lands on a body already on the ground: keep it down and let
+		# the directional fall react again instead of popping it upright.
+		_fall.begin(knockdown)
+		_down_time = maxf(_down_time, 0.55)
+		_set_panic_mark(false)
+		return true
+	state = State.FLEE
+	_set_panic_mark(true)
 	return true
 
 
@@ -1078,6 +1117,7 @@ func take_melee_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> boo
 func take_firearm_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> bool:
 	if state == State.DEFEATED or state == State.GRABBED:
 		return false
+	var knockdown := _local_knockdown(impulse)
 	health = maxf(0.0, health - damage)
 	hit_count += 1
 	_flash = 1.0
@@ -1088,12 +1128,11 @@ func take_firearm_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> b
 	velocity = Vector3(impulse.x, 0.0, impulse.z)
 	collision_mask = SOLID_MASK
 	if health <= 0.0:
-		_defeat()
+		_defeat(impulse)
 		return true
 	state = State.DOWN
 	_down_time = 0.55
-	if _visual != null:
-		_visual.rotation.z = PI * 0.5
+	_fall.begin(knockdown)
 	_set_panic_mark(false)
 	return true
 
@@ -1103,6 +1142,7 @@ func take_firearm_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> b
 func take_vehicle_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> bool:
 	if state == State.DEFEATED or state == State.GRABBED:
 		return false
+	var knockdown := _local_knockdown(impulse)
 	health = maxf(0.0, health - damage)
 	hit_count += 1
 	_flash = 1.0
@@ -1112,14 +1152,13 @@ func take_vehicle_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> b
 	path_index = 0
 	collision_mask = SOLID_MASK
 	if health <= 0.0:
-		_defeat()
+		_defeat(impulse)
 		Sfx.play("impact", -2.0, 0.82)
 		return true
 	state = State.DOWN
 	_down_time = clampf(0.9 + damage * 0.035, 1.0, 2.8)
 	velocity = Vector3(impulse.x, 0.0, impulse.z).limit_length(5.0)
-	if _visual != null:
-		_visual.rotation.z = PI * 0.5
+	_fall.begin(knockdown)
 	_set_panic_mark(false)
 	Sfx.play("impact", -3.0, 0.88)
 	return true
@@ -1157,9 +1196,12 @@ func begin_grab(_holder: Node3D) -> void:
 	collision_mask = 0
 	path.clear()
 	path_index = 0
-	_set_panic_mark(false)
+	_fall.reset()
+	_walker_lean = 0.0
 	if _visual != null:
-		_visual.rotation.z = 0.0
+		_visual.quaternion = Quaternion.IDENTITY
+		_visual.position.y = 0.0
+	_set_panic_mark(false)
 
 
 func release_from_grab(release_velocity: Vector3) -> void:
@@ -1441,9 +1483,12 @@ func debug_place(start_node: int, destination_node: int) -> void:
 	_collision.disabled = false
 	collision_layer = 16
 	collision_mask = WALK_MASK
+	_fall.reset()
+	_walker_lean = 0.0
 	if _visual != null:
 		_visual.visible = true
-		_visual.rotation = Vector3.ZERO
+		_visual.quaternion = Quaternion.IDENTITY
+		_visual.position.y = 0.0
 	current_node = start_node
 	path = graph.find_path(start_node, destination_node)
 	path_index = 1 if path.size() >= 2 else path.size()
@@ -1475,9 +1520,12 @@ func debug_reset_at(target: Vector3) -> void:
 	_collision.disabled = false
 	collision_layer = 16
 	collision_mask = WALK_MASK
+	_fall.reset()
+	_walker_lean = 0.0
 	if _visual != null:
 		_visual.visible = true
-		_visual.rotation = Vector3.ZERO
+		_visual.quaternion = Quaternion.IDENTITY
+		_visual.position.y = 0.0
 	for material in _flash_materials:
 		material.emission_energy_multiplier = 0.0
 	_set_panic_mark(false)

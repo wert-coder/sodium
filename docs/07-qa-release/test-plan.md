@@ -30,11 +30,11 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 271 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 284 acceptance checks cover the live clock,
    weather, wet-road grip and puddles, time-and-weather crowd/traffic schedules, the shared
    idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
-   foot IK and slope tilt plus crowd/police curb lift, view-mode, crouch,
-   sprint-stamina, bleeding/bandage, save round-trip, street-furniture
+   foot IK and slope tilt plus crowd/police curb lift, directional hit reactions and authored
+   falls, view-mode, crouch, sprint-stamina, bleeding/bandage, save round-trip, street-furniture
    interaction (including planned broken and flickering streetlights that stay dark), job/
    notification log, enterable ground-floor rooms (open doorway, room volume, batched dressing,
    practical lighting, solid furniture, walkable floor, and distinct shop/office/lobby floor
@@ -43,7 +43,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    texel-density contract (player and pedestrian envelopes, doorway and room dimensions,
    lane/curb/sidewalk heights, sedan GLB bounds, and shared material tile sizes), and the terrain
    and building contracts (R1-8, R1-9, R2-11–R2-15, R4-4, R4-5, R4-10, R4-12, R7-7, R9-2, R9-3).
-9. Runs `res://tests/police_test.tscn` headlessly; 195 acceptance checks cover E3-5 through E3-7,
+9. Runs `res://tests/police_test.tscn` headlessly; 197 acceptance checks cover E3-5 through E3-7,
    including the three officer liveries, duty kit, aim wind-up, accuracy model, pursuit cruisers,
    siren lifecycle, and roadblock.
 10. Runs `res://tests/economy_test.tscn` headlessly; 567 acceptance checks cover E4-1 through E4-5
@@ -258,6 +258,7 @@ Run from the editor with F5.
 | WT4l | Launch `--screenshot=interior_service` | The café bar shows the coffee counter and the `Buy coffee ($6)` prompt |
 | WT4m | Launch `--screenshot=interior_pickup` | The focus reception shows the open doorway, stairs, front desk, pickup marker, and `Pick up package` prompt |
 | WT4n | Launch `--screenshot=vehicle_prompt` | The player stands beside a car with the `Enter vehicle` prompt in the shared bottom-centre language |
+| WT4o | Launch `--screenshot=knockdown` | A civilian lies on the pavement after a shot, tilted along the impact direction with boots clear of the slab instead of sinking or snapping flat |
 | WT5 | Walk or drive from downtown to the outer ring | Building heights drop, palettes shift, storefronts disappear, and industrial sheds replace towers |
 | WT6 | Open `M` and the minimap | The full map fits the 1.66 km city; parks are green, plazas grey, amber interior-service dots mark cafés/markets/receptions, and the player/objective/car/police icons stay on their world positions |
 | WT7 | Run `--perf` at 1080p in each district | Record avg/p95/max; investigate anything above the 16.7 ms budget before the next milestone |
@@ -388,7 +389,7 @@ manoeuvres, tactical squads, and wanted persistence are not.
 | PL9 | Stop committing crimes and wait in the district | Heat holds for 8 s, then falls at about 3/s until the panel returns to `CALM` and officers recall |
 | PL10 | Build heat, then step into the safehouse | Heat clears immediately, the HUD returns to `CALM`, and the matching safehouse summary toast appears |
 | PL11 | Build heat, then die | Respawning at the safehouse clears heat before the next crime |
-| PL12 | Run `police_test.tscn` | 195 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, the three liveries and duty kit, aim wind-up, accuracy falloff, forced misses/hits, cover blocking, baton/pistol damage, officer health/down/revive, loot drops, cruiser composition, lane spawning, signal bypass, siren lifecycle, roadblock physics and yaw, fleet retirement, HUD filtering, and main wiring are covered |
+| PL12 | Run `police_test.tscn` | 197 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, the three liveries and duty kit, aim wind-up, accuracy falloff, forced misses/hits, cover blocking, baton/pistol damage, officer health/down/revive with an authored directional fall, loot drops, cruiser composition, lane spawning, signal bypass, siren lifecycle, roadblock physics and yaw, fleet retirement, HUD filtering, and main wiring are covered |
 | PL13 | Stand still at close range under police fire, then sprint at long range | Close, slow targets are hit most of the time; a sprinting target at range sees more misses, and every miss traces visibly past the player |
 | PL14 | Break line of sight for a second while an officer is winding up | The officer's aim decays and the shot is lost; staying behind cover prevents damage even when the officer had a clear chest-level check before the player moved |
 | PL15 | Commit crimes until heat reaches 50, then look down the street | A black-and-white cruiser with a flashing roof bar enters the lane within a few seconds and closes on the player instead of stopping at red lights |

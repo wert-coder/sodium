@@ -30,6 +30,8 @@ const FOOT_RAY_DOWN := 0.72
 const FOOT_SOLE_DROP := 0.021
 const SLOPE_TILT_RATE := 6.0
 const SLOPE_TILT_MAX := 0.42
+## Whole-body lean away from an impact, on top of the spine flinch.
+const HIT_TILT := 0.18
 
 @onready var player: PlayerController = get_parent() as PlayerController
 @onready var punch: PunchAnimator = get_node_or_null("../PunchAnimator") as PunchAnimator
@@ -242,7 +244,7 @@ func _apply_death_pose() -> void:
 func _update_ground_tilt(delta: float) -> void:
 	if _tilt == null:
 		return
-	var target := Quaternion.IDENTITY
+	var slope := Quaternion.IDENTITY
 	if (
 		player.is_on_floor()
 		and not player.dead
@@ -252,7 +254,18 @@ func _update_ground_tilt(delta: float) -> void:
 		var normal := player.get_floor_normal()
 		if normal.y >= FootGrounding.MIN_NORMAL_Y:
 			var local_normal := (_visual.global_basis.inverse() * normal).normalized()
-			target = FootGrounding.slope_quaternion(local_normal, SLOPE_TILT_MAX)
+			slope = FootGrounding.slope_quaternion(local_normal, SLOPE_TILT_MAX)
+	var target := slope
+	if _state.hit_blend > 0.001 and not player.dead:
+		var world_hit := player.hit_direction()
+		if world_hit.length_squared() > 0.000001:
+			var local_hit := _visual.global_basis.inverse() * world_hit
+			target = (
+				FallReaction.tilt_quaternion(
+					local_hit, HIT_TILT * _state.hit_blend
+				)
+				* slope
+			)
 	_tilt.quaternion = _tilt.quaternion.slerp(
 		target, clampf(delta * SLOPE_TILT_RATE, 0.0, 1.0)
 	)

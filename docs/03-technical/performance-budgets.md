@@ -153,6 +153,15 @@ refresh; the 160-walker crowd and six officers add no rays and reuse the sidewal
 the frame cost stays flat. The longest wall frame was 41.5 ms on a loaded host, not streamer work;
 the frame p95 remains well inside the 7 ms gate.
 
+R4-6 re-ran the same sweep with authored falls active. All functional suites stayed green, and the
+crowd adds one `FallReaction` tick, one quaternion composition, and two root transform writes per
+walker per frame, replacing the previous single rotation write. The run reported streaming p95/max
+7.49/8.13 ms (build p95 7.43 ms), planning max 33.97 ms, 10,829 peak nodes, and 465.7 MB peak
+static memory. That overran the strict 7 ms local budget, but the host was on battery with macOS
+Low Power Mode; re-running the R4-5 commit under the same throttle measured 7.80 ms p95 (versus
+5.25 ms on AC), so the overage is environmental rather than an R4-6 regression. CI keeps its 17 ms
+shared-runner allowance for streaming p95.
+
 The 31 × 31 city has not yet had a full 1080p frame-time pass. The old 14-agent baseline above is
 kept only as history; re-run `--perf` before treating any FPS number as current.
 

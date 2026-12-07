@@ -25,6 +25,13 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Hit reactions and authored knockdowns (R4-6): a shared pure `FallReaction` helper now owns the
+  local impact axis, eased 0.30 s fall, pavement lift, 0.32 s rise, and short directional tilt.
+  Shot, punched, thrown, and vehicle-struck pedestrians fall along the impulse, hold the ground
+  beat, then stand up before fleeing; downed officers play the same fall and rise into their
+  revive; and the player rig leans away from the stored knockback direction on top of the spine
+  flinch. The world suite grows to 284 checks and the police suite to 197, with a
+  `--screenshot=knockdown` capture for the grounded pose.
 - Foot grounding and slope adaptation (R4-5): a shared pure `FootGrounding` helper now owns the
   walker stance windows, curb lift, slope tilt, reach clamp, knee solve, and foot-aim maths. The
   player's imported walker pins only the authored stance foot, moves the toe onto a raycast ground
