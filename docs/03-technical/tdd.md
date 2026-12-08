@@ -795,7 +795,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
   mission fixtures, plus a simulated gamepad-only First Job run (532 checks).
-- The dedicated world acceptance scene adds 429 checks: clock/weather state, day/night/rain/site
+- The dedicated world acceptance scene adds 433 checks: clock/weather state, day/night/rain/site
   bed mixing, street-event selection and pacing, deterministic puddle
   and wet-grip behaviour, `CitySchedule` crowd/traffic rules, the shared animation state on the
   player/crowd/police, toe-based player stance planting with slope tilt, crowd and police curb
@@ -807,7 +807,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   the yaw clamp, high-speed understeer, the driving HUD hint swap, and a live driven-sedan rig
   probe, directional panel damage (zone classification, damage curve, per-zone accumulation,
   dent patches, headlight dimming, impact signal, and garage repair), skid marks and smoke,
-  drive FOV/arm/shake, vehicle enter/exit door
+  drive FOV/arm/shake, the HUD body strip and crash panel pulse, vehicle enter/exit door
   glides (pure curve endpoints, no-snap start, seat
   finish, immediate state handoff, walk-out clearance, and pavement landing), the doorway threshold
   camera tuck, NPC secondary activities (deterministic look/talk/phone/smoke/lean/sit selection,

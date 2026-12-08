@@ -47,7 +47,7 @@ The first launch imports assets and may take a few seconds.
 # Headless integration test (532 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, directional damage and skid audio, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# World acceptance (429 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, directional panel damage and repair, drive camera/audio, skid marks and smoke, door glides, interiors, street furniture, and the save round-trip)
+# World acceptance (433 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, directional panel damage and repair, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors, street furniture, and the save round-trip)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
 
 # Economy acceptance (567 checks: ammo packs and reserve cap, repair quotes, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, safehouse rest, prompt precedence, ammo save/load)
@@ -218,6 +218,10 @@ for deadzones, sensitivity, and the full binding table.
 | --- |
 | ![A red sedan at the end of a handbrake turn with two curved black tyre trails and soft smoke behind it](docs/media/screenshot-vehicle-skid.png) |
 
+| Driving HUD at 1080p |
+| --- |
+| ![A damaged red sedan with the driving HUD showing body condition at the lower right, vitals at the lower left, police heat, objective, minimap, and control hints](docs/media/screenshot-hud-driving.png) |
+
 | Night street lighting |
 | --- |
 | ![A working sodium streetlight pools warm light on a downtown corner at night, with lit windows, pedestrians, and a marked crossing](docs/media/screenshot-night-street.png) |
@@ -332,9 +336,11 @@ the issue tracker, pull requests, CI, and release assets.
   drivable after exit
 - Directional crash damage: a local impact point classifies into front, rear, left, or right,
   each zone accumulates up to 100, paint-tinted dent patches appear on the struck panels, front
-  damage dims the headlights, and garage repair clears the panels and lamps. The chase camera
-  widens with speed and shakes on impact; engine, rolling-tyre, and skid loops follow the car;
-  hard slides leave two curved world-space tyre trails plus short-lived billboard smoke
+  damage dims the headlights, and garage repair clears the panels and lamps. While driving, the
+  HUD shows the body percentage above the speedometer, names the worst panel, and pulses on a hit.
+  The chase camera widens with speed and shakes on impact; engine, rolling-tyre, and skid loops
+  follow the car; hard slides leave two curved world-space tyre trails plus short-lived billboard
+  smoke
 - Ambient traffic that follows the grid, turns at intersections, detours around stopped cars and
   small obstructions when a side is clear, and hits the player instead of braking for them, with
   headlights and brake lights

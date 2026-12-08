@@ -417,9 +417,9 @@ func _on_impact_damage(zone: String, _damage: float, local_point: Vector3) -> vo
 	_ensure_damage_root()
 	if _damage_material == null:
 		_damage_material = StandardMaterial3D.new()
-		_damage_material.albedo_color = body_color.darkened(0.55)
-		_damage_material.metallic = 0.45
-		_damage_material.roughness = 0.82
+		_damage_material.albedo_color = body_color.darkened(0.72)
+		_damage_material.metallic = 0.2
+		_damage_material.roughness = 0.92
 	var patch := _damage_patches.get(zone) as MeshInstance3D
 	if patch == null:
 		patch = MeshInstance3D.new()
@@ -458,7 +458,7 @@ func _update_damage_patch(
 	var extent := VehicleDamage.patch_scale(zone_damage_for(zone))
 	var y := clampf(local_point.y, 0.34, 0.92)
 	if zone == "front" or zone == "rear":
-		var z := -2.45 if zone == "front" else 2.44
+		var z := -2.53 if zone == "front" else 2.50
 		patch.position = Vector3(clampf(local_point.x, -0.72, 0.72), y, z)
 		patch.scale = Vector3(0.68 * extent, 0.42 * extent, 0.10)
 		patch.rotation = Vector3(0.0, 0.0, clampf(local_point.x * 0.22, -0.2, 0.2))

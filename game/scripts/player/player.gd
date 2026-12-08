@@ -467,8 +467,21 @@ func _follow_vehicle(delta: float) -> void:
 
 ## Crash feedback for the chase camera. The vehicle emits the closing speed;
 ## the camera turns it into a short shake so a wall hit reads in the body.
-func _on_vehicle_impact(strength: float, _zone: String) -> void:
+func _on_vehicle_impact(strength: float, zone: String) -> void:
 	camera_rig.add_impact_shake(strength)
+	if hud != null and current_car != null:
+		_refresh_vehicle_condition()
+		hud.flash_vehicle_damage(zone)
+
+
+## Feeds the driving HUD the body percentage and the worst damaged panel. A
+## straight car shows just the percentage.
+func _refresh_vehicle_condition() -> void:
+	if hud == null or current_car == null:
+		return
+	var worst := current_car.worst_damage_zone()
+	var zone := worst if current_car.zone_damage_for(worst) > 0.5 else ""
+	hud.set_vehicle_condition(current_car.condition_ratio() * 100.0, zone)
 
 
 func try_enter_vehicle() -> void:
@@ -509,6 +522,7 @@ func enter_vehicle(car: Vehicle) -> void:
 	current_car = car
 	if hud:
 		hud.set_driving(true)
+		_refresh_vehicle_condition()
 	crouched = false
 	_crouch_blend = 0.0
 	camera_rig.set_crouch(0.0)
@@ -564,7 +578,6 @@ func exit_vehicle() -> void:
 	if hud:
 		hud.set_speed(0.0)
 		hud.set_driving(false)
-
 	if not is_instance_valid(car):
 		_ride_transition = RideTransition.NONE
 		_ride_car = null
@@ -1262,6 +1275,8 @@ func _refresh_condition() -> void:
 	elif _exhausted:
 		color = Color("#E3B15B")
 	hud.set_condition(" · ".join(parts), color)
+	if in_vehicle and current_car != null:
+		_refresh_vehicle_condition()
 
 
 func _update_visual_visibility() -> void:

@@ -35,6 +35,11 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Driving HUD condition and crash feedback (R8-2): while seated the HUD shows `BODY nn%` above
+  the speedometer, names the worst damaged panel, colours the strip teal/amber/red as condition
+  falls, and pulses red with an amber edge flash on a hit. The strip hides on exit. Adds a 1080p
+  `hud-driving` capture; world grows 429 → 433 with body-strip entry, left-hit, second-hit, and
+  exit checks.
 - Directional vehicle damage and repair (R3-6): local impact points classify into front, rear,
   left, and right using the car's body extents, each zone accumulates up to 100 condition damage,
   and the shared 1.2-per-m/s curve still clamps at 4–28 per hit. Struck panels get one

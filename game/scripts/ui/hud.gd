@@ -7,6 +7,7 @@ var money_label: Label
 var objective_label: Label
 var prompt_label: Label
 var speed_label: Label
+var vehicle_condition_label: Label
 var weapon_panel: Control
 var weapon_label: Label
 var ammo_label: Label
@@ -53,6 +54,10 @@ var _target_timer := 0.0
 var _hit_flash := 0.0
 var _stamina_flash := 0.0
 var _damage_flash := 0.0
+var _damage_flash_color := Color(0.72, 0.06, 0.06)
+var _vehicle_condition := 100.0
+var _vehicle_zone := ""
+var _vehicle_flash := 0.0
 var _stamina_fill: StyleBoxFlat
 var _health_fill: StyleBoxFlat
 var _crosshair_color := Color(1, 1, 1, 0.55)
@@ -328,6 +333,23 @@ func _build_ui() -> void:
 	speed_label.add_theme_color_override("font_color", Color("#7CC7FF"))
 	root.add_child(speed_label)
 
+	vehicle_condition_label = Label.new()
+	vehicle_condition_label.name = "VehicleConditionLabel"
+	vehicle_condition_label.anchor_left = 1.0
+	vehicle_condition_label.anchor_right = 1.0
+	vehicle_condition_label.anchor_top = 1.0
+	vehicle_condition_label.anchor_bottom = 1.0
+	vehicle_condition_label.offset_left = -300.0
+	vehicle_condition_label.offset_right = -24.0
+	vehicle_condition_label.offset_top = -106.0
+	vehicle_condition_label.offset_bottom = -82.0
+	vehicle_condition_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	vehicle_condition_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	vehicle_condition_label.add_theme_font_size_override("font_size", 14)
+	vehicle_condition_label.add_theme_color_override("font_color", Color("#8FB8C9"))
+	vehicle_condition_label.visible = false
+	root.add_child(vehicle_condition_label)
+
 	weapon_panel = PanelContainer.new()
 	weapon_panel.anchor_left = 1.0
 	weapon_panel.anchor_right = 1.0
@@ -545,7 +567,13 @@ func _process(delta: float) -> void:
 	if _damage_flash > 0.0:
 		_damage_flash = maxf(0.0, _damage_flash - delta)
 		if damage_overlay:
-			damage_overlay.color.a = 0.18 * (_damage_flash / DAMAGE_FLASH_SECONDS)
+			var flash_color := _damage_flash_color
+			flash_color.a = 0.18 * (_damage_flash / DAMAGE_FLASH_SECONDS)
+			damage_overlay.color = flash_color
+	if _vehicle_flash > 0.0:
+		_vehicle_flash = maxf(0.0, _vehicle_flash - delta)
+		if _vehicle_flash <= 0.0:
+			set_vehicle_condition(_vehicle_condition, _vehicle_zone)
 
 
 ## Bottom-left body readout. The named bars and condition label stay public so
@@ -775,8 +803,9 @@ func flash_stamina() -> void:
 ## Red screen edge when police fire lands on the player.
 func flash_damage() -> void:
 	_damage_flash = DAMAGE_FLASH_SECONDS
+	_damage_flash_color = Color(0.72, 0.06, 0.06)
 	if damage_overlay:
-		damage_overlay.color.a = 0.18
+		damage_overlay.color = Color(_damage_flash_color, 0.18)
 
 
 ## Shows a defeated-target health strip for a few seconds after a melee hit.
@@ -1033,7 +1062,50 @@ func set_driving(value: bool) -> void:
 	if _driving == value:
 		return
 	_driving = value
+	if vehicle_condition_label != null:
+		vehicle_condition_label.visible = value
 	_refresh_hint()
+
+
+## Vehicle body strip above the speed readout while driving. `zone` is the
+## worst damaged panel and is omitted when the body is straight.
+func set_vehicle_condition(value: float, zone := "") -> void:
+	_vehicle_condition = clampf(value, 0.0, 100.0)
+	_vehicle_zone = zone
+	if vehicle_condition_label == null:
+		return
+	var text := "BODY %d%%" % roundi(_vehicle_condition)
+	if not _vehicle_zone.is_empty():
+		text += " · %s" % _vehicle_zone.to_upper()
+	vehicle_condition_label.text = text
+	_apply_vehicle_condition_color()
+
+
+## Short amber pulse and a red condition strip on a crash. The condition value
+## itself is refreshed by the player after the hit.
+func flash_vehicle_damage(zone: String) -> void:
+	_vehicle_zone = zone
+	_vehicle_flash = 0.7
+	if vehicle_condition_label != null:
+		vehicle_condition_label.text = "BODY %d%% · %s HIT" % [
+			roundi(_vehicle_condition), zone.to_upper()
+		]
+		vehicle_condition_label.add_theme_color_override("font_color", DANGER_COLOR)
+	_damage_flash_color = Color(0.82, 0.38, 0.08)
+	_damage_flash = DAMAGE_FLASH_SECONDS * 0.8
+	if damage_overlay:
+		damage_overlay.color = Color(_damage_flash_color, 0.12)
+
+
+func _apply_vehicle_condition_color() -> void:
+	if vehicle_condition_label == null:
+		return
+	if _vehicle_condition <= 30.0:
+		vehicle_condition_label.add_theme_color_override("font_color", DANGER_COLOR)
+	elif _vehicle_condition <= 60.0:
+		vehicle_condition_label.add_theme_color_override("font_color", Color("#F5C451"))
+	else:
+		vehicle_condition_label.add_theme_color_override("font_color", Color("#8FB8C9"))
 
 
 func _refresh_hint() -> void:

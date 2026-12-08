@@ -30,7 +30,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 429 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 433 acceptance checks cover the live clock,
    weather, layered city ambience and scheduled street events, wet-road grip and puddles,
    time-and-weather crowd/traffic schedules, the shared
    idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
@@ -40,7 +40,8 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    reverse engagement, reverse steering, and cap, handbrake oversteer, high-speed understeer, the
    live driven-sedan suspension rig, the driving HUD hint swap, directional panel damage (zone
    classification, damage curve, per-zone accumulation, dent patches, headlight dimming, impact
-   signal, and garage repair), skid marks and smoke, drive FOV/arm/shake, vehicle enter/exit door glides
+   signal, and garage repair), skid marks and smoke, drive FOV/arm/shake, HUD body condition
+   and crash panel pulse, vehicle enter/exit door glides
    with exit clearance, the doorway threshold camera tuck,
    NPC secondary idles (deterministic look/talk/phone/smoke/lean/sit selection, street-bench and
    rain-shelter lookups, seated offset and blend, foreground hand props, and shelter routing),
@@ -195,6 +196,16 @@ Run from the editor with F5.
 | A23 | Wait for rain, then listen from under a storefront | The rain layer rises with the weather, dulls the street bed, and storm thunder arrives from a bearing away from the player |
 | A24 | Set Ambience to 0, then restore it | City beds and scheduled events silence and return without touching SFX or music |
 
+### HUD and readability
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| HUD1 | Play on foot at 1080p | Money, district/heat, clock/weather/view, vitals, minimap, objective, prompt, and hint stay inside the safe area and do not overlap |
+| HUD2 | Take damage, sprint to exhaustion, and get a leg wound | Health and stamina bars drop smoothly; the red damage vignette flashes once; the condition strip reports BLEEDING, LIMPING, or EXHAUSTED in the right colour |
+| HUD3 | Enter a car and drive | The body strip above the speed readout reads `BODY 100%`; throttle, brake, steer, handbrake, and exit prompts replace the on-foot verbs |
+| HUD4 | Hit the front-left at speed, then watch the strip | The strip drops to the new percentage, names `LEFT`/`FRONT`, and pulses red while an amber edge flash marks the hit; an undamaged car shows no zone |
+| HUD5 | Pull up the map, job desk, and pause menu at 1080p | Panels fit the screen, text is legible from controller distance, and only one full-screen panel is open at a time |
+
 ### Map and minimap
 
 | ID | Steps | Expected |
@@ -284,6 +295,7 @@ Run from the editor with F5.
 | WT4p | Launch `--screenshot=vehicle_exit` | The body is caught mid-step out of the sedan with the chase camera still framing the car, proving the exit glide runs instead of teleporting |
 | WT4q | Launch `--screenshot=vehicle_damage` | The front-left three-quarter view shows separate dark dents on the front bumper and left door, with the HUD still readable |
 | WT4r | Launch `--screenshot=vehicle_skid` | Two curved tyre trails leave the rear wheels and a soft smoke puff hangs over the road behind the car |
+| WT4s | Run `--screenshot=vehicle_damage` at 1920×1080 | The driving HUD keeps every panel inside the safe area; the body strip and vitals stay legible at full-screen size |
 | WT5 | Walk or drive from downtown to the outer ring | Building heights drop, palettes shift, storefronts disappear, and industrial sheds replace towers |
 | WT6 | Open `M` and the minimap | The full map fits the 1.66 km city; parks are green, plazas grey, amber interior-service dots mark cafés/markets/receptions, and the player/objective/car/police icons stay on their world positions |
 | WT7 | Run `--perf` at 1080p in each district | Record avg/p95/max; investigate anything above the 16.7 ms budget before the next milestone |

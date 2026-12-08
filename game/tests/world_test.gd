@@ -454,6 +454,11 @@ func _check_vehicle_dynamics() -> void:
 			hud.hint_label.text.contains("handbrake"),
 			"the HUD switches to driving controls on entry"
 		)
+		_check(
+			hud.vehicle_condition_label.visible
+			and hud.vehicle_condition_label.text.contains("100"),
+			"the HUD shows body condition while driving"
+		)
 		await _wait_physics(24)
 		_check(probe.detail_rig_ready(), "the driven sedan builds its detail rig")
 		_check(probe.wheel_rig_count() == 4, "the detail rig has four wheel pivots")
@@ -512,6 +517,11 @@ func _check_vehicle_dynamics() -> void:
 			player.camera_rig.impact_shake() > 0.0,
 			"the crash kicks the chase camera"
 		)
+		_check(
+			hud.vehicle_condition_label.text.contains("76")
+			and hud.vehicle_condition_label.text.contains("LEFT"),
+			"the HUD reports body condition and the struck panel"
+		)
 		var front_damage := probe.apply_impact_damage(
 			8.0, Vector3(0.2, 0.5, -2.2)
 		)
@@ -519,6 +529,11 @@ func _check_vehicle_dynamics() -> void:
 			is_equal_approx(front_damage, 9.6)
 			and is_equal_approx(probe.zone_damage_for("front"), 9.6),
 			"a front hit records front-panel damage"
+		)
+		_check(
+			hud.vehicle_condition_label.text.contains("66")
+			and hud.vehicle_condition_label.text.contains("FRONT"),
+			"the HUD updates after a second hit"
 		)
 		_check(
 			probe.damage_patch_count() == 2,
@@ -551,6 +566,10 @@ func _check_vehicle_dynamics() -> void:
 		_check(
 			hud.hint_label.text.contains("sprint"),
 			"the HUD returns to on-foot controls on exit"
+		)
+		_check(
+			not hud.vehicle_condition_label.visible,
+			"the body strip hides after leaving the car"
 		)
 		await _wait_physics(30)
 		_check(
