@@ -66,7 +66,7 @@ game/
 ├── scenes/
 │   ├── main.tscn              # Entry scene; builds world and wires systems
 │   ├── player/player.tscn     # CharacterBody3D + camera rig + visual
-│   └── vehicles/car.tscn      # Drivable arcade vehicle
+│   └── vehicles/car.tscn      # Drivable raycast-chassis sedan
 ├── data/missions/            # JSON mission definitions (first_job, test_run)
 ├── scripts/
 │   ├── autoload/
@@ -81,8 +81,8 @@ game/
 │   │   ├── player.gd          # Movement, vehicle enter/exit
 │   │   └── camera_rig.gd      # Mouse orbit + spring arm
 │   ├── vehicles/
-│   │   ├── vehicle.gd         # Arcade driving, condition, crash damage, repair
-│   │   ├── car.gd             # Parked car paint and registration
+│   │   ├── vehicle.gd         # Driven chassis loop, condition, crash damage, repair
+│   │   ├── car.gd             # Parked paint, driven rig, suspension rays, body motion
 │   │   └── vehicle_garage.gd  # Owned-car state, spawn, and save data
 │   ├── combat/
 │   │   ├── melee_controller.gd   # Combo/block/grab/throw state
@@ -93,7 +93,9 @@ game/
 │   │   ├── cover_barrier.gd      # Low/high concrete cover prop
 │   │   └── cover_drill.gd        # Safehouse training bay
 │   ├── core/
-│   │   └── death_penalty.gd   # Medical bill, knockout overlay, respawn autosave
+│   │   ├── death_penalty.gd   # Medical bill, knockout overlay, respawn autosave
+│   │   ├── drivetrain.gd      # Pure torque curve, five-speed automatic, reverse
+│   │   └── vehicle_dynamics.gd # Pure bicycle tyre model, load transfer, handbrake
 │   ├── world/
 │   │   ├── main.gd            # Composition root
 │   │   ├── city_generator.gd  # Block specs, global roads/props, ambient spawns
@@ -211,24 +213,34 @@ Player (CharacterBody3D, player.gd)
 - On foot: collision layer 2, mask 1 + 4 + 8 (world, drivable cars, traffic).
 - In a vehicle: layer and mask set to 0, visual hidden, position follows the car.
 
-### 7.3 `car.tscn`
+### 7.3 Driven sedan
 
 ```
 Car (CharacterBody3D, car.gd)
 ├── Collision (BoxShape3D 1.8 × 1.2 × 4.2)
-└── Visual
-    ├── Body, hood, trunk, roof (BoxMesh)
-    ├── Cabin (glass BoxMesh)
-    ├── Four wheels (CylinderMesh)
-    ├── Bumpers, skirts, grille, mirrors, plate
-    ├── Headlights and taillights (emissive boxes)
-    └── Two headlight spot beams
+├── Visual
+│   ├── ParkedSedan (CC0 LOD2 GLB while parked)
+│   └── DrivenRig (built on first entry)
+│       ├── steer_FL / steer_FR (front wheel pivots)
+│       │   └── wheel_FL / wheel_FR (spin meshes)
+│       ├── wheel_RL / wheel_RR (rear wheel pivots)
+│       └── BodyPivot
+│           └── DrivenSedan (CC0 LOD1 body)
+└── SuspensionFL / FR / RL / RR (RayCast3D, world layer)
 ```
 
 - Layer 4 (drivable cars), mask 1 + 2 + 4 + 8 (world, player, other drivable cars, traffic).
 - The driver is tracked by the player script; the car never reparents the player.
-- No VehicleBody3D in the slice: `CharacterBody3D` gives predictable arcade motion and avoids
-  suspension tuning that would block the vertical slice.
+- The collision body stays a `CharacterBody3D` so ambient traffic and parked cars share one
+  cheap, stable mover. The driven car layers a raycast chassis on top: four downward rays find
+  the road under the wheel pivots, the body pivot takes average heave plus terrain and
+  weight-transfer tilt, and the collision shape never moves with the cosmetic body.
+- `Drivetrain` is pure: torque curve, five-speed automatic, downshift/upshift hysteresis, engine
+  braking, and reverse engagement. `VehicleDynamics` is pure: a bicycle model with front/rear
+  slip angles, load-sensitive lateral force, a friction circle, longitudinal weight transfer,
+  speed-sensitive steering, wet grip, and a rear-only handbrake. Both are driven at 60 Hz from
+  `Vehicle._drive()`, which converts the resulting forward/lateral speeds into a
+  collision-checked velocity.
 
 ## 8. Systems
 
@@ -242,6 +254,7 @@ Car (CharacterBody3D, car.gd)
 - `attack`, `block` — left/right mouse buttons + `RB`/`LB` (`R1`/`L1`)
 - `grab` — `G` + D-pad Down
 - `accelerate`, `brake_reverse` — driving only, `W`/`S` + analogue triggers
+- `handbrake` — driving only, `Space` + `LB` (`L1`), drops rear grip for a readable slide
 - `toggle_map`, `release_mouse`, `cancel`
 - `map_zoom_in`, `map_zoom_out` — map only, `+`/`-` + triggers
 - `save_game`, `load_game`, `toggle_traffic_debug` — keyboard only
@@ -323,20 +336,40 @@ to keep material count low.
 
 ### 8.5 Vehicles
 
-- Arcade model: scalar `speed`, acceleration, braking, speed-sensitive steering.
+- The driven car keeps a `CharacterBody3D` collision body and now runs a raycast-style chassis.
+  `Vehicle._drive()` samples throttle, brake, steering, and handbrake, advances a pure
+  `Drivetrain` and `VehicleDynamics` at the physics rate, rotates the body, converts forward and
+  lateral speed into a collision-checked velocity, calls `move_and_slide()`, and feeds the
+  corrected velocity back into the model. Ambient traffic keeps its cheap lane-following AI and a
+  stolen car runs the same loop as a parked one.
 - Throttle/brake read `accelerate`/`brake_reverse` (`W`/`S` or right/left trigger); steering
-  reads `move_left`/`move_right` (`A`/`D` or left-stick X), so triggers stay analogue.
-- Forward is `-global_transform.basis.z`; steering rotates the body around Y.
-- `move_and_slide()` with gravity applied for ground contact.
-- Driver flag gates input; ambient traffic uses its own script, not `car.gd`.
-- Top speed 22 m/s, acceleration 12 m/s², brake 25 m/s², turn 1.8 rad/s at speed.
+  reads `move_left`/`move_right` (`A`/`D` or left-stick X), and the handbrake reads
+  `handbrake` (`Space` or `LB`/`L1`), so triggers stay analogue.
+- `Drivetrain` owns a torque curve with idle, peak, and redline, five forward ratios
+  `[3.45, 2.08, 1.42, 1.05, 0.82]`, a 3.73 final drive, 0.334 m wheels, upshift at 4700 rpm,
+  downshift at 1650 rpm, a 0.26 s shift, engine braking, and a reverse gate that engages after
+  the brake is held at rest and caps at 7 m/s.
+- `VehicleDynamics` owns a bicycle model with front/rear slip angles, load-sensitive lateral
+  force, a friction circle, longitudinal weight transfer, 1350 kg mass, 2.83 m wheelbase, 1.30 m
+  CG to front, 0.50 m CG height, dry/wet `mu` 0.98/0.68, handbrake rear grip 0.55, and steering
+  lock that tightens from 0.52 rad at rest to 0.06 rad at speed. A handbrake force plus reduced
+  rear lateral grip rotates the tail; yaw and lateral speed are clamped so a slide stays
+  readable instead of snapping.
+- Forward is `-global_transform.basis.z`; steering rotates the body around Y. Gravity is applied
+  for ground contact. Top speed remains 22 m/s (19.8 m/s in full rain).
+- `car.gd` builds its `DrivenRig` on first entry: four wheel pivots, four downward `RayCast3D`
+  suspension probes, and a `BodyPivot` under the cosmetic body. Wheels follow the contact height
+  and spin/steer; the body takes average heave plus terrain and weight-transfer pitch/roll. The
+  collision shape never moves with the cosmetic body.
 - `Vehicle.condition` starts at 100 and is reduced when a driven car hits another car or static
-  world geometry (walls, buildings, and unreached curbs). Car hits scale with the faster velocity;
-  static hits scale with closing speed. Both use 1.2 damage per m/s, clamp to 4–28 per hit, and
-  share a 0.7 s crash cooldown. Floor and driveway-ramp contacts are ignored, and only
-  `StaticBody3D` counts as a world hit, so the player and pedestrians never apply car damage. Only
-  a car with a driver takes condition damage in this pass, so ambient traffic is unaffected.
-  Condition is session-only until E4-8; the garage can restore it to 100.
+  world geometry (walls, buildings, and unreached curbs). Collision checks gate on the velocity
+  carried into the move, because `move_and_slide()` clips the body speed to near zero on the
+  impact frame. Car hits scale with the faster velocity; static hits scale with closing speed.
+  Both use 1.2 damage per m/s, clamp to 4–28 per hit, and share a 0.7 s crash cooldown. Floor and
+  driveway-ramp contacts are ignored, and only `StaticBody3D` counts as a world hit, so the player
+  and pedestrians never apply car damage. Only a car with a driver takes condition damage in this
+  pass, so ambient traffic is unaffected. Condition is session-only until E4-8; the garage can
+  restore it to 100.
 - The safehouse plaza is a 0.12 m raised slab. A `ServiceDriveway` at `(-20, 0, 45)` covers a 9 m
   curb cut with a 2 m ramp and 2 m apron, and carries a lit "SERVICE ENTRANCE" sign plus a painted
   arrow. This is the only vehicle entrance to the garage and used-car lot; the other curbs stay
@@ -740,11 +773,15 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
   mission fixtures, plus a simulated gamepad-only First Job run (520 checks).
-- The dedicated world acceptance scene adds 350 checks: clock/weather state, deterministic puddle
+- The dedicated world acceptance scene adds 388 checks: clock/weather state, deterministic puddle
   and wet-grip behaviour, `CitySchedule` crowd/traffic rules, the shared animation state on the
   player/crowd/police, toe-based player stance planting with slope tilt, crowd and police curb
   lift, pure directional hit-reaction and authored-fall timelines plus player flinch, crowd
-  knockdown/recovery, vehicle enter/exit door glides (pure curve endpoints, no-snap start, seat
+  knockdown/recovery, the five-speed drivetrain (torque curve, shift hysteresis, reverse
+  engagement and cap), longitudinal weight transfer, raycast suspension compression and spring
+  force, tyre slip and grip-limited cornering, dry/wet stopping distance, handbrake oversteer and
+  the yaw clamp, high-speed understeer, and a live driven-sedan rig probe, vehicle enter/exit door
+  glides (pure curve endpoints, no-snap start, seat
   finish, immediate state handoff, walk-out clearance, and pavement landing), the doorway threshold
   camera tuck, NPC secondary activities (deterministic look/talk/phone/smoke/lean/sit selection,
   rain priority, street-bench and doorway queries, seated offset/blend, foreground phone prop, and

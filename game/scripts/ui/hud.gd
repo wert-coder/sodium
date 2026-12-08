@@ -296,7 +296,7 @@ func _build_ui() -> void:
 
 	hint_label = Label.new()
 	hint_label.text = (
-		"WASD move · Shift sprint · Space jump · F vehicle · E interact · R retry · "
+		"WASD move · Shift sprint · Space jump/handbrake · F vehicle · E interact · R retry · "
 		+ "M map · F5/F9 save/load"
 	)
 	hint_label.anchor_left = 0.5

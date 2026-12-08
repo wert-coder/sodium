@@ -52,9 +52,12 @@ renders `E — Pick up package` or `X — Pick up package` without a scene chang
 | Accelerate | `W` | `RT` / `R2` | 22 m/s top speed (≈79 km/h), analogue trigger |
 | Brake / reverse | `S` | `LT` / `L2` | Brake first, then reverse |
 | Steer | `A` `D` | Left stick X | Speed-sensitive and analogue |
+| Handbrake | `Space` | `LB` / `L1` | Drops rear grip for a readable handbrake turn |
 | Exit vehicle | `F` | `Y` / Triangle | Places player on the left side |
 
-A handbrake is planned for the core sandbox phase (`Space` while driving).
+The handbrake is a rear-only brake: it locks the rear wheels, reduces their lateral grip, and
+lets the tail rotate. It is not a park brake, so the car still needs the service brake to stop
+and hold.
 
 ## Melee
 

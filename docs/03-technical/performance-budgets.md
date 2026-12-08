@@ -1,7 +1,7 @@
 # Performance Budgets
 
 **Status:** Active
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-08
 
 ## Target hardware
 
@@ -178,6 +178,13 @@ walkers with an active prop pose; the 160-walker pool adds no per-frame rays or 
 Street benches are three batched MultiMeshes per resident cell, and the two benches per building
 block come from a hashed choice that consumes no block RNG. The extra node headroom remains inside
 the 1,320-node streaming slack.
+
+R3-2/R3-3/R3-4 add no per-cell cost: the drivetrain and tyre model are node-free `RefCounted`
+helpers stepped once per driven car per physics frame, and ambient traffic keeps its old
+lane-following AI. Only an occupied `Car` builds the `DrivenRig`: four wheel pivots, one body
+pivot, and four downward suspension rays, all under that car. Streaming re-ran clean with the
+chassis in place: p95/max 4.78/4.95 ms, cell build p95/max 4.72/4.75 ms, planning max 24.32 ms,
+9,733 → 10,249 nodes (peak 11,028), 467.7 → 473.0 MB (peak 477.9 MB), zero visible misses.
 
 The 31 × 31 city has not yet had a full 1080p frame-time pass. The old 14-agent baseline above is
 kept only as history; re-run `--perf` before treating any FPS number as current.

@@ -47,6 +47,9 @@ The first launch imports assets and may take a few seconds.
 # Headless integration test (520 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
+# World acceptance (388 checks: clock/weather, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, door glides, interiors, street furniture, and the save round-trip)
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
+
 # Economy acceptance (567 checks: ammo packs and reserve cap, repair quotes, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, safehouse rest, prompt precedence, ammo save/load)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/economy_test.tscn
 
@@ -62,7 +65,7 @@ The first launch imports assets and may take a few seconds.
 # Cover acceptance (48 checks: low/high classification, sight lines, scoring, agent states, drill wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/cover_test.tscn
 
-# Police acceptance (195 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, three liveries and duty kit, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, siren lifecycle, lockdown roadblock, capped knockback, HUD, main wiring)
+# Police acceptance (197 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, three liveries and duty kit, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, siren lifecycle, lockdown roadblock, capped knockback, HUD, main wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/police_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries
@@ -96,7 +99,7 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`
 `first_person`, `crouch`, `jobs`, `bench`, `facade`, `edge`, `coast`, `interior`,
 `interior_apartment`, `interior_boutique`, `interior_cafe`, `interior_home`, `interior_office`,
 `interior_pickup`, `interior_service`, `interior_upper`, `interior_upper_room`, `night_street`,
-`storefront`, `vehicle_prompt`, and `vehicle_exit`.
+`storefront`, `vehicle_prompt`, `vehicle_exit`, and `vehicle_drive`.
 Images are written to
 `~/Library/Application Support/Godot/app_userdata/Sodium/`
 on macOS (`user://sodium_screenshot_<scenario>.png` in Godot paths). On macOS,
@@ -130,6 +133,7 @@ commands and rules.
 | Jobs & log | `J` | Pause menu → Jobs & Log | Categorised contracts and notification history |
 | Bandage a wound | `H` | D-pad Up |
 | Enter / exit vehicle | `F` | `Y` / Triangle |
+| Handbrake (driving) | `Space` | `LB` / `L1` |
 | Interact (missions) | `E` | `X` / Square |
 | Punch / throw | `LMB` | `RB` / `R1` |
 | Block / aim | `RMB` (hold) | `LB` / `L1` (hold) |
@@ -204,6 +208,10 @@ for deadzones, sensitivity, and the full binding table.
 | Vehicle entry prompt |
 | --- |
 | ![A red sedan at dusk with the player beside it and an Enter vehicle prompt](docs/media/screenshot-vehicle-prompt.png) |
+
+| Driven sedan cornering |
+| --- |
+| ![A dark sedan mid-corner in daylight with the front wheels steered and the body rolling onto the suspension, seen from the chase camera](docs/media/screenshot-vehicle-drive.png) |
 
 | Night street lighting |
 | --- |
@@ -305,7 +313,10 @@ the issue tracker, pull requests, CI, and release assets.
   as apartments or workrooms; one shop carries a mixed-use dwelling above it
 - Static city content streamed in 196 128 m cells with asynchronous planning, hysteresis, and a
   7 ms p95 frame budget; cars, pedestrians, signals, and mission markers persist across unload/reload
-- Arcade vehicle driving with animated enter/exit door glides, including carjacking any ambient
+- Raycast vehicle chassis for the driven sedan: four suspension rays track the road under each
+  wheel, the body heaves and rolls with terrain and weight transfer, and a pure five-speed
+  drivetrain feeds a bicycle tyre model with front/rear slip, a friction circle, wet grip, and a
+  rear-only handbrake. Animated enter/exit door glides remain, including carjacking any ambient
   traffic car: the AI driver is pulled out as a fleeing pedestrian and the stolen car stays
   drivable after exit
 - Ambient traffic that follows the grid, turns at intersections, detours around stopped cars and

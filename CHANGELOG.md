@@ -25,6 +25,22 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Raycast vehicle chassis (R3-2/R3-3/R3-4): the driven sedan now runs a pure five-speed
+  `Drivetrain` and a bicycle-model `VehicleDynamics` instead of the scalar arcade loop. Torque
+  rises to 330 Nm, shifts at 4700/1650 rpm, engine-brakes, and engages reverse after the brake is
+  held at rest; the tyre model adds front/rear slip, a friction circle, longitudinal weight
+  transfer, speed-sensitive steering, dry/wet grip of 0.98/0.68, and a rear-only handbrake on
+  `Space`/`LB`. `car.gd` builds a `DrivenRig` on entry with four suspension rays, steer/spin wheel
+  pivots, and a cosmetic `BodyPivot` that heaves, dives, and rolls without moving the collision
+  shape. Wall crashes gate on the pre-move velocity, so a collision that clips the body speed to
+  zero still damages the car. World suite grew 350 → 388 with drivetrain, braking, cornering,
+  suspension, and live-rig checks; the economy crash fixture gets a longer run-up for the
+  realistic launch, and the smoke input audit covers `handbrake`. Adds a `vehicle_drive` capture.
+  Full sequential gate green: smoke 520, melee 144, firearm 195, death 76, cover 48, world 388,
+  police 197, economy 567; traffic soak 0 stalled windows, 72 turns, 152 signal stops, 160
+  pedestrians, 14 crossings. Streaming p95/max 4.78/4.95 ms, build p95/max 4.72/4.75 ms, plan max
+  24.32 ms, 9,733 → 10,249 nodes (peak 11,028), 467.7 → 473.0 MB (peak 477.9 MB), zero visible
+  misses.
 - Vehicle and doorway transitions (R4-13): a pure `VehicleTransition` helper now defines a
   quadratic door path, easing, seat/door geometry, exposed exit offsets, and candidate walk-out
   directions. Entering rides the curve for 0.42 s with the body hidden and collision paused;

@@ -1,11 +1,13 @@
 class_name Vehicle
 extends CharacterBody3D
-## Shared arcade driving for parked cars and stolen traffic.
+## Shared driving for parked cars and stolen traffic.
 ##
 ## Subclasses own their visuals, collision layers, and AI. The base class owns
-## the player-driven loop: throttle, steering, gravity, and engine audio. A
-## vehicle only reads input while `driver` is true, so ambient traffic can share
-## the same body without accidentally responding to the player.
+## the player-driven loop: a raycast-style chassis with a pure [Drivetrain] and
+## [VehicleDynamics] model, plus gravity, collision response, crash checks, and
+## engine audio. A vehicle only reads input while `driver` is true, so ambient
+## traffic can share the same body without accidentally responding to the
+## player, and the AI keeps its cheap lane-following motion.
 
 const TOP_SPEED := 22.0
 const ACCELERATION := 12.0
@@ -36,6 +38,10 @@ const MAX_CONDITION := 100.0
 var driver := false
 var speed := 0.0
 var condition := MAX_CONDITION
+## Pure drivetrain and planar chassis. They are shared by the parked sedan and
+## a carjacked traffic car so both feel identical once the player is inside.
+var drivetrain := Drivetrain.new()
+var dynamics := VehicleDynamics.new()
 var pedestrians_hit := 0
 var crashes := 0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
@@ -76,12 +82,16 @@ func set_driver(value: bool) -> void:
 		return
 	driver = value
 	if driver:
+		drivetrain.reset(speed)
+		dynamics.reset(speed)
 		Sfx.start_engine()
 	else:
 		Sfx.stop_engine()
 		speed = 0.0
 		velocity = Vector3.ZERO
 		_steer_input = 0.0
+		drivetrain.reset()
+		dynamics.reset()
 
 
 func _physics_process(delta: float) -> void:
@@ -120,38 +130,47 @@ func is_wet_handling() -> bool:
 	return road_wetness > 0.45
 
 
-## Player-driven arcade physics. Kept here so a parked car and a stolen traffic
-## car cannot drift apart in feel or handling.
+## Player-driven chassis. The pure model supplies forward/lateral speed and
+## yaw rate; this loop turns them into a collision-checked velocity so walls,
+## curbs, and other cars can slide the body without the simulation skating
+## through geometry. The collision-corrected velocity is fed back into the
+## model the same frame.
 func _drive(delta: float) -> void:
-	var throttle := Input.get_action_strength("accelerate") - Input.get_action_strength("brake_reverse")
+	var throttle := Input.get_action_strength("accelerate")
+	var brake := Input.get_action_strength("brake_reverse")
 	var steer := Input.get_action_strength("move_left") - Input.get_action_strength("move_right")
+	var handbrake := Input.is_action_pressed("handbrake")
 	var wet := road_wetness
-	var grip := grip_for(wet)
+	dynamics.step(
+		delta,
+		drivetrain,
+		throttle,
+		brake,
+		steer,
+		handbrake,
+		wet,
+		top_speed_for(wet)
+	)
 
-	var target_speed := throttle * top_speed_for(wet)
-	var rate := ACCELERATION * grip if absf(target_speed) > 0.1 else brake_for(wet)
-	speed = move_toward(speed, target_speed, rate * delta)
-
-	if absf(speed) > 0.1:
-		# Dry steering answers immediately. A wet wheel takes a moment to bite,
-		# so the same input produces a softer, more progressive turn.
-		_steer_input = move_toward(
-			_steer_input,
-			steer,
-			delta * lerpf(30.0, 3.2, clampf(wet, 0.0, 1.0))
-		)
-		var speed_factor := clampf(absf(speed) / 6.0, 0.0, 1.0)
-		var reverse_sign := 1.0 if speed > 0.0 else -1.0
-		rotation.y += _steer_input * steer_for(wet) * speed_factor * reverse_sign * delta
-
+	# Rotate first, then express the body-frame velocity in the new heading.
+	# Rotating after the move would leave the world velocity pointing along the
+	# old heading and read back as artificial sideways slip every frame.
+	rotation.y += dynamics.yaw_rate * delta
 	var forward := -global_transform.basis.z
-	velocity.x = forward.x * speed
-	velocity.z = forward.z * speed
+	var left := -global_transform.basis.x
+	var planar := forward * dynamics.forward_speed + left * dynamics.lateral_speed
+	velocity.x = planar.x
+	velocity.z = planar.z
 	velocity.y -= gravity * delta
 	_pre_move_velocity = velocity
 	move_and_slide()
+
+	forward = -global_transform.basis.z
+	left = -global_transform.basis.x
+	dynamics.sync_from_velocity(velocity.dot(forward), velocity.dot(left))
+	speed = dynamics.forward_speed
 	_after_move(delta)
-	Sfx.update_engine(clampf(absf(speed) / TOP_SPEED, 0.0, 1.0))
+	Sfx.update_engine(clampf(drivetrain.rpm / Drivetrain.REDLINE_RPM, 0.0, 1.0))
 
 
 ## Shared post-move checks for every vehicle: pedestrian impacts, crash
@@ -159,7 +178,12 @@ func _drive(delta: float) -> void:
 func _after_move(delta: float) -> void:
 	_crash_cooldown = maxf(0.0, _crash_cooldown - delta)
 	_prune_pedestrian_hits()
-	if absf(speed) < PEDESTRIAN_IMPACT_SPEED:
+	# move_and_slide clips the velocity into the obstacle, and the chassis sync
+	# then reports a near-zero speed on the impact frame. Gate the collision
+	# checks on the velocity the car carried into the move, or a wall hit would
+	# silently skip damage in the same frame that stopped the car.
+	var impact_speed := maxf(absf(speed), _pre_move_velocity.length())
+	if impact_speed < PEDESTRIAN_IMPACT_SPEED:
 		return
 	_check_pedestrian_impact()
 	_check_vehicle_crash()
@@ -226,11 +250,12 @@ func _check_vehicle_crash() -> void:
 			continue
 		if not driver and not other.driver:
 			continue
-		if absf(speed) < VEHICLE_CRASH_SPEED and absf(other.speed) < VEHICLE_CRASH_SPEED:
+		var own_speed := maxf(absf(speed), _pre_move_velocity.length())
+		if own_speed < VEHICLE_CRASH_SPEED and absf(other.speed) < VEHICLE_CRASH_SPEED:
 			continue
 		_crash_cooldown = 0.7
 		crashes += 1
-		var impact_speed := maxf(absf(speed), absf(other.speed))
+		var impact_speed := maxf(own_speed, absf(other.speed))
 		if absf(speed) > absf(other.speed):
 			other.speed = minf(other.speed, 3.0)
 		speed = minf(speed, 3.5)

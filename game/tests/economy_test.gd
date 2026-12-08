@@ -587,7 +587,9 @@ func _check_world_crash_damage() -> void:
 	test_car.crashes = 0
 	test_car.set_driver(true)
 	Input.action_press("accelerate")
-	await _wait_physics(90)
+	# The grounded drivetrain needs a longer run-up than the old arcade
+	# acceleration: the car must reach the wall above the 5 m/s crash gate.
+	await _wait_physics(150)
 	Input.action_release("accelerate")
 	test_car.speed = 0.0
 	test_car.velocity = Vector3.ZERO

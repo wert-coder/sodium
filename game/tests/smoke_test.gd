@@ -1864,7 +1864,7 @@ func _check_input(hud: HUD, scene_ref: Node) -> void:
 		"look_left", "look_right", "look_up", "look_down",
 		"sprint", "jump", "interact", "enter_vehicle", "retry_mission",
 		"toggle_map", "cancel", "release_mouse", "accelerate", "brake_reverse",
-		"map_zoom_in", "map_zoom_out",
+		"handbrake", "map_zoom_in", "map_zoom_out",
 	]
 	# The camera stick is the only core input with no keyboard twin; the mouse
 	# is the keyboard/mouse look device.

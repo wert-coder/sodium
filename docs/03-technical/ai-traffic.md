@@ -70,10 +70,11 @@
   `pedestrians` and `melee_targets`, so it can be punched, grabbed, or thrown like any walker.
 - Throttle, steering, braking, gravity, and engine audio then come from the shared `Vehicle`
   driving loop, so a stolen car handles exactly like a parked one.
-- Every vehicle samples `WorldClock.wetness` and applies it to the same handling factors:
-  0.72 grip, 0.58 braking force, 0.72 steering rate, and 0.90 top speed at full wetness. Dry
-  handling keeps the authored arcade feel; rain lengthens stopping distances and softens the
-  steering response instead of turning the car into ice.
+- Every vehicle samples `WorldClock.wetness`. A driven car feeds it into the shared
+  `VehicleDynamics` surface friction (dry `mu` 0.98, wet `mu` 0.68) and the 0.90 wet top-speed
+  factor, so rain lengthens stopping distances and softens cornering grip instead of turning the
+  car into ice. Ambient traffic keeps its cheap lane-following motion but slows and lights up in
+  the same weather.
 - Entering plays a 0.42 s door glide and exiting a 0.34 s glide, both on the pure
   `VehicleTransition` quadratic path from the pavement through the open door to the seat. The
   public riding state and driver handoff still flip on the first frame so saves, missions, and

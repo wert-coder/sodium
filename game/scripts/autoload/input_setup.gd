@@ -35,6 +35,7 @@ const ACTION_KEYS := {
 	"release_mouse": [KEY_ESCAPE],
 	"accelerate": [KEY_W],
 	"brake_reverse": [KEY_S],
+	"handbrake": [KEY_SPACE],
 }
 
 const ACTION_BUTTONS := {
@@ -54,6 +55,7 @@ const ACTION_BUTTONS := {
 	"toggle_map": [JOY_BUTTON_BACK],
 	"release_mouse": [JOY_BUTTON_START],
 	"cancel": [JOY_BUTTON_B],
+	"handbrake": [JOY_BUTTON_LEFT_SHOULDER],
 }
 
 ## Mouse bindings are separate from keys so a physical mouse button can map to

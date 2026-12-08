@@ -30,11 +30,15 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 350 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 388 acceptance checks cover the live clock,
    weather, wet-road grip and puddles, time-and-weather crowd/traffic schedules, the shared
    idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
    foot IK and slope tilt plus crowd/police curb lift, directional hit reactions and authored
-   falls, vehicle enter/exit door glides with exit clearance, the doorway threshold camera tuck,
+   falls, the five-speed drivetrain and torque curve, longitudinal weight transfer, raycast
+   suspension compression, tyre slip and grip-limited cornering, wet and dry stopping distance,
+   reverse engagement and cap, handbrake oversteer, high-speed understeer, the live driven-sedan
+   suspension rig, vehicle enter/exit door glides with exit clearance, the doorway threshold
+   camera tuck,
    NPC secondary idles (deterministic look/talk/phone/smoke/lean/sit selection, street-bench and
    rain-shelter lookups, seated offset and blend, foreground hand props, and shelter routing),
    view-mode, crouch, sprint-stamina, bleeding/bandage, save round-trip, street-furniture
@@ -45,8 +49,8 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    one frontage, and apartment/office dressing that matches the ground-floor use), the scale and
    texel-density contract (player and pedestrian envelopes, doorway and room dimensions,
    lane/curb/sidewalk heights, sedan GLB bounds, and shared material tile sizes), and the terrain
-   and building contracts (R1-8, R1-9, R2-11–R2-15, R4-4, R4-5, R4-10, R4-12, R4-13, R4-14,
-   R7-7, R9-2, R9-3).
+   and building contracts (R1-8, R1-9, R2-11–R2-15, R3-2–R3-4, R4-4, R4-5, R4-10, R4-12,
+   R4-13, R4-14, R7-7, R9-2, R9-3).
 9. Runs `res://tests/police_test.tscn` headlessly; 197 acceptance checks cover E3-5 through E3-7,
    including the three officer liveries, duty kit, aim wind-up, accuracy model, pursuit cruisers,
    siren lifecycle, and roadblock.
@@ -465,9 +469,12 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | ID | Steps | Expected |
 | --- | --- | --- |
 | V1 | Walk to a car, press F | Player enters; visual hidden; camera follows car |
-| V2 | Hold W | Car accelerates to ~79 km/h |
-| V3 | Hold S | Car brakes, then reverses |
-| V4 | Steer at speed | Car turns; speed-sensitive |
+| V2 | Hold W | Car pulls through first, second, and third, the engine note follows RPM, and it settles near 79 km/h |
+| V3 | Hold S | Car brakes hard, then engages reverse once stopped; reverse tops out around 25 km/h |
+| V4 | Steer at speed | Steering lock tightens as speed rises; the car corners with a small readable slip angle and does not snap |
+| V4a | Hold Space while steering at speed | The rear steps out, the car rotates further than a grip corner, yaw stays inside the stability clamp, and releasing Space lets the tyres recover |
+| V4b | Drive over a curb, a speed hump, and the driveway ramp in the chase camera | Each wheel follows the contact, the body heaves and pitches over the lip, and the collision shape stays stable |
+| V4c | Brake from 15 m/s on a dry road, then repeat in heavy rain | Wet braking needs visibly more distance; hard cornering at speed understeers rather than gripping and spinning |
 | V5 | Press F while driving | Player exits at the left side; camera returns |
 | V6 | Exit near a building | Player does not spawn inside geometry |
 | V7 | Enter with E pressed | No interaction conflict (E drives missions and walk-up services, not vehicle entry) |
@@ -478,6 +485,7 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | V12 | Take repeated traffic hits until health reaches zero | Mission fails; the knockout screen fades in; after 2.2 s the player wakes on the safehouse sidewalk at full health, pays a medical bill of 10% of cash (capped at $500), and gets 2 s of grace; `R` retries the checkpoint |
 | V13 | Ram another car or a wall at speed, then check the garage prompt | The collision removes condition (24 for a 20 m/s hit, capped at 28), the car still drives, and the garage quotes the scaled price |
 | V14 | Drive from the west road at `(-27, 45)` through the marked service entrance to the garage and used-car lot | The car climbs the curb cut, the entrance sign and arrow read, no crash condition is applied, and the garage/lot prompts appear |
+| V15 | Launch `--screenshot=vehicle_drive` | The sedan is caught mid-corner in daylight with the front wheels steered, the body rolling onto the suspension, and the chase camera behind it |
 
 ### Mission
 

@@ -44,6 +44,7 @@ func _ready() -> void:
 	await _check_clock()
 	await _check_weather()
 	await _check_weather_handling()
+	await _check_vehicle_dynamics()
 	await _check_weather_schedule()
 	await _check_pedestrian_activities()
 	await _check_puddles()
@@ -193,6 +194,224 @@ func _check_weather_handling() -> void:
 	clock.set_weather("clear", true)
 	await _wait_physics(3)
 	_check(car.road_wetness < 0.1, "traffic dries with the weather")
+
+
+## R3-2/R3-3/R3-4: pure engine, gearbox, tyre, braking, handbrake, and
+## suspension contracts, then a live driven-sedan rig probe.
+func _check_vehicle_dynamics() -> void:
+	_check(
+		Drivetrain.torque_at(Drivetrain.PEAK_TORQUE_RPM)
+		> Drivetrain.torque_at(Drivetrain.IDLE_RPM),
+		"engine torque peaks above idle"
+	)
+	_check(
+		Drivetrain.torque_at(Drivetrain.PEAK_TORQUE_RPM)
+		> Drivetrain.torque_at(Drivetrain.REDLINE_RPM),
+		"engine torque falls away at the redline"
+	)
+	_check(
+		Drivetrain.torque_at(Drivetrain.IDLE_RPM) > 0.0,
+		"the engine idles with positive torque"
+	)
+	var ratios_descend := true
+	for index in range(1, Drivetrain.GEAR_COUNT):
+		if Drivetrain.GEAR_RATIOS[index] >= Drivetrain.GEAR_RATIOS[index - 1]:
+			ratios_descend = false
+	_check(ratios_descend, "forward gear ratios step down through the box")
+	_check(
+		VehicleDynamics.max_steer_for(0.0) > VehicleDynamics.max_steer_for(22.0),
+		"steering lock tightens as speed rises"
+	)
+	var static_front := (
+		VehicleDynamics.MASS * VehicleDynamics.G
+		* VehicleDynamics.CG_TO_REAR / VehicleDynamics.WHEELBASE
+	)
+	var static_rear := (
+		VehicleDynamics.MASS * VehicleDynamics.G
+		* VehicleDynamics.CG_TO_FRONT / VehicleDynamics.WHEELBASE
+	)
+	_check(
+		is_equal_approx(static_front + static_rear, VehicleDynamics.MASS * VehicleDynamics.G),
+		"static axle loads carry the whole mass"
+	)
+	var braking_loads := VehicleDynamics.axle_loads(-6.0)
+	_check(
+		braking_loads.x > static_front and braking_loads.y < static_rear,
+		"braking transfers weight onto the front axle"
+	)
+	var throttle_loads := VehicleDynamics.axle_loads(4.0)
+	_check(
+		throttle_loads.y > static_rear,
+		"throttle squats the rear axle"
+	)
+	_check(
+		is_equal_approx(VehicleDynamics.compression_for(0.16), 0.0),
+		"a suspension ray at rest length has no compression"
+	)
+	_check(
+		VehicleDynamics.compression_for(0.0) > 0.0
+		and VehicleDynamics.compression_for(2.0) < 0.0,
+		"suspension compression clamps in both directions"
+	)
+	_check(
+		VehicleDynamics.suspension_force(0.06, 0.0)
+		> VehicleDynamics.suspension_force(0.02, 0.0),
+		"more wheel travel produces more spring force"
+	)
+
+	var drive := Drivetrain.new()
+	var dyn := VehicleDynamics.new()
+	drive.reset()
+	dyn.reset()
+	var rpm_in_range := true
+	var finite_state := true
+	for index in 60 * 10:
+		dyn.step(1.0 / 60.0, drive, 1.0, 0.0, 0.0, false, 0.0, 22.0)
+		if drive.rpm < Drivetrain.IDLE_RPM - 0.1 or drive.rpm > Drivetrain.REDLINE_RPM + 0.1:
+			rpm_in_range = false
+		if not (is_finite(dyn.forward_speed) and is_finite(dyn.lateral_speed) and is_finite(dyn.yaw_rate)):
+			finite_state = false
+	_check(dyn.forward_speed > 15.0, "full throttle accelerates the sedan")
+	_check(dyn.forward_speed <= 22.5, "the top-speed governor holds the street ceiling")
+	_check(drive.upshifts >= 2, "the automatic climbs through more than one gear")
+	_check(drive.gear >= 3, "the gearbox reaches its tall cruising gear")
+	_check(rpm_in_range, "engine speed stays inside idle and redline")
+	_check(finite_state, "the chassis state stays finite under full throttle")
+	_check(absf(dyn.lateral_speed) < 0.1, "a straight-line launch does not crab sideways")
+
+	_check(
+		_vehicle_brake_distance(0.0) < _vehicle_brake_distance(0.9),
+		"wet roads lengthen the stopping distance"
+	)
+	_check(
+		_vehicle_brake_distance(0.0) > 4.0,
+		"braking from 15 m/s needs real road distance"
+	)
+
+	drive.reset()
+	dyn.reset()
+	for index in 60 * 4:
+		dyn.step(1.0 / 60.0, drive, 0.0, 1.0, 0.0, false, 0.0, 22.0)
+	_check(drive.reversing and dyn.forward_speed < -2.0, "holding brake at rest engages reverse")
+	for index in 60 * 6:
+		dyn.step(1.0 / 60.0, drive, 0.0, 1.0, 0.0, false, 0.0, 22.0)
+	_check(dyn.forward_speed >= -7.2, "reverse is capped at a walking pace")
+
+	var normal_turn := _vehicle_turn_result(false)
+	var handbrake_turn := _vehicle_turn_result(true)
+	_check(
+		normal_turn["heading"] > 0.25 and normal_turn["yaw"] > 0.2,
+		"steering produces a stable yaw rate"
+	)
+	_check(
+		normal_turn["lateral_accel"] > 1.0,
+		"cornering builds real lateral acceleration"
+	)
+	_check(
+		normal_turn["speed"] > 10.0,
+		"a normal corner keeps its momentum"
+	)
+	_check(
+		handbrake_turn["heading"] > normal_turn["heading"] * 1.35,
+		"the handbrake rotates the car further than grip cornering"
+	)
+	_check(
+		handbrake_turn["lateral"] > normal_turn["lateral"],
+		"the handbrake breaks the rear loose into a slide"
+	)
+	_check(
+		handbrake_turn["yaw"] <= VehicleDynamics.MAX_YAW_RATE + 0.01,
+		"handbrake yaw stays inside the stability clamp"
+	)
+	_check(
+		normal_turn["slip_front"] > 0.02,
+		"the front tyres carry a readable slip angle in a corner"
+	)
+
+	drive.reset(20.0)
+	dyn.reset(20.0)
+	for index in 30:
+		dyn.step(1.0 / 60.0, drive, 0.4, 0.0, 1.0, false, 0.0, 22.0)
+	_check(
+		absf(dyn.steer_angle) <= VehicleDynamics.max_steer_for(absf(dyn.forward_speed)) + 0.01,
+		"high-speed steering respects the geometry limit"
+	)
+	_check(
+		absf(dyn.yaw_rate) < 1.0,
+		"high-speed cornering understeers instead of snapping"
+	)
+
+	var probe := (load("res://scenes/vehicles/car.tscn") as PackedScene).instantiate() as Car
+	_check(probe != null, "the driven sedan scene instantiates")
+	if probe != null:
+		add_child(probe)
+		probe.global_position = player.global_position + Vector3(9.0, 0.12, 9.0)
+		probe.rotation.y = 0.0
+		player.enter_vehicle(probe)
+		await _wait_physics(24)
+		_check(probe.detail_rig_ready(), "the driven sedan builds its detail rig")
+		_check(probe.wheel_rig_count() == 4, "the detail rig has four wheel pivots")
+		_check(
+			probe.suspension_contact_count() >= 2,
+			"suspension rays find the road under the wheels"
+		)
+		_check(
+			probe.wheel_compressions().size() == 4,
+			"every wheel reports a compression value"
+		)
+		_check(
+			probe.drivetrain.rpm >= Drivetrain.IDLE_RPM,
+			"the driven sedan reports engine speed"
+		)
+		_check(
+			absf(probe.body_pitch()) < 0.2 and absf(probe.body_roll()) < 0.2,
+			"body pitch and roll stay inside the suspension limit"
+		)
+		player.exit_vehicle()
+		await _wait_physics(30)
+		probe.queue_free()
+		await _wait_physics(2)
+
+
+func _vehicle_brake_distance(wetness: float) -> float:
+	var drive := Drivetrain.new()
+	var dyn := VehicleDynamics.new()
+	drive.reset(15.0)
+	dyn.reset(15.0)
+	var distance := 0.0
+	for index in 60 * 8:
+		if dyn.forward_speed <= 0.1:
+			break
+		distance += dyn.forward_speed / 60.0
+		dyn.step(1.0 / 60.0, drive, 0.0, 1.0, 0.0, false, wetness, 22.0)
+	return distance
+
+
+func _vehicle_turn_result(handbrake: bool) -> Dictionary:
+	var drive := Drivetrain.new()
+	var dyn := VehicleDynamics.new()
+	drive.reset(15.0)
+	dyn.reset(15.0)
+	var heading := 0.0
+	var max_yaw := 0.0
+	var max_lateral := 0.0
+	var max_lateral_accel := 0.0
+	var max_slip := 0.0
+	for index in 30:
+		dyn.step(1.0 / 60.0, drive, 0.0, 0.0, 1.0, handbrake, 0.0, 22.0)
+		heading += dyn.yaw_rate / 60.0
+		max_yaw = maxf(max_yaw, absf(dyn.yaw_rate))
+		max_lateral = maxf(max_lateral, absf(dyn.lateral_speed))
+		max_lateral_accel = maxf(max_lateral_accel, absf(dyn.lateral_accel))
+		max_slip = maxf(max_slip, absf(dyn.slip_front))
+	return {
+		"heading": absf(heading),
+		"yaw": max_yaw,
+		"lateral": max_lateral,
+		"lateral_accel": max_lateral_accel,
+		"slip_front": max_slip,
+		"speed": absf(dyn.forward_speed),
+	}
 
 
 ## R9-3: rush hour, nightlife, and rain change the street schedule.

@@ -1,7 +1,7 @@
 # Architecture
 
 **Status:** Active
-**Last updated:** 2026-12-07
+**Last updated:** 2026-12-08
 
 This is the map of the codebase: what exists, who owns what, and which direction dependencies may
 flow. Keep it current when modules move.
@@ -162,6 +162,8 @@ from the gameplay dependency map above.
 | `foot_grounding.gd` | Pure foot-plant maths: stance windows, curb/sidewalk lift, slope tilt, ankle targets, and two-bone IK | Own nodes, raycasts, or animation state |
 | `fall_reaction.gd` | Authored fall/recovery timeline: local fall axis, eased angle, pavement lift, and pure impact tilt | Own nodes, raycasts, damage, or AI state |
 | `vehicle_transition.gd` | Pure door-glide path, easing, seat/door/exposed-exit geometry, and candidate exit directions | Own nodes, raycasts, or vehicle state |
+| `drivetrain.gd` | Pure torque curve, five-speed automatic ratios, shift hysteresis, engine braking, reverse gating, rpm and wheel force | Own nodes, input, or world state |
+| `vehicle_dynamics.gd` | Pure bicycle tyre model, friction circle, load transfer, wet grip, speed-sensitive steering, handbrake and stability clamps | Own nodes, raycasts, or audio |
 | `player.gd` | Movement, camera input, enter/exit door glide, doorway camera tuck, health, death hold, safehouse respawn | Know about missions or money |
 | `punch_animator.gd` | Procedural shoulder/fist poses driven by melee phases | Own combat state or input |
 | `melee_controller.gd` | Stamina, combo/block/grab/throw state, hit arc, strike query | Own target health or UI |
@@ -175,8 +177,8 @@ from the gameplay dependency map above.
 | `training_dummy.gd` | Melee/firearm-target health, stagger, grab/throw response, reset | Handle input or global combat rules |
 | `pedestrian.gd` | Sidewalk routing, avoidance, melee/firearm-target health/reactions | Handle input or global combat rules |
 | `camera_rig.gd` | Yaw/pitch, spring arm behaviour, doorway tuck | Move the player |
-| `vehicle.gd` | Shared player-driven throttle, steering, braking, gravity, engine audio, condition and collision damage | Spawn itself, run AI, or charge the player |
-| `car.gd` | Parked car paint and `cars` registration | Spawn itself; manage traffic |
+| `vehicle.gd` | Driven-car loop: action mapping, pure drivetrain/dynamics step, collision-checked velocity, rpm engine audio, condition and collision damage | Spawn itself, run AI, or charge the player |
+| `car.gd` | Parked paint, `cars` registration, built-on-entry `DrivenRig`, four suspension rays, wheel steer/spin, body heave/pitch/roll | Spawn itself; manage traffic; move the collision shape with the cosmetic body |
 | `city_generator.gd` | 31 × 31 immutable block specs, districts, global ground/paint, ambient spawns, cell planning API | Hold gameplay state or build cells directly |
 | `city_cell_plan.gd` | Pure per-cell data (slabs, buildings, windows, storefronts, curbs, lights, neon, park and street benches) | Create nodes or resources |
 | `city_cell.gd` | One cell's static geometry and collision | Own gameplay actors or global systems |

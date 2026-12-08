@@ -13,6 +13,7 @@ extends Node
 ##   Godot --path game -- --screenshot=footing
 ##   Godot --path game -- --screenshot=knockdown
 ##   Godot --path game -- --screenshot=vehicle_exit
+##   Godot --path game -- --screenshot=vehicle_drive
 ##   Godot --path game -- --screenshot=pause
 ##   Godot --path game -- --screenshot=failed
 ##   Godot --path game -- --screenshot=traffic
@@ -50,6 +51,7 @@ var _scenario := ""
 var _active := false
 var _knockdown_walker: Node3D = null
 var _vehicle_exit_car: Vehicle = null
+var _vehicle_drive_car: Vehicle = null
 
 
 func _ready() -> void:
@@ -141,6 +143,18 @@ func _run() -> void:
 			for frame in 9:
 				await get_tree().physics_frame
 			await get_tree().process_frame
+	elif _scenario == "vehicle_drive" and _vehicle_drive_car != null:
+		# Let the launch settle, then hold a left-hand corner so the body roll
+		# and front-wheel steer read in the chase camera.
+		Input.action_press("accelerate", 1.0)
+		for frame in 70:
+			await get_tree().physics_frame
+		Input.action_press("move_left", 0.7)
+		for frame in 30:
+			await get_tree().physics_frame
+		Input.action_release("move_left")
+		Input.action_release("accelerate")
+		await get_tree().process_frame
 	elif _scenario == "knockdown" and _knockdown_walker != null:
 		# Stage the hit after warm-up so the capture lands on the grounded
 		# beat of the authored fall rather than after the walker has fled.
@@ -910,6 +924,34 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.call("enter_vehicle", car)
 			if camera_rig:
 				camera_rig.rotation.y = car.rotation.y
+		"vehicle_drive":
+			# A daylight cornering capture: the sedan is entered on the spawn
+			# plaza, then the capture hook accelerates and turns so the body
+			# roll, suspension travel, and wheel steer are all visible.
+			var drive_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if drive_clock != null:
+				drive_clock.set_hour(15.5, true)
+				drive_clock.set_weather("clear", true)
+				drive_clock.time_scale = 0.0
+			var drive_car: Car = null
+			for node in get_tree().get_nodes_in_group("cars"):
+				if node is Car:
+					drive_car = node as Car
+					break
+			if drive_car == null:
+				push_warning("[Screenshot] No parked sedan for the drive capture")
+				return
+			_vehicle_drive_car = drive_car
+			drive_car.global_position = player.global_position + Vector3(8.0, 0.12, 8.0)
+			drive_car.rotation.y = 0.0
+			var drive_controller := player as PlayerController
+			if drive_controller != null:
+				drive_controller.enter_vehicle(drive_car)
+				drive_controller.global_position = VehicleTransition.seat_point(
+					drive_car.global_position
+				)
+			if camera_rig:
+				camera_rig.rotation.y = drive_car.rotation.y
 		"vehicle_exit":
 			# Start seated in a parked sedan; the capture stage exits so the
 			# body and chase camera show the door glide instead of an empty car.
