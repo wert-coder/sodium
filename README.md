@@ -44,10 +44,10 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (520 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
+# Headless integration test (522 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# World acceptance (402 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, door glides, interiors, street furniture, and the save round-trip)
+# World acceptance (407 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, door glides, interiors, street furniture, and the save round-trip)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
 
 # Economy acceptance (567 checks: ammo packs and reserve cap, repair quotes, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, safehouse rest, prompt precedence, ammo save/load)
@@ -320,7 +320,9 @@ the issue tracker, pull requests, CI, and release assets.
 - Raycast vehicle chassis for the driven sedan: four suspension rays track the road under each
   wheel, the body heaves and rolls with terrain and weight transfer, and a pure five-speed
   drivetrain feeds a bicycle tyre model with front/rear slip, a friction circle, wet grip, and a
-  rear-only handbrake. Animated enter/exit door glides remain, including carjacking any ambient
+  rear-only handbrake. Reverse steering is solved in each wheel frame, so backing up turns the
+  nose the correct way, and the HUD swaps its on-foot verbs for throttle, brake/reverse, steer,
+  handbrake, and exit. Animated enter/exit door glides remain, including carjacking any ambient
   traffic car: the AI driver is pulled out as a fleeing pedestrian and the stolen car stays
   drivable after exit
 - Ambient traffic that follows the grid, turns at intersections, detours around stopped cars and

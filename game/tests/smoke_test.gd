@@ -1923,6 +1923,14 @@ func _check_input(hud: HUD, scene_ref: Node) -> void:
 		hud.hint_label.text.contains(InputGlyphs.glyph("sprint")),
 		"the HUD hint follows the active device"
 	)
+	_check(
+		InputGlyphs.hud_hint(true).contains("handbrake"),
+		"the driving hint names the handbrake"
+	)
+	_check(
+		InputGlyphs.hud_hint(true).contains(InputGlyphs.glyph("enter_vehicle")),
+		"the driving hint names the exit control"
+	)
 	hud.set_prompt("{interact} — Test prompt")
 	_check(
 		hud.prompt_label.text.ends_with("— Test prompt")

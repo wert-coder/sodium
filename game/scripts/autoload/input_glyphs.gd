@@ -46,6 +46,7 @@ const GLYPHS := {
 	"cancel": ["Esc", "B", "Circle"],
 	"accelerate": ["W", "RT", "R2"],
 	"brake_reverse": ["S", "LT", "L2"],
+	"handbrake": ["Space", "LB", "L1"],
 	"map_zoom_in": ["+", "RT", "R2"],
 	"map_zoom_out": ["-", "LT", "L2"],
 	"save_game": ["F5", "F5", "F5"],
@@ -127,8 +128,35 @@ func format(text: String) -> String:
 	return result
 
 
-## One-line control hint under the HUD.
-func hud_hint() -> String:
+## One-line control hint under the HUD. Driving swaps the on-foot verbs for
+## the pedals and handbrake so the player is never told to sprint or crouch
+## while sitting in a car.
+func hud_hint(driving := false) -> String:
+	if driving:
+		if is_gamepad():
+			return (
+				"%s throttle · %s brake/reverse · %s steer · %s handbrake · %s exit · %s map"
+				% [
+					glyph("accelerate"),
+					glyph("brake_reverse"),
+					glyph("move"),
+					glyph("handbrake"),
+					glyph("enter_vehicle"),
+					glyph("toggle_map"),
+				]
+			)
+		return (
+			"%s/%s throttle/brake · %s/%s steer · %s handbrake · %s exit · %s map"
+			% [
+				glyph("accelerate"),
+				glyph("brake_reverse"),
+				glyph("move_left"),
+				glyph("move_right"),
+				glyph("handbrake"),
+				glyph("enter_vehicle"),
+				glyph("toggle_map"),
+			]
+		)
 	if is_gamepad():
 		return (
 			"%s move · %s sprint · %s attack · %s block/aim · %s grab · %s reload · %s vehicle · %s map"

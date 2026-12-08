@@ -71,7 +71,7 @@
 - Throttle, steering, braking, gravity, and engine audio then come from the shared `Vehicle`
   driving loop, so a stolen car handles exactly like a parked one.
 - Every vehicle samples `WorldClock.wetness`. A driven car feeds it into the shared
-  `VehicleDynamics` surface friction (dry `mu` 0.98, wet `mu` 0.68) and the 0.90 wet top-speed
+  `VehicleDynamics` surface friction (dry `mu` 1.10, wet `mu` 0.74) and the 0.90 wet top-speed
   factor, so rain lengthens stopping distances and softens cornering grip instead of turning the
   car into ice. Ambient traffic keeps its cheap lane-following motion but slows and lights up in
   the same weather.

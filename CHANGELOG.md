@@ -23,6 +23,16 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   shared-runner frame allowance. The world clock now registers its window-glow shader global at
   startup, removing the per-material shader warnings.
 
+### Fixed
+
+- Driving reverse and city steering (R3-4): slip angles are now measured in each axle's steered
+  wheel frame, so a reversing car with left lock swings its nose right instead of double-flipping
+  the yaw moment, and reverse speed stays clamped at 7 m/s even while sliding. Dry/wet grip rose
+  to 1.10/0.74 with 0.56→0.12 rad speed-sensitive steering, so a 25 km/h corner turns inside the
+  lane and high-speed turn-in still bites without snapping. The HUD now swaps its on-foot verb
+  line for throttle/brake, steer, handbrake, and exit while driving. Smoke grew 520 → 522 and
+  world 402 → 407 with reverse-steering, 25 km/h corner, high-speed bite, and HUD-swap checks.
+
 ### Added
 
 - Layered city ambience (R9-4/R8-1): a new `AmbientDirector` crossfades day and night traffic beds
@@ -38,7 +48,7 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   `Drivetrain` and a bicycle-model `VehicleDynamics` instead of the scalar arcade loop. Torque
   rises to 330 Nm, shifts at 4700/1650 rpm, engine-brakes, and engages reverse after the brake is
   held at rest; the tyre model adds front/rear slip, a friction circle, longitudinal weight
-  transfer, speed-sensitive steering, dry/wet grip of 0.98/0.68, and a rear-only handbrake on
+  transfer, speed-sensitive steering, dry/wet grip of 1.10/0.74, and a rear-only handbrake on
   `Space`/`LB`. `car.gd` builds a `DrivenRig` on entry with four suspension rays, steer/spin wheel
   pivots, and a cosmetic `BodyPivot` that heaves, dives, and rolls without moving the collision
   shape. Wall crashes gate on the pre-move velocity, so a collision that clips the body speed to

@@ -22,7 +22,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
 
 1. Caches or downloads Godot 4.7.2 headless for Linux.
 2. Imports `game/` with `--editor --quit`.
-3. Runs `res://tests/smoke_test.tscn` headlessly (520 checks); the test quits non-zero on any
+3. Runs `res://tests/smoke_test.tscn` headlessly (522 checks); the test quits non-zero on any
    failed check.
 4. Runs `res://tests/melee_test.tscn` headlessly; 144 acceptance checks cover the full E3-1 and
    E3-1a contract.
@@ -30,16 +30,16 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 402 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 407 acceptance checks cover the live clock,
    weather, layered city ambience and scheduled street events, wet-road grip and puddles,
    time-and-weather crowd/traffic schedules, the shared
    idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
    foot IK and slope tilt plus crowd/police curb lift, directional hit reactions and authored
    falls, the five-speed drivetrain and torque curve, longitudinal weight transfer, raycast
    suspension compression, tyre slip and grip-limited cornering, wet and dry stopping distance,
-   reverse engagement and cap, handbrake oversteer, high-speed understeer, the live driven-sedan
-   suspension rig, vehicle enter/exit door glides with exit clearance, the doorway threshold
-   camera tuck,
+   reverse engagement, reverse steering, and cap, handbrake oversteer, high-speed understeer, the
+   live driven-sedan suspension rig, the driving HUD hint swap, vehicle enter/exit door glides
+   with exit clearance, the doorway threshold camera tuck,
    NPC secondary idles (deterministic look/talk/phone/smoke/lean/sit selection, street-bench and
    rain-shelter lookups, seated offset and blend, foreground hand props, and shelter routing),
    view-mode, crouch, sprint-stamina, bleeding/bandage, save round-trip, street-furniture
@@ -108,6 +108,8 @@ Run from the editor with F5.
 - [ ] Camera does not clip through buildings when backed into a wall.
 - [ ] A car can be entered with `F` and exited with `F`; no duplicate player or stuck state.
 - [ ] Driving accelerates, brakes, reverses, and steers; car does not fall through ground.
+- [ ] The bottom hint line switches to throttle/steer/handbrake/exit while driving; reverse with
+      left lock swings the nose right, not left.
 - [ ] Traffic and pedestrians are visible and moving; cars turn at intersections; walkers stay on
       sidewalks and cross at zebra crossings.
 - [ ] Standing in a traffic lane gets the player hit and knocked back, not pre-braked for.
@@ -233,7 +235,7 @@ Run from the editor with F5.
 | PD4 | Park a car across the crosswalk ahead of a walker | The walker cannot pass through it; it stops or steps around |
 | PD5 | Watch several walkers for 30 s | Some pause at corners and destinations; idle walkers face slightly different directions and mix look-arounds with talk, phone, smoke, lean, or a bench sit |
 | PD6 | Walk into a building, then check a nearby pedestrian's route | No pedestrian enters a building footprint; routes stay on sidewalks and crossings |
-| PD7 | Run the smoke test | 520 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
+| PD7 | Run the smoke test | 522 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
 | PD8 | Launch `--screenshot=pedestrians` | Five walkers appear on a zebra crossing with the sidewalk graph and cyan routes visible |
 | PD9 | Load the game and look around the spawn and safehouse | At least six walkers start within 55 m; the opening street is not empty |
 | PD10 | Travel from the centre to the outer ring, then return | Walkers near the player stay simulated, distant walkers sleep and hide, and hidden walkers recycle into the local ring; the destination street refills without an empty district or a visible pop at the 220 m draw edge |
@@ -296,7 +298,7 @@ Run from the editor with F5.
 | CT9 | While a mission prompt is visible, press a key, then a controller button | The prompt and hint swap between `E` and `X` (or Square) immediately without restarting |
 | CT10 | Test on both an Xbox pad and a DualSense | Xbox shows A/X/Y/B letters; DualSense shows Cross/Square/Triangle/Circle |
 | CT11 | Launch `--screenshot=gamepad` | Pickup prompt shows the controller face button and the footer shows stick/trigger/d-pad glyphs |
-| CT12 | Run the smoke test | 520 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
+| CT12 | Run the smoke test | 522 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
 
 ### Melee (E3-1)
 
@@ -318,7 +320,7 @@ The training dummy stands on the east sidewalk of the south road at `(7, 36)`.
 | ME12 | Try to attack while driving | No swing; the vehicle controls stay responsive |
 | ME13 | Pause mid-swing, resume, then spam attack | The swing completes or cancels cleanly; the player returns to idle and can act |
 | ME14 | Run `melee_test.tscn` | 144 checks pass; strike query stays under 2 ms |
-| ME15 | Run the smoke test | 520 checks pass, including melee controller/HUD/input wiring, economy/courier/chop-shop/shakedown wiring, and the hand rig |
+| ME15 | Run the smoke test | 522 checks pass, including melee controller/HUD/input wiring, economy/courier/chop-shop/shakedown wiring, and the hand rig |
 | ME16 | Punch a walking pedestrian | They flash, lose 12 health, turn and flee; HUD reads `Civilian` |
 | ME17 | Grab, carry, then throw a pedestrian | They leave the ground, land, take impact damage, and flee when they recover |
 | ME18 | Punch a pedestrian until they are knocked out | Health reaches zero, collision turns off, they tip over, and respawn after 12 s |
@@ -478,6 +480,8 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | V2 | Hold W | Car pulls through first, second, and third, the engine note follows RPM, and it settles near 79 km/h |
 | V3 | Hold S | Car brakes hard, then engages reverse once stopped; reverse tops out around 25 km/h |
 | V4 | Steer at speed | Steering lock tightens as speed rises; the car corners with a small readable slip angle and does not snap |
+| V4d | Drive at 25 km/h and turn into a cross street, then reverse with left lock | The car turns inside the lane without clipping the curb; in reverse the nose swings right while the rear swings left, and the reverse cap holds |
+| V4e | Enter and leave a car while watching the bottom hint line | It swaps to W/S throttle, A/D steer, Space handbrake, and F exit while driving, then returns to the on-foot verbs on exit |
 | V4a | Hold Space while steering at speed | The rear steps out, the car rotates further than a grip corner, yaw stays inside the stability clamp, and releasing Space lets the tyres recover |
 | V4b | Drive over a curb, a speed hump, and the driveway ramp in the chase camera | Each wheel follows the contact, the body heaves and pitches over the lip, and the collision shape stays stable |
 | V4c | Brake from 15 m/s on a dry road, then repeat in heavy rain | Wet braking needs visibly more distance; hard cornering at speed understeers rather than gripping and spinning |

@@ -20,25 +20,29 @@ const CG_TO_REAR := 1.53
 const CG_HEIGHT := 0.50
 const TRACK_WIDTH := 1.59
 const YAW_INERTIA := 1850.0
-const MAX_STEER := 0.52
-const MIN_STEER := 0.06
+const MAX_STEER := 0.56
+const MIN_STEER := 0.12
 const STEER_RATE := 2.6
 const STEER_RETURN_RATE := 4.6
-const FRONT_CORNERING := 7.2
-const REAR_CORNERING := 8.4
-const DRY_MU := 0.98
-const WET_MU := 0.68
+const FRONT_CORNERING := 8.2
+const REAR_CORNERING := 9.4
+## The sedan runs a performance street tyre. The old 0.98 g ceiling made a
+## 14 m city intersection impossible above walking pace and read as
+## understeer; 1.10 g keeps the car planted while the slip model still breaks
+## the rear loose under a handbrake or in rain.
+const DRY_MU := 1.10
+const WET_MU := 0.74
 const WET_BRAKE_FLOOR := 0.72
 const HANDBRAKE_REAR_MU := 0.55
 const MAX_BRAKE_FORCE := 24000.0
 const HANDBRAKE_FORCE := 6000.0
 const AERO_DRAG := 0.43
 const ROLLING_RESISTANCE := 210.0
-const YAW_DAMPING := 0.30
+const YAW_DAMPING := 0.40
 const MAX_YAW_RATE := 2.4
 const REVERSE_TOP_SPEED := 7.0
-const LOW_SPEED_BLEND := 5.0
-const LOW_SPEED_BLEND_STRENGTH := 0.65
+const LOW_SPEED_BLEND := 6.5
+const LOW_SPEED_BLEND_STRENGTH := 0.70
 const SUSPENSION_REST := 0.16
 const SUSPENSION_TRAVEL := 0.14
 const SPRING_RATE := 26000.0
@@ -82,7 +86,7 @@ func reset(initial_speed: float = 0.0) -> void:
 
 static func max_steer_for(speed: float) -> float:
 	var ratio := clampf(absf(speed) / 22.0, 0.0, 1.0)
-	return lerpf(MAX_STEER, MIN_STEER, pow(ratio, 0.8))
+	return lerpf(MAX_STEER, MIN_STEER, pow(ratio, 0.7))
 
 
 ## Front/rear normal load with longitudinal weight transfer. Braking (negative
@@ -122,13 +126,19 @@ static func suspension_force(compression: float, compression_rate: float) -> flo
 	return maxf(0.0, spring + damper + bump_stop)
 
 
+## Slip angle for an unsteered axle in body-left coordinates. Positive
+## `axle_distance` is toward the nose; the denominator uses the unsigned
+## rolling speed so the result keeps its sign in reverse.
 static func slip_angle(
 	lateral: float,
 	yaw_rate_value: float,
 	axle_distance: float,
 	speed: float
 ) -> float:
-	return atan2(lateral + yaw_rate_value * axle_distance, maxf(absf(speed), 0.6))
+	return atan2(
+		lateral + yaw_rate_value * axle_distance,
+		maxf(absf(speed), 0.5)
+	)
 
 
 ## Advance one 60 Hz-style step. `top_speed` is the dry/wet-adjusted ceiling
@@ -201,32 +211,39 @@ func step(
 	front_long = clampf(front_long, -front_cap, front_cap)
 	rear_long = clampf(rear_long, -rear_cap, rear_cap)
 
-	var safe_speed := maxf(speed_abs, 0.6)
-	slip_front = steer_angle - atan2(
-		lateral_speed + yaw_rate * CG_TO_FRONT, safe_speed
+	# Resolve each axle's velocity in its own wheel frame. The old formulation
+	# measured slip against |speed| and then flipped the force and the yaw
+	# moment for reverse, which double-corrected the sign and made a reversing
+	# car steer the wrong way above the low-speed blend. Projecting the axle
+	# velocity onto the steered wheel gives a slip angle whose sign is already
+	# correct in both directions, so no direction flip is needed.
+	var front_wheel_long := (
+		forward_speed * cos(steer_angle)
+		+ (lateral_speed + yaw_rate * CG_TO_FRONT) * sin(steer_angle)
 	)
-	slip_rear = -atan2(
-		lateral_speed - yaw_rate * CG_TO_REAR, safe_speed
+	var front_wheel_lat := (
+		-forward_speed * sin(steer_angle)
+		+ (lateral_speed + yaw_rate * CG_TO_FRONT) * cos(steer_angle)
 	)
+	var rear_wheel_lat := lateral_speed - yaw_rate * CG_TO_REAR
+	slip_front = atan2(front_wheel_lat, maxf(absf(front_wheel_long), 0.5))
+	slip_rear = atan2(rear_wheel_lat, maxf(absf(forward_speed), 0.5))
 	var front_lat_cap := sqrt(maxf(front_cap * front_cap - front_long * front_long, 0.0))
 	var rear_lat_cap := sqrt(maxf(rear_cap * rear_cap - rear_long * rear_long, 0.0))
 	var front_left := clampf(
-		FRONT_CORNERING * slip_front * front_load,
+		-FRONT_CORNERING * slip_front * front_load,
 		-front_lat_cap,
 		front_lat_cap
 	)
 	var rear_left := clampf(
-		REAR_CORNERING * slip_rear * rear_load,
+		-REAR_CORNERING * slip_rear * rear_load,
 		-rear_lat_cap,
 		rear_lat_cap
 	)
-	var direction := 1.0 if forward_speed >= -0.05 else -1.0
-	front_left *= direction
-	rear_left *= direction
 
 	var yaw_accel := (
 		CG_TO_FRONT * front_left - CG_TO_REAR * rear_left
-	) / YAW_INERTIA * direction
+	) / YAW_INERTIA
 	yaw_rate += yaw_accel * delta
 	yaw_rate *= 1.0 - clampf(YAW_DAMPING * delta, 0.0, 0.5)
 	yaw_rate = clampf(yaw_rate, -MAX_YAW_RATE, MAX_YAW_RATE)
@@ -249,6 +266,10 @@ func step(
 
 	forward_speed += (longitudinal_accel + yaw_rate * lateral_speed) * delta
 	lateral_speed += (lateral_accel - yaw_rate * forward_speed) * delta
+	# Yaw coupling and a downhill slope can push the body past the governor
+	# even when the drivetrain has already cut torque. Hold the signed speed
+	# inside the same ceiling the HUD and drivetrain advertise.
+	forward_speed = clampf(forward_speed, -REVERSE_TOP_SPEED, maxf(top_speed, 0.0))
 
 	var total_speed := sqrt(forward_speed * forward_speed + lateral_speed * lateral_speed)
 	var lateral_limit := maxf(2.5, absf(forward_speed) * 0.45 + 1.5)

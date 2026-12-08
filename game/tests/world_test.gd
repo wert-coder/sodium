@@ -346,6 +346,31 @@ func _check_vehicle_dynamics() -> void:
 		dyn.step(1.0 / 60.0, drive, 0.0, 1.0, 0.0, false, 0.0, 22.0)
 	_check(dyn.forward_speed >= -7.2, "reverse is capped at a walking pace")
 
+	drive.reset()
+	dyn.reset()
+	for index in 60 * 2:
+		dyn.step(1.0 / 60.0, drive, 0.0, 1.0, 0.0, false, 0.0, 22.0)
+	var reverse_heading := 0.0
+	for index in 30:
+		dyn.step(1.0 / 60.0, drive, 0.0, 1.0, 1.0, false, 0.0, 22.0)
+		reverse_heading += dyn.yaw_rate / 60.0
+	_check(
+		reverse_heading < -0.15,
+		"reversing with left lock swings the nose right, not left"
+	)
+	_check(dyn.forward_speed >= -7.2, "reverse stays capped while steering")
+
+	drive.reset(7.0)
+	dyn.reset(7.0)
+	var city_heading := 0.0
+	for index in 60:
+		dyn.step(1.0 / 60.0, drive, 0.0, 0.0, 1.0, false, 0.0, 22.0)
+		city_heading += dyn.yaw_rate / 60.0
+	_check(
+		city_heading > 0.7,
+		"a 25 km/h corner turns into the cross street"
+	)
+
 	var normal_turn := _vehicle_turn_result(false)
 	var handbrake_turn := _vehicle_turn_result(true)
 	_check(
@@ -373,21 +398,23 @@ func _check_vehicle_dynamics() -> void:
 		"handbrake yaw stays inside the stability clamp"
 	)
 	_check(
-		normal_turn["slip_front"] > 0.02,
+		absf(normal_turn["slip_front"]) > 0.02,
 		"the front tyres carry a readable slip angle in a corner"
 	)
 
 	drive.reset(20.0)
 	dyn.reset(20.0)
-	for index in 30:
-		dyn.step(1.0 / 60.0, drive, 0.4, 0.0, 1.0, false, 0.0, 22.0)
+	var high_speed_yaw := 0.0
+	for index in 60:
+		dyn.step(1.0 / 60.0, drive, 0.3, 0.0, 1.0, false, 0.0, 22.0)
+		high_speed_yaw = maxf(high_speed_yaw, absf(dyn.yaw_rate))
 	_check(
 		absf(dyn.steer_angle) <= VehicleDynamics.max_steer_for(absf(dyn.forward_speed)) + 0.01,
 		"high-speed steering respects the geometry limit"
 	)
 	_check(
-		absf(dyn.yaw_rate) < 1.0,
-		"high-speed cornering understeers instead of snapping"
+		high_speed_yaw > 0.35 and high_speed_yaw < 1.0,
+		"high-speed steering still bites without snapping"
 	)
 
 	var probe := (load("res://scenes/vehicles/car.tscn") as PackedScene).instantiate() as Car
@@ -397,6 +424,10 @@ func _check_vehicle_dynamics() -> void:
 		probe.global_position = player.global_position + Vector3(9.0, 0.12, 9.0)
 		probe.rotation.y = 0.0
 		player.enter_vehicle(probe)
+		_check(
+			hud.hint_label.text.contains("handbrake"),
+			"the HUD switches to driving controls on entry"
+		)
 		await _wait_physics(24)
 		_check(probe.detail_rig_ready(), "the driven sedan builds its detail rig")
 		_check(probe.wheel_rig_count() == 4, "the detail rig has four wheel pivots")
@@ -417,6 +448,10 @@ func _check_vehicle_dynamics() -> void:
 			"body pitch and roll stay inside the suspension limit"
 		)
 		player.exit_vehicle()
+		_check(
+			hud.hint_label.text.contains("sprint"),
+			"the HUD returns to on-foot controls on exit"
+		)
 		await _wait_physics(30)
 		probe.queue_free()
 		await _wait_physics(2)

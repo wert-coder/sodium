@@ -32,6 +32,7 @@ var _toast_panel: PanelContainer = null
 var _toast_tag: Label = null
 var _toast_style: StyleBoxFlat = null
 var hint_label: Label
+var _driving := false
 var police_panel: PanelContainer
 var police_label: Label
 var police_detail_label: Label
@@ -1028,9 +1029,16 @@ func _latest_override(overrides: Dictionary) -> String:
 	return ""
 
 
+func set_driving(value: bool) -> void:
+	if _driving == value:
+		return
+	_driving = value
+	_refresh_hint()
+
+
 func _refresh_hint() -> void:
 	if hint_label != null:
-		hint_label.text = InputGlyphs.hud_hint()
+		hint_label.text = InputGlyphs.hud_hint(_driving)
 
 
 func _on_device_changed(_device: String) -> void:

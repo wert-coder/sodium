@@ -353,10 +353,12 @@ to keep material count low.
   the brake is held at rest and caps at 7 m/s.
 - `VehicleDynamics` owns a bicycle model with front/rear slip angles, load-sensitive lateral
   force, a friction circle, longitudinal weight transfer, 1350 kg mass, 2.83 m wheelbase, 1.30 m
-  CG to front, 0.50 m CG height, dry/wet `mu` 0.98/0.68, handbrake rear grip 0.55, and steering
-  lock that tightens from 0.52 rad at rest to 0.06 rad at speed. A handbrake force plus reduced
-  rear lateral grip rotates the tail; yaw and lateral speed are clamped so a slide stays
-  readable instead of snapping.
+  CG to front, 0.50 m CG height, dry/wet `mu` 1.10/0.74, handbrake rear grip 0.55, and steering
+  lock that tightens from 0.56 rad at rest to 0.12 rad at speed. Each axle's velocity is
+  projected into its steered wheel frame before the slip angle is taken, so reverse steering
+  swings the nose the correct way instead of double-flipping the yaw moment. A handbrake force
+  plus reduced rear lateral grip rotates the tail; yaw, forward speed, and lateral speed are
+  clamped so a slide stays readable instead of snapping.
 - Forward is `-global_transform.basis.z`; steering rotates the body around Y. Gravity is applied
   for ground contact. Top speed remains 22 m/s (19.8 m/s in full rain).
 - `car.gd` builds its `DrivenRig` on first entry: four wheel pivots, four downward `RayCast3D`
@@ -774,16 +776,18 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (520 checks).
-- The dedicated world acceptance scene adds 402 checks: clock/weather state, day/night/rain/site
+  mission fixtures, plus a simulated gamepad-only First Job run (522 checks).
+- The dedicated world acceptance scene adds 407 checks: clock/weather state, day/night/rain/site
   bed mixing, street-event selection and pacing, deterministic puddle
   and wet-grip behaviour, `CitySchedule` crowd/traffic rules, the shared animation state on the
   player/crowd/police, toe-based player stance planting with slope tilt, crowd and police curb
   lift, pure directional hit-reaction and authored-fall timelines plus player flinch, crowd
   knockdown/recovery, the five-speed drivetrain (torque curve, shift hysteresis, reverse
-  engagement and cap), longitudinal weight transfer, raycast suspension compression and spring
+  engagement, reverse steering, and cap), longitudinal weight transfer, raycast suspension
+  compression and spring
   force, tyre slip and grip-limited cornering, dry/wet stopping distance, handbrake oversteer and
-  the yaw clamp, high-speed understeer, and a live driven-sedan rig probe, vehicle enter/exit door
+  the yaw clamp, high-speed understeer, the driving HUD hint swap, and a live driven-sedan rig
+  probe, vehicle enter/exit door
   glides (pure curve endpoints, no-snap start, seat
   finish, immediate state handoff, walk-out clearance, and pavement landing), the doorway threshold
   camera tuck, NPC secondary activities (deterministic look/talk/phone/smoke/lean/sit selection,

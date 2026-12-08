@@ -491,6 +491,8 @@ func enter_vehicle(car: Vehicle) -> void:
 		firearm.cancel_action()
 	in_vehicle = true
 	current_car = car
+	if hud:
+		hud.set_driving(true)
 	crouched = false
 	_crouch_blend = 0.0
 	camera_rig.set_crouch(0.0)
@@ -538,6 +540,7 @@ func exit_vehicle() -> void:
 	Sfx.play("door", -8.0, 1.05)
 	if hud:
 		hud.set_speed(0.0)
+		hud.set_driving(false)
 
 	if not is_instance_valid(car):
 		_ride_transition = RideTransition.NONE
