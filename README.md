@@ -91,7 +91,7 @@ The first launch imports assets and may take a few seconds.
 ```
 
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
-`traffic`, `pedestrians`, `gamepad`, `punch`, `shoot`, `police`, `officers`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
+`traffic`, `pedestrians`, `pedestrian_activity`, `gamepad`, `punch`, `shoot`, `police`, `officers`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
 `economy`, `carlot`, `courier`, `theft`, `intimidation`, `dawn`, `day`, `dusk`, `rain`, `storm`,
 `first_person`, `crouch`, `jobs`, `bench`, `facade`, `edge`, `coast`, `interior`,
 `interior_apartment`, `interior_boutique`, `interior_cafe`, `interior_home`, `interior_office`,
@@ -225,6 +225,10 @@ for deadzones, sensitivity, and the full binding table.
 | --- | --- |
 | ![Signal masts at an intersection with the lane and light debug overlay](docs/media/screenshot-traffic.png) | ![Pedestrians crossing at a zebra crossing with the sidewalk graph and route overlay](docs/media/screenshot-pedestrians.png) |
 
+| Street bench and secondary idles |
+| --- |
+| ![A walker seated on a sidewalk bench while nearby walkers hold a phone, smoke, talk, and lean](docs/media/screenshot-pedestrian-activity.png) |
+
 | Controller glyphs | Full city map |
 | --- | --- |
 | ![Gamepad HUD showing stick, trigger, and face-button prompts](docs/media/screenshot-gamepad.png) | ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
@@ -319,8 +323,10 @@ the issue tracker, pull requests, CI, and release assets.
   walkers sleep beyond the 135 m simulation ring, stop drawing beyond 220 m, and recycle into the
   local street, so the crowd stays busy
   without paying for every actor at once. Articulated limbs, clothing variants, hats, bags,
-  head-look, walk/flee poses, and aimed-pistol panic make the crowd read at street level; all of
-  them can be punched, grabbed, thrown, shot, and knocked out
+  head-look, walk/flee poses, and aimed-pistol panic make the crowd read at street level; idle
+  walkers also sit on sidewalk benches, lean, talk, check a phone, smoke, or shelter under a
+  doorway in rain, with hand props and poses only built for the near LOD. All of them can be
+  punched, grabbed, thrown, shot, and knocked out
 - Pause menu with persistent audio, camera sensitivity/invert/FOV settings, three save slots, and quit
 - Original footsteps, speed-following engine loop, and UI/mission/impact sounds
 - Data-driven mission runner: JSON definitions, schema validation, one marker per step, checkpoints,

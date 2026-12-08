@@ -740,13 +740,15 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
   mission fixtures, plus a simulated gamepad-only First Job run (520 checks).
-- The dedicated world acceptance scene adds 326 checks: clock/weather state, deterministic puddle
+- The dedicated world acceptance scene adds 350 checks: clock/weather state, deterministic puddle
   and wet-grip behaviour, `CitySchedule` crowd/traffic rules, the shared animation state on the
   player/crowd/police, toe-based player stance planting with slope tilt, crowd and police curb
   lift, pure directional hit-reaction and authored-fall timelines plus player flinch, crowd
   knockdown/recovery, vehicle enter/exit door glides (pure curve endpoints, no-snap start, seat
   finish, immediate state handoff, walk-out clearance, and pavement landing), the doorway threshold
-  camera tuck, view-mode and crouch switching, sprint stamina, bleeding/bandaging,
+  camera tuck, NPC secondary activities (deterministic look/talk/phone/smoke/lean/sit selection,
+  rain priority, street-bench and doorway queries, seated offset/blend, foreground phone prop, and
+  shelter routing), view-mode and crouch switching, sprint stamina, bleeding/bandaging,
   street-furniture interaction, enterable ground-floor and upper-floor rooms, interior services
   and mission anchors, the scale/texel contract, and the save round-trip.
 - The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and

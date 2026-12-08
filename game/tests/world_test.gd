@@ -45,6 +45,7 @@ func _ready() -> void:
 	await _check_weather()
 	await _check_weather_handling()
 	await _check_weather_schedule()
+	await _check_pedestrian_activities()
 	await _check_puddles()
 	await _check_view_modes()
 	await _check_crouch()
@@ -263,6 +264,147 @@ func _check_weather_schedule() -> void:
 		)
 
 	clock.set_weather("clear", true)
+	clock.set_hour(21.0, true)
+	await _wait_physics(2)
+
+
+## R4-14: deterministic secondary idles and the furniture/doorway lookups that
+## place them. Pure selection rules are checked first, then a live walker is
+## seated on a real bench and given a phone to prove the pose/prop path runs.
+func _check_pedestrian_activities() -> void:
+	_check(
+		PedestrianActivity.roll(1234567) == PedestrianActivity.roll(1234567),
+		"secondary idle rolls are deterministic per walker seed"
+	)
+	_check(
+		PedestrianActivity.choose(91, 0.9, false, false, true)
+		== PedestrianActivity.Kind.SHELTER,
+		"heavy rain overrides the idle roll and sends a walker to shelter"
+	)
+	_check(
+		PedestrianActivity.choose(91, 0.0, false, true, true)
+		!= PedestrianActivity.Kind.SHELTER,
+		"dry idlers never pick the shelter pose"
+	)
+	var sit_rolls := 0
+	var smoke_rolls := 0
+	for seed_value in 60:
+		var pick := PedestrianActivity.choose(seed_value, 0.0, false, true, false)
+		if pick == PedestrianActivity.Kind.SIT:
+			sit_rolls += 1
+		if pick == PedestrianActivity.Kind.SMOKE:
+			smoke_rolls += 1
+	_check(sit_rolls > 0, "some idle rolls choose a bench seat")
+	_check(smoke_rolls > 0, "some idle rolls choose a cigarette")
+	_check(
+		PedestrianActivity.prop_kind(PedestrianActivity.Kind.PHONE) == "phone",
+		"the phone activity names its hand prop"
+	)
+	_check(
+		PedestrianActivity.is_seated(PedestrianActivity.Kind.SIT),
+		"only the sit activity is seated"
+	)
+	_check(
+		PedestrianActivity.needs_pose(PedestrianActivity.Kind.TALK)
+		and not PedestrianActivity.needs_pose(PedestrianActivity.Kind.LOOK),
+		"gesture activities request the additive pose layer"
+	)
+
+	var city := main.get("city") as CityGenerator
+	_check(city != null, "the city is available for the activity probe")
+	var walker := get_tree().get_first_node_in_group("pedestrians") as Pedestrian
+	_check(walker != null, "a walker is available for the activity probe")
+	if city == null or walker == null:
+		return
+	_check(
+		city.activity_benches.size() >= 20,
+		"building blocks plan street benches for the crowd"
+	)
+	_check(
+		city.shelter_points.size() == city.enterable_buildings.size(),
+		"every enterable doorway provides a rain-shelter point"
+	)
+	if city.activity_benches.is_empty():
+		return
+	var bench: Dictionary = city.activity_benches[0]
+	var seat: Vector3 = bench["seat"]
+	_check(
+		not city.nearest_activity_bench(seat).is_empty(),
+		"the bench query finds the seat it was built from"
+	)
+	_check(
+		city.nearest_activity_bench(seat + Vector3(60.0, 0.0, 0.0)).is_empty(),
+		"the bench query refuses seats outside its reach"
+	)
+
+	if not city.enterable_buildings.is_empty():
+		var entry: Dictionary = city.enterable_buildings[0]
+		var door: Vector3 = entry["door"]
+		var shelter := city.nearest_shelter(door)
+		_check(
+			shelter != Vector3.ZERO and shelter.distance_to(door) < 1.2,
+			"the shelter query returns the doorway threshold"
+		)
+		_check(
+			city.nearest_shelter(Vector3(600.0, 0.0, 600.0)) == Vector3.ZERO,
+			"the shelter query rejects doorways beyond its reach"
+		)
+
+	# Seat the live walker and let the blend and visual offset settle.
+	walker.debug_reset_at(Vector3(seat.x, 0.12, seat.z))
+	walker.debug_activity(PedestrianActivity.Kind.SIT, bench)
+	await _wait_physics(36)
+	_check(
+		walker.activity_name() == "sit",
+		"the seated activity reports its label"
+	)
+	_check(
+		walker.activity_blend() > 0.85,
+		"the seated pose reaches full blend"
+	)
+	_check(
+		walker.activity_offset().y < -0.25,
+		"the seated body folds down onto the bench"
+	)
+
+	# A phone pose must raise the hand and spawn the foreground prop.
+	var near_node := city.sidewalk_graph.nearest_node(player.global_position)
+	var near_point := city.sidewalk_graph.point(near_node)
+	walker.debug_reset_at(near_point + Vector3(1.5, 0.0, 0.0))
+	walker._set_walker_near(true)
+	walker.debug_activity(PedestrianActivity.Kind.PHONE)
+	await _wait_physics(24)
+	_check(
+		walker.activity_name() == "phone",
+		"the phone activity reports its label"
+	)
+	_check(
+		walker.activity_blend() > 0.6,
+		"the phone pose blends in"
+	)
+	_check(
+		walker.prop_visible("phone"),
+		"the foreground walker shows a phone in its hand"
+	)
+
+	# Rain must route an idling walker toward a doorway.
+	if not city.enterable_buildings.is_empty():
+		var entry: Dictionary = city.enterable_buildings[0]
+		var door: Vector3 = entry["door"]
+		var node := city.sidewalk_graph.nearest_node(door)
+		walker.debug_place(node, node)
+		walker._schedule_clock = clock
+		clock.wetness = 0.9
+		var started := walker._try_seek_shelter(5.0)
+		_check(started, "rain starts a route to a sheltered doorway")
+		_check(
+			walker.is_seeking_shelter(),
+			"the walker reports that it is heading for cover"
+		)
+		walker.rescue_to_sidewalk(node)
+
+	clock.set_weather("clear", true)
+	clock.wetness = 0.0
 	clock.set_hour(21.0, true)
 	await _wait_physics(2)
 

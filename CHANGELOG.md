@@ -42,6 +42,19 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   battery/Low Power host at 7.63/9.54 ms and 7.46/7.67 ms p95/max with zero visible misses; only
   the strict 7 ms local p95 overran under the same environmental throttle documented for R4-6,
   while CI keeps its 17 ms shared-runner allowance.
+- NPC secondary behaviours (R4-14): a pure `PedestrianActivity` helper now picks deterministic
+  look, talk, phone, smoke, lean, sit, and rain-shelter idles from the walker seed, weather, and
+  time of day. Idle walkers take a short off-graph step to a street-bench seat and fold onto the
+  slats, or route to the sheltered strip outside an enterable doorway when the street is wet;
+  phone and cigarette props are built lazily on the foreground hand bone. An additive
+  `PedestrianPoseModifier` layers local bone rotations over the imported idle clip and runs only
+  on the near LOD. Building blocks gain two sidewalk benches from a hashed corner choice without
+  consuming block RNG, kept separate from park benches so the decorative path lights stay
+  park-only. World suite grew 326 → 350 with pure selection, rain priority, bench/shelter query,
+  seated offset/blend, hand-prop, and shelter-route checks. Adds a
+  `--screenshot=pedestrian_activity` capture. All functional suites green: smoke 520, melee 144,
+  firearm 195, death 76, cover 48, world 350, police 197, economy 567; traffic soak 0 stalled
+  windows with 160 pedestrians; streaming p95/max 5.10/12.51 ms with zero visible misses.
 - Hit reactions and authored knockdowns (R4-6): a shared pure `FallReaction` helper now owns the
   local impact axis, eased 0.30 s fall, pavement lift, 0.32 s rise, and short directional tilt.
   Shot, punched, thrown, and vehicle-struck pedestrians fall along the impulse, hold the ground

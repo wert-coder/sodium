@@ -196,6 +196,11 @@ var _blocks: Array[Dictionary] = []
 var _cell_coords: Array[Vector2i] = []
 var _lane_segment_cache: Array[Vector2] = []
 var _traffic_director: TrafficDirector = null
+## Crowd-activity lookups built once from the immutable block plan: bench seats
+## for idle sitting and doorway thresholds for rain shelter. Pedestrians query
+## these arrays instead of walking the streamed scene tree.
+var activity_benches: Array[Dictionary] = []
+var shelter_points: Array[Vector3] = []
 
 
 ## Resolves a semantic mission anchor to a stable world position. Mission JSON
@@ -557,6 +562,68 @@ func _build_block_specs() -> void:
 		for j in GRID_SIZE:
 			_blocks.append(_plan_block(i, j))
 	_build_map_layout()
+	_build_activity_points()
+
+
+## Precomputes the two off-graph spots the crowd needs: a world-space bench
+## seat with its facing yaw, and the sheltered strip just outside each
+## enterable doorway. Both derive from the existing plans without new RNG.
+func _build_activity_points() -> void:
+	activity_benches.clear()
+	for block in _blocks:
+		for key in ["benches", "street_benches"]:
+			for raw in block.get(key, []):
+				var bench: Transform3D = raw
+				var facing := bench.basis.z
+				activity_benches.append({
+					"seat": bench.origin + bench.basis * Vector3(0.0, 0.34, 0.0),
+					"yaw": atan2(-facing.x, -facing.z),
+					"origin": bench.origin,
+				})
+	shelter_points.clear()
+	for raw in enterable_buildings:
+		var entry := raw as Dictionary
+		var door: Vector3 = entry["door"]
+		var outward: Vector3 = entry["outward"]
+		shelter_points.append(door + outward * 0.95 + Vector3.UP * 0.02)
+
+
+## Nearest bench seat within `max_distance`, or an empty dictionary. The bench
+## arrays are already in world space, so idle walkers can sit without a query
+## against each streamed cell.
+func nearest_activity_bench(
+	point: Vector3, max_distance := PedestrianActivity.BENCH_REACH
+) -> Dictionary:
+	var best := max_distance * max_distance
+	var pick: Dictionary = {}
+	for raw in activity_benches:
+		var bench := raw as Dictionary
+		var seat: Vector3 = bench["seat"]
+		var distance := Vector2(
+			seat.x - point.x, seat.z - point.z
+		).length_squared()
+		if distance < best:
+			best = distance
+			pick = bench
+	return pick
+
+
+## Doorway threshold near `point` used as rain cover, or ZERO when none is in
+## range. The caller routes to the nearest sidewalk node and then idles under
+## the awning.
+func nearest_shelter(
+	point: Vector3, max_distance := PedestrianActivity.SHELTER_REACH
+) -> Vector3:
+	var best := max_distance * max_distance
+	var pick := Vector3.ZERO
+	for shelter in shelter_points:
+		var distance := Vector2(
+			shelter.x - point.x, shelter.z - point.z
+		).length_squared()
+		if distance < best:
+			best = distance
+			pick = shelter
+	return pick
 
 
 func _build_map_layout() -> void:
@@ -613,11 +680,13 @@ func _plan_block(i: int, j: int) -> Dictionary:
 	var path_rects: Array[Rect2] = []
 	var trees: Array[Dictionary] = []
 	var benches: Array[Transform3D] = []
+	var street_benches: Array[Transform3D] = []
 	var planters: Array[Transform3D] = []
 	var fountains: Array[Dictionary] = []
 
 	if kind == "buildings":
 		buildings = _plan_buildings(center, i, j, district, block_rng)
+		street_benches = _plan_street_benches(center, i, j)
 	elif kind == "park":
 		var park := _plan_park(center, block_rng)
 		grass_rects = park["grass_rects"]
@@ -653,6 +722,7 @@ func _plan_block(i: int, j: int) -> Dictionary:
 		"path_rects": path_rects,
 		"trees": trees,
 		"benches": benches,
+		"street_benches": street_benches,
 		"planters": planters,
 		"fountains": fountains,
 		"furniture": _plan_street_furniture(center, block_rng),
@@ -1254,6 +1324,34 @@ func _make_building(
 	}
 
 
+## Two benches on the sidewalk ring of a building block. The corner choice is
+## hashed from the block coordinate rather than drawn from the block RNG, so
+## adding street seating does not reshuffle buildings, trees, or lights.
+func _plan_street_benches(center: Vector3, i: int, j: int) -> Array[Transform3D]:
+	var edge := absi(i * 92821 + j * 68917) % 4
+	var edge_offset := BLOCK_SIZE * 0.5 - 1.05
+	var along := BLOCK_SIZE * 0.5 - 3.2
+	var result: Array[Transform3D] = []
+	for side in [-1.0, 1.0]:
+		var offset := Vector3.ZERO
+		var yaw := 0.0
+		match edge:
+			0:
+				offset = Vector3(edge_offset, 0.0, side * along)
+				yaw = PI * 0.5
+			1:
+				offset = Vector3(-edge_offset, 0.0, side * along)
+				yaw = -PI * 0.5
+			2:
+				offset = Vector3(side * along, 0.0, edge_offset)
+				yaw = 0.0
+			_:
+				offset = Vector3(side * along, 0.0, -edge_offset)
+				yaw = PI
+		result.append(_bench(center + Vector3(offset.x, 0.14, offset.z), yaw))
+	return result
+
+
 func _plan_park(center: Vector3, block_rng: RandomNumberGenerator) -> Dictionary:
 	var grass_rects: Array[Rect2] = [
 		Rect2(center.x - 16.0, center.z - 16.0, 32.0, 32.0)
@@ -1629,6 +1727,10 @@ func plan_cell(coord: Vector2i) -> CityCellPlan:
 			var bench_transform: Transform3D = bench
 			if plan.rect.has_point(Vector2(bench_transform.origin.x, bench_transform.origin.z)):
 				plan.benches.append(bench_transform)
+		for bench in block.get("street_benches", []):
+			var street_bench: Transform3D = bench
+			if plan.rect.has_point(Vector2(street_bench.origin.x, street_bench.origin.z)):
+				plan.street_benches.append(street_bench)
 		for planter in block["planters"]:
 			var planter_transform: Transform3D = planter
 			if plan.rect.has_point(Vector2(planter_transform.origin.x, planter_transform.origin.z)):
@@ -2322,7 +2424,8 @@ func _add_pedestrian(start_node: int, index: int) -> void:
 		start_node,
 		rng.randf_range(1.2, 1.8),
 		color,
-		SEED + index * 7919 + start_node * 131
+		SEED + index * 7919 + start_node * 131,
+		self
 	)
 	add_child(pedestrian)
 	pedestrians.append(pedestrian)

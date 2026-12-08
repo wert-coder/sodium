@@ -105,7 +105,9 @@ func build(plan: CityCellPlan) -> void:
 	for band in plan.neon:
 		_create_neon(band)
 	_create_trees(plan.trees)
-	_create_benches(plan.benches)
+	var all_benches: Array[Transform3D] = plan.benches.duplicate()
+	all_benches.append_array(plan.street_benches)
+	_create_benches(all_benches)
 	_create_path_lights(plan.benches)
 	_create_planters(plan.planters)
 	for fountain in plan.fountains:

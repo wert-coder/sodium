@@ -68,8 +68,9 @@ coordinate — remains the centre of the larger city.
   intersection.
 - **Districts:** downtown (≤ 3.5 blocks), commercial (≤ 8.5), residential (≤ 14), industrial
   (outer ring), each with its own palette, height range, window density, and neon chance.
-- **Block kinds:** buildings, parks (grass, paths, trees, benches), plazas (paving, fountain,
-  benches), one fixed landmark tower, and one fixed spawn plaza.
+- **Block kinds:** buildings (with two sidewalk benches on a hashed edge), parks (grass, paths,
+  trees, benches), plazas (paving, fountain, benches), one fixed landmark tower, and one fixed
+  spawn plaza.
 - **Buildings:** 1–6 per block, 8–150 m tall, tiered setbacks above 32 m and 80 m, articulated
   podiums, cornices, balconies, rooftop boxes, antennas, water tanks, warm/cool/dark window grids,
   ground-floor storefronts, and neon bands.
@@ -78,7 +79,8 @@ coordinate — remains the centre of the larger city.
   frontages also carry a real stair and upper room, dressed as an apartment or office workroom.
 - **Street furniture:** two streetlights per block plus hydrants, bins, benches, bollards, bus
   stops, planters, lane dashes, double-yellow centre lines, white edge lines, zebra crosswalks,
-  and raised curbs.
+  and raised curbs. Street benches sit on every building block and are crafted into the same
+  batched seat/back/leg geometry as park benches; only park benches spawn the slim path lamps.
 - **Lighting and weather:** a full day-night cycle drives sun/moon, sky, exposure, window glow, and
   practicals; five weather states add rain, fog, wet streets, deterministic gutter puddles,
   lightning, and thunder. Wet asphalt cuts grip, acceleration, steering response, and braking;
@@ -87,7 +89,8 @@ coordinate — remains the centre of the larger city.
   spawn and safehouse, 48 active near the player through distance LOD), plus parked drivable
   cars. The `CitySchedule` rules hurry commuters during rush hour, let the crowd linger at
   night, send walkers indoors when it rains, and slow the traffic flow after dark and on wet
-  roads.
+  roads. Idle walkers mix look-arounds with talk, phone, smoke, lean, and bench-sit beats, or
+  shelter under an enterable doorway in heavy rain.
 - **Landmarks:** the 150 m tower on block `(16, 15)` and the safehouse plaza on `(15, 16)`.
 
 ### Spawn and mission geography

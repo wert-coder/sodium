@@ -60,6 +60,9 @@ var shop_signs: Array[Dictionary] = []
 ## Park furniture. Trees carry a uniform scale in their transform.
 var trees: Array[Transform3D] = []
 var benches: Array[Transform3D] = []
+## Street benches sit on the sidewalk ring outside building blocks. They are
+## kept apart from park benches so only the park path gets decorative lamps.
+var street_benches: Array[Transform3D] = []
 var planters: Array[Transform3D] = []
 ## Fountains: {center: Vector3, radius: float}.
 var fountains: Array[Dictionary] = []

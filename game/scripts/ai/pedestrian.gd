@@ -113,8 +113,12 @@ const HAIR_COLORS := [
 ]
 
 var graph: SidewalkGraph = null
+var city: CityGenerator = null
 var walk_speed := 1.4
 var idle_chance := IDLE_CHANCE
+## Current secondary idle activity and the blend used by the pose modifier.
+var activity := PedestrianActivity.Kind.NONE
+var activity_label := "none"
 ## Sampled from the world clock. Rush hour, nightlife, and rain are expressed
 ## as multipliers so the authored walk speed and idle chance stay readable.
 var schedule_speed_scale := 1.0
@@ -136,6 +140,22 @@ var _schedule_clock: WorldClock = null
 var _schedule_timer := 0.0
 var _idle_time := 0.0
 var _idle_yaw := 0.0
+var _activity_blend := 0.0
+var _activity_time := 0.0
+var _activity_offset := Vector3.ZERO
+var _activity_offset_target := Vector3.ZERO
+var _activity_count := 0
+var _seeking_shelter := false
+var _shelter_node := -1
+var _shelter_point := Vector3.ZERO
+## Off-graph targets (a bench seat or a sheltered doorway) need a short local
+## walk after the sidewalk route ends. The pending fields let the walker enter
+## the idle only after it has actually reached the furniture.
+var _local_target := Vector3.ZERO
+var _pending_activity := PedestrianActivity.Kind.NONE
+var _pending_idle_time := 0.0
+var _pending_bench: Dictionary = {}
+var _prop_nodes: Dictionary = {}
 var _avoid_timer := 0.0
 var _avoid_phase := 0.0
 var _nearby_cars: Array[Node3D] = []
@@ -177,6 +197,10 @@ var _walker_lod1: Node3D = null
 var _walker_anim_lod2: AnimationPlayer = null
 var _walker_anim_lod1: AnimationPlayer = null
 var _walker_active_anim: AnimationPlayer = null
+var _walker_skeleton_lod2: Skeleton3D = null
+var _walker_skeleton_lod1: Skeleton3D = null
+var _pose_lod2: PedestrianPoseModifier = null
+var _pose_lod1: PedestrianPoseModifier = null
 var _walker_near := false
 var _walker_paused := false
 var _walker_clip := ""
@@ -194,12 +218,14 @@ func setup(
 	start_node: int,
 	speed: float,
 	color: Color,
-	seed_value: int
+	seed_value: int,
+	city_ref: CityGenerator = null
 ) -> void:
 	graph = graph_ref
 	current_node = start_node
 	walk_speed = speed
 	jacket_color = color
+	city = city_ref
 	_rng.seed = seed_value
 	_avoid_phase = float(abs(seed_value) % 7) * 0.01
 	if graph != null:
@@ -479,6 +505,14 @@ func _build_realistic_walker() -> void:
 	_walker_anim_lod2 = _walker_lod2.find_child(
 		"AnimationPlayer", true, false
 	) as AnimationPlayer
+	_walker_skeleton_lod2 = _walker_lod2.find_child(
+		"Skeleton3D", true, false
+	) as Skeleton3D
+	if _walker_skeleton_lod2 != null:
+		_pose_lod2 = PedestrianPoseModifier.new()
+		_pose_lod2.name = "ActivityPose"
+		_pose_lod2.active = false
+		_walker_skeleton_lod2.add_child(_pose_lod2)
 	_walker_active_anim = _walker_anim_lod2
 	_walker_clip = "idle"
 	if _walker_anim_lod2 != null:
@@ -507,6 +541,14 @@ func _ensure_walker_lod1() -> void:
 	_walker_anim_lod1 = _walker_lod1.find_child(
 		"AnimationPlayer", true, false
 	) as AnimationPlayer
+	_walker_skeleton_lod1 = _walker_lod1.find_child(
+		"Skeleton3D", true, false
+	) as Skeleton3D
+	if _walker_skeleton_lod1 != null:
+		_pose_lod1 = PedestrianPoseModifier.new()
+		_pose_lod1.name = "ActivityPose"
+		_pose_lod1.active = false
+		_walker_skeleton_lod1.add_child(_pose_lod1)
 	_walker_lod1.visible = false
 
 
@@ -563,6 +605,10 @@ func _set_walker_near(near: bool) -> void:
 		_walker_lod2.visible = not use_lod1
 	if _walker_lod1 != null:
 		_walker_lod1.visible = use_lod1
+	if _pose_lod2 != null:
+		_pose_lod2.active = not use_lod1
+	if _pose_lod1 != null:
+		_pose_lod1.active = use_lod1
 	_walker_active_anim = _walker_anim_lod1 if use_lod1 else _walker_anim_lod2
 	if _walker_active_anim != null:
 		_walker_active_anim.play(clip, 0.05)
@@ -612,9 +658,13 @@ func _tick_realistic_walker(delta: float) -> void:
 		_walker_lift, lift_target, GROUND_LIFT_RATE * delta
 	)
 	if _walker_lod2 != null:
-		_walker_lod2.position.y = _walker_lift
+		_walker_lod2.position = Vector3(
+			_activity_offset.x, _walker_lift + _activity_offset.y, _activity_offset.z
+		)
 	if _walker_lod1 != null:
-		_walker_lod1.position.y = _walker_lift
+		_walker_lod1.position = Vector3(
+			_activity_offset.x, _walker_lift + _activity_offset.y, _activity_offset.z
+		)
 	if frozen or not _population_visible or not _population_active:
 		_pause_walker(true)
 		return
@@ -709,6 +759,7 @@ func _local_knockdown(impulse: Vector3) -> Vector3:
 func _physics_process(delta: float) -> void:
 	_tick_flash(delta)
 	_tick_schedule(delta)
+	_tick_realistic_activity(delta)
 	_animate_visual(delta)
 	_tick_realistic_walker(delta)
 	if state == State.WALK or state == State.IDLE:
@@ -732,6 +783,10 @@ func _physics_process(delta: float) -> void:
 
 	if state == State.IDLE:
 		_tick_idle(delta)
+		return
+
+	if _local_target != Vector3.ZERO:
+		_tick_local_approach(delta)
 		return
 
 	if path.is_empty() or path_index >= path.size():
@@ -820,6 +875,8 @@ func _tick_idle(delta: float) -> void:
 	if _idle_time > 0.0:
 		return
 	state = State.WALK
+	_activity_offset_target = Vector3.ZERO
+	_set_activity(PedestrianActivity.Kind.NONE)
 	if path_index >= path.size():
 		_choose_destination()
 
@@ -962,6 +1019,7 @@ func rescue_to_sidewalk(node: int) -> void:
 	collision_mask = WALK_MASK
 	_fall.reset()
 	_walker_lean = 0.0
+	_reset_activity_state()
 	if _visual != null:
 		_visual.quaternion = Quaternion.IDENTITY
 		_visual.position.y = 0.0
@@ -1229,6 +1287,22 @@ func _arrive_at_node() -> void:
 	path_index += 1
 	velocity = Vector3.ZERO
 
+	if arrived == _shelter_node:
+		_seeking_shelter = false
+		_shelter_node = -1
+		# The doorway sits inside the block, off the sidewalk ring; a short
+		# local walk puts the walker under the awning instead of at the corner.
+		_walk_to_local(
+			Vector3(
+				_shelter_point.x,
+				graph.sidewalk_height(_shelter_point),
+				_shelter_point.z
+			),
+			PedestrianActivity.Kind.SHELTER,
+			6.0 + _rng.randf_range(0.0, 3.0)
+		)
+		return
+
 	if path_index < path.size():
 		if _rng.randf() < idle_chance * schedule_idle_scale:
 			_begin_idle(_rng.randf_range(1.0, 3.2), _rng.randf_range(-0.9, 0.9))
@@ -1243,9 +1317,350 @@ func _arrive_at_node() -> void:
 
 
 func _begin_idle(duration: float, yaw_offset: float) -> void:
+	# Heavy rain overrides the ordinary idle: head for the nearest doorway and
+	# wait under the awning. The route search runs only when an idle begins.
+	if _try_seek_shelter(duration):
+		return
+	var bench := _nearest_bench()
+	var pick := PedestrianActivity.Kind.LOOK
+	if duration >= PedestrianActivity.MIN_ACTIVITY_SECONDS:
+		_activity_count += 1
+		pick = PedestrianActivity.choose(
+			_rng.seed + _activity_count * 7919,
+			_weather_wetness(),
+			_is_night(),
+			not bench.is_empty(),
+			_nearest_shelter_point() != Vector3.ZERO
+		)
+	# A seated pose is only convincing when the walker is actually on the bench.
+	# The bench sits a step off the sidewalk ring, so approach it locally first.
+	if pick == PedestrianActivity.Kind.SIT and not bench.is_empty():
+		var seat: Vector3 = bench["seat"]
+		var target := Vector3(seat.x, graph.sidewalk_height(seat), seat.z)
+		if global_position.distance_to(target) > 0.45:
+			_walk_to_local(target, pick, duration, bench)
+			return
+		_enter_idle(pick, duration, yaw_offset, bench)
+		return
+	_enter_idle(pick, duration, yaw_offset)
+
+
+## Commits to an idle pose and, for a bench, folds the seated body down onto the
+## seat. The collision capsule stays on the sidewalk so the player can still
+## bump the walker; only the renderable body moves.
+func _enter_idle(
+	kind: int,
+	duration: float,
+	yaw_offset: float,
+	bench: Dictionary = {}
+) -> void:
 	state = State.IDLE
 	_idle_time = duration
-	_idle_yaw = rotation.y + yaw_offset
+	_activity_time = 0.0
+	_activity_offset_target = Vector3.ZERO
+	_set_activity(kind)
+	if kind == PedestrianActivity.Kind.SIT and not bench.is_empty():
+		_idle_yaw = float(bench.get("yaw", rotation.y))
+		var seat: Vector3 = bench["seat"]
+		var local := Basis(Vector3.UP, _idle_yaw).inverse() * (
+			seat - global_position
+		)
+		local.y -= PedestrianActivity.HIP_HEIGHT * _walker_scale
+		_activity_offset_target = local
+	elif kind == PedestrianActivity.Kind.SHELTER:
+		_seeking_shelter = false
+		_shelter_node = -1
+		_idle_yaw = rotation.y + yaw_offset
+	else:
+		_idle_yaw = rotation.y + yaw_offset
+
+
+## Short walk from the sidewalk ring to furniture or a doorway that the A*
+## graph does not cover.
+func _walk_to_local(
+	target: Vector3,
+	kind: int,
+	duration: float,
+	bench: Dictionary = {}
+) -> void:
+	_local_target = target
+	_pending_activity = kind
+	_pending_idle_time = duration
+	_pending_bench = bench
+	state = State.WALK
+	path.clear()
+	path_index = 0
+	velocity = Vector3.ZERO
+
+
+func _tick_local_approach(delta: float) -> void:
+	var to_target := _local_target - global_position
+	to_target.y = 0.0
+	if to_target.length() <= 0.4:
+		_local_target = Vector3.ZERO
+		var kind := _pending_activity
+		var duration := _pending_idle_time
+		var bench := _pending_bench
+		_pending_activity = PedestrianActivity.Kind.NONE
+		_pending_idle_time = 0.0
+		_pending_bench = {}
+		if kind == PedestrianActivity.Kind.NONE:
+			kind = PedestrianActivity.Kind.LOOK
+		_enter_idle(kind, maxf(duration, 1.0), 0.0, bench)
+		return
+	var direction := to_target.normalized()
+	var speed := walk_speed * schedule_speed_scale
+	velocity.x = direction.x * speed
+	velocity.z = direction.z * speed
+	velocity.y = 0.0
+	move_and_slide()
+	global_position.y = move_toward(
+		global_position.y,
+		graph.sidewalk_height(global_position),
+		FLOOR_HEIGHT_RATE * delta
+	)
+	rotation.y = lerp_angle(
+		rotation.y, atan2(-direction.x, -direction.z), 8.0 * delta
+	)
+
+
+## Route toward a doorway when the street is properly wet. Returns false when
+## the weather is dry or no shelter is in range, leaving the normal idle roll.
+func _try_seek_shelter(duration: float) -> bool:
+	if _seeking_shelter or city == null or graph == null:
+		return false
+	if _weather_wetness() < PedestrianActivity.RAIN_WETNESS:
+		return false
+	var point := _nearest_shelter_point()
+	if point == Vector3.ZERO:
+		return false
+	var node := graph.nearest_node(point)
+	if node < 0:
+		return false
+	if node == current_node:
+		_shelter_point = point
+		_seeking_shelter = true
+		_walk_to_local(
+			Vector3(point.x, graph.sidewalk_height(point), point.z),
+			PedestrianActivity.Kind.SHELTER,
+			duration
+		)
+		return true
+	var route := graph.find_path(current_node, node)
+	if route.size() < 2:
+		return false
+	path = route
+	path_index = 1
+	_shelter_node = node
+	_shelter_point = point
+	_seeking_shelter = true
+	state = State.WALK
+	return true
+
+
+func _nearest_bench() -> Dictionary:
+	if city == null:
+		return {}
+	return city.nearest_activity_bench(global_position)
+
+
+func _nearest_shelter_point() -> Vector3:
+	if city == null:
+		return Vector3.ZERO
+	return city.nearest_shelter(global_position)
+
+
+func _weather_wetness() -> float:
+	if _schedule_clock != null and is_instance_valid(_schedule_clock):
+		return _schedule_clock.wetness
+	return 0.0
+
+
+func _is_night() -> bool:
+	if _schedule_clock != null and is_instance_valid(_schedule_clock):
+		return CitySchedule.is_night(_schedule_clock.hour)
+	return false
+
+
+## Secondary idle behaviour: layered pose weight, the seated/furniture offset,
+## and a hand prop for a phone or cigarette. Runs before the walker animation so
+## the pose modifier and the LOD root both see this frame's activity.
+func _tick_realistic_activity(delta: float) -> void:
+	if state != State.IDLE and state != State.WALK:
+		_local_target = Vector3.ZERO
+		_pending_activity = PedestrianActivity.Kind.NONE
+		_pending_idle_time = 0.0
+		_pending_bench = {}
+		_seeking_shelter = false
+		_shelter_node = -1
+		_set_activity(PedestrianActivity.Kind.NONE)
+	var wants_pose := (
+		state == State.IDLE
+		and PedestrianActivity.needs_pose(activity)
+	)
+	var target := 1.0 if wants_pose else 0.0
+	var rate := 2.4 if target > _activity_blend else 3.8
+	_activity_blend = move_toward(_activity_blend, target, rate * delta)
+	if _activity_blend <= 0.001:
+		_activity_blend = 0.0
+	if activity == PedestrianActivity.Kind.NONE:
+		_activity_time = 0.0
+	else:
+		_activity_time += delta
+	if _pose_lod2 != null:
+		_pose_lod2.activity = activity
+		_pose_lod2.phase = _activity_time
+		_pose_lod2.weight = _activity_blend
+	if _pose_lod1 != null:
+		_pose_lod1.activity = activity
+		_pose_lod1.phase = _activity_time
+		_pose_lod1.weight = _activity_blend
+	if state != State.IDLE:
+		_activity_offset_target = Vector3.ZERO
+	_activity_offset = _activity_offset.lerp(
+		_activity_offset_target, 1.0 - exp(-5.0 * delta)
+	)
+	_update_activity_props()
+
+
+func _set_activity(kind: int) -> void:
+	if activity == kind:
+		return
+	activity = kind
+	activity_label = PedestrianActivity.label(kind)
+
+
+func _reset_activity_state() -> void:
+	_local_target = Vector3.ZERO
+	_pending_activity = PedestrianActivity.Kind.NONE
+	_pending_idle_time = 0.0
+	_pending_bench = {}
+	_seeking_shelter = false
+	_shelter_node = -1
+	_shelter_point = Vector3.ZERO
+	_set_activity(PedestrianActivity.Kind.NONE)
+	_activity_blend = 0.0
+	_activity_time = 0.0
+	_activity_offset = Vector3.ZERO
+	_activity_offset_target = Vector3.ZERO
+	if _pose_lod2 != null:
+		_pose_lod2.weight = 0.0
+	if _pose_lod1 != null:
+		_pose_lod1.weight = 0.0
+
+
+## Props are only built for the foreground LOD: a distant phone is sub-pixel
+## and the node budget is protected by keeping sixty walkers prop-free.
+func _update_activity_props() -> void:
+	for raw in _prop_nodes.values():
+		var entry := raw as Dictionary
+		for key in entry:
+			(entry[key] as Node3D).visible = false
+	var prop := PedestrianActivity.prop_kind(activity)
+	if (
+		prop == ""
+		or state != State.IDLE
+		or not _walker_near
+		or _activity_blend < 0.25
+	):
+		return
+	var skeleton := _walker_skeleton_lod1
+	if skeleton == null:
+		return
+	var entry: Dictionary = _prop_nodes.get(skeleton, {})
+	if entry.is_empty():
+		entry = _create_activity_props(skeleton)
+		_prop_nodes[skeleton] = entry
+	if entry.has(prop):
+		(entry[prop] as Node3D).visible = true
+
+
+func _create_activity_props(skeleton: Skeleton3D) -> Dictionary:
+	var binder := BoneAttachment3D.new()
+	binder.name = "ActivityHand"
+	binder.bone_name = "hand_R"
+	skeleton.add_child(binder)
+
+	var phone := Node3D.new()
+	phone.name = "Phone"
+	phone.position = Vector3(0.0, 0.03, 0.0)
+	binder.add_child(phone)
+	var phone_mesh := MeshInstance3D.new()
+	var phone_box := BoxMesh.new()
+	phone_box.size = Vector3(0.055, 0.105, 0.012)
+	phone_mesh.mesh = phone_box
+	var phone_material := StandardMaterial3D.new()
+	phone_material.albedo_color = Color(0.03, 0.035, 0.045)
+	phone_material.roughness = 0.28
+	phone_material.emission_enabled = true
+	phone_material.emission = Color(0.42, 0.68, 1.0)
+	phone_material.emission_energy_multiplier = 1.6
+	phone_mesh.material_override = phone_material
+	phone.add_child(phone_mesh)
+	phone.visible = false
+
+	var cigarette := Node3D.new()
+	cigarette.name = "Cigarette"
+	cigarette.position = Vector3(0.0, 0.045, 0.0)
+	binder.add_child(cigarette)
+	var stick := MeshInstance3D.new()
+	var stick_mesh := CylinderMesh.new()
+	stick_mesh.top_radius = 0.005
+	stick_mesh.bottom_radius = 0.005
+	stick_mesh.height = 0.07
+	stick.mesh = stick_mesh
+	var paper := StandardMaterial3D.new()
+	paper.albedo_color = Color(0.92, 0.9, 0.84)
+	paper.roughness = 0.85
+	stick.material_override = paper
+	cigarette.add_child(stick)
+	var ember := MeshInstance3D.new()
+	var ember_mesh := SphereMesh.new()
+	ember_mesh.radius = 0.006
+	ember_mesh.height = 0.012
+	ember.mesh = ember_mesh
+	var ember_material := StandardMaterial3D.new()
+	ember_material.albedo_color = Color(1.0, 0.45, 0.15)
+	ember_material.emission_enabled = true
+	ember_material.emission = Color(1.0, 0.35, 0.08)
+	ember_material.emission_energy_multiplier = 2.4
+	ember.material_override = ember_material
+	ember.position.y = 0.038
+	cigarette.add_child(ember)
+	cigarette.visible = false
+
+	return {"phone": phone, "cigarette": cigarette}
+
+
+## Read helpers for the acceptance suite.
+func activity_name() -> String:
+	return activity_label
+
+
+func activity_blend() -> float:
+	return _activity_blend
+
+
+func activity_offset() -> Vector3:
+	return _activity_offset
+
+
+func is_seeking_shelter() -> bool:
+	return _seeking_shelter
+
+
+func prop_visible(prop: String) -> bool:
+	for raw in _prop_nodes.values():
+		var entry := raw as Dictionary
+		if entry.has(prop):
+			return (entry[prop] as Node3D).visible
+	return false
+
+
+## Test and screenshot seam: commit straight to a secondary idle activity.
+func debug_activity(kind: int, bench: Dictionary = {}) -> void:
+	_lod_debug_hold = true
+	_enter_idle(kind, 60.0, 0.0, bench)
 
 
 func _choose_destination() -> void:
@@ -1485,6 +1900,7 @@ func debug_place(start_node: int, destination_node: int) -> void:
 	collision_mask = WALK_MASK
 	_fall.reset()
 	_walker_lean = 0.0
+	_reset_activity_state()
 	if _visual != null:
 		_visual.visible = true
 		_visual.quaternion = Quaternion.IDENTITY
@@ -1522,6 +1938,7 @@ func debug_reset_at(target: Vector3) -> void:
 	collision_mask = WALK_MASK
 	_fall.reset()
 	_walker_lean = 0.0
+	_reset_activity_state()
 	if _visual != null:
 		_visual.visible = true
 		_visual.quaternion = Quaternion.IDENTITY

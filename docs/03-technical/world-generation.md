@@ -50,7 +50,7 @@ Every block is planned once at startup from its own seed:
 
 | Kind | Chance | Contents |
 | --- | --- | --- |
-| `buildings` | Most blocks | 1–6 buildings depending on district |
+| `buildings` | Most blocks | 1–6 buildings depending on district, plus two sidewalk benches |
 | `park` | 2–8% by district | Grass, crossed paths, trees, benches, planters |
 | `plaza` | 1–5% by district | Paved square, fountain, trees, benches |
 | Landmark | Fixed block `(16, 15)` | A single 30 × 30 m, 150 m tower |
@@ -83,6 +83,11 @@ settings, and an optional storefront.
   switched off. Working and flickering heads cast a pooled `OmniLight3D`; broken heads stay dark
   and offer an inspection prompt. Practicals follow the world clock and the flicker phase derives
   from the pole position, not from extra RNG.
+- **Street benches.** Every building block gets two benches on one hashed sidewalk edge. The
+  corner choice uses the block coordinate rather than the block RNG, so adding seating never
+  reshuffles buildings, trees, or lights. Street benches are collected separately from park and
+  plaza benches so only the park paths create decorative lamps; the crowd queries the combined
+  bench list for seats and the enterable-door list for rain shelter.
 
 ## Interiors
 

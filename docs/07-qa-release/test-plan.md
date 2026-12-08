@@ -30,11 +30,13 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 326 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 350 acceptance checks cover the live clock,
    weather, wet-road grip and puddles, time-and-weather crowd/traffic schedules, the shared
    idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
    foot IK and slope tilt plus crowd/police curb lift, directional hit reactions and authored
    falls, vehicle enter/exit door glides with exit clearance, the doorway threshold camera tuck,
+   NPC secondary idles (deterministic look/talk/phone/smoke/lean/sit selection, street-bench and
+   rain-shelter lookups, seated offset and blend, foreground hand props, and shelter routing),
    view-mode, crouch, sprint-stamina, bleeding/bandage, save round-trip, street-furniture
    interaction (including planned broken and flickering streetlights that stay dark), job/
    notification log, enterable ground-floor rooms (open doorway, room volume, batched dressing,
@@ -43,8 +45,8 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    one frontage, and apartment/office dressing that matches the ground-floor use), the scale and
    texel-density contract (player and pedestrian envelopes, doorway and room dimensions,
    lane/curb/sidewalk heights, sedan GLB bounds, and shared material tile sizes), and the terrain
-   and building contracts (R1-8, R1-9, R2-11–R2-15, R4-4, R4-5, R4-10, R4-12, R4-13, R7-7,
-   R9-2, R9-3).
+   and building contracts (R1-8, R1-9, R2-11–R2-15, R4-4, R4-5, R4-10, R4-12, R4-13, R4-14,
+   R7-7, R9-2, R9-3).
 9. Runs `res://tests/police_test.tscn` headlessly; 197 acceptance checks cover E3-5 through E3-7,
    including the three officer liveries, duty kit, aim wind-up, accuracy model, pursuit cruisers,
    siren lifecycle, and roadblock.
@@ -219,12 +221,14 @@ Run from the editor with F5.
 | PD2 | Follow one across a road, with `F3` on | It uses a violet crossing edge at a painted zebra; it never cuts diagonally across the road |
 | PD3 | Stand in a walker's path | It steers around the player instead of overlapping or stopping forever |
 | PD4 | Park a car across the crosswalk ahead of a walker | The walker cannot pass through it; it stops or steps around |
-| PD5 | Watch several walkers for 30 s | Some pause at corners and destinations; idle walkers face slightly different directions |
+| PD5 | Watch several walkers for 30 s | Some pause at corners and destinations; idle walkers face slightly different directions and mix look-arounds with talk, phone, smoke, lean, or a bench sit |
 | PD6 | Walk into a building, then check a nearby pedestrian's route | No pedestrian enters a building footprint; routes stay on sidewalks and crossings |
 | PD7 | Run the smoke test | 520 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
 | PD8 | Launch `--screenshot=pedestrians` | Five walkers appear on a zebra crossing with the sidewalk graph and cyan routes visible |
 | PD9 | Load the game and look around the spawn and safehouse | At least six walkers start within 55 m; the opening street is not empty |
 | PD10 | Travel from the centre to the outer ring, then return | Walkers near the player stay simulated, distant walkers sleep and hide, and hidden walkers recycle into the local ring; the destination street refills without an empty district or a visible pop at the 220 m draw edge |
+| PD11 | Launch `--screenshot=pedestrian_activity` | A seated walker folds onto a street bench, while nearby walkers hold a phone to the ear, raise a cigarette, gesture mid-conversation, and stand with a relaxed hip lean; props are attached to the correct hand |
+| PD12 | Set heavy rain and watch a sidewalk with enterable frontages | Idle walkers route to the nearest doorway and huddle under the awning in a shelter pose; the distant crowd thins and at least 24 foreground walkers stay active |
 
 ### Streaming
 

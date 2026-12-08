@@ -1,0 +1,131 @@
+class_name PedestrianPoseModifier
+extends SkeletonModifier3D
+## Additive idle poses for the shared tevy walker skeleton.
+##
+## The imported crowd only ships idle/look/walk/wave clips. This modifier runs
+## after the AnimationPlayer and layers small local bone rotations for phone,
+## smoking, talking, leaning, sitting, and sheltering, blended by `weight` so a
+## walker never pops into a pose when an idle begins or ends.
+
+var activity := PedestrianActivity.Kind.NONE
+var phase := 0.0
+var weight := 0.0
+
+var _bone: Dictionary = {}
+var _ready := false
+
+
+func _process_modification_with_delta(_delta: float) -> void:
+	if weight <= 0.001 or activity == PedestrianActivity.Kind.NONE:
+		return
+	if not _ready:
+		_ready = true
+		var skeleton := get_skeleton()
+		if skeleton == null:
+			return
+		for bone_name in [
+			"spine", "chest", "head", "upperarm_L", "forearm_L",
+			"upperarm_R", "forearm_R", "thigh_L", "calf_L", "thigh_R", "calf_R",
+		]:
+			_bone[bone_name] = skeleton.find_bone(bone_name)
+	match activity:
+		PedestrianActivity.Kind.PHONE:
+			_phone()
+		PedestrianActivity.Kind.SMOKE:
+			_smoke()
+		PedestrianActivity.Kind.TALK:
+			_talk()
+		PedestrianActivity.Kind.LEAN:
+			_lean()
+		PedestrianActivity.Kind.SIT:
+			_sit()
+		PedestrianActivity.Kind.SHELTER:
+			_shelter()
+		_:
+			pass
+
+## Rotate a bone around one of its own local axes. Bone axes differ per joint,
+## but local +X is consistently the hinge for elbows, knees, and the neck.
+func _rotate(bone_name: String, axis: Vector3, angle: float) -> void:
+	var index: int = int(_bone.get(bone_name, -1))
+	if index < 0:
+		return
+	var skeleton := get_skeleton()
+	if skeleton == null:
+		return
+	var pose := skeleton.get_bone_pose(index)
+	pose.basis = pose.basis * Basis(axis.normalized(), angle * weight)
+	skeleton.set_bone_pose(index, pose)
+
+
+func _phone() -> void:
+	# Right hand raised to the ear, elbow out, head tipped toward the screen.
+	_rotate("upperarm_R", Vector3.BACK, -2.90)
+	_rotate("upperarm_R", Vector3.RIGHT, -1.10)
+	_rotate("forearm_R", Vector3.RIGHT, 2.50)
+	_rotate("head", Vector3.RIGHT, 0.12 + sin(phase * 1.7) * 0.012)
+	_rotate("spine", Vector3.RIGHT, -0.035)
+
+
+func _smoke() -> void:
+	# A shorter drag: hand in front of the mouth, elbow down, slow exhale beat.
+	_rotate("upperarm_R", Vector3.BACK, -0.20)
+	_rotate("upperarm_R", Vector3.RIGHT, 1.30)
+	_rotate("forearm_R", Vector3.RIGHT, 2.50)
+	_rotate("head", Vector3.UP, 0.16)
+	_rotate("head", Vector3.RIGHT, 0.06 + sin(phase * 1.2) * 0.018)
+	_rotate("chest", Vector3.RIGHT, 0.02)
+
+
+func _talk() -> void:
+	# Open hand out at chest height on the left, small counter-beat on the
+	# right, with the head turning toward the person being addressed.
+	var gesture := sin(phase * 2.1) * 0.12
+	_rotate("upperarm_L", Vector3.BACK, 2.40 + gesture)
+	_rotate("upperarm_L", Vector3.RIGHT, 1.60)
+	_rotate("forearm_L", Vector3.RIGHT, 1.30 + gesture * 0.7)
+	_rotate("upperarm_R", Vector3.BACK, -0.25)
+	_rotate("upperarm_R", Vector3.RIGHT, 0.30)
+	_rotate("forearm_R", Vector3.RIGHT, 0.45)
+	_rotate("head", Vector3.UP, sin(phase * 1.3) * 0.16)
+	_rotate("chest", Vector3.UP, sin(phase * 0.8) * 0.035)
+
+
+func _lean() -> void:
+	# Weight on one hip, one knee relaxed, shoulders counter-tilted.
+	_rotate("spine", Vector3.BACK, 0.10)
+	_rotate("chest", Vector3.BACK, 0.04)
+	_rotate("head", Vector3.BACK, -0.05)
+	_rotate("thigh_L", Vector3.RIGHT, -0.10)
+	_rotate("calf_L", Vector3.RIGHT, 0.18)
+	_rotate("thigh_R", Vector3.RIGHT, 0.04)
+
+
+func _sit() -> void:
+	# Thighs forward, knees down, torso slightly forward, hands on the thighs.
+	_rotate("thigh_L", Vector3.RIGHT, -1.30)
+	_rotate("thigh_R", Vector3.RIGHT, -1.30)
+	_rotate("calf_L", Vector3.RIGHT, 1.18)
+	_rotate("calf_R", Vector3.RIGHT, 1.18)
+	_rotate("spine", Vector3.RIGHT, 0.10)
+	_rotate("head", Vector3.RIGHT, -0.04)
+	_rotate("upperarm_L", Vector3.BACK, 0.05)
+	_rotate("upperarm_R", Vector3.BACK, -0.05)
+	_rotate("upperarm_L", Vector3.RIGHT, 0.20)
+	_rotate("upperarm_R", Vector3.RIGHT, 0.20)
+	_rotate("forearm_L", Vector3.RIGHT, 0.25)
+	_rotate("forearm_R", Vector3.RIGHT, 0.25)
+
+
+func _shelter() -> void:
+	# Hunched shoulders, arms folded across the chest, a small shiver.
+	var shiver := sin(phase * 2.6) * 0.012
+	_rotate("spine", Vector3.RIGHT, 0.09 + shiver)
+	_rotate("chest", Vector3.RIGHT, 0.06)
+	_rotate("head", Vector3.RIGHT, 0.12)
+	_rotate("upperarm_L", Vector3.BACK, 0.90)
+	_rotate("upperarm_R", Vector3.BACK, -0.90)
+	_rotate("upperarm_L", Vector3.RIGHT, 1.20)
+	_rotate("upperarm_R", Vector3.RIGHT, 1.20)
+	_rotate("forearm_L", Vector3.RIGHT, 2.00)
+	_rotate("forearm_R", Vector3.RIGHT, 2.00)

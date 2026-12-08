@@ -17,6 +17,7 @@ extends Node
 ##   Godot --path game -- --screenshot=failed
 ##   Godot --path game -- --screenshot=traffic
 ##   Godot --path game -- --screenshot=pedestrians
+##   Godot --path game -- --screenshot=pedestrian_activity
 ##   Godot --path game -- --screenshot=gamepad
 ##   Godot --path game -- --screenshot=punch
 ##   Godot --path game -- --screenshot=shoot
@@ -794,6 +795,87 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				debug.set_enabled(true)
 			else:
 				push_warning("[Screenshot] TrafficDebug not found")
+		"pedestrian_activity":
+			# Stand along the sidewalk beside the street bench nearest spawn and
+			# stage the four secondary idles: sit, phone, smoke, talk, lean.
+			var activity_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if activity_clock != null:
+				activity_clock.set_weather("clear", true)
+				activity_clock.set_hour(11.0, true)
+			var activity_city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var activity_walkers := get_tree().get_nodes_in_group("pedestrians")
+			if (
+				activity_city == null
+				or activity_city.activity_benches.is_empty()
+				or activity_walkers.size() < 5
+			):
+				push_warning("[Screenshot] Activity bench or walkers not found")
+			else:
+				var activity_bench: Dictionary = {}
+				var bench_distance := INF
+				for raw_bench in activity_city.activity_benches:
+					var candidate := raw_bench as Dictionary
+					var candidate_seat: Vector3 = candidate["seat"]
+					var distance := Vector2(
+						candidate_seat.x - player.global_position.x,
+						candidate_seat.z - player.global_position.z
+					).length_squared()
+					if distance < bench_distance:
+						bench_distance = distance
+						activity_bench = candidate
+				var activity_seat: Vector3 = activity_bench["seat"]
+				var activity_yaw: float = activity_bench["yaw"]
+				var activity_basis := Basis(Vector3.UP, activity_yaw)
+				var side := activity_basis.x
+				# `activity_yaw` is the walker facing rotation, not the bench
+				# transform: the bench front is the walker's model-forward axis.
+				var facing := activity_basis * Vector3.FORWARD
+				# Stand just in front of the bench in first person so the seated
+				# silhouette, gestures, and hand props all fill the frame. The
+				# camera sits off-axis so the corner lamp does not split the bench.
+				player.global_position = Vector3(
+					activity_seat.x, 0.2, activity_seat.z
+				) - side * 1.4 + facing * 3.3
+				var to_bench := activity_seat - player.global_position
+				var look_yaw := atan2(-to_bench.x, -to_bench.z)
+				var activity_camera := camera_rig as CameraRig
+				if activity_camera:
+					activity_camera.set_explicit_view(true)
+					activity_camera.rotation.y = look_yaw
+					activity_camera.set("pitch", -0.15)
+				var activity_visual := player.get_node_or_null("Visual") as Node3D
+				if activity_visual:
+					activity_visual.rotation.y = look_yaw
+					activity_visual.visible = false
+				player.set_physics_process(false)
+				var sitter := activity_walkers[0] as Pedestrian
+				sitter.debug_reset_at(Vector3(activity_seat.x, 0.12, activity_seat.z))
+				sitter.debug_activity(PedestrianActivity.Kind.SIT, activity_bench)
+				var kinds := [
+					PedestrianActivity.Kind.PHONE,
+					PedestrianActivity.Kind.SMOKE,
+					PedestrianActivity.Kind.TALK,
+					PedestrianActivity.Kind.LEAN,
+				]
+				var offsets := [
+					Vector3(-1.35, 0.0, 0.8),
+					Vector3(1.35, 0.0, 0.8),
+					Vector3(-2.5, 0.0, 1.0),
+					Vector3(2.5, 0.0, 1.0),
+				]
+				var turns := [0.0, 0.0, 0.55, -0.4]
+				for index in kinds.size():
+					var walker := activity_walkers[index + 1] as Pedestrian
+					var offset: Vector3 = offsets[index]
+					var spot: Vector3 = Vector3(
+						activity_seat.x, 0.12, activity_seat.z
+					) + side * offset.x + facing * offset.z
+					walker.debug_reset_at(spot)
+					var to_player := player.global_position - spot
+					walker.rotation.y = (
+						atan2(-to_player.x, -to_player.z) + float(turns[index])
+					)
+					walker.debug_activity(kinds[index])
 		"vehicle_prompt":
 			# Stand beside a parked car at dusk so the shared contextual prompt
 			# shows the vehicle action with the car in frame.

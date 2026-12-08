@@ -170,6 +170,15 @@ max 32.99 ms, 10,823 peak nodes, and 465.8 MB peak static memory, with zero visi
 node/memory/ceiling checks green. Only the strict 7 ms local p95 overran, matching the R4-6
 environmental throttle; CI keeps its 17 ms shared-runner allowance.
 
+R4-14 re-ran the sweep on AC with secondary idles active and passed the strict local gate: cell
+build p95/max 5.05/11.78 ms, planning max 23.63 ms, main-thread streaming p95/max 5.10/12.51 ms,
+zero visible misses, node count 9,733 → 10,277 (peak 11,049), and static memory 467.3 → 472.8 MB
+(peak 477.6 MB). The activity pose modifier and its two hand props are created only for near
+walkers with an active prop pose; the 160-walker pool adds no per-frame rays or nodes at distance.
+Street benches are three batched MultiMeshes per resident cell, and the two benches per building
+block come from a hashed choice that consumes no block RNG. The extra node headroom remains inside
+the 1,320-node streaming slack.
+
 The 31 × 31 city has not yet had a full 1080p frame-time pass. The old 14-agent baseline above is
 kept only as history; re-run `--perf` before treating any FPS number as current.
 

@@ -56,6 +56,8 @@ flowchart LR
         TDEBUG[traffic_debug.gd]
         GRAPH[sidewalk_graph.gd]
         PED[pedestrian.gd]
+        PACT[PedestrianActivity]
+        POSE[PedestrianPoseModifier]
         SAFE[safehouse.gd]
     end
 
@@ -81,6 +83,9 @@ flowchart LR
     POLICE --> POFF
     POLICE --> PCRUISER
     POLICE --> GRAPH
+    PED --> PACT
+    PED --> POSE
+    CITY --> PACT
 
     HUD --> MINIMAP
     MINIMAP --> CITYMAP
@@ -173,7 +178,7 @@ from the gameplay dependency map above.
 | `vehicle.gd` | Shared player-driven throttle, steering, braking, gravity, engine audio, condition and collision damage | Spawn itself, run AI, or charge the player |
 | `car.gd` | Parked car paint and `cars` registration | Spawn itself; manage traffic |
 | `city_generator.gd` | 31 × 31 immutable block specs, districts, global ground/paint, ambient spawns, cell planning API | Hold gameplay state or build cells directly |
-| `city_cell_plan.gd` | Pure per-cell data (slabs, buildings, windows, storefronts, curbs, lights, neon, park props) | Create nodes or resources |
+| `city_cell_plan.gd` | Pure per-cell data (slabs, buildings, windows, storefronts, curbs, lights, neon, park and street benches) | Create nodes or resources |
 | `city_cell.gd` | One cell's static geometry and collision | Own gameplay actors or global systems |
 | `city_streamer.gd` | Load/unload policy, worker planning, frame budget, streaming stats | Modify cells, actors, or mission state |
 | `safehouse.gd` | Entry trigger, `player_entered` signal, and autosave request | Own save data, write files, heat, or healing |
@@ -183,7 +188,9 @@ from the gameplay dependency map above.
 | `traffic_signals.gd` | Emissive signal masts and 10 Hz lamp colours | Change signal timing |
 | `traffic_debug.gd` | Dormant F3 lane/light/sidewalk/pedestrian overlay | Cost anything while hidden |
 | `sidewalk_graph.gd` | Deterministic 3,844-node sidewalk and 3,600-crossing graph, A* paths, slab heights | Own agents or move anything |
-| `pedestrian.gd` | Graph routing, seeded destinations/idle, local avoidance, car collision | Leave the sidewalk graph or block cars/player |
+| `pedestrian.gd` | Graph routing, seeded destinations/idle, secondary activity choice and local bench/doorway approach, foreground hand props, local avoidance, car collision | Leave the sidewalk graph or block cars/player |
+| `pedestrian_activity.gd` | Pure activity kind, deterministic roll, rain priority, labels, prop/pose flags, bench and shelter reach | Touch nodes or consume RNG |
+| `pedestrian_pose_modifier.gd` | Additive phone/smoke/talk/lean/sit/shelter bone poses on the imported skeleton, weighted by activity blend | Own walk state or spawn props |
 | `mission_manager.gd` | Active definition, checkpoints, failure/retry, markers, rewards, autosave requests | Hardcode mission content |
 | `mission_definition.gd` | JSON parsing and schema validation | Run missions or touch the HUD |
 | `hud.gd` | Presentation of state | Own game state |
