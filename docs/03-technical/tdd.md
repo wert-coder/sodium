@@ -83,6 +83,7 @@ game/
 │   ├── vehicles/
 │   │   ├── vehicle.gd         # Driven chassis loop, condition, crash damage, repair
 │   │   ├── car.gd             # Parked paint, driven rig, suspension rays, body motion
+│   │   ├── skid_fx.gd         # World-space tyre marks and billboard smoke
 │   │   └── vehicle_garage.gd  # Owned-car state, spawn, and save data
 │   ├── combat/
 │   │   ├── melee_controller.gd   # Combo/block/grab/throw state
@@ -95,6 +96,7 @@ game/
 │   ├── core/
 │   │   ├── death_penalty.gd   # Medical bill, knockout overlay, respawn autosave
 │   │   ├── drivetrain.gd      # Pure torque curve, five-speed automatic, reverse
+│   │   ├── vehicle_damage.gd  # Pure directional zone mapping and damage curve
 │   │   └── vehicle_dynamics.gd # Pure bicycle tyre model, load transfer, handbrake
 │   ├── world/
 │   │   ├── main.gd            # Composition root
@@ -374,6 +376,22 @@ to keep material count low.
   and pedestrians never apply car damage. Only a car with a driver takes condition damage in this
   pass, so ambient traffic is unaffected. Condition is session-only until E4-8; the garage can
   restore it to 100.
+- `VehicleDamage` maps an impact point in car-local space to `front`, `rear`, `left`, or `right`
+  using body half extents of 2.35 m by 0.98 m. `Vehicle.apply_impact_damage()` classifies the hit,
+  applies the shared damage curve to that zone, emits `impact_registered`, and hands the local
+  point to `Car`, which keeps one flattened, paint-tinted dent patch per zone. Front damage also
+  dims the headlight emission. Zones accumulate independently to 100 and garage repair clears the
+  patches, zones, and lamp energy.
+- `Car` owns a `SkidFx` node. Above the skid threshold it lays a 192-instance ring of thin
+  world-space tyre marks, one per rear contact, oriented along that wheel's travel so a slide
+  draws two curved trails rather than a ladder of body-aligned rectangles. Smoke is a capped pool
+  of 36 soft billboard puffs that rise, expand, and fade in 0.55 s. Marks stay on the road after
+  the car leaves; the ring buffer bounds the cost.
+- `CameraRig` adds a speed-scaled drive FOV (+9°), a longer chase arm (1.15×), and a decaying
+  impact shake fed by the crash signal. `Sfx.start_engine()` owns engine, tyre-roll, and skid
+  loops together; `update_tyres(speed, skid, wetness)` mixes the rolling bed and skid squeal, and
+  `play_crash(strength, wetness)` adds the impact layer. The HUD swaps to throttle/brake, steer,
+  handbrake, and exit prompts while driving.
 - The safehouse plaza is a 0.12 m raised slab. A `ServiceDriveway` at `(-20, 0, 45)` covers a 9 m
   curb cut with a 2 m ramp and 2 m apron, and carries a lit "SERVICE ENTRANCE" sign plus a painted
   arrow. This is the only vehicle entrance to the garage and used-car lot; the other curbs stay
@@ -776,8 +794,8 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (522 checks).
-- The dedicated world acceptance scene adds 407 checks: clock/weather state, day/night/rain/site
+  mission fixtures, plus a simulated gamepad-only First Job run (532 checks).
+- The dedicated world acceptance scene adds 429 checks: clock/weather state, day/night/rain/site
   bed mixing, street-event selection and pacing, deterministic puddle
   and wet-grip behaviour, `CitySchedule` crowd/traffic rules, the shared animation state on the
   player/crowd/police, toe-based player stance planting with slope tilt, crowd and police curb
@@ -787,7 +805,9 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   compression and spring
   force, tyre slip and grip-limited cornering, dry/wet stopping distance, handbrake oversteer and
   the yaw clamp, high-speed understeer, the driving HUD hint swap, and a live driven-sedan rig
-  probe, vehicle enter/exit door
+  probe, directional panel damage (zone classification, damage curve, per-zone accumulation,
+  dent patches, headlight dimming, impact signal, and garage repair), skid marks and smoke,
+  drive FOV/arm/shake, vehicle enter/exit door
   glides (pure curve endpoints, no-snap start, seat
   finish, immediate state handoff, walk-out clearance, and pavement landing), the doorway threshold
   camera tuck, NPC secondary activities (deterministic look/talk/phone/smoke/lean/sit selection,

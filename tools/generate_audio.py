@@ -298,6 +298,64 @@ def _tyre_screech() -> list[float]:
 
 
 
+def _skid_loop() -> list[float]:
+    """2 s seamless tyre squeal: whole-cycle partials plus loopable noise."""
+    duration = 2.0
+    count = int(SAMPLE_RATE * duration)
+    noise = _circular_noise(count, 2141, 0.42)
+    samples: list[float] = []
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        wobble = 1.0 + 0.16 * math.sin(2.0 * math.pi * 11.0 * time)
+        squeal = (
+            math.sin(2.0 * math.pi * 1180.0 * time + 0.12 * math.sin(2.0 * math.pi * 9.0 * time))
+            + 0.45 * math.sin(2.0 * math.pi * 1760.0 * time)
+            + 0.25 * math.sin(2.0 * math.pi * 640.0 * time)
+        )
+        samples.append((squeal * 0.55 + noise[index] * 0.34) * wobble)
+    return samples
+
+
+def _tyre_roll_loop() -> list[float]:
+    """2 s seamless rolling rumble with a wet-road hiss bed."""
+    duration = 2.0
+    count = int(SAMPLE_RATE * duration)
+    hiss = _circular_noise(count, 5521, 0.08)
+    body = _circular_noise(count, 5522, 0.018)
+    samples: list[float] = []
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        rumble = (
+            math.sin(2.0 * math.pi * 54.0 * time) * 0.32
+            + math.sin(2.0 * math.pi * 108.0 * time) * 0.12
+        )
+        swell = 0.78 + 0.22 * math.sin(2.0 * math.pi * 4.0 * time)
+        samples.append(
+            (body[index] * 0.72 + hiss[index] * 0.46 + rumble) * swell
+        )
+    return samples
+
+
+def _car_crash() -> list[float]:
+    rng = random.Random(4242)
+    count = int(SAMPLE_RATE * 0.55)
+    samples: list[float] = []
+    lowpass = 0.0
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        noise = rng.uniform(-1.0, 1.0)
+        lowpass += (noise - lowpass) * 0.18
+        crunch = (noise - lowpass) * math.exp(-time * 22.0)
+        metal = (
+            math.sin(2.0 * math.pi * 880.0 * time)
+            + 0.6 * math.sin(2.0 * math.pi * 1370.0 * time)
+            + 0.35 * math.sin(2.0 * math.pi * 2210.0 * time)
+        ) * math.exp(-time * 7.0)
+        thump = math.sin(2.0 * math.pi * 52.0 * time) * math.exp(-time * 11.0)
+        samples.append(crunch * 1.5 + metal * 0.42 + thump * 1.0)
+    return samples
+
+
 def _circular_noise(count: int, seed: int, smooth: float) -> list[float]:
     """Return loopable noise: the filter wraps, so the last sample feeds the first."""
     rng = random.Random(seed)
@@ -500,6 +558,9 @@ def main() -> None:
     _write_wav("flesh_hit.wav", _flesh_hit(), peak=0.68)
     _write_wav("hitmarker.wav", _hitmarker(), peak=0.42)
     _write_wav("tyre_screech.wav", _tyre_screech(), peak=0.58)
+    _write_wav("skid_loop.wav", _skid_loop(), peak=0.62)
+    _write_wav("tyre_roll_loop.wav", _tyre_roll_loop(), peak=0.5)
+    _write_wav("car_crash.wav", _car_crash(), peak=0.78)
     _write_wav("rain_loop.wav", _rain_loop(), peak=0.52)
     _write_wav("thunder.wav", _thunder(), peak=0.82)
     _write_wav("city_day_loop.wav", _city_day_loop(), peak=0.46)

@@ -34,16 +34,36 @@ const PEDESTRIAN_HIT_COOLDOWN_MS := 1400
 ## The slice tracks body condition so the garage has something to sell. Full
 ## vehicle damage (smoke, engine failure, persistence) belongs to E4-8.
 const MAX_CONDITION := 100.0
+## Skid feedback starts when the rear axle actually slides, not merely when the
+## tyres carry a cornering slip angle. The handbrake and a hard launch add a
+## deliberate chirp on top of the slip-driven level.
+const SKID_LATERAL_START := 0.9
+const SKID_LATERAL_FULL := 4.5
+const SKID_SLIP_START := 0.16
+const SKID_SLIP_FULL := 0.50
+const SKID_HANDBRAKE_LEVEL := 0.58
+const SKID_LAUNCH_LEVEL := 0.22
+
+## Emitted after a directional impact applies condition damage. The player
+## controller listens for this to kick the chase camera; tests use it to prove
+## the correct body zone was hit.
+signal impact_registered(strength: float, zone: String)
 
 var driver := false
 var speed := 0.0
 var condition := MAX_CONDITION
+## Per-panel damage in 0..100. Kept separate from condition so a front-end
+## wreck can dim the headlights and a rear hit can crumple the boot without
+## averaging the two together.
+var zone_damage := {"front": 0.0, "rear": 0.0, "left": 0.0, "right": 0.0}
 ## Pure drivetrain and planar chassis. They are shared by the parked sedan and
 ## a carjacked traffic car so both feel identical once the player is inside.
 var drivetrain := Drivetrain.new()
 var dynamics := VehicleDynamics.new()
 var pedestrians_hit := 0
 var crashes := 0
+## 0–1 tyre-slip feedback used by the audio loops and the skid FX.
+var skid_intensity := 0.0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 ## Sampled from the world clock so handling follows the same rain the player
 ## sees on the road. Ambient traffic samples it too, but only the player car
@@ -90,6 +110,7 @@ func set_driver(value: bool) -> void:
 		speed = 0.0
 		velocity = Vector3.ZERO
 		_steer_input = 0.0
+		skid_intensity = 0.0
 		drivetrain.reset()
 		dynamics.reset()
 
@@ -170,7 +191,43 @@ func _drive(delta: float) -> void:
 	dynamics.sync_from_velocity(velocity.dot(forward), velocity.dot(left))
 	speed = dynamics.forward_speed
 	_after_move(delta)
-	Sfx.update_engine(clampf(drivetrain.rpm / Drivetrain.REDLINE_RPM, 0.0, 1.0))
+	_update_vehicle_audio(throttle, handbrake, top_speed_for(wet))
+
+
+## Engine, rolling-tyre, and skid beds share the driven-car lifecycle. The
+## roll bed follows road speed and rain; the skid bed follows the rear axle's
+## real slip so a gentle corner stays quiet while a handbrake slide screams.
+func _update_vehicle_audio(throttle: float, handbrake: bool, top_speed: float) -> void:
+	skid_intensity = _skid_level(throttle, handbrake)
+	Sfx.update_engine(
+		clampf(drivetrain.rpm / Drivetrain.REDLINE_RPM, 0.0, 1.0), throttle
+	)
+	Sfx.update_tyres(
+		clampf(absf(speed) / maxf(top_speed, 1.0), 0.0, 1.0),
+		skid_intensity,
+		road_wetness
+	)
+
+
+func _skid_level(throttle: float, handbrake: bool) -> float:
+	var lateral := clampf(
+		(absf(dynamics.lateral_speed) - SKID_LATERAL_START)
+		/ (SKID_LATERAL_FULL - SKID_LATERAL_START),
+		0.0,
+		1.0
+	)
+	var slip := clampf(
+		(absf(dynamics.slip_rear) - SKID_SLIP_START)
+		/ (SKID_SLIP_FULL - SKID_SLIP_START),
+		0.0,
+		1.0
+	)
+	var level := maxf(lateral, slip)
+	if handbrake and absf(speed) > 2.0:
+		level = maxf(level, SKID_HANDBRAKE_LEVEL)
+	if throttle > 0.7 and absf(speed) < 3.5:
+		level = maxf(level, SKID_LAUNCH_LEVEL)
+	return level
 
 
 ## Shared post-move checks for every vehicle: pedestrian impacts, crash
@@ -235,6 +292,9 @@ func _check_pedestrian_impact() -> void:
 			speed = move_toward(speed, 0.0, 9.0)
 			_spawn_crash_fx(pedestrian.global_position, impact_speed)
 			Sfx.play("impact", -3.0, 0.9)
+			Sfx.play("tyre_screech", -13.0, 0.92)
+			# Camera feedback only; a body strike does not crumple the car.
+			impact_registered.emit(impact_speed, "front")
 			break
 
 
@@ -259,10 +319,10 @@ func _check_vehicle_crash() -> void:
 		if absf(speed) > absf(other.speed):
 			other.speed = minf(other.speed, 3.0)
 		speed = minf(speed, 3.5)
-		apply_crash_damage(impact_speed)
 		var point := collision.get_position()
+		apply_impact_damage(impact_speed, to_local(point))
 		_spawn_crash_fx(point, maxf(absf(speed), VEHICLE_CRASH_SPEED))
-		Sfx.play("impact", -2.0, 0.82)
+		Sfx.play_crash(impact_speed, road_wetness)
 		break
 
 
@@ -288,10 +348,10 @@ func _check_world_crash() -> void:
 			continue
 		_crash_cooldown = 0.7
 		crashes += 1
-		apply_crash_damage(closing)
 		var point := collision.get_position()
+		apply_impact_damage(closing, to_local(point))
 		_spawn_crash_fx(point, closing)
-		Sfx.play("impact", -2.0, 0.82)
+		Sfx.play_crash(closing, road_wetness)
 		break
 
 
@@ -332,10 +392,55 @@ func _spawn_crash_fx(point: Vector3, strength: float) -> void:
 
 ## Collision damage is deliberately forgiving: a hard hit costs a visible
 ## chunk of condition, but the car still drives until E4-8 adds breakdowns.
-func apply_crash_damage(impact_speed: float) -> float:
-	var damage := clampf(impact_speed * 1.2, 4.0, 28.0)
+## The default front zone keeps older callers and fixtures working while the
+## live crash checks pass the real impact point through [method apply_impact_damage].
+func apply_crash_damage(impact_speed: float, zone := "front") -> float:
+	var damage := VehicleDamage.damage_for(impact_speed)
 	condition = maxf(0.0, condition - damage)
+	if zone_damage.has(zone):
+		zone_damage[zone] = VehicleDamage.accumulate(float(zone_damage[zone]), damage)
 	return damage
+
+
+## Classifies the impact in the car's local frame, records the damage on that
+## panel, and notifies subclasses so the visual layer can crumple the correct
+## side. Returns the condition damage applied.
+func apply_impact_damage(impact_speed: float, local_point: Vector3) -> float:
+	var zone := VehicleDamage.zone_for(local_point)
+	var damage := apply_crash_damage(impact_speed, zone)
+	impact_registered.emit(impact_speed, zone)
+	_on_impact_damage(zone, damage, local_point)
+	return damage
+
+
+## Visual hook. The base vehicle has no body mesh; [Car] overrides it.
+func _on_impact_damage(_zone: String, _damage: float, _local_point: Vector3) -> void:
+	pass
+
+
+## Visual hook for a full garage repair.
+func _on_repair_damage() -> void:
+	pass
+
+
+func zone_damage_for(zone: String) -> float:
+	return float(zone_damage.get(zone, 0.0))
+
+
+func zone_damage_ratio(zone: String) -> float:
+	return VehicleDamage.severity(zone_damage_for(zone))
+
+
+func directional_damage() -> Dictionary:
+	return zone_damage.duplicate()
+
+
+func worst_damage_zone() -> String:
+	var worst := "front"
+	for zone in VehicleDamage.ZONES:
+		if zone_damage_for(zone) > zone_damage_for(worst):
+			worst = zone
+	return worst
 
 
 func needs_repair() -> bool:
@@ -344,6 +449,9 @@ func needs_repair() -> bool:
 
 func repair_vehicle() -> void:
 	condition = MAX_CONDITION
+	for zone in zone_damage.keys():
+		zone_damage[zone] = 0.0
+	_on_repair_damage()
 
 
 func condition_ratio() -> float:

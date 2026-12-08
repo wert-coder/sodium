@@ -192,6 +192,15 @@ so the Ambience bus stays inside the 0.5 ms audio allowance. Streaming re-ran cl
 live: p95/max 4.85/5.32 ms, cell build p95/max 6.96/9.02 ms, planning max 22.14 ms, 9,741 →
 10,257 nodes (peak 11,036), 468.4 → 473.7 MB (peak 478.6 MB), zero visible misses.
 
+R3-6/R3-7 keep their cost on the driven car rather than the city. `VehicleDamage` is node-free,
+the four dent patches are created only when a zone is actually hit, and `SkidFx` is built lazily
+on the first drive so 27 parked sedans add no marks or smoke nodes. A driven car pays one
+`MultiMeshInstance3D` with 192 recycled slabs, 36 pooled billboard quads, and two extra loop
+voices. Streaming re-ran with the lazy FX and passed every node and memory ceiling: p95/max
+7.39/7.81 ms, cell build p95/max 7.51/8.39 ms, planning max 33.81 ms, 9,743 → 10,280 nodes
+(peak 11,059), 468.9 → 474.4 MB (peak 479.2 MB), zero visible misses. Only the strict 7 ms local
+p95 overran on this battery/Low Power host; CI keeps its 17 ms shared-runner allowance.
+
 The 31 × 31 city has not yet had a full 1080p frame-time pass. The old 14-agent baseline above is
 kept only as history; re-run `--perf` before treating any FPS number as current.
 

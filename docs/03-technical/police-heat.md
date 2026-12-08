@@ -276,7 +276,7 @@ rest of the HUD so it tints the scene without hiding labels.
   start/stop and carjack silencing, hard-stop tyre cue, roadblock parking and cross-lane yaw, fleet
   retirement, clear/recall, HUD district filtering, and main-scene gunshot, officer-assault,
   officer-down, player-damage, safehouse, and HUD wiring.
-- The smoke suite now runs 522 checks with police director, patrol, graph, combat health, melee
+- The smoke suite now runs 532 checks with police director, patrol, graph, combat health, melee
   contract, police collision layer, HUD hitmarker, positional combat audio, siren lifecycle,
   minimap/full-map police blips, gunshot-heat, shakedown-heat, clear-heat, and firearm first-person
   wiring checks; the police acceptance scene covers loot drops.

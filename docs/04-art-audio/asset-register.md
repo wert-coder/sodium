@@ -39,6 +39,9 @@ Every asset added to the project is recorded here. No entry, no merge.
 | `flesh_hit.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-04 | Positional character impact thud, 0.20 s |
 | `hitmarker.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-04 | Short confirmed-hit tick, 0.06 s |
 | `tyre_screech.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-04 | Positional hard-stop squeal, 0.55 s |
+| `skid_loop.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | Loopable 2 s tyre squeal for sustained slip |
+| `tyre_roll_loop.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | Loopable 2 s rolling rumble and wet-road hiss |
+| `car_crash.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | 0.55 s metal crunch and low impact thump |
 | `rain_loop.wav` | Ambience | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | Loopable 8 s rain hiss and rumble |
 | `thunder.wav` | Ambience | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | 4 s storm crack and roll, placed positionally |
 | `city_day_loop.wav` | Ambience | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | Loopable 8 s daytime traffic and city rumble |

@@ -271,6 +271,32 @@ func _check_vehicle_dynamics() -> void:
 		VehicleDynamics.max_steer_for(0.0) > VehicleDynamics.max_steer_for(22.0),
 		"steering lock tightens as speed rises"
 	)
+	_check(
+		VehicleDamage.zone_for(Vector3(0.1, 0.6, -2.2)) == "front"
+		and VehicleDamage.zone_for(Vector3(0.1, 0.6, 2.2)) == "rear",
+		"impact points classify front and rear panels"
+	)
+	_check(
+		VehicleDamage.zone_for(Vector3(-0.95, 0.6, -1.0)) == "left"
+		and VehicleDamage.zone_for(Vector3(0.95, 0.6, -1.0)) == "right",
+		"impact points classify left and right panels"
+	)
+	_check(
+		is_equal_approx(VehicleDamage.damage_for(20.0), 24.0)
+		and is_equal_approx(VehicleDamage.damage_for(0.1), 4.0)
+		and is_equal_approx(VehicleDamage.damage_for(100.0), 28.0),
+		"directional damage follows the forgiving speed curve"
+	)
+	_check(
+		is_equal_approx(VehicleDamage.accumulate(90.0, 30.0), 100.0),
+		"a panel never accumulates more than 100 damage"
+	)
+	_check(
+		CameraRig.drive_fov_boost(0.0) == 0.0
+		and CameraRig.drive_fov_boost(1.0) > CameraRig.drive_fov_boost(0.5)
+		and CameraRig.drive_fov_boost(0.5) > 0.0,
+		"the driving camera widens with speed"
+	)
 	var static_front := (
 		VehicleDynamics.MASS * VehicleDynamics.G
 		* VehicleDynamics.CG_TO_REAR / VehicleDynamics.WHEELBASE
@@ -447,14 +473,111 @@ func _check_vehicle_dynamics() -> void:
 			absf(probe.body_pitch()) < 0.2 and absf(probe.body_roll()) < 0.2,
 			"body pitch and roll stay inside the suspension limit"
 		)
+		_check(
+			Sfx.tyre_roll_playing() and Sfx.skid_playing(),
+			"driving starts the tyre roll and skid loops"
+		)
+		Sfx.update_tyres(0.5, 0.8, 0.0)
+		_check(
+			is_equal_approx(Sfx.tyre_roll_level(), 0.5)
+			and is_equal_approx(Sfx.skid_level(), 0.8),
+			"tyre audio tracks road speed and skid intensity"
+		)
+		var base_headlight := probe.headlight_energy()
+		var impacts: Array = []
+		probe.impact_registered.connect(
+			func(strength: float, zone: String): impacts.append([strength, zone])
+		)
+		var condition_before := probe.condition
+		var left_damage := probe.apply_impact_damage(
+			20.0, Vector3(-0.95, 0.55, -1.2)
+		)
+		_check(
+			is_equal_approx(left_damage, 24.0)
+			and is_equal_approx(probe.condition, condition_before - 24.0),
+			"a left-side hit removes condition once"
+		)
+		_check(
+			is_equal_approx(probe.zone_damage_for("left"), 24.0)
+			and is_equal_approx(probe.zone_damage_for("front"), 0.0),
+			"a left-side hit only damages the left panel"
+		)
+		_check(
+			probe.has_damage_patch("left")
+			and not probe.has_damage_patch("right")
+			and not probe.has_damage_patch("rear"),
+			"the left-side hit crumples the left panel"
+		)
+		_check(
+			player.camera_rig.impact_shake() > 0.0,
+			"the crash kicks the chase camera"
+		)
+		var front_damage := probe.apply_impact_damage(
+			8.0, Vector3(0.2, 0.5, -2.2)
+		)
+		_check(
+			is_equal_approx(front_damage, 9.6)
+			and is_equal_approx(probe.zone_damage_for("front"), 9.6),
+			"a front hit records front-panel damage"
+		)
+		_check(
+			probe.damage_patch_count() == 2,
+			"front and left damage produce two panel patches"
+		)
+		_check(
+			probe.headlight_energy() < base_headlight,
+			"front damage dims the headlights"
+		)
+		_check(
+			impacts.size() == 2 and String(impacts[1][1]) == "front",
+			"the impact signal names the struck zone"
+		)
+		probe.repair_vehicle()
+		_check(
+			is_equal_approx(probe.condition, Vehicle.MAX_CONDITION)
+			and probe.damage_patch_count() == 0,
+			"the garage repair clears directional panel damage"
+		)
+		_check(
+			is_equal_approx(probe.zone_damage_for("left"), 0.0)
+			and is_equal_approx(probe.zone_damage_for("front"), 0.0),
+			"repair resets every body zone"
+		)
+		_check(
+			is_equal_approx(probe.headlight_energy(), base_headlight),
+			"repair restores the headlight output"
+		)
 		player.exit_vehicle()
 		_check(
 			hud.hint_label.text.contains("sprint"),
 			"the HUD returns to on-foot controls on exit"
 		)
 		await _wait_physics(30)
+		_check(
+			not Sfx.tyre_roll_playing() and not Sfx.skid_playing(),
+			"exiting stops the tyre loops"
+		)
 		probe.queue_free()
 		await _wait_physics(2)
+
+	var fx := SkidFx.new()
+	fx.name = "SkidFxProbe"
+	add_child(fx)
+	var contacts: Array[Vector3] = [
+		Vector3(0.0, 0.02, 0.0),
+		Vector3(1.0, 0.02, 0.0),
+	]
+	for index in 12:
+		fx.update_skid(1.0, contacts, 0.0, 0.1)
+	_check(fx.mark_count() > 0, "a skid lays marks on the road")
+	_check(fx.smoke_count() > 0, "a hard skid emits tyre smoke")
+	fx.reset()
+	_check(
+		fx.mark_count() == 0 and fx.smoke_count() == 0,
+		"skid FX resets its marks and smoke"
+	)
+	fx.queue_free()
+	await _wait_physics(2)
 
 
 func _vehicle_brake_distance(wetness: float) -> float:

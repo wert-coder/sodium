@@ -32,6 +32,9 @@ const SOUND_PATHS := {
 	"flesh_hit": preload("res://assets/audio/flesh_hit.wav"),
 	"hitmarker": preload("res://assets/audio/hitmarker.wav"),
 	"tyre_screech": preload("res://assets/audio/tyre_screech.wav"),
+	"skid_loop": preload("res://assets/audio/skid_loop.wav"),
+	"tyre_roll_loop": preload("res://assets/audio/tyre_roll_loop.wav"),
+	"car_crash": preload("res://assets/audio/car_crash.wav"),
 	"rain_loop": preload("res://assets/audio/rain_loop.wav"),
 	"thunder": preload("res://assets/audio/thunder.wav"),
 	"city_day_loop": preload("res://assets/audio/city_day_loop.wav"),
@@ -51,6 +54,10 @@ var _next_positional := 0
 var _siren_players: Dictionary = {}
 var _siren_stream: AudioStreamWAV
 var _engine: AudioStreamPlayer
+var _tyre_roll: AudioStreamPlayer
+var _skid: AudioStreamPlayer
+var _tyre_roll_level := 0.0
+var _skid_level := 0.0
 var _ambient_loops: Array[Node] = []
 
 
@@ -95,18 +102,22 @@ func _build_siren_stream() -> void:
 
 
 func _build_engine() -> void:
-	var stream := (SOUND_PATHS["engine"] as AudioStreamWAV).duplicate() as AudioStreamWAV
-	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_begin = 0
-	# Generated mono 16-bit WAV: two bytes per sample frame.
-	stream.loop_end = stream.data.size() / 2
-	_engine = AudioStreamPlayer.new()
-	_engine.name = "Engine"
-	_engine.bus = "SFX"
-	_engine.stream = stream
-	_engine.volume_db = -80.0
-	_engine.process_mode = Node.PROCESS_MODE_ALWAYS
-	add_child(_engine)
+	_engine = _build_loop_player("Engine", "engine")
+	_tyre_roll = _build_loop_player("TyreRoll", "tyre_roll_loop")
+	_skid = _build_loop_player("Skid", "skid_loop")
+
+
+## Builds one of the three always-on car loops. The WAV is duplicated so the
+## shared library copy keeps its own loop metadata untouched.
+func _build_loop_player(node_name: String, sound_name: String) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.name = node_name
+	player.bus = "SFX"
+	player.stream = _looped_stream(sound_name)
+	player.volume_db = -80.0
+	player.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(player)
+	return player
 
 
 func play(sound_name: String, volume_db := 0.0, pitch := 1.0) -> bool:
@@ -357,35 +368,98 @@ func active_voice_count() -> int:
 	return count
 
 
+## Starts the engine, tyre-roll, and skid loops together. They share the
+## player-car lifecycle so entering and exiting never leaves a stray bed on.
 func start_engine() -> void:
-	if _engine == null or _engine.playing:
-		return
-	_engine.pitch_scale = 0.78
-	_engine.volume_db = -16.0
-	_engine.stream_paused = false
-	_engine.play()
+	if _engine != null and not _engine.playing:
+		_engine.pitch_scale = 0.78
+		_engine.volume_db = -16.0
+		_engine.stream_paused = false
+		_engine.play()
+	if _tyre_roll != null and not _tyre_roll.playing:
+		_tyre_roll.pitch_scale = 0.85
+		_tyre_roll.volume_db = -80.0
+		_tyre_roll.stream_paused = false
+		_tyre_roll.play()
+	if _skid != null and not _skid.playing:
+		_skid.volume_db = -80.0
+		_skid.stream_paused = false
+		_skid.play()
+	_tyre_roll_level = 0.0
+	_skid_level = 0.0
 
 
 func stop_engine() -> void:
-	if _engine != null:
-		_engine.stop()
+	for player in [_engine, _tyre_roll, _skid]:
+		if player != null:
+			player.stop()
+	_tyre_roll_level = 0.0
+	_skid_level = 0.0
 
 
 func set_engine_paused(paused: bool) -> void:
-	if _engine != null and _engine.playing:
-		_engine.stream_paused = paused
+	for player in [_engine, _tyre_roll, _skid]:
+		if player != null and player.playing:
+			player.stream_paused = paused
 
 
-func update_engine(speed_ratio: float) -> void:
+## Engine pitch follows rpm; throttle load adds a little volume so a full
+## throttle pull reads as work even before the tachometer climbs.
+func update_engine(speed_ratio: float, load := 0.0) -> void:
 	if _engine == null or not _engine.playing:
 		return
 	var ratio := clampf(speed_ratio, 0.0, 1.0)
+	var load_ratio := clampf(load, 0.0, 1.0)
 	_engine.pitch_scale = lerpf(0.78, 1.7, ratio)
-	_engine.volume_db = lerpf(-16.0, -6.0, ratio)
+	_engine.volume_db = lerpf(-16.0, -6.0, ratio) + load_ratio * 1.4
+
+
+## Tyre bed level. Roll noise follows road speed and rises in rain; the skid
+## loop follows lateral slip and the handbrake. Both are non-positional because
+## the listener rides inside this car.
+func update_tyres(speed_ratio: float, skid_intensity: float, wetness := 0.0) -> void:
+	var speed := clampf(speed_ratio, 0.0, 1.0)
+	var skid := clampf(skid_intensity, 0.0, 1.0)
+	var wet := clampf(wetness, 0.0, 1.0)
+	_tyre_roll_level = speed
+	_skid_level = skid
+	if _tyre_roll != null and _tyre_roll.playing:
+		_tyre_roll.volume_db = lerpf(-40.0, -19.0, speed) + wet * 2.4
+		_tyre_roll.pitch_scale = lerpf(0.85, 1.18, speed) + wet * 0.04
+	if _skid != null and _skid.playing:
+		_skid.volume_db = -60.0 if skid < 0.02 else lerpf(-34.0, -7.0, skid)
+		_skid.pitch_scale = lerpf(0.90, 1.24, skid)
 
 
 func engine_playing() -> bool:
 	return _engine != null and _engine.playing
+
+
+func tyre_roll_playing() -> bool:
+	return _tyre_roll != null and _tyre_roll.playing
+
+
+func skid_playing() -> bool:
+	return _skid != null and _skid.playing
+
+
+func tyre_roll_level() -> float:
+	return _tyre_roll_level
+
+
+func skid_level() -> float:
+	return _skid_level
+
+
+## One-shot crash layer. Speed drives volume and pitch; wet metal is duller and
+## gets a short tyre screech under the impact.
+func play_crash(strength: float, wetness := 0.0) -> void:
+	var crash := clampf(strength / 25.0, 0.0, 1.0)
+	var wet := clampf(wetness, 0.0, 1.0)
+	play("car_crash", lerpf(-14.0, -2.0, crash), lerpf(1.12, 0.86, crash) - wet * 0.04)
+	play("impact", lerpf(-18.0, -6.0, crash), lerpf(0.98, 0.78, crash))
+	if crash > 0.28:
+		play("tyre_screech", lerpf(-18.0, -8.0, crash), 0.92)
 
 
 func stop_all() -> void:

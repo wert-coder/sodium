@@ -1585,6 +1585,9 @@ func _check_sound_library() -> void:
 		"flesh_hit",
 		"hitmarker",
 		"tyre_screech",
+		"skid_loop",
+		"tyre_roll_loop",
+		"car_crash",
 	]:
 		_check(Sfx.has_sound(sound_name), "%s is registered" % sound_name)
 		_check(Sfx.is_sound_audible(sound_name), "%s has samples" % sound_name)
@@ -1604,9 +1607,21 @@ func _check_sound_library() -> void:
 	siren_source.queue_free()
 	Sfx.start_engine()
 	_check(Sfx.engine_playing(), "the engine loop starts")
-	Sfx.update_engine(0.8)
+	_check(Sfx.tyre_roll_playing(), "the tyre roll loop starts with the engine")
+	_check(Sfx.skid_playing(), "the skid loop starts with the engine")
+	Sfx.update_engine(0.8, 1.0)
+	Sfx.update_tyres(0.6, 0.75, 0.8)
+	_check(
+		is_equal_approx(Sfx.tyre_roll_level(), 0.6)
+		and is_equal_approx(Sfx.skid_level(), 0.75),
+		"tyre loop levels follow speed and slip"
+	)
 	Sfx.stop_engine()
 	_check(not Sfx.engine_playing(), "the engine loop stops")
+	_check(
+		not Sfx.tyre_roll_playing() and not Sfx.skid_playing(),
+		"the tyre loops stop with the engine"
+	)
 
 
 func _check_footsteps() -> void:

@@ -35,6 +35,18 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Directional vehicle damage and repair (R3-6): local impact points classify into front, rear,
+  left, and right using the car's body extents, each zone accumulates up to 100 condition damage,
+  and the shared 1.2-per-m/s curve still clamps at 4–28 per hit. Struck panels get one
+  paint-tinted dent patch, front damage dims the headlights, and garage repair clears every patch
+  and restores the lamps. The impact signal also feeds the chase-camera shake. World suite grew
+  407 → 429 with zone, patch, light, signal, and repair checks; smoke grew 522 → 532.
+- Driving feedback and skid FX (R3-7): the chase camera adds a speed-scaled +9° FOV and a longer
+  arm, and the crash signal drives a decaying shake. The car now starts engine, rolling-tyre, and
+  skid loops together; `update_tyres()` follows speed, slip, and wetness, and `play_crash()` adds a
+  synthesized metal impact. Above the slip threshold the car lays two curved world-space tyre
+  trails from a 192-instance ring buffer and emits a capped pool of soft billboard smoke that
+  fades in 0.55 s. Marks persist after exit. Adds `vehicle_damage` and `vehicle_skid` captures.
 - Layered city ambience (R9-4/R8-1): a new `AmbientDirector` crossfades day and night traffic beds
   through dawn and dusk, drives a weather-scaled rain layer, ducks the street in heavy rain, and
   anchors a distance-faded construction bed at the east-side site. A seeded scheduler places

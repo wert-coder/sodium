@@ -22,6 +22,9 @@ const PAINT_MATERIALS := ["paint", "paint_body"]
 const GLASS_MATERIALS := ["glass", "backlight"]
 const HEADLIGHT_MATERIALS := ["light_front"]
 const TAILLIGHT_MATERIALS := ["light_rear"]
+const HEADLIGHT_ENERGY := 3.4
+const TAILLIGHT_ENERGY := 1.35
+const BRAKE_ENERGY := 5.2
 
 @export var body_color := Color(0.62, 0.14, 0.16)
 
@@ -40,6 +43,11 @@ var _body_heave := 0.0
 var _body_pitch := 0.0
 var _body_roll := 0.0
 var _contact_count := 0
+var _damage_root: Node3D = null
+var _damage_patches: Dictionary = {}
+var _damage_material: StandardMaterial3D = null
+var _skid_fx: SkidFx = null
+var _rear_contacts: Array[Vector3] = []
 
 
 func _ready() -> void:
@@ -61,6 +69,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_wheels(delta)
 	_update_brake_lights()
+	if _skid_fx != null:
+		_skid_fx.update_skid(skid_intensity, _rear_contacts, rotation.y, delta)
 
 
 func set_driver(value: bool) -> void:
@@ -69,9 +79,20 @@ func set_driver(value: bool) -> void:
 		_ensure_detail_model()
 		_setup_detail_rig()
 		_set_detail_visible(true)
+		_ensure_skid_fx()
 	else:
 		_set_detail_visible(false)
 		_update_brake_lights()
+
+
+## Skid FX is built on first drive and then kept: parked cars stay one node
+## lean, while a car that has been driven keeps its marks after exit.
+func _ensure_skid_fx() -> void:
+	if _skid_fx != null:
+		return
+	_skid_fx = SkidFx.new()
+	_skid_fx.name = "SkidFx"
+	add_child(_skid_fx)
 
 
 func _apply_paint() -> void:
@@ -83,6 +104,8 @@ func _apply_paint() -> void:
 		_paint_material.clearcoat = 0.45
 		_paint_material.clearcoat_roughness = 0.12
 	_paint_material.albedo_color = body_color
+	if _damage_material != null:
+		_damage_material.albedo_color = body_color.darkened(0.55)
 	if _parked_model != null:
 		_apply_paint_to_model(_parked_model)
 	if _detail_model != null:
@@ -102,14 +125,14 @@ func _build_light_materials() -> void:
 	_headlight_material.albedo_color = Color(1.0, 0.94, 0.78)
 	_headlight_material.emission_enabled = true
 	_headlight_material.emission = Color(1.0, 0.91, 0.68)
-	_headlight_material.emission_energy_multiplier = 3.4
+	_headlight_material.emission_energy_multiplier = HEADLIGHT_ENERGY
 	_headlight_material.roughness = 0.22
 
 	_taillight_material = StandardMaterial3D.new()
 	_taillight_material.albedo_color = Color(0.38, 0.015, 0.012)
 	_taillight_material.emission_enabled = true
 	_taillight_material.emission = Color(1.0, 0.035, 0.02)
-	_taillight_material.emission_energy_multiplier = 1.35
+	_taillight_material.emission_energy_multiplier = TAILLIGHT_ENERGY
 	_taillight_material.roughness = 0.3
 
 
@@ -225,6 +248,10 @@ func _setup_detail_rig() -> void:
 	_body_pivot.name = "BodyPivot"
 	_driven_rig.add_child(_body_pivot)
 	_detail_model.reparent(_body_pivot, true)
+	# Panel dents authored while the car was parked follow the body once the
+	# driven rig exists, so suspension heave and roll move the crumple with it.
+	if _damage_root != null:
+		_damage_root.reparent(_body_pivot, true)
 
 	_add_wheel_rig(steer_fl, spin_fl, true, true, "FL")
 	_add_wheel_rig(steer_fr, spin_fr, true, false, "FR")
@@ -288,6 +315,7 @@ func _update_wheels(delta: float) -> void:
 ## slope and weight-transfer tilt. That gives visible spring travel over curbs
 ## and speed bumps without letting the cosmetic body move the collision shape.
 func _update_suspension(delta: float) -> void:
+	_rear_contacts.clear()
 	if _body_pivot == null:
 		return
 	var contacts := 0
@@ -310,6 +338,8 @@ func _update_suspension(delta: float) -> void:
 		if not ray.is_colliding():
 			continue
 		var point := ray.get_collision_point()
+		if not bool(rig["front"]):
+			_rear_contacts.append(point)
 		var local_point := to_local(point)
 		var target_y := local_point.y + WHEEL_RADIUS
 		node.position.y = lerpf(
@@ -380,6 +410,114 @@ func _apply_body(heave: float, terrain_pitch: float, terrain_roll: float, delta:
 	_body_pivot.rotation.z = _body_roll
 
 
+## One crumpled patch per damaged zone. A shared paint-tinted material keeps the
+## cost flat, and the patch sits slightly proud of the panel so it never
+## z-fights with the imported body.
+func _on_impact_damage(zone: String, _damage: float, local_point: Vector3) -> void:
+	_ensure_damage_root()
+	if _damage_material == null:
+		_damage_material = StandardMaterial3D.new()
+		_damage_material.albedo_color = body_color.darkened(0.55)
+		_damage_material.metallic = 0.45
+		_damage_material.roughness = 0.82
+	var patch := _damage_patches.get(zone) as MeshInstance3D
+	if patch == null:
+		patch = MeshInstance3D.new()
+		patch.name = "Dent" + VehicleDamage.zone_label(zone)
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.5
+		mesh.height = 1.0
+		mesh.radial_segments = 6
+		mesh.rings = 3
+		mesh.material = _damage_material
+		patch.mesh = mesh
+		_damage_root.add_child(patch)
+		_damage_patches[zone] = patch
+	_update_damage_patch(patch, zone, local_point)
+	_update_damage_lighting()
+
+
+func _ensure_damage_root() -> void:
+	if _damage_root != null and is_instance_valid(_damage_root):
+		return
+	_damage_root = Node3D.new()
+	_damage_root.name = "PanelDamage"
+	var parent: Node3D = _body_pivot
+	if parent == null:
+		parent = get_node_or_null("Visual") as Node3D
+	if parent == null:
+		parent = self
+	parent.add_child(_damage_root)
+
+
+func _update_damage_patch(
+	patch: MeshInstance3D,
+	zone: String,
+	local_point: Vector3
+) -> void:
+	var extent := VehicleDamage.patch_scale(zone_damage_for(zone))
+	var y := clampf(local_point.y, 0.34, 0.92)
+	if zone == "front" or zone == "rear":
+		var z := -2.45 if zone == "front" else 2.44
+		patch.position = Vector3(clampf(local_point.x, -0.72, 0.72), y, z)
+		patch.scale = Vector3(0.68 * extent, 0.42 * extent, 0.10)
+		patch.rotation = Vector3(0.0, 0.0, clampf(local_point.x * 0.22, -0.2, 0.2))
+	else:
+		var x := -0.925 if zone == "left" else 0.925
+		patch.position = Vector3(x, y, clampf(local_point.z, -1.62, 1.62))
+		patch.scale = Vector3(0.10, 0.42 * extent, 0.78 * extent)
+		patch.rotation = Vector3(clampf(local_point.z * 0.1, -0.18, 0.18), 0.0, 0.0)
+
+
+func _update_damage_lighting() -> void:
+	if _headlight_material != null:
+		_headlight_material.emission_energy_multiplier = lerpf(
+			HEADLIGHT_ENERGY, 0.42, zone_damage_ratio("front")
+		)
+	_update_brake_lights()
+
+
+func _on_repair_damage() -> void:
+	for patch in _damage_patches.values():
+		if is_instance_valid(patch):
+			(patch as Node).queue_free()
+	_damage_patches.clear()
+	_update_damage_lighting()
+
+
+func damage_patch_count() -> int:
+	return _damage_patches.size()
+
+
+func has_damage_patch(zone: String) -> bool:
+	return _damage_patches.has(zone)
+
+
+func damage_patch_scale(zone: String) -> float:
+	var patch := _damage_patches.get(zone) as MeshInstance3D
+	return patch.scale.x if patch != null else 0.0
+
+
+func skid_fx() -> SkidFx:
+	return _skid_fx
+
+
+func rear_contact_points() -> Array[Vector3]:
+	return _rear_contacts.duplicate()
+
+
+func skid_mark_count() -> int:
+	return _skid_fx.mark_count() if _skid_fx != null else 0
+
+
+func headlight_energy() -> float:
+	return _headlight_material.emission_energy_multiplier if _headlight_material != null else 0.0
+
+
+func taillight_energy() -> float:
+	return _taillight_material.emission_energy_multiplier if _taillight_material != null else 0.0
+
+
 func detail_rig_ready() -> bool:
 	return _detail_rig_ready
 
@@ -420,4 +558,12 @@ func _update_brake_lights() -> void:
 			Input.get_action_strength("brake_reverse") > 0.05
 			and speed > 0.2
 		) or Input.is_action_pressed("handbrake")
-	_taillight_material.emission_energy_multiplier = 5.2 if braking else 1.35
+	var rear_severity := zone_damage_ratio("rear")
+	if braking:
+		_taillight_material.emission_energy_multiplier = lerpf(
+			BRAKE_ENERGY, BRAKE_ENERGY * 0.45, rear_severity
+		)
+	else:
+		_taillight_material.emission_energy_multiplier = lerpf(
+			TAILLIGHT_ENERGY, 0.22, rear_severity
+		)

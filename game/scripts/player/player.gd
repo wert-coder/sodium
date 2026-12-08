@@ -451,8 +451,24 @@ func _follow_vehicle(delta: float) -> void:
 	_sprint_blend = 0.0
 	camera_rig.set_sprint_blend(0.0)
 	camera_rig.rotation.y = lerp_angle(camera_rig.rotation.y, current_car.rotation.y, 6.0 * delta)
+	var speed_ratio := clampf(absf(current_car.speed) / Vehicle.TOP_SPEED, 0.0, 1.0)
+	var slip_ratio := clampf(
+		maxf(
+			absf(current_car.dynamics.lateral_speed) / 4.5,
+			absf(current_car.dynamics.slip_rear) / 0.5
+		),
+		0.0,
+		1.0
+	)
+	camera_rig.set_drive_state(speed_ratio, slip_ratio)
 	if hud:
 		hud.set_speed(absf(current_car.speed) * 3.6)
+
+
+## Crash feedback for the chase camera. The vehicle emits the closing speed;
+## the camera turns it into a short shake so a wall hit reads in the body.
+func _on_vehicle_impact(strength: float, _zone: String) -> void:
+	camera_rig.add_impact_shake(strength)
 
 
 func try_enter_vehicle() -> void:
@@ -505,6 +521,10 @@ func enter_vehicle(car: Vehicle) -> void:
 	velocity = Vector3.ZERO
 	Sfx.play("door", -8.0, 0.95)
 	car.set_driver(true)
+	if car.impact_registered.is_connected(_on_vehicle_impact):
+		car.impact_registered.disconnect(_on_vehicle_impact)
+	car.impact_registered.connect(_on_vehicle_impact)
+	camera_rig.set_drive_state(0.0, 0.0)
 	if car is TrafficCar and car.consume_carjack_notice():
 		Sfx.play("melee_grab", -5.0, 0.92)
 		GameState.show_toast("Carjacked — driver pulled out")
@@ -537,6 +557,9 @@ func exit_vehicle() -> void:
 	in_vehicle = false
 	current_car = null
 	velocity = Vector3.ZERO
+	if is_instance_valid(car) and car.impact_registered.is_connected(_on_vehicle_impact):
+		car.impact_registered.disconnect(_on_vehicle_impact)
+	camera_rig.set_drive_state(0.0, 0.0)
 	Sfx.play("door", -8.0, 1.05)
 	if hud:
 		hud.set_speed(0.0)

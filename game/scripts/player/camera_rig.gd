@@ -26,6 +26,13 @@ const LEAN_RESPONSE := 7.0
 ## crosses a shop/office threshold, so the lintel and reveal cannot clip it.
 const DOORWAY_PULL := 0.75
 const DOORWAY_DROP := 0.10
+## Driving feel: a speed-scaled FOV stretch, a slightly longer chase arm, and a
+## short decaying shake on impacts. All three are cosmetic; none change vehicle
+## physics or steering.
+const DRIVE_FOV_BOOST := 9.0
+const DRIVE_ARM_STRETCH := 1.15
+const IMPACT_SHAKE_DECAY := 2.1
+const IMPACT_SHAKE_MAX := 0.85
 
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
@@ -54,6 +61,10 @@ var _strafe_input := 0.0
 var _strafe_lean := 0.0
 var _turn_lean := 0.0
 var _previous_yaw := 0.0
+var _drive_speed := 0.0
+var _drive_slip := 0.0
+var _impact_shake := 0.0
+var _shake_phase := 0.0
 
 
 func _ready() -> void:
@@ -71,13 +82,15 @@ func _process(delta: float) -> void:
 		return
 	_update_view(delta)
 	_landing_offset = move_toward(_landing_offset, 0.0, delta * 0.55)
+	_shake_phase += delta * 47.0
+	_impact_shake = move_toward(_impact_shake, 0.0, delta * IMPACT_SHAKE_DECAY)
 	if absf(_recoil_pitch) > 0.0001 or absf(_recoil_yaw) > 0.0001:
 		_recoil_pitch = move_toward(_recoil_pitch, 0.0, delta * 0.22)
 		_recoil_yaw = move_toward(_recoil_yaw, 0.0, delta * 0.12)
 
 	# Camera lean is the readable part of body weight: the horizon banks into a
 	# turn and into a strafe, then settles. First person gets a reduced roll so
-	# aiming stays comfortable.
+	# aiming stays comfortable. Impacts add a fast, decaying shake on top.
 	var yaw_delta := wrapf(rotation.y - _previous_yaw, -PI, PI)
 	_previous_yaw = rotation.y
 	var yaw_speed := yaw_delta / maxf(delta, 0.0001)
@@ -86,10 +99,13 @@ func _process(delta: float) -> void:
 	var strafe_target := clampf(_strafe_input * STRAFE_LEAN_LIMIT, -STRAFE_LEAN_LIMIT, STRAFE_LEAN_LIMIT)
 	_strafe_lean = lerpf(_strafe_lean, strafe_target, 1.0 - exp(-LEAN_RESPONSE * delta))
 	var view_scale := lerpf(1.0, 0.42, _view_blend)
+	var shake := _impact_shake
 	camera.rotation = Vector3(
-		_recoil_pitch,
-		_recoil_yaw,
+		_recoil_pitch + sin(_shake_phase * 1.7) * 0.020 * shake,
+		_recoil_yaw + sin(_shake_phase * 1.3) * 0.016 * shake,
 		(_turn_lean + _strafe_lean) * view_scale
+		+ sin(_shake_phase * 0.9) * 0.018 * shake
+		+ sin(_shake_phase * 0.6) * _drive_slip * 0.012
 	)
 
 
@@ -100,6 +116,8 @@ func _update_view(delta: float) -> void:
 	_view_blend = move_toward(_view_blend, target, delta / VIEW_BLEND_TIME)
 	var distance := DRIVE_DISTANCE if _driving else FOOT_DISTANCE
 	distance -= DOORWAY_PULL * _doorway
+	if _driving:
+		distance += DRIVE_ARM_STRETCH * _drive_speed
 	distance = lerpf(distance, 3.1, _seated)
 	spring_arm.spring_length = lerpf(distance, 0.0, _view_blend)
 	position.y = (
@@ -107,10 +125,18 @@ func _update_view(delta: float) -> void:
 		- 0.46 * _seated
 		- DOORWAY_DROP * _doorway
 	)
-	camera.position.y = FP_EYE_OFFSET * _view_blend - _landing_offset
+	var shake := _impact_shake
+	camera.position = Vector3(
+		sin(_shake_phase * 1.9) * 0.045 * shake,
+		FP_EYE_OFFSET * _view_blend - _landing_offset
+		+ sin(_shake_phase * 2.3) * 0.035 * shake,
+		0.0
+	)
 	var want_fov := _base_fov
 	if _aiming:
 		want_fov = minf(_base_fov, AIM_FOV)
+	elif _driving:
+		want_fov += drive_fov_boost(_drive_speed)
 	else:
 		want_fov += SPRINT_FOV_BOOST * _sprint_blend
 	_fov = lerpf(_fov, want_fov, 1.0 - exp(-FOV_RESPONSE * delta))
@@ -264,8 +290,47 @@ func _pitch_limits() -> Vector2:
 
 
 ## Pulls the camera back while driving. Aim has priority when both are active.
+## Leaving the car clears the speed stretch so the on-foot camera settles back
+## to its normal arm and FOV on the next frame.
 func set_driving(driving: bool) -> void:
 	_driving = driving
+	if not driving:
+		_drive_speed = 0.0
+		_drive_slip = 0.0
+
+
+## 0–1 speed and slip state fed by the player while riding. The camera uses it
+## for a speed-scaled FOV stretch and a longer chase arm; physics never reads it.
+func set_drive_state(speed_ratio: float, slip_ratio := 0.0) -> void:
+	_drive_speed = clampf(speed_ratio, 0.0, 1.0)
+	_drive_slip = clampf(slip_ratio, 0.0, 1.0)
+
+
+## Extra FOV in degrees at a given 0–1 speed. Pure so tests can compare the
+## speed curve without waiting for the camera spring to settle.
+static func drive_fov_boost(speed_ratio: float) -> float:
+	return DRIVE_FOV_BOOST * clampf(speed_ratio, 0.0, 1.0)
+
+
+## Short decaying impact shake. `strength` is the closing speed in m/s; the
+## camera never accumulates more than the readable clamp.
+func add_impact_shake(strength: float) -> void:
+	_impact_shake = minf(
+		IMPACT_SHAKE_MAX,
+		_impact_shake + clampf(strength / 30.0, 0.05, 0.55)
+	)
+
+
+func impact_shake() -> float:
+	return _impact_shake
+
+
+func drive_speed() -> float:
+	return _drive_speed
+
+
+func drive_slip() -> float:
+	return _drive_slip
 
 
 ## 0–1 sprint blend used for a subtle FOV widening at top speed.

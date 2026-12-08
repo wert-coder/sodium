@@ -22,7 +22,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
 
 1. Caches or downloads Godot 4.7.2 headless for Linux.
 2. Imports `game/` with `--editor --quit`.
-3. Runs `res://tests/smoke_test.tscn` headlessly (522 checks); the test quits non-zero on any
+3. Runs `res://tests/smoke_test.tscn` headlessly (532 checks); the test quits non-zero on any
    failed check.
 4. Runs `res://tests/melee_test.tscn` headlessly; 144 acceptance checks cover the full E3-1 and
    E3-1a contract.
@@ -30,7 +30,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 407 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 429 acceptance checks cover the live clock,
    weather, layered city ambience and scheduled street events, wet-road grip and puddles,
    time-and-weather crowd/traffic schedules, the shared
    idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
@@ -38,7 +38,9 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    falls, the five-speed drivetrain and torque curve, longitudinal weight transfer, raycast
    suspension compression, tyre slip and grip-limited cornering, wet and dry stopping distance,
    reverse engagement, reverse steering, and cap, handbrake oversteer, high-speed understeer, the
-   live driven-sedan suspension rig, the driving HUD hint swap, vehicle enter/exit door glides
+   live driven-sedan suspension rig, the driving HUD hint swap, directional panel damage (zone
+   classification, damage curve, per-zone accumulation, dent patches, headlight dimming, impact
+   signal, and garage repair), skid marks and smoke, drive FOV/arm/shake, vehicle enter/exit door glides
    with exit clearance, the doorway threshold camera tuck,
    NPC secondary idles (deterministic look/talk/phone/smoke/lean/sit selection, street-bench and
    rain-shelter lookups, seated offset and blend, foreground hand props, and shelter routing),
@@ -50,7 +52,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    one frontage, and apartment/office dressing that matches the ground-floor use), the scale and
    texel-density contract (player and pedestrian envelopes, doorway and room dimensions,
    lane/curb/sidewalk heights, sedan GLB bounds, and shared material tile sizes), and the terrain
-   and building contracts (R1-8, R1-9, R2-11–R2-15, R3-2–R3-4, R4-4, R4-5, R4-10, R4-12,
+   and building contracts (R1-8, R1-9, R2-11–R2-15, R3-2–R3-7, R4-4, R4-5, R4-10, R4-12,
    R4-13, R4-14, R7-7, R9-2, R9-3).
 9. Runs `res://tests/police_test.tscn` headlessly; 197 acceptance checks cover E3-5 through E3-7,
    including the three officer liveries, duty kit, aim wind-up, accuracy model, pursuit cruisers,
@@ -171,6 +173,8 @@ Run from the editor with F5.
 | A6 | Open pause while driving | Game pauses; Resume returns to the same driving state |
 | A7 | Walk on the road and sidewalk | Footsteps play about every 2.2 m, audible but not harsh |
 | A8 | Enter a car and accelerate, then brake and exit | Engine loop starts, rises in pitch with speed, and stops on exit |
+| A8a | Drive at speed, then hold Space and steer into a slide | The rolling-tyre bed rises with speed and wetness; the skid squeal follows slip; engine, roll, and skid all stop on exit |
+| A12d | Crash into a wall or another car at speed | A metal crash layer plays at the impact, louder and brighter for a faster hit, with no loop left running |
 | A9 | Complete the pickup and delivery | Confirmation and cash cues play; no clipping |
 | A10 | Let traffic hit the player | Impact cue plays with knockback; no missing-sound warnings |
 | A11 | Trigger an unavailable action (no car nearby) | Error cue plays and the HUD toast still appears |
@@ -235,7 +239,7 @@ Run from the editor with F5.
 | PD4 | Park a car across the crosswalk ahead of a walker | The walker cannot pass through it; it stops or steps around |
 | PD5 | Watch several walkers for 30 s | Some pause at corners and destinations; idle walkers face slightly different directions and mix look-arounds with talk, phone, smoke, lean, or a bench sit |
 | PD6 | Walk into a building, then check a nearby pedestrian's route | No pedestrian enters a building footprint; routes stay on sidewalks and crossings |
-| PD7 | Run the smoke test | 522 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
+| PD7 | Run the smoke test | 532 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
 | PD8 | Launch `--screenshot=pedestrians` | Five walkers appear on a zebra crossing with the sidewalk graph and cyan routes visible |
 | PD9 | Load the game and look around the spawn and safehouse | At least six walkers start within 55 m; the opening street is not empty |
 | PD10 | Travel from the centre to the outer ring, then return | Walkers near the player stay simulated, distant walkers sleep and hide, and hidden walkers recycle into the local ring; the destination street refills without an empty district or a visible pop at the 220 m draw edge |
@@ -278,6 +282,8 @@ Run from the editor with F5.
 | WT4n | Launch `--screenshot=vehicle_prompt` | The player stands beside a car with the `Enter vehicle` prompt in the shared bottom-centre language |
 | WT4o | Launch `--screenshot=knockdown` | A civilian lies on the pavement after a shot, tilted along the impact direction with boots clear of the slab instead of sinking or snapping flat |
 | WT4p | Launch `--screenshot=vehicle_exit` | The body is caught mid-step out of the sedan with the chase camera still framing the car, proving the exit glide runs instead of teleporting |
+| WT4q | Launch `--screenshot=vehicle_damage` | The front-left three-quarter view shows separate dark dents on the front bumper and left door, with the HUD still readable |
+| WT4r | Launch `--screenshot=vehicle_skid` | Two curved tyre trails leave the rear wheels and a soft smoke puff hangs over the road behind the car |
 | WT5 | Walk or drive from downtown to the outer ring | Building heights drop, palettes shift, storefronts disappear, and industrial sheds replace towers |
 | WT6 | Open `M` and the minimap | The full map fits the 1.66 km city; parks are green, plazas grey, amber interior-service dots mark cafés/markets/receptions, and the player/objective/car/police icons stay on their world positions |
 | WT7 | Run `--perf` at 1080p in each district | Record avg/p95/max; investigate anything above the 16.7 ms budget before the next milestone |
@@ -298,7 +304,7 @@ Run from the editor with F5.
 | CT9 | While a mission prompt is visible, press a key, then a controller button | The prompt and hint swap between `E` and `X` (or Square) immediately without restarting |
 | CT10 | Test on both an Xbox pad and a DualSense | Xbox shows A/X/Y/B letters; DualSense shows Cross/Square/Triangle/Circle |
 | CT11 | Launch `--screenshot=gamepad` | Pickup prompt shows the controller face button and the footer shows stick/trigger/d-pad glyphs |
-| CT12 | Run the smoke test | 522 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
+| CT12 | Run the smoke test | 532 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
 
 ### Melee (E3-1)
 
@@ -320,7 +326,7 @@ The training dummy stands on the east sidewalk of the south road at `(7, 36)`.
 | ME12 | Try to attack while driving | No swing; the vehicle controls stay responsive |
 | ME13 | Pause mid-swing, resume, then spam attack | The swing completes or cancels cleanly; the player returns to idle and can act |
 | ME14 | Run `melee_test.tscn` | 144 checks pass; strike query stays under 2 ms |
-| ME15 | Run the smoke test | 522 checks pass, including melee controller/HUD/input wiring, economy/courier/chop-shop/shakedown wiring, and the hand rig |
+| ME15 | Run the smoke test | 532 checks pass, including melee controller/HUD/input wiring, economy/courier/chop-shop/shakedown wiring, and the hand rig |
 | ME16 | Punch a walking pedestrian | They flash, lose 12 health, turn and flee; HUD reads `Civilian` |
 | ME17 | Grab, carry, then throw a pedestrian | They leave the ground, land, take impact damage, and flee when they recover |
 | ME18 | Punch a pedestrian until they are knocked out | Health reaches zero, collision turns off, they tip over, and respawn after 12 s |
@@ -494,8 +500,11 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | V11 | Walk from road onto a sidewalk | Player steps up 12 cm; feet rest on the slab; walls still block |
 | V12 | Take repeated traffic hits until health reaches zero | Mission fails; the knockout screen fades in; after 2.2 s the player wakes on the safehouse sidewalk at full health, pays a medical bill of 10% of cash (capped at $500), and gets 2 s of grace; `R` retries the checkpoint |
 | V13 | Ram another car or a wall at speed, then check the garage prompt | The collision removes condition (24 for a 20 m/s hit, capped at 28), the car still drives, and the garage quotes the scaled price |
+| V13a | Hit the front-left corner at speed, then inspect the body and drive into the garage | Front and left zones take separate damage, paint-tinted dent patches appear on the struck panels, the headlight dims, and garage repair clears every patch, restores the lamps, and returns condition to 100 |
+| V13b | Hold Space and steer at speed, then exit the car | Two curved black tyre trails follow the rear wheels, soft smoke puffs rise and fade in about 0.6 s, the chase camera widens and shakes on impact, and the marks stay on the road after exit |
 | V14 | Drive from the west road at `(-27, 45)` through the marked service entrance to the garage and used-car lot | The car climbs the curb cut, the entrance sign and arrow read, no crash condition is applied, and the garage/lot prompts appear |
 | V15 | Launch `--screenshot=vehicle_drive` | The sedan is caught mid-corner in daylight with the front wheels steered, the body rolling onto the suspension, and the chase camera behind it |
+| V15a | Launch `--screenshot=vehicle_damage` and `--screenshot=vehicle_skid` | The damage shot shows the front and left panel dents; the skid shot shows two curved tyre trails with light smoke |
 
 ### Mission
 

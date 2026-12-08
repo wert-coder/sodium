@@ -14,6 +14,8 @@ extends Node
 ##   Godot --path game -- --screenshot=knockdown
 ##   Godot --path game -- --screenshot=vehicle_exit
 ##   Godot --path game -- --screenshot=vehicle_drive
+##   Godot --path game -- --screenshot=vehicle_damage
+##   Godot --path game -- --screenshot=vehicle_skid
 ##   Godot --path game -- --screenshot=pause
 ##   Godot --path game -- --screenshot=failed
 ##   Godot --path game -- --screenshot=traffic
@@ -154,6 +156,28 @@ func _run() -> void:
 			await get_tree().physics_frame
 		Input.action_release("move_left")
 		Input.action_release("accelerate")
+		await get_tree().process_frame
+	elif _scenario == "vehicle_damage" and _vehicle_drive_car != null:
+		# Park the body and use a fixed front-left diagnostic camera so the
+		# front and left panel dents read at once.
+		_park_camera_on_car(player, _vehicle_drive_car, Vector3(-3.7, 1.9, -4.6))
+		await get_tree().process_frame
+	elif _scenario == "vehicle_skid" and _vehicle_drive_car != null:
+		# Build speed, then hold left lock and the handbrake so the rear steps
+		# out and the capture catches marks and smoke behind the car.
+		Input.action_press("accelerate", 1.0)
+		for frame in 80:
+			await get_tree().physics_frame
+		Input.action_press("move_left", 1.0)
+		Input.action_press("handbrake")
+		for frame in 55:
+			await get_tree().physics_frame
+		Input.action_release("handbrake")
+		Input.action_release("move_left")
+		Input.action_release("accelerate")
+		for frame in 25:
+			await get_tree().physics_frame
+		_park_camera_on_car(player, _vehicle_drive_car, Vector3(-5.2, 4.2, 6.4))
 		await get_tree().process_frame
 	elif _scenario == "knockdown" and _knockdown_walker != null:
 		# Stage the hit after warm-up so the capture lands on the grounded
@@ -952,6 +976,38 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				)
 			if camera_rig:
 				camera_rig.rotation.y = drive_car.rotation.y
+		"vehicle_damage", "vehicle_skid":
+			# Both captures sit in the same parked sedan; the damage variant
+			# crumples the left and front panels, while the skid variant uses
+			# the execute hook above to slide the car.
+			var stunt_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if stunt_clock != null:
+				stunt_clock.set_hour(12.0, true)
+				stunt_clock.set_weather("clear", true)
+				stunt_clock.time_scale = 0.0
+			var stunt_car: Car = null
+			for node in get_tree().get_nodes_in_group("cars"):
+				if node is Car:
+					stunt_car = node as Car
+					break
+			if stunt_car == null:
+				push_warning("[Screenshot] No parked sedan for the stunt capture")
+				return
+			_vehicle_drive_car = stunt_car
+			stunt_car.global_position = player.global_position + Vector3(8.0, 0.12, 8.0)
+			stunt_car.rotation.y = 0.0
+			var stunt_controller := player as PlayerController
+			if stunt_controller != null:
+				stunt_controller.enter_vehicle(stunt_car)
+				stunt_controller.global_position = VehicleTransition.seat_point(
+					stunt_car.global_position
+				)
+			if scenario == "vehicle_damage":
+				stunt_car.apply_impact_damage(20.0, Vector3(-0.95, 0.55, -1.2))
+				stunt_car.apply_impact_damage(20.0, Vector3(-0.95, 0.5, 0.4))
+				stunt_car.apply_impact_damage(20.0, Vector3(0.22, 0.55, -2.2))
+			if camera_rig:
+				camera_rig.rotation.y = stunt_car.rotation.y
 		"vehicle_exit":
 			# Start seated in a parked sedan; the capture stage exits so the
 			# body and chase camera show the door glide instead of an empty car.
@@ -1401,3 +1457,30 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			InputGlyphs.set_device(InputGlyphs.GAMEPAD)
 		_:
 			push_warning("[Screenshot] Unknown scenario '%s'" % scenario)
+
+
+## Parks the chase rig in a fixed three-quarter diagnostic view. Used by the
+## vehicle damage and skid captures, where the normal chase arm either clips
+## the car or looks past the evidence. Screenshot-only; the game camera is not
+## touched outside these scenarios.
+func _park_camera_on_car(player: Node3D, car: Vehicle, offset: Vector3) -> void:
+	var controller := player as PlayerController
+	if controller == null or car == null:
+		return
+	controller.set_physics_process(false)
+	var rig := controller.camera_rig
+	rig.set_process(false)
+	var arm := rig.get_node_or_null("SpringArm3D") as SpringArm3D
+	if arm == null:
+		return
+	var horizontal := Vector3(offset.x, 0.0, offset.z).rotated(
+		Vector3.UP, car.rotation.y
+	)
+	var distance := horizontal.length()
+	var total := sqrt(distance * distance + offset.y * offset.y)
+	rig.global_position = car.global_position + Vector3.UP * 0.72
+	rig.rotation.y = atan2(horizontal.x, horizontal.z)
+	arm.rotation.x = -atan2(offset.y, distance)
+	arm.spring_length = total
+	arm.collision_mask = 0
+	rig.camera.fov = 52.0

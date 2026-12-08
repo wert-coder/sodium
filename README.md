@@ -44,10 +44,10 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (522 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
+# Headless integration test (532 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, directional damage and skid audio, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# World acceptance (407 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, door glides, interiors, street furniture, and the save round-trip)
+# World acceptance (429 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, directional panel damage and repair, drive camera/audio, skid marks and smoke, door glides, interiors, street furniture, and the save round-trip)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
 
 # Economy acceptance (567 checks: ammo packs and reserve cap, repair quotes, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, safehouse rest, prompt precedence, ammo save/load)
@@ -99,7 +99,8 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`
 `first_person`, `crouch`, `jobs`, `bench`, `facade`, `edge`, `coast`, `interior`,
 `interior_apartment`, `interior_boutique`, `interior_cafe`, `interior_home`, `interior_office`,
 `interior_pickup`, `interior_service`, `interior_upper`, `interior_upper_room`, `night_street`,
-`storefront`, `vehicle_prompt`, `vehicle_exit`, and `vehicle_drive`.
+`storefront`, `vehicle_prompt`, `vehicle_exit`, `vehicle_drive`, `vehicle_damage`, and
+`vehicle_skid`.
 Images are written to
 `~/Library/Application Support/Godot/app_userdata/Sodium/`
 on macOS (`user://sodium_screenshot_<scenario>.png` in Godot paths). On macOS,
@@ -209,9 +210,13 @@ for deadzones, sensitivity, and the full binding table.
 | --- |
 | ![A red sedan at dusk with the player beside it and an Enter vehicle prompt](docs/media/screenshot-vehicle-prompt.png) |
 
-| Driven sedan cornering |
+| Driven sedan cornering | Directional panel damage |
+| --- | --- |
+| ![A dark sedan mid-corner in daylight with the front wheels steered and the body rolling onto the suspension, seen from the chase camera](docs/media/screenshot-vehicle-drive.png) | ![A red sedan from the front-left with dark dent patches on the front bumper and left rear door](docs/media/screenshot-vehicle-damage.png) |
+
+| Handbrake skid trails |
 | --- |
-| ![A dark sedan mid-corner in daylight with the front wheels steered and the body rolling onto the suspension, seen from the chase camera](docs/media/screenshot-vehicle-drive.png) |
+| ![A red sedan at the end of a handbrake turn with two curved black tyre trails and soft smoke behind it](docs/media/screenshot-vehicle-skid.png) |
 
 | Night street lighting |
 | --- |
@@ -325,6 +330,11 @@ the issue tracker, pull requests, CI, and release assets.
   handbrake, and exit. Animated enter/exit door glides remain, including carjacking any ambient
   traffic car: the AI driver is pulled out as a fleeing pedestrian and the stolen car stays
   drivable after exit
+- Directional crash damage: a local impact point classifies into front, rear, left, or right,
+  each zone accumulates up to 100, paint-tinted dent patches appear on the struck panels, front
+  damage dims the headlights, and garage repair clears the panels and lamps. The chase camera
+  widens with speed and shakes on impact; engine, rolling-tyre, and skid loops follow the car;
+  hard slides leave two curved world-space tyre trails plus short-lived billboard smoke
 - Ambient traffic that follows the grid, turns at intersections, detours around stopped cars and
   small obstructions when a side is clear, and hits the player instead of braking for them, with
   headlights and brake lights
