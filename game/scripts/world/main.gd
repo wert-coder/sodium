@@ -5,6 +5,7 @@ const PlayerScene := preload("res://scenes/player/player.tscn")
 const NIGHT_SKY := preload("res://assets/third_party/polyhaven/shanghai_bund_1k.hdr")
 const CityGeneratorScript := preload("res://scripts/world/city_generator.gd")
 const WorldClockScript := preload("res://scripts/world/world_clock.gd")
+const AmbientDirectorScript := preload("res://scripts/world/ambient_director.gd")
 const SafehouseScript := preload("res://scripts/world/safehouse.gd")
 const ServiceDrivewayScript := preload("res://scripts/world/service_driveway.gd")
 const ServicePointScript := preload("res://scripts/world/service_point.gd")
@@ -41,6 +42,7 @@ var hud: HUD = null
 var player: PlayerController = null
 var city: CityGenerator = null
 var world_clock: WorldClock = null
+var ambience: AmbientDirector = null
 var vehicle_garage: VehicleGarage = null
 var delivery_job: DeliveryJob = null
 var theft_job: TheftJob = null
@@ -62,6 +64,12 @@ func _ready() -> void:
 	add_child(player)
 	player.global_position = PlayerController.SPAWN_POSITION
 	world_clock.attach_player(player)
+	# Layered city beds follow the clock and weather, and schedule off-screen
+	# sirens, horns, dogs, and construction clanks around the player.
+	ambience = AmbientDirectorScript.new()
+	ambience.name = "AmbientDirector"
+	add_child(ambience)
+	ambience.setup(player, world_clock)
 	# Look east down the street so the first frame shows the city, not a wall.
 	player.camera_rig.rotation.y = -PI * 0.5
 

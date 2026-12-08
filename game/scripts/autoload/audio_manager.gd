@@ -16,7 +16,7 @@ const SAVE_DEBOUNCE := 0.4
 const BUS_NAMES: Array[String] = ["Master", "Music", "SFX", "Dialogue", "Radio", "Ambience"]
 
 ## Buses exposed in the pause menu for the audio foundation.
-const MIXER_BUSES: Array[String] = ["Master", "Music", "SFX"]
+const MIXER_BUSES: Array[String] = ["Master", "Music", "SFX", "Ambience"]
 
 const DEFAULT_VOLUMES := {
 	"Master": 0.8,

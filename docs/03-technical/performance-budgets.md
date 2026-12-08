@@ -186,6 +186,12 @@ pivot, and four downward suspension rays, all under that car. Streaming re-ran c
 chassis in place: p95/max 4.78/4.95 ms, cell build p95/max 4.72/4.75 ms, planning max 24.32 ms,
 9,733 → 10,249 nodes (peak 11,028), 467.7 → 473.0 MB (peak 477.9 MB), zero visible misses.
 
+R9-4 adds no per-cell cost either: the `AmbientDirector` owns four looping beds and one scheduler
+tick, and street events reuse the existing ten-voice positional pool. A cue plays every 8–30 s,
+so the Ambience bus stays inside the 0.5 ms audio allowance. Streaming re-ran clean with the beds
+live: p95/max 4.85/5.32 ms, cell build p95/max 6.96/9.02 ms, planning max 22.14 ms, 9,741 →
+10,257 nodes (peak 11,036), 468.4 → 473.7 MB (peak 478.6 MB), zero visible misses.
+
 The 31 × 31 city has not yet had a full 1080p frame-time pass. The old 14-agent baseline above is
 kept only as history; re-run `--perf` before treating any FPS number as current.
 

@@ -30,8 +30,9 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 388 acceptance checks cover the live clock,
-   weather, wet-road grip and puddles, time-and-weather crowd/traffic schedules, the shared
+8. Runs `res://tests/world_test.tscn` headlessly; 402 acceptance checks cover the live clock,
+   weather, layered city ambience and scheduled street events, wet-road grip and puddles,
+   time-and-weather crowd/traffic schedules, the shared
    idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
    foot IK and slope tilt plus crowd/police curb lift, directional hit reactions and authored
    falls, the five-speed drivetrain and torque curve, longitudinal weight transfer, raycast
@@ -79,6 +80,8 @@ Run from the editor with F5.
       and an explicit third-person choice survives drawing and holstering.
 - [ ] The top-centre clock advances, the phase label changes, and weather fronts bring rain, fog,
       wet streets, rain audio, and occasional lightning/thunder.
+- [ ] City ambience layers day and night traffic beds under the street, distant sirens, horns, dogs,
+      and construction clanks arrive from off-screen, and the pause menu exposes an Ambience slider.
 - [ ] Rain leaves bright puddles in the gutters and wheel ruts; they disappear in clear weather.
 - [ ] Driving in rain feels heavier: acceleration and top speed drop, the wheel answers later, and
       braking needs noticeably more room than the same manoeuvre on a dry road.
@@ -158,7 +161,7 @@ Run from the editor with F5.
 
 | ID | Steps | Expected |
 | --- | --- | --- |
-| A1 | Press Esc | Game pauses; Master, Music, SFX sliders and Mute all appear |
+| A1 | Press Esc | Game pauses; Master, Music, SFX, and Ambience sliders and Mute all appear |
 | A2 | Drag each slider | Value updates; the matching bus level changes immediately |
 | A3 | Enable Mute all | Master reaches silence without errors; disabling restores the mix |
 | A4 | Change volumes, quit, relaunch | Sliders and levels match the previous session |
@@ -182,6 +185,9 @@ Run from the editor with F5.
 | A19 | Save different mission states in slots 1, 2, and 3, then load each | Each slot restores its own state; slot metadata matches the loaded result |
 | A20 | Enter the cyan safehouse ring near spawn | "Safehouse — game autosaved" toast; Load autosave restores that position |
 | A21 | Start and complete a mission, then Load autosave | Autosave slot holds the completed state and paid reward |
+| A22 | Stand near spawn at 21:30 with no traffic nearby | The night bed is quiet and airy; within ~30 s a distant siren, horn, or dog bark pans across the street |
+| A23 | Wait for rain, then listen from under a storefront | The rain layer rises with the weather, dulls the street bed, and storm thunder arrives from a bearing away from the player |
+| A24 | Set Ambience to 0, then restore it | City beds and scheduled events silence and return without touching SFX or music |
 
 ### Map and minimap
 

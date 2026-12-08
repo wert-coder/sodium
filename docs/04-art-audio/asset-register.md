@@ -1,7 +1,7 @@
 # Asset Register
 
 **Status:** Active
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-08
 
 Every asset added to the project is recorded here. No entry, no merge.
 
@@ -39,6 +39,15 @@ Every asset added to the project is recorded here. No entry, no merge.
 | `flesh_hit.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-04 | Positional character impact thud, 0.20 s |
 | `hitmarker.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-04 | Short confirmed-hit tick, 0.06 s |
 | `tyre_screech.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-04 | Positional hard-stop squeal, 0.55 s |
+| `rain_loop.wav` | Ambience | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | Loopable 8 s rain hiss and rumble |
+| `thunder.wav` | Ambience | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | 4 s storm crack and roll, placed positionally |
+| `city_day_loop.wav` | Ambience | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | Loopable 8 s daytime traffic and city rumble |
+| `city_night_loop.wav` | Ambience | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | Loopable 8 s night air, distant rumble, and crickets |
+| `construction_loop.wav` | Ambience | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | Loopable 8 s site machinery and five clanks |
+| `distant_siren.wav` | Ambience | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | 3.6 s off-screen siren swell |
+| `car_horn.wav` | Ambience | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | 0.5 s two-tone street horn |
+| `construction_clank.wav` | Ambience | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | 0.7 s metal clank for the distant site |
+| `dog_bark.wav` | Ambience | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | 0.55 s two-bark off-screen cue |
 
 ## Approved sources (pre-cleared)
 

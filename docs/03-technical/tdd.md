@@ -102,6 +102,8 @@ game/
 │   │   ├── city_cell_plan.gd  # Pure, thread-safe cell data
 │   │   ├── city_cell.gd       # Builds one cell's static geometry
 │   │   ├── city_streamer.gd   # Async planning, hysteresis, load/unload
+│   │   ├── world_clock.gd     # Time, sky, weather, practicals, thunder
+│   │   ├── ambient_director.gd # City beds and scheduled street events
 │   │   ├── safehouse.gd       # Entry trigger and autosave request
 │   │   └── service_point.gd   # Walk-up ammo, repair, and used-car services
 │   ├── ai/
@@ -743,7 +745,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 | Cover | `tests/cover_test.tscn` | Low/high classification, sight lines, scoring, agent states, drill wiring |
 | Police | `tests/police_test.tscn` | Per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, officer health/down/revive, HUD, main wiring |
 | Economy | `tests/economy_test.tscn` | Ammo packs and cap, repair quotes, garage drive-in and transactions, car/wall crash condition, car purchase and persistence, safehouse rest, prompt precedence, ammo persistence |
-| World | `tests/world_test.tscn` | Clock/weather, schedules, animation state, foot grounding/IK, view modes, injury, furniture, interiors, scale contract, save round-trip |
+| World | `tests/world_test.tscn` | Clock/weather, layered ambience and street events, schedules, animation state, foot grounding/IK, view modes, injury, furniture, interiors, scale contract, save round-trip |
 | Streaming | `tests/streaming_test.tscn` | Cell coverage, budgets, entity persistence |
 | Traffic soak | `tests/traffic_soak.tscn` | Traffic deadlock/stall soak |
 
@@ -773,7 +775,8 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
   mission fixtures, plus a simulated gamepad-only First Job run (520 checks).
-- The dedicated world acceptance scene adds 388 checks: clock/weather state, deterministic puddle
+- The dedicated world acceptance scene adds 402 checks: clock/weather state, day/night/rain/site
+  bed mixing, street-event selection and pacing, deterministic puddle
   and wet-grip behaviour, `CitySchedule` crowd/traffic rules, the shared animation state on the
   player/crowd/police, toe-based player stance planting with slope tilt, crowd and police curb
   lift, pure directional hit-reaction and authored-fall timelines plus player flinch, crowd

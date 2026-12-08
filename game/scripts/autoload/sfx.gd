@@ -34,6 +34,13 @@ const SOUND_PATHS := {
 	"tyre_screech": preload("res://assets/audio/tyre_screech.wav"),
 	"rain_loop": preload("res://assets/audio/rain_loop.wav"),
 	"thunder": preload("res://assets/audio/thunder.wav"),
+	"city_day_loop": preload("res://assets/audio/city_day_loop.wav"),
+	"city_night_loop": preload("res://assets/audio/city_night_loop.wav"),
+	"construction_loop": preload("res://assets/audio/construction_loop.wav"),
+	"distant_siren": preload("res://assets/audio/distant_siren.wav"),
+	"car_horn": preload("res://assets/audio/car_horn.wav"),
+	"construction_clank": preload("res://assets/audio/construction_clank.wav"),
+	"dog_bark": preload("res://assets/audio/dog_bark.wav"),
 }
 
 var _sounds: Dictionary = {}
@@ -44,6 +51,7 @@ var _next_positional := 0
 var _siren_players: Dictionary = {}
 var _siren_stream: AudioStreamWAV
 var _engine: AudioStreamPlayer
+var _ambient_loops: Array[Node] = []
 
 
 func _ready() -> void:
@@ -124,7 +132,9 @@ func play_at(
 	position: Vector3,
 	volume_db := 0.0,
 	pitch := 1.0,
-	max_distance := 70.0
+	max_distance := 70.0,
+	unit_size := 9.0,
+	bus := "SFX"
 ) -> bool:
 	if not _sounds.has(sound_name):
 		push_warning("[Sfx] Unknown sound '%s'" % sound_name)
@@ -139,6 +149,8 @@ func play_at(
 	voice.volume_db = volume_db
 	voice.pitch_scale = pitch
 	voice.max_distance = max_distance
+	voice.unit_size = unit_size
+	voice.bus = bus
 	voice.play()
 	return true
 
@@ -201,6 +213,114 @@ func _prune_sirens() -> void:
 		var player := _siren_players[id] as AudioStreamPlayer3D
 		if not is_instance_valid(player):
 			_siren_players.erase(id)
+
+
+
+
+## Duplicates a WAV and sets an exact forward loop. Shared by the siren, the
+## engine, and the ambient beds so loop-point handling stays in one place.
+func _looped_stream(sound_name: String) -> AudioStreamWAV:
+	var source := _sounds.get(sound_name) as AudioStreamWAV
+	if source == null or source.data.is_empty():
+		return null
+	var stream := source.duplicate() as AudioStreamWAV
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_begin = 0
+	stream.loop_end = stream.data.size() / 2
+	return stream
+
+
+## Starts a non-positional looping bed on the Ambience bus. The caller owns the
+## returned player and can fade or pause it through the helpers below.
+func start_ambient_loop(sound_name: String, volume_db := -80.0) -> AudioStreamPlayer:
+	var stream := _looped_stream(sound_name)
+	if stream == null:
+		push_warning("[Sfx] Unknown ambient sound '%s'" % sound_name)
+		return null
+	var player := AudioStreamPlayer.new()
+	player.name = "Ambience_" + sound_name
+	player.bus = "Ambience"
+	player.stream = stream
+	player.volume_db = volume_db
+	player.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(player)
+	player.play()
+	_ambient_loops.append(player)
+	return player
+
+
+## Starts a looping bed anchored in the world. Distant construction and other
+## site beds use a wide unit size so they stay quiet but audible from a block
+## away instead of sounding like a point source at the player's ear.
+func start_ambient_loop_at(
+	sound_name: String,
+	position: Vector3,
+	volume_db := -80.0,
+	max_distance := 160.0,
+	unit_size := 30.0
+) -> AudioStreamPlayer3D:
+	var stream := _looped_stream(sound_name)
+	if stream == null:
+		push_warning("[Sfx] Unknown ambient sound '%s'" % sound_name)
+		return null
+	var player := AudioStreamPlayer3D.new()
+	player.name = "Ambience_" + sound_name
+	player.bus = "Ambience"
+	player.stream = stream
+	player.volume_db = volume_db
+	player.unit_size = unit_size
+	player.max_distance = max_distance
+	player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	player.panning_strength = 0.85
+	player.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(player)
+	player.global_position = position
+	player.play()
+	_ambient_loops.append(player)
+	return player
+
+
+func set_ambient_volume(player, volume_db: float) -> void:
+	if player is AudioStreamPlayer:
+		(player as AudioStreamPlayer).volume_db = volume_db
+	elif player is AudioStreamPlayer3D:
+		(player as AudioStreamPlayer3D).volume_db = volume_db
+
+
+func set_ambient_paused(player, paused: bool) -> void:
+	if player is AudioStreamPlayer:
+		(player as AudioStreamPlayer).stream_paused = paused
+	elif player is AudioStreamPlayer3D:
+		(player as AudioStreamPlayer3D).stream_paused = paused
+
+
+func stop_ambient_loop(player) -> void:
+	if player == null:
+		return
+	_ambient_loops.erase(player)
+	if is_instance_valid(player):
+		if player is AudioStreamPlayer:
+			(player as AudioStreamPlayer).stop()
+		elif player is AudioStreamPlayer3D:
+			(player as AudioStreamPlayer3D).stop()
+		player.queue_free()
+
+
+func ambient_loop_count() -> int:
+	var live: Array[Node] = []
+	for player in _ambient_loops:
+		if is_instance_valid(player):
+			live.append(player)
+	_ambient_loops = live
+	return _ambient_loops.size()
+
+
+func ambient_loop_playing(player) -> bool:
+	if player is AudioStreamPlayer:
+		return (player as AudioStreamPlayer).playing
+	if player is AudioStreamPlayer3D:
+		return (player as AudioStreamPlayer3D).playing
+	return false
 
 
 func active_positional_count() -> int:
@@ -269,6 +389,14 @@ func engine_playing() -> bool:
 
 
 func stop_all() -> void:
+	for player in _ambient_loops:
+		if is_instance_valid(player):
+			if player is AudioStreamPlayer:
+				(player as AudioStreamPlayer).stop()
+			elif player is AudioStreamPlayer3D:
+				(player as AudioStreamPlayer3D).stop()
+			player.queue_free()
+	_ambient_loops.clear()
 	for voice in _voices:
 		voice.stop()
 		voice.stream = null

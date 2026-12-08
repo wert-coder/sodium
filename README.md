@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.4 — Economy and city life (in progress); district-scale city, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, and repeatable courier, theft, and shakedown work playable
+**Status:** Milestone 0.4 — Economy and city life (in progress); district-scale city with PBR materials, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, and repeatable courier, theft, and shakedown work playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/sodium/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
@@ -11,9 +11,9 @@
 
 Sodium is an independent open-world game set in Nightfall City, inspired by the *structure* of
 classic crime sandboxes: a dense city, drivable vehicles, pedestrian life, missions, and the
-freedom to ignore all of it. The current build is a **district-scale greybox city** — 31 × 31
-blocks across about 1.66 km, with downtown, commercial, residential, and industrial
-neighbourhoods — that proves the core loop end-to-end before production art and content are made.
+freedom to ignore all of it. The current build is a **district-scale city** — 31 × 31 blocks across
+about 1.66 km, with downtown, commercial, residential, and industrial neighbourhoods, PBR streets
+and facades, streamed interiors, a living crowd, and layered city audio.
 
 ---
 
@@ -47,7 +47,7 @@ The first launch imports assets and may take a few seconds.
 # Headless integration test (520 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# World acceptance (388 checks: clock/weather, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, door glides, interiors, street furniture, and the save round-trip)
+# World acceptance (402 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, door glides, interiors, street furniture, and the save round-trip)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
 
 # Economy acceptance (567 checks: ammo packs and reserve cap, repair quotes, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, safehouse rest, prompt precedence, ammo save/load)
@@ -305,6 +305,10 @@ the issue tracker, pull requests, CI, and release assets.
   sidewalks, a full day-night cycle, five weather states, wet-grip handling, and rain puddles
 - Time-and-weather schedules: rush-hour commuters hurry, nightlife lingers, rain sends the crowd
   indoors and shrinks the visible ring, and traffic flow follows the clock and road wetness
+- Layered city ambience: day and night traffic beds crossfade through dawn and dusk, rain and
+  storm thunder ride their own weather layer, a distant construction site clanks across the east
+  district, and a seeded scheduler places off-screen sirens, horns, and dogs around the player;
+  the pause menu mixes the Ambience bus separately
 - Shared humanoid animation state machine: idle, walk, run, aim, hit, and death resolve from real
   speed and combat state with hysteresis; the player and crowd scale their walk cycles and lean
   into a run while guards, flinches, knockdowns, and respawns blend cleanly
@@ -338,8 +342,10 @@ the issue tracker, pull requests, CI, and release assets.
   walkers also sit on sidewalk benches, lean, talk, check a phone, smoke, or shelter under a
   doorway in rain, with hand props and poses only built for the near LOD. All of them can be
   punched, grabbed, thrown, shot, and knocked out
-- Pause menu with persistent audio, camera sensitivity/invert/FOV settings, three save slots, and quit
-- Original footsteps, speed-following engine loop, and UI/mission/impact sounds
+- Pause menu with persistent Master/Music/SFX/Ambience audio, camera sensitivity/invert/FOV
+  settings, three save slots, and quit
+- Original synthesized footsteps, speed-following engine loop, UI/mission/impact sounds, cruiser
+  sirens, and reproducible city ambience beds and street cues
 - Data-driven mission runner: JSON definitions, schema validation, one marker per step, checkpoints,
   death/timeout/vehicle failure, and `R` retry
 - One complete mission, **First Job** (pickup → delivery → cash reward), a repeatable courier run,

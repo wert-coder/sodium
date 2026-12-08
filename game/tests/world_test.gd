@@ -10,6 +10,7 @@ extends Node3D
 var failures := 0
 var main: Node = null
 var clock: WorldClock = null
+var ambience: AmbientDirector = null
 var player: PlayerController = null
 var hud: HUD = null
 var sun: DirectionalLight3D = null
@@ -27,7 +28,9 @@ func _ready() -> void:
 	clock = main.get_node_or_null("WorldClock") as WorldClock
 	player = main.get("player") as PlayerController
 	hud = main.get("hud") as HUD
+	ambience = main.get_node_or_null("AmbientDirector") as AmbientDirector
 	_check(clock != null, "main scene owns a WorldClock")
+	_check(ambience != null, "main scene owns an ambient director")
 	_check(player != null, "main scene exposes the player")
 	_check(hud != null, "main scene exposes the HUD")
 	if clock == null or player == null or hud == null:
@@ -43,6 +46,7 @@ func _ready() -> void:
 
 	await _check_clock()
 	await _check_weather()
+	await _check_ambience()
 	await _check_weather_handling()
 	await _check_vehicle_dynamics()
 	await _check_weather_schedule()
@@ -149,8 +153,12 @@ func _check_weather() -> void:
 	_check(rain != null, "rain field is built around the player")
 	if rain:
 		_check(rain.visible and rain.emitting, "rain particles emit")
-	var rain_audio := clock.get_node_or_null("RainAudio") as AudioStreamPlayer
-	_check(rain_audio != null and rain_audio.playing, "rain audio loops")
+	var rain_audio_ok := (
+		ambience != null
+		and ambience.bed_levels().z > 0.8
+		and ambience.rain_bed_volume_db() > -30.0
+	)
+	_check(rain_audio_ok, "rain audio loops on the ambience bus")
 	_check(hud.weather_label.text.contains("RAIN"), "HUD reports rain")
 
 	clock.set_weather("fog", true)
@@ -161,6 +169,47 @@ func _check_weather() -> void:
 
 	clock.set_weather("clear", true)
 	await _wait_physics(2)
+
+
+## R9-4: the city layers traffic, night air, rain, and a distant site bed, and
+## schedules off-screen sirens, horns, dogs, and clanks around the player.
+func _check_ambience() -> void:
+	if ambience == null:
+		return
+	var noon := AmbientDirector.bed_mix(12.0)
+	_check(noon.x > 0.99 and noon.y < 0.01, "noon runs the day traffic bed")
+	var night := AmbientDirector.bed_mix(1.0)
+	_check(night.y > 0.99 and night.x < 0.01, "night runs the quiet night bed")
+	var dawn := AmbientDirector.bed_mix(6.5)
+	_check(dawn.x > 0.01 and dawn.x < 0.99, "dawn crossfades both beds")
+	_check(
+		AmbientDirector.event_for(12.0, "clear", 0.1) == "car_horn",
+		"daytime events favour traffic"
+	)
+	_check(
+		AmbientDirector.event_for(23.0, "clear", 0.1) == "distant_siren",
+		"night events favour sirens"
+	)
+	_check(
+		AmbientDirector.event_for(12.0, "rain", 0.1) == "distant_siren",
+		"rain events favour sirens"
+	)
+	_check(
+		AmbientDirector.event_interval(12.0, "clear").x
+		< AmbientDirector.event_interval(23.0, "clear").x,
+		"night events are sparser than daytime traffic"
+	)
+	_check(ambience.bed_count() == 4, "day, night, rain, and site beds are built")
+	_check(ambience.playing_bed_count() == 4, "every ambient bed loops")
+	_check(
+		player.global_position.distance_to(ambience.construction_position())
+		> 150.0,
+		"construction source sits across the district"
+	)
+	var before := ambience.event_count()
+	_check(ambience.trigger_event("dog_bark"), "a street event can be triggered")
+	_check(ambience.event_count() == before + 1, "street events are counted")
+	_check(ambience.last_event() == "dog_bark", "the last street event is tracked")
 
 
 ## R9-2: wet grip is a pure factor of road wetness, and every car samples the

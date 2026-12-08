@@ -157,6 +157,8 @@ from the gameplay dependency map above.
 | Script | Owns | Must not |
 | --- | --- | --- |
 | `main.gd` | Wiring, environment, spawn order | Contain gameplay rules |
+| `world_clock.gd` | Accelerated clock, celestial lighting, weather fronts, rain field, wetness, practical scheduling, positional thunder | Own city geometry or gameplay actors |
+| `ambient_director.gd` | Day/night/rain/construction beds on the Ambience bus, clock-and-weather-weighted street event scheduling, positional off-screen cues | Own gameplay state or create one-shot pools |
 | `death_penalty.gd` | Medical bill, knockout overlay, respawn autosave | Own health, movement, or mission state |
 | `character_anim_state.gd` | Shared idle/walk/run/aim/hit/death thresholds, hysteresis, blend weights, and speed-matched cycle rate | Own nodes, clips, or gameplay state |
 | `foot_grounding.gd` | Pure foot-plant maths: stance windows, curb/sidewalk lift, slope tilt, ankle targets, and two-bone IK | Own nodes, raycasts, or animation state |
@@ -202,7 +204,7 @@ from the gameplay dependency map above.
 | `pause_menu.gd` | Pause overlay, slot selection, audio controls | Own audio state or write save files |
 | `audio_manager.gd` | Bus volumes, mute, settings persistence | Play sounds or know scenes |
 | `camera_settings.gd` | Look sensitivity, invert Y, FOV, settings persistence | Move the camera or know scenes |
-| `sfx.gd` | One-shot voice pool, engine loop, sound library | Know gameplay state or scenes |
+| `sfx.gd` | One-shot voice pool, positional pool with selectable bus, engine and siren loops, ambient bed lifecycle, sound library | Know gameplay state or scenes |
 | `game_state.gd` | Money, global signals | Reference scene nodes |
 | `save_manager.gd` | Slot files, atomic writes, migration, metadata, autosave | Contain gameplay logic |
 | `input_setup.gd` | Action registration | Handle gameplay input |

@@ -297,6 +297,188 @@ def _tyre_screech() -> list[float]:
     return samples
 
 
+
+def _circular_noise(count: int, seed: int, smooth: float) -> list[float]:
+    """Return loopable noise: the filter wraps, so the last sample feeds the first."""
+    rng = random.Random(seed)
+    source = [rng.uniform(-1.0, 1.0) for _ in range(count)]
+    result = [0.0] * count
+    state = 0.0
+    for pass_index in range(2):
+        for index in range(count):
+            state += (source[index] - state) * smooth
+            if pass_index == 1:
+                result[index] = state
+    mean = sum(result) / count
+    return [value - mean for value in result]
+
+
+def _city_day_loop() -> list[float]:
+    duration = 8.0
+    count = int(SAMPLE_RATE * duration)
+    rumble = _circular_noise(count, 9101, 0.012)
+    traffic = _circular_noise(count, 9102, 0.28)
+    samples: list[float] = []
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        swell = 0.62 + 0.38 * (0.5 + 0.5 * math.sin(2.0 * math.pi * 2.0 * time / duration))
+        value = rumble[index] * 3.1 * swell + traffic[index] * 0.18 * swell
+        value += math.sin(2.0 * math.pi * 55.0 * time) * 0.035
+        value += math.sin(2.0 * math.pi * 82.5 * time) * 0.022
+        value += math.sin(2.0 * math.pi * 110.0 * time) * 0.012
+        samples.append(value)
+    return samples
+
+
+def _city_night_loop() -> list[float]:
+    duration = 8.0
+    count = int(SAMPLE_RATE * duration)
+    rumble = _circular_noise(count, 9201, 0.009)
+    air = _circular_noise(count, 9202, 0.55)
+    samples: list[float] = []
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        value = rumble[index] * 1.7 + air[index] * 0.055
+        value += math.sin(2.0 * math.pi * 49.0 * time) * 0.018
+        # Cricket chirps: ten quiet bursts fit the eight-second loop exactly.
+        chirp_time = time % 0.8
+        if chirp_time < 0.16:
+            envelope = math.sin(math.pi * chirp_time / 0.16) ** 2
+            value += math.sin(2.0 * math.pi * 4200.0 * time) * envelope * 0.028
+        samples.append(value)
+    return samples
+
+
+def _construction_clank(seed: int, pitch: float) -> list[float]:
+    rng = random.Random(seed)
+    duration = 0.7
+    count = int(SAMPLE_RATE * duration)
+    samples: list[float] = []
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        attack = min(1.0, time / 0.002)
+        envelope = attack * math.exp(-time * 7.0)
+        metal = (
+            math.sin(2.0 * math.pi * 740.0 * pitch * time) * 0.55
+            + math.sin(2.0 * math.pi * 1180.0 * pitch * time) * 0.32
+            + math.sin(2.0 * math.pi * 1730.0 * pitch * time) * 0.18
+        )
+        crack = rng.uniform(-1.0, 1.0) * math.exp(-time * 60.0) * 0.4
+        thud = math.sin(2.0 * math.pi * 92.0 * time) * math.exp(-time * 18.0) * 0.35
+        samples.append((metal * envelope + crack + thud) * 0.55)
+    samples.append(0.0)
+    return samples
+
+
+def _construction_loop() -> list[float]:
+    duration = 8.0
+    count = int(SAMPLE_RATE * duration)
+    rumble = _circular_noise(count, 9301, 0.02)
+    samples: list[float] = []
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        value = rumble[index] * 1.2
+        value += math.sin(2.0 * math.pi * 42.0 * time) * 0.08
+        value += math.sin(2.0 * math.pi * 84.0 * time) * 0.04
+        samples.append(value)
+    for offset, seed, pitch in [
+        (0.08, 9311, 1.0),
+        (1.55, 9312, 0.92),
+        (3.05, 9313, 1.08),
+        (4.35, 9314, 0.97),
+        (6.15, 9315, 1.04),
+    ]:
+        _mix(samples, _construction_clank(seed, pitch), offset, 0.55)
+    return samples
+
+
+def _distant_siren() -> list[float]:
+    duration = 3.6
+    count = int(SAMPLE_RATE * duration)
+    samples: list[float] = []
+    phase = 0.0
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        progress = time / duration
+        frequency = 620.0 + 300.0 * math.sin(math.pi * progress)
+        phase += 2.0 * math.pi * frequency / SAMPLE_RATE
+        fade = min(1.0, time / 0.25) * min(1.0, (duration - time) / 0.8)
+        value = (
+            math.sin(phase)
+            + 0.3 * math.sin(phase * 2.0)
+            + 0.1 * math.sin(phase * 0.5)
+        ) * fade
+        samples.append(value)
+    samples.append(0.0)
+    return samples
+
+
+def _car_horn() -> list[float]:
+    duration = 0.5
+    count = int(SAMPLE_RATE * duration)
+    samples: list[float] = []
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        attack = min(1.0, time / 0.012)
+        release = min(1.0, (duration - time) / 0.08)
+        envelope = attack * release
+        value = (
+            math.sin(2.0 * math.pi * 370.0 * time)
+            + math.sin(2.0 * math.pi * 466.0 * time) * 0.8
+        )
+        samples.append(value * envelope * 0.55)
+    samples.append(0.0)
+    return samples
+
+
+def _dog_bark() -> list[float]:
+    rng = random.Random(9401)
+    count = int(SAMPLE_RATE * 0.55)
+    samples: list[float] = [0.0] * count
+    for offset, gain in [(0.0, 1.0), (0.30, 0.82)]:
+        start = int(offset * SAMPLE_RATE)
+        length = int(SAMPLE_RATE * 0.2)
+        lowpass = 0.0
+        for index in range(length):
+            time = index / SAMPLE_RATE
+            attack = min(1.0, time / 0.004)
+            envelope = attack * math.exp(-time * 15.0)
+            lowpass += (rng.uniform(-1.0, 1.0) - lowpass) * 0.18
+            voice = math.sin(2.0 * math.pi * (170.0 - 40.0 * time) * time)
+            if start + index < count:
+                samples[start + index] += (voice * 0.7 + lowpass * 0.5) * envelope * gain
+    return samples
+
+
+def _rain_loop() -> list[float]:
+    duration = 8.0
+    count = int(SAMPLE_RATE * duration)
+    hiss = _circular_noise(count, 9501, 0.32)
+    rumble = _circular_noise(count, 9502, 0.015)
+    samples: list[float] = []
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        swell = 0.85 + 0.15 * math.sin(2.0 * math.pi * 3.0 * time / duration)
+        samples.append((hiss[index] * 0.62 + rumble[index] * 0.9) * swell)
+    return samples
+
+
+def _thunder() -> list[float]:
+    duration = 4.0
+    count = int(SAMPLE_RATE * duration)
+    rumble = _circular_noise(count, 9601, 0.008)
+    crack = _circular_noise(count, 9602, 0.2)
+    samples: list[float] = []
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        fade = min(1.0, time / 0.08) * min(1.0, (duration - time) / 1.2)
+        swell = math.exp(-time * 0.9) * (0.65 + 0.35 * math.sin(2.0 * math.pi * 0.7 * time))
+        value = rumble[index] * 3.2 * swell + crack[index] * 0.28 * math.exp(-time * 5.0)
+        value += math.sin(2.0 * math.pi * 32.0 * time) * 0.22 * math.exp(-time * 1.2)
+        samples.append(value * fade)
+    return samples
+
+
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     _write_wav("footstep_1.wav", _footstep(11, 74.0), peak=0.55)
@@ -318,6 +500,15 @@ def main() -> None:
     _write_wav("flesh_hit.wav", _flesh_hit(), peak=0.68)
     _write_wav("hitmarker.wav", _hitmarker(), peak=0.42)
     _write_wav("tyre_screech.wav", _tyre_screech(), peak=0.58)
+    _write_wav("rain_loop.wav", _rain_loop(), peak=0.52)
+    _write_wav("thunder.wav", _thunder(), peak=0.82)
+    _write_wav("city_day_loop.wav", _city_day_loop(), peak=0.46)
+    _write_wav("city_night_loop.wav", _city_night_loop(), peak=0.4)
+    _write_wav("construction_loop.wav", _construction_loop(), peak=0.5)
+    _write_wav("distant_siren.wav", _distant_siren(), peak=0.5)
+    _write_wav("car_horn.wav", _car_horn(), peak=0.5)
+    _write_wav("construction_clank.wav", _construction_clank(9316, 1.0), peak=0.55)
+    _write_wav("dog_bark.wav", _dog_bark(), peak=0.5)
 
 
 if __name__ == "__main__":

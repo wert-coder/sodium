@@ -11,7 +11,6 @@ signal time_changed(hour: float)
 signal weather_changed(state: String)
 
 const SKY_SHADER := preload("res://assets/materials/world/sky_cycle.gdshader")
-const RAIN_LOOP := preload("res://assets/audio/rain_loop.wav")
 
 ## One real second is one game minute, so a full day lasts 24 real minutes.
 const MINUTES_PER_SECOND := 1.0
@@ -74,7 +73,6 @@ var _sky_material: ShaderMaterial = null
 var _player: Node3D = null
 var _hud: HUD = null
 var _rain: GPUParticles3D = null
-var _rain_audio: AudioStreamPlayer = null
 var _weather_timer := 140.0
 var _light_time := 0.0
 var _flicker_time := 0.0
@@ -191,7 +189,25 @@ func _advance_weather(delta: float) -> void:
 		_thunder_delay -= delta
 		if _thunder_delay <= 0.0:
 			_thunder_delay = -1.0
-			Sfx.play("thunder", -4.0, _rng.randf_range(0.86, 1.08))
+			# Thunder arrives from a random bearing, so a storm reads as a
+			# sequence of distant strikes instead of a sound at the player.
+			if _player != null:
+				var bearing := _rng.randf_range(-PI, PI)
+				var distance := _rng.randf_range(70.0, 150.0)
+				var strike := _player.global_position + Vector3(
+					cos(bearing) * distance, 0.0, sin(bearing) * distance
+				)
+				Sfx.play_at(
+					"thunder",
+					strike,
+					-6.0,
+					_rng.randf_range(0.86, 1.08),
+					420.0,
+					70.0,
+					"Ambience"
+				)
+			else:
+				Sfx.play("thunder", -4.0, _rng.randf_range(0.86, 1.08))
 
 
 func _choose_next_weather() -> void:
@@ -482,17 +498,6 @@ func _build_rain() -> void:
 	_rain.visible = false
 	add_child(_rain)
 
-	var stream := (RAIN_LOOP as AudioStreamWAV).duplicate() as AudioStreamWAV
-	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_begin = 0
-	stream.loop_end = stream.data.size() / 2
-	_rain_audio = AudioStreamPlayer.new()
-	_rain_audio.name = "RainAudio"
-	_rain_audio.bus = "SFX"
-	_rain_audio.stream = stream
-	_rain_audio.volume_db = -80.0
-	add_child(_rain_audio)
-
 
 func _update_rain(_delta: float) -> void:
 	if _rain == null or _player == null:
@@ -502,12 +507,6 @@ func _update_rain(_delta: float) -> void:
 	_rain.visible = active
 	_rain.emitting = active
 	_rain.amount_ratio = clampf(rain_intensity, 0.0, 1.0)
-	if _rain_audio != null:
-		if active and not _rain_audio.playing:
-			_rain_audio.play()
-		elif not active and _rain_audio.playing:
-			_rain_audio.stop()
-		_rain_audio.volume_db = lerpf(-80.0, -17.0, rain_intensity)
 
 
 func _update_hud(delta: float) -> void:

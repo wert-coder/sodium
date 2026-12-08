@@ -228,6 +228,7 @@ func _build_ui() -> void:
 	_add_slider_row(audio_card, "Master", "Master")
 	_add_slider_row(audio_card, "Music", "Music")
 	_add_slider_row(audio_card, "SFX", "SFX")
+	_add_slider_row(audio_card, "Ambience", "Ambience")
 	mute_button = CheckButton.new()
 	mute_button.text = "Mute all"
 	mute_button.toggled.connect(_on_mute_toggled)
