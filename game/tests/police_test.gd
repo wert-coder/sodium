@@ -609,6 +609,29 @@ func _check_pursuit() -> void:
 	_check(officer._pistol != null and officer._pistol.visible, "wanted officers show a drawn pistol")
 	var start_distance := officer.global_position.distance_to(target.global_position)
 	await _wait_physics(6)
+	for pose in 6:
+		officer._animate_visual(0.2)
+	var officer_body := officer.find_child("OfficerBody", true, false) as Node3D
+	_check(
+		officer_body != null and officer_body.visible,
+		"an engaged officer shows the shared walker body"
+	)
+	var hand_index := officer._walker_skeleton.find_bone("hand_R")
+	var hand_point: Vector3 = (
+		officer._walker_skeleton.global_transform
+		* officer._walker_skeleton.get_bone_global_pose(hand_index).origin
+	)
+	_check(
+		hand_point.y - officer.global_position.y > 1.15,
+		"the two-handed aim raises the firing hand to chest height"
+	)
+	var barrel := (
+		officer._pistol_prop.global_transform.basis * Vector3(0.0, 0.0, -1.0)
+	).normalized()
+	_check(
+		barrel.dot(-officer.global_basis.z) > 0.55,
+		"the drawn pistol points down the officer's sight line"
+	)
 	_check(officer.shots_fired == shots_before, "officers aim before the first shot")
 	await _wait_physics(30)
 	_check(

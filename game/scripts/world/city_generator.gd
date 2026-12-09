@@ -1464,12 +1464,13 @@ func _plan_streetlights(center: Vector3, block_rng: RandomNumberGenerator) -> Ar
 	# close enough to lay a readable pool on the curb, while the diagonal
 	# arrangement keeps intersections from stacking four lights in one spot.
 	var lights: Array[Dictionary] = []
-	for corner in [
-		Vector3(-18.5, 0.0, 18.5),
-		Vector3(18.5, 0.0, -18.5),
-		Vector3(18.5, 0.0, 18.5),
-		Vector3(-18.5, 0.0, -18.5),
-	]:
+	for index in 4:
+		var corner: Vector3 = [
+			Vector3(-18.5, 0.0, 18.5),
+			Vector3(18.5, 0.0, -18.5),
+			Vector3(18.5, 0.0, 18.5),
+			Vector3(-18.5, 0.0, -18.5),
+		][index]
 		var position: Vector3 = center + corner
 		# One roll keeps the block RNG sequence stable: 3.5% broken, 8%
 		# flickering, 2.5% switched off, and the rest working. Derive the
@@ -1486,6 +1487,10 @@ func _plan_streetlights(center: Vector3, block_rng: RandomNumberGenerator) -> Ar
 			"lit": lit,
 			"condition": condition,
 			"flicker_seed": fposmod(position.x * 0.37 + position.z * 0.71, 97.0),
+			# Two diagonal corners carry the real practical. The other two
+			# keep a glowing fixture for the silhouette but no OmniLight, so a
+			# cell stays inside the 18-practical budget without dark gaps.
+			"practical": index < 2,
 		})
 	return lights
 

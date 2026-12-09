@@ -179,6 +179,17 @@ Street benches are three batched MultiMeshes per resident cell, and the two benc
 block come from a hashed choice that consumes no block RNG. The extra node headroom remains inside
 the 1,320-node streaming slack.
 
+R8-3 batched the streamed city's static masses: all buildings share one cell `StaticBody3D`, wall,
+band, and cornice boxes plus roof caps collapse into two coloured MultiMeshes, enterable ground
+floors and their trims join the same batch, and decorative streetlight heads batch into one
+emissive MultiMesh per cell. Resident cells now hold 149–201 nodes (down from 218–301) and 12–15
+practical streetlights (down from 22–27). The 60 s sweep passed the strict local gate: cell build
+p95/max 3.88/4.17 ms, planning max 21.12 ms, main-thread streaming p95/max 3.85/4.17 ms, zero
+visible misses, node count 9,316 → 9,713 (peak 10,107), and static memory 482.3 → 487.1 MB (peak
+489.6 MB). The new `--perf` line also reports draw calls and primitives; the 1080p uncapped probe
+on the Low Power host reads 32.64 ms average, 36.28 ms p95, 1,069 draws, and 8.14M primitives, so
+draw-call and triangle reduction is the next R8-3 task.
+
 R3-2/R3-3/R3-4 add no per-cell cost: the drivetrain and tyre model are node-free `RefCounted`
 helpers stepped once per driven car per physics frame, and ambient traffic keeps its old
 lane-following AI. Only an occupied `Car` builds the `DrivenRig`: four wheel pivots, one body

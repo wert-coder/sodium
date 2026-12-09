@@ -55,7 +55,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    lane/curb/sidewalk heights, sedan GLB bounds, and shared material tile sizes), and the terrain
    and building contracts (R1-8, R1-9, R2-11–R2-15, R3-2–R3-7, R4-4, R4-5, R4-10, R4-12,
    R4-13, R4-14, R7-7, R9-2, R9-3).
-9. Runs `res://tests/police_test.tscn` headlessly; 197 acceptance checks cover E3-5 through E3-7,
+9. Runs `res://tests/police_test.tscn` headlessly; 200 acceptance checks cover E3-5 through E3-7,
    including the three officer liveries, duty kit, aim wind-up, accuracy model, pursuit cruisers,
    siren lifecycle, and roadblock.
 10. Runs `res://tests/economy_test.tscn` headlessly; 567 acceptance checks cover E4-1 through E4-5
@@ -121,6 +121,10 @@ Run from the editor with F5.
 - [ ] Delivery adds $500 exactly once; objective becomes complete.
 - [ ] Punch the training dummy east of spawn with `LMB`; the attacking arm visibly pulls back,
       extends into the hit, and returns to guard; the HUD shows its name and health.
+- [ ] Watch the player and a pedestrian from the side while walking; the imported cycle plants the
+      feet and swings the opposite arm through a full stride instead of gliding in an idle pose.
+- [ ] Raise heat to `WANTED` and watch an officer aim; both hands meet on the pistol at chest
+      height, the barrel points at the player, and neither arm hangs at the hip.
 - [ ] Land the three-hit combo and confirm the second punch leads with the other arm and the third
       is visibly heavier.
 - [ ] Walk up to any moving traffic car and press `F`; the driver leaves the car, the car becomes
@@ -426,7 +430,7 @@ manoeuvres, tactical squads, and wanted persistence are not.
 | PL9 | Stop committing crimes and wait in the district | Heat holds for 8 s, then falls at about 3/s until the panel returns to `CALM` and officers recall |
 | PL10 | Build heat, then step into the safehouse | Heat clears immediately, the HUD returns to `CALM`, and the matching safehouse summary toast appears |
 | PL11 | Build heat, then die | Respawning at the safehouse clears heat before the next crime |
-| PL12 | Run `police_test.tscn` | 197 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, the three liveries and duty kit, aim wind-up, accuracy falloff, forced misses/hits, cover blocking, baton/pistol damage, officer health/down/revive with an authored directional fall, loot drops, cruiser composition, lane spawning, signal bypass, siren lifecycle, roadblock physics and yaw, fleet retirement, HUD filtering, and main wiring are covered |
+| PL12 | Run `police_test.tscn` | 200 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, the shared walker body, the three liveries and duty kit, two-handed aim with the pistol on the sight line, aim wind-up, accuracy falloff, forced misses/hits, cover blocking, baton/pistol damage, officer health/down/revive with an authored directional fall, loot drops, cruiser composition, lane spawning, signal bypass, siren lifecycle, roadblock physics and yaw, fleet retirement, HUD filtering, and main wiring are covered |
 | PL13 | Stand still at close range under police fire, then sprint at long range | Close, slow targets are hit most of the time; a sprinting target at range sees more misses, and every miss traces visibly past the player |
 | PL14 | Break line of sight for a second while an officer is winding up | The officer's aim decays and the shot is lost; staying behind cover prevents damage even when the officer had a clear chest-level check before the player moved |
 | PL15 | Commit crimes until heat reaches 50, then look down the street | A black-and-white cruiser with a flashing roof bar enters the lane within a few seconds and closes on the player instead of stopping at red lights |

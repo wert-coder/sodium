@@ -54,6 +54,8 @@ var _active := false
 var _knockdown_walker: Node3D = null
 var _vehicle_exit_car: Vehicle = null
 var _vehicle_drive_car: Vehicle = null
+var _follow_camera: Camera3D = null
+var _follow_offset := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -88,7 +90,17 @@ func _run() -> void:
 
 	_apply_scenario(player, _scenario)
 
-	for frame in WARMUP_FRAMES:
+	# A moving gait reaches its stride within half a second; extra warm-up
+	# only streams more city cells while the camera tracks the player.
+	var warmup_frames := WARMUP_FRAMES
+	if _scenario == "walk" or _scenario == "run":
+		warmup_frames = 80
+	for frame in warmup_frames:
+		if _follow_camera != null:
+			_follow_camera.global_position = player.global_position + _follow_offset
+			_follow_camera.look_at(
+				player.global_position + Vector3(0.0, 1.02, 0.0), Vector3.UP
+			)
 		await get_tree().process_frame
 
 	# Toasts are transient UI, not part of the scene being documented.
@@ -199,6 +211,24 @@ func _run() -> void:
 			_knockdown_walker.call("_tick_realistic_walker", 1.0 / 60.0)
 			await get_tree().physics_frame
 		await get_tree().process_frame
+
+	if _scenario == "walk" or _scenario == "run":
+		var gait_rig := (player as PlayerController).player_rig
+		# Land on a stride beat instead of the passing pose where both legs
+		# cross. Pause the tree so the chosen frame survives the draw and save.
+		for attempt in 240:
+			var phase := gait_rig.walk_phase()
+			if gait_rig.animation_locomotion_name() != "IDLE":
+				var beat := absf(fposmod(phase + 0.25, 0.5) - 0.25)
+				if beat < 0.03:
+					break
+			if _follow_camera != null:
+				_follow_camera.global_position = player.global_position + _follow_offset
+				_follow_camera.look_at(
+					player.global_position + Vector3(0.0, 1.02, 0.0), Vector3.UP
+				)
+			await get_tree().physics_frame
+		get_tree().paused = true
 
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
@@ -1038,15 +1068,58 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			if camera_rig:
 				camera_rig.rotation.y = _vehicle_exit_car.rotation.y
 		"punch":
-			# Stand in front of the training dummy facing -Z. The camera sits
-			# behind the right shoulder so the extended straight arm reads in
-			# profile instead of pointing straight away from the lens.
+			# Daylight profile of the strike. The camera is detached from the
+			# chase rig so the fist, shoulder line, torso twist, and guard hand
+			# all read side-on instead of stacking behind the player.
+			var punch_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if punch_clock != null:
+				punch_clock.set_hour(11.4, true)
+				punch_clock.set_weather("clear", true)
+				punch_clock.time_scale = 0.0
 			player.global_position = Vector3(7.0, 0.25, 37.9)
 			if camera_rig:
-				camera_rig.rotation.y = 0.55
+				camera_rig.rotation.y = 0.0
 			var visual := player.get_node_or_null("Visual") as Node3D
 			if visual:
 				visual.rotation.y = 0.0
+			var profile := Camera3D.new()
+			profile.name = "PunchProfileCamera"
+			profile.fov = 46.0
+			player.get_parent().add_child(profile)
+			profile.global_position = player.global_position + Vector3(3.35, 1.35, -0.7)
+			profile.look_at(player.global_position + Vector3(0.0, 1.05, -0.3), Vector3.UP)
+			profile.current = true
+		"walk", "run":
+			# Side-on gait capture. The chase rig faces -Z so forward input
+			# keeps a straight line; a detached camera tracks alongside at a
+			# fixed offset so the leg cycle and arm swing read in profile.
+			var gait_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if gait_clock != null:
+				gait_clock.set_hour(11.4, true)
+				gait_clock.set_weather("clear", true)
+				gait_clock.time_scale = 0.0
+			player.global_position = Vector3(27.0, 0.2, 50.0)
+			# Walk the centre of the avenue and keep only world collision so a
+			# passing car or a pedestrian cannot interrupt the gait capture.
+			(player as CharacterBody3D).collision_mask = 1
+			if camera_rig:
+				camera_rig.rotation.y = 0.0
+			var gait_visual := player.get_node_or_null("Visual") as Node3D
+			if gait_visual:
+				gait_visual.rotation.y = 0.0
+			_follow_camera = Camera3D.new()
+			_follow_camera.name = "GaitProfileCamera"
+			_follow_camera.fov = 48.0
+			player.get_parent().add_child(_follow_camera)
+			_follow_offset = Vector3(3.65, 1.45, -0.35)
+			_follow_camera.global_position = player.global_position + _follow_offset
+			_follow_camera.look_at(
+				player.global_position + Vector3(0.0, 1.02, 0.0), Vector3.UP
+			)
+			_follow_camera.current = true
+			Input.action_press("move_forward")
+			if _scenario == "run":
+				Input.action_press("sprint")
 		"shoot":
 			# Face the training dummy down the sights: the first-person pistol,
 			# muzzle flash, tracer, HUD ammo, and reticle are all readable.
@@ -1152,6 +1225,51 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 					officer._status_label.visible = false
 					officer._animate_visual(0.2)
 				for officer in police.officers:
+					officer.set_physics_process(false)
+			else:
+				push_warning("[Screenshot] Police director not found")
+		"officers_aim":
+			# Same lineup with sidearms out, so the imported aim pose and the
+			# hand-mounted pistol can be checked in daylight.
+			var aim_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if aim_clock != null:
+				aim_clock.set_hour(10.4, true)
+				aim_clock.set_weather("clear", true)
+				aim_clock.time_scale = 0.0
+			player.global_position = Vector3(19.4, 0.32, -16.5)
+			if camera_rig:
+				camera_rig.rotation.y = PI * 0.5
+				camera_rig.set("pitch", -0.20)
+			var aim_controller := player as PlayerController
+			if aim_controller != null:
+				aim_controller.camera_rig.set_explicit_view(true)
+				if aim_controller.firearm != null:
+					aim_controller.firearm.set_armed(false)
+			var aim_police := player.get_parent().get_node_or_null("Police") as PoliceDirector
+			if aim_police != null:
+				var aim_by_livery := {}
+				for officer in aim_police.officers:
+					if not aim_by_livery.has(officer.livery_name()):
+						aim_by_livery[officer.livery_name()] = officer
+				var aim_order := ["patrol", "traffic", "sergeant"]
+				aim_police.set_process(false)
+				for index in aim_order.size():
+					var officer: PoliceOfficer = aim_by_livery.get(aim_order[index])
+					if officer == null:
+						continue
+					officer.global_position = Vector3(
+						16.9,
+						0.32,
+						-15.75 - index * 0.78
+					)
+					officer.rotation.y = -PI * 0.5
+					officer.pursue(aim_controller, 2)
+					for pose in 8:
+						officer._animate_visual(0.2)
+					# The lineup documents the body and pistol, not the combat
+					# label; pursue() raises it, so clear it after the pose.
+					officer._status_label.visible = false
+				for officer in aim_police.officers:
 					officer.set_physics_process(false)
 			else:
 				push_warning("[Screenshot] Police director not found")

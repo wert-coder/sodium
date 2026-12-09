@@ -110,15 +110,19 @@ investigation at the last seen position, so officers sweep the area instead of f
 
 ### Uniforms and liveries
 
-All six officers share the same articulated procedural rig so the silhouette and animation stay
-identical. `PoliceOfficer.Livery` selects one of three duty kits at spawn: **patrol** (navy shirt,
-dark plate carrier, silver-blue trim), **traffic** (navy shirt, hi-vis lime carrier with reflective
-chest, shoulder, arm, and calf bands), and **sergeant** (white shirt, dark carrier, gold cap band,
-epaulettes, and rank trim). The director fixes the opening mix at four patrol, one traffic, and one
-sergeant so every uniform is visible without waiting for a random roll; standalone officers derive
-a livery from their setup seed. Each officer also gets one of four skin tones from the same seed.
+All six officers use the same CC0 Tevy walker body, skeleton, and idle/walk clips as the player
+and crowd, so the silhouette, stride, and reactions stay identical. `PoliceOfficer.Livery` selects
+one of three duty kits at spawn: **patrol** (navy shirt, dark plate carrier, silver-blue trim),
+**traffic** (navy shirt, hi-vis lime carrier with reflective chest, shoulder, arm, and calf bands),
+and **sergeant** (white shirt, dark carrier, gold cap band, epaulettes, and rank trim). The livery
+textures preserve the source skin, hair, and eyes, paint the forearms as exposed skin, and turn the
+feet into black boots; `tools/generate_police_textures.py` rebuilds all three deterministically from
+the pinned LOD1 GLB and crowd atlas. The director fixes the opening mix at four patrol, one traffic,
+and one sergeant so every uniform is visible without waiting for a random roll; standalone officers
+derive a livery from their setup seed. Each officer also gets one of four skin tones from the same
+seed.
 
-The dress kit is built from the shared rig: a tapered plate-carrier shell with front and back
+The dress kit is built from the shared walker: a tapered plate-carrier shell with front and back
 panels, shoulder straps, badge, nameplate, chest radio and antenna, bodycam and lens, duty belt with
 magazine and cuff pouches, holster and grip, baton holster, cargo pockets, trouser stripe, boot
 shafts, collar, neck, ears, nose, eyes, brows, mouth, a peaked cap with band, crown, brim, and cap

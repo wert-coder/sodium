@@ -59,8 +59,14 @@ func _process(_delta: float) -> void:
 	var average := total / count
 	var p95 := _samples[int((count - 1) * 0.95)]
 	var worst := _samples[count - 1]
+	var draw_calls := int(RenderingServer.get_rendering_info(
+		RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME
+	))
+	var triangles := int(RenderingServer.get_rendering_info(
+		RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME
+	))
 	var line := (
-		"[PERF] mode=%s frames=%d avg=%.2fms p95=%.2fms max=%.2fms fps=%.1f"
+		"[PERF] mode=%s frames=%d avg=%.2fms p95=%.2fms max=%.2fms fps=%.1f draws=%d tris=%d"
 		% [
 			"map" if _open_map else "gameplay",
 			count,
@@ -68,6 +74,8 @@ func _process(_delta: float) -> void:
 			p95,
 			worst,
 			1000.0 / maxf(average, 0.001),
+			draw_calls,
+			triangles,
 		]
 	)
 	print(line)

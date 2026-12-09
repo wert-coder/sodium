@@ -77,7 +77,10 @@ the companion maps were imported in the same archive and are covered by the same
 
 These are generated optimisations, not separate downloads. The source GLBs are the pinned tevy
 files above; derivatives are rebuilt with `@gltf-transform/cli` `copy` + `dequantize` (and
-`join`/`palette` for the traffic variants) and then re-imported.
+`join`/`palette` for the traffic variants) and then re-imported. The police livery atlases are
+painted by `python3 tools/generate_police_textures.py`, which reads the LOD1 GLB's joints and
+weights to isolate exposed forearms/hands/fingers and boots, then recolours the shirt and trousers
+while preserving the source skin, hair, and eye texels. It requires Pillow and is deterministic.
 
 | Derivative | Built from | SHA-256 |
 | --- | --- | --- |
@@ -87,6 +90,9 @@ files above; derivatives are rebuilt with `@gltf-transform/cli` `copy` + `dequan
 | `traffic_red.glb` | Family Sedan LOD2, joined/palette | `5522c16e4596b41a5e23995bbfb46068e9b1a4cda15fb1eada4b8554eb19fa73` |
 | `traffic_teal.glb` | Family Sedan LOD2, joined/palette | `6e94252bd5c4b569cdf61d7a0c8d560ae13fbef4c78552e62c1b0e838f344849` |
 | `traffic_gold.glb` | Family Sedan LOD2, joined/palette | `693f5124b9f4576f89bdad72222d8d313e747e56043e42747753fe608b076107` |
+| `lod1_patrol.png` | Casual Walker LOD1 atlas + skin weights | `d8f7892c0918d275fe1985f80be0b9e0f2641f3f70553ff877426705fef45166` |
+| `lod1_traffic.png` | Casual Walker LOD1 atlas + skin weights | `806bcc5cb8f7bd4b2e26b50a8a5c3695dac23db0f7a49777475ea103f6be6dd4` |
+| `lod1_sergeant.png` | Casual Walker LOD1 atlas + skin weights | `67630c8d18c891381121b3f4bf8cf98d60f98133a51df2e919adb76ced74f6ab` |
 
 ## Import settings
 

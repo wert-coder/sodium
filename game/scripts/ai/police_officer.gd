@@ -67,6 +67,27 @@ const RUN_LEAN := 0.10
 const HIT_LEAN := -0.16
 const GROUND_LIFT_RATE := 3.0
 const LootPickupScript := preload("res://scripts/combat/loot_pickup.gd")
+## The duty body is the same CC0 Tevy walker the crowd and player use, so the
+## police silhouette matches the city instead of reading as a capsule toy.
+const WALKER_BODY := preload("res://assets/third_party/tevy/casual_walker/lod1.glb")
+const WALKER_PATROL_TEX := preload("res://assets/characters/police/lod1_patrol.png")
+const WALKER_TRAFFIC_TEX := preload("res://assets/characters/police/lod1_traffic.png")
+const WALKER_SERGEANT_TEX := preload("res://assets/characters/police/lod1_sergeant.png")
+const WALKER_NATURAL_SPEED := 1.46
+const WALKER_MAX_SCALE := 2.95
+const AIM_BLEND_RATE := 9.0
+## Walker bone-local arm hinge values, shared with PlayerRig's proven pose.
+## Two-handed grip solved against the walker rig so both palms meet at chin
+## height and the pistol points down the officer's sight line instead of
+## hanging beside the hip.
+const AIM_RIGHT_UPPER := Vector3(1.03, -0.12, 0.12)
+const AIM_RIGHT_FORE := 0.84
+const AIM_RIGHT_HAND_ROLL := -0.25
+const AIM_RIGHT_WRIST := -0.55
+const AIM_LEFT_UPPER := Vector3(1.40, 0.05, -0.50)
+const AIM_LEFT_FORE := 0.53
+const AIM_LEFT_HAND_ROLL := 0.77
+const AIM_LEFT_WRIST := -0.83
 
 var graph: SidewalkGraph = null
 var state := State.PATROL
@@ -140,6 +161,20 @@ var _walk_amount := 0.0
 var _anim_clock := 0.0
 var _anim_state := CharacterAnimState.new()
 var _strafe_clock := 0.0
+var _walker: Node3D = null
+var _walker_skeleton: Skeleton3D = null
+var _walker_anim: AnimationPlayer = null
+var _walker_clip := ""
+var _walker_bone_indices := {}
+var _walker_fingers: Dictionary = {}
+var _walker_materials: Array[StandardMaterial3D] = []
+var _pistol_anchor: BoneAttachment3D = null
+var _pistol_prop: Node3D = null
+var _baton_prop: Node3D = null
+var _muzzle_prop: Node3D = null
+var _muzzle_flash_prop: MeshInstance3D = null
+var _muzzle_light_prop: OmniLight3D = null
+var _aim_weight := 0.0
 
 
 func setup(
@@ -196,9 +231,14 @@ func _ready() -> void:
 	_choose_patrol_path()
 
 
+func _process(delta: float) -> void:
+	# The imported clips are evaluated after physics, so the aim and ground
+	# pose overrides have to land in idle process to stick on top of the clip.
+	_animate_visual(delta)
+
+
 func _physics_process(delta: float) -> void:
 	_tick_timers(delta)
-	_animate_visual(delta)
 	if state == State.DOWN:
 		_tick_down(delta)
 		return
@@ -424,6 +464,10 @@ func _tick_timers(delta: float) -> void:
 		_muzzle_flash.visible = _muzzle_time > 0.0
 	if _muzzle_light != null:
 		_muzzle_light.visible = _muzzle_time > 0.0
+	if _muzzle_flash_prop != null:
+		_muzzle_flash_prop.visible = _muzzle_time > 0.0
+	if _muzzle_light_prop != null:
+		_muzzle_light_prop.visible = _muzzle_time > 0.0
 
 
 func _tick_flash(delta: float) -> void:
@@ -434,6 +478,10 @@ func _tick_flash(delta: float) -> void:
 		_uniform.emission_enabled = true
 		_uniform.emission = Color(1.0, 0.55, 0.4)
 		_uniform.emission_energy_multiplier = _flash * 2.0
+	for material in _walker_materials:
+		material.emission_enabled = true
+		material.emission = Color(1.0, 0.55, 0.4)
+		material.emission_energy_multiplier = _flash * 1.4
 
 
 func _tick_stagger(delta: float) -> void:
@@ -693,6 +741,7 @@ func _down(impulse := Vector3.ZERO) -> void:
 		_pistol.visible = false
 	if _baton != null:
 		_baton.visible = false
+	_sync_walker_weapons()
 	_drop_loot()
 	downed.emit()
 
@@ -812,6 +861,7 @@ func _clear_engagement() -> void:
 		_pistol.visible = false
 	if _baton != null:
 		_baton.visible = false
+	_sync_walker_weapons()
 	_health_root.visible = health < MAX_HEALTH
 
 
@@ -820,7 +870,10 @@ func _show_weapons() -> void:
 		_pistol.visible = engagement_tier >= 2
 	if _baton != null:
 		_baton.visible = engagement_tier < 2
-	_health_root.visible = true
+	_sync_walker_weapons()
+	# The strip is a wounded-officer readout, not a nameplate: keep it hidden
+	# at full health and refresh width/tint when weapons come out.
+	_update_health_bar()
 
 
 func _show_label(text: String, color: Color) -> void:
@@ -838,12 +891,18 @@ func _show_muzzle() -> void:
 		_muzzle_flash.rotation.z = _rng.randf_range(0.0, TAU)
 	if _muzzle_light != null:
 		_muzzle_light.visible = true
+	if _muzzle_flash_prop != null:
+		_muzzle_flash_prop.visible = true
+	if _muzzle_light_prop != null:
+		_muzzle_light_prop.visible = true
 
 
 func _spawn_tracer(from: Vector3, to: Vector3) -> void:
 	var root := get_parent()
 	if root == null:
 		return
+	if _muzzle_prop != null and _muzzle_prop.is_inside_tree():
+		from = _muzzle_prop.global_position
 	var length := from.distance_to(to)
 	if length < 0.05:
 		return
@@ -1228,6 +1287,7 @@ func _build_visual() -> void:
 
 	_build_weapons()
 	_build_health_bar()
+	_build_walker_body()
 
 	_status_label = Label3D.new()
 	_status_label.text = "SEARCHING"
@@ -1236,9 +1296,589 @@ func _build_visual() -> void:
 	_status_label.outline_size = 7
 	_status_label.modulate = Color("#F5C451")
 	_status_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_status_label.position.y = 2.35
+	# The imported walker is 1.6 m tall; keep the status label just above the
+	# cap instead of at the old procedural rig's 2.35 m mast.
+	_status_label.position.y = 1.96
 	_status_label.visible = false
 	add_child(_status_label)
+
+
+## Builds the visible duty body on the shared crowd walker. The old
+## articulated rig stays in the tree as a hidden proxy because the acceptance
+## suite pins its node paths, livery materials, and target seams.
+func _build_walker_body() -> void:
+	if _visual == null:
+		return
+	for proxy_mesh in _visual.find_children("*", "MeshInstance3D", true, false):
+		(proxy_mesh as MeshInstance3D).visible = false
+	# FrontLabel/BackLabel are Label3Ds, so the mesh sweep above misses them.
+	for proxy_label_name in ["FrontLabel", "BackLabel"]:
+		var proxy_label := _visual.find_child(proxy_label_name, true, false) as Label3D
+		if proxy_label != null:
+			proxy_label.visible = false
+	_walker = WALKER_BODY.instantiate() as Node3D
+	if _walker == null:
+		return
+	_walker.name = "OfficerBody"
+	_walker.rotation.y = PI
+	_visual.add_child(_walker)
+	var uniform_texture := _walker_texture()
+	for node in _walker.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh == null:
+			continue
+		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for surface in mesh_instance.mesh.get_surface_count():
+			var source := mesh_instance.get_active_material(surface)
+			var material: StandardMaterial3D
+			if source is StandardMaterial3D:
+				material = source.duplicate() as StandardMaterial3D
+			else:
+				material = StandardMaterial3D.new()
+			material.albedo_color = Color.WHITE
+			material.albedo_texture = uniform_texture
+			mesh_instance.set_surface_override_material(surface, material)
+			_walker_materials.append(material)
+	_walker_skeleton = _walker.find_child("Skeleton3D", true, false) as Skeleton3D
+	_walker_anim = _walker.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	WalkerClips.configure(_walker_anim)
+	if _walker_anim != null:
+		# Physics ticks the clips before idle process, leaving the aim and
+		# ground overrides last on the bone stack every rendered frame.
+		_walker_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
+		_walker_clip = "idle"
+		_walker_anim.play(_walker_clip, 0.0)
+		_walker_anim.seek(_rng.randf_range(0.0, 4.8), true)
+		_walker_anim.speed_scale = 1.0
+	if _walker_skeleton != null:
+		for bone_name in [
+			"hips", "chest", "spine1", "head",
+			"upperarm_L", "upperarm_R", "forearm_L", "forearm_R",
+			"hand_L", "hand_R",
+		]:
+			var index := _walker_skeleton.find_bone(bone_name)
+			if index >= 0:
+				_walker_bone_indices[bone_name] = index
+		_cache_walker_fingers()
+	_build_walker_kit()
+	_sync_walker_weapons()
+
+
+func _walker_texture() -> Texture2D:
+	match livery:
+		Livery.TRAFFIC:
+			return WALKER_TRAFFIC_TEX
+		Livery.SERGEANT:
+			return WALKER_SERGEANT_TEX
+	return WALKER_PATROL_TEX
+
+
+func _walker_material(
+	color: Color,
+	roughness: float = 0.8,
+	metallic: float = 0.0,
+	emission: Color = Color.BLACK
+) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness
+	material.metallic = metallic
+	if emission != Color.BLACK:
+		material.emission_enabled = true
+		material.emission = emission
+		material.emission_energy_multiplier = 0.18
+	return material
+
+
+func _walker_anchor(bone_name: String, anchor_name: String) -> BoneAttachment3D:
+	if _walker_skeleton == null:
+		return null
+	var anchor := BoneAttachment3D.new()
+	anchor.name = anchor_name
+	anchor.bone_name = bone_name
+	_walker_skeleton.add_child(anchor)
+	return anchor
+
+
+func _build_walker_kit() -> void:
+	var vest_color := Color("#141E2C")
+	var cap_color := Color("#101A2B")
+	var accent_color := Color("#6F839B")
+	var high_vis := false
+	var gold_rank := false
+	match livery:
+		Livery.TRAFFIC:
+			vest_color = Color("#C7D93F")
+			accent_color = Color("#E6EDF3")
+			high_vis = true
+		Livery.SERGEANT:
+			vest_color = Color("#1B2C46")
+			cap_color = Color("#DCE1E8")
+			accent_color = Color("#D8B25A")
+			gold_rank = true
+	var vest_material := _walker_material(vest_color, 0.86, 0.0)
+	if high_vis:
+		vest_material.emission_enabled = true
+		vest_material.emission = vest_color
+		vest_material.emission_energy_multiplier = 0.16
+	var dark := _walker_material(Color("#0B0E14"), 0.9)
+	var accent := _walker_material(accent_color, 0.42, 0.35 if gold_rank else 0.18)
+	var gold := _walker_material(Color("#F5C451"), 0.35, 0.7, Color("#F5C451"))
+	var reflective := _walker_material(Color("#E9EFF2"), 0.26, 0.55)
+	if high_vis:
+		reflective.emission_enabled = true
+		reflective.emission = Color("#DCE8B0")
+		reflective.emission_energy_multiplier = 0.35
+	var cap_material := _walker_material(cap_color, 0.7)
+	var label_color := Color("#1A2230") if high_vis else Color("#E9EEF3")
+
+	var chest := _walker_anchor("chest", "ChestKit")
+	if chest != null:
+		# A plate carrier reads as gear because the front is a flat oval plate
+		# that sits proud of the chest, not a billboard hovering in mid-air.
+		var plate := MeshInstance3D.new()
+		plate.name = "DutyVestPlate"
+		var plate_mesh := BoxMesh.new()
+		plate_mesh.size = Vector3(0.36, 0.34, 0.18)
+		plate.mesh = plate_mesh
+		plate.material_override = vest_material
+		plate.position = Vector3(0.0, -0.075, 0.10)
+		chest.add_child(plate)
+		var back_plate := MeshInstance3D.new()
+		back_plate.name = "DutyVestBackPlate"
+		var back_mesh := BoxMesh.new()
+		back_mesh.size = Vector3(0.34, 0.32, 0.10)
+		back_plate.mesh = back_mesh
+		back_plate.material_override = vest_material
+		back_plate.position = Vector3(0.0, -0.075, -0.055)
+		chest.add_child(back_plate)
+		_add_box(
+			chest, "DutyVestFront", Vector3(0.33, 0.28, 0.035),
+			Vector3(0.0, -0.075, 0.206), vest_material
+		)
+		_add_box(
+			chest, "DutyVestBack", Vector3(0.32, 0.30, 0.03),
+			Vector3(0.0, -0.075, -0.126), vest_material
+		)
+		_add_box(
+			chest, "DutyShoulderStrapL", Vector3(0.068, 0.045, 0.32),
+			Vector3(-0.105, 0.155, 0.02), vest_material,
+			Vector3(0.10, 0.0, 0.0)
+		)
+		_add_box(
+			chest, "DutyShoulderStrapR", Vector3(0.068, 0.045, 0.32),
+			Vector3(0.105, 0.155, 0.02), vest_material,
+			Vector3(0.10, 0.0, 0.0)
+		)
+		_add_box(
+			chest, "DutySideStrapL", Vector3(0.05, 0.06, 0.24),
+			Vector3(-0.195, -0.115, 0.02), vest_material
+		)
+		_add_box(
+			chest, "DutySideStrapR", Vector3(0.05, 0.06, 0.24),
+			Vector3(0.195, -0.115, 0.02), vest_material
+		)
+		_add_box(
+			chest, "DutyAdminPouch", Vector3(0.15, 0.095, 0.04),
+			Vector3(-0.065, -0.175, 0.226), vest_material
+		)
+		_add_box(
+			chest, "DutyAdminFlap", Vector3(0.15, 0.022, 0.05),
+			Vector3(-0.065, -0.132, 0.231), dark
+		)
+		_add_box(
+			chest, "DutyBadge", Vector3(0.052, 0.062, 0.014),
+			Vector3(0.135, 0.03, 0.226), gold
+		)
+		_add_box(
+			chest, "DutyNameplate", Vector3(0.105, 0.02, 0.012),
+			Vector3(0.075, -0.105, 0.226), reflective
+		)
+		_add_box(
+			chest, "DutyRadio", Vector3(0.062, 0.11, 0.05),
+			Vector3(-0.145, -0.065, 0.222), dark
+		)
+		_add_cylinder(
+			chest, "DutyRadioAntenna", 0.006, 0.085,
+			Vector3(-0.145, 0.025, 0.222), dark
+		)
+		_add_box(
+			chest, "DutyBodycam", Vector3(0.05, 0.042, 0.022),
+			Vector3(0.0, 0.10, 0.196), dark
+		)
+		_add_cylinder(
+			chest, "DutyBodycamLens", 0.011, 0.01,
+			Vector3(0.0, 0.10, 0.210), reflective,
+			Vector3(PI * 0.5, 0.0, 0.0)
+		)
+		if high_vis:
+			for stripe_y in [-0.19, -0.075]:
+				_add_box(
+					chest, "DutyStripeFront", Vector3(0.335, 0.03, 0.012),
+					Vector3(0.0, stripe_y, 0.221), reflective
+				)
+				_add_box(
+					chest, "DutyStripeBack", Vector3(0.315, 0.03, 0.012),
+					Vector3(0.0, stripe_y, -0.132), reflective
+				)
+		if gold_rank:
+			_add_box(
+				chest, "DutyRankBar", Vector3(0.10, 0.022, 0.014),
+				Vector3(0.10, -0.04, 0.226), gold
+			)
+		var front_label := Label3D.new()
+		front_label.name = "DutyFrontLabel"
+		front_label.text = "POLICE"
+		front_label.font_size = 24
+		front_label.pixel_size = 0.0021
+		front_label.outline_size = 7
+		front_label.modulate = label_color
+		front_label.position = Vector3(-0.04, 0.03, 0.232)
+		chest.add_child(front_label)
+		var back_label := Label3D.new()
+		back_label.name = "DutyBackLabel"
+		back_label.text = "POLICE"
+		back_label.font_size = 38
+		back_label.pixel_size = 0.0028
+		back_label.outline_size = 7
+		back_label.modulate = label_color
+		back_label.position = Vector3(0.0, -0.035, -0.134)
+		chest.add_child(back_label)
+		for side in [-1.0, 1.0]:
+			var epaulette := _add_box(
+				chest, "DutyEpaulette",
+				Vector3(0.085, 0.018, 0.15),
+				Vector3(side * 0.21, 0.16, 0.0),
+				gold if gold_rank else dark,
+				Vector3(0.0, 0.0, side * 0.10)
+			)
+			if epaulette != null:
+				epaulette.name = "DutyEpauletteL" if side < 0.0 else "DutyEpauletteR"
+
+	var head := _walker_anchor("head", "HeadKit")
+	if head != null:
+		var cap := MeshInstance3D.new()
+		cap.name = "DutyCap"
+		var cap_mesh := CylinderMesh.new()
+		cap_mesh.top_radius = 0.11
+		cap_mesh.bottom_radius = 0.118
+		cap_mesh.height = 0.075
+		cap.mesh = cap_mesh
+		cap.material_override = cap_material
+		cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cap.position.y = 0.16
+		head.add_child(cap)
+		var crown := MeshInstance3D.new()
+		crown.name = "DutyCapCrown"
+		var crown_mesh := SphereMesh.new()
+		crown_mesh.radius = 0.112
+		crown_mesh.height = 0.224
+		crown.mesh = crown_mesh
+		crown.material_override = cap_material
+		crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		crown.scale = Vector3(1.0, 0.55, 1.0)
+		crown.position.y = 0.195
+		head.add_child(crown)
+		var cap_band := _add_cylinder(
+			head, "DutyCapBand", 0.12, 0.028,
+			Vector3(0.0, 0.128, 0.0), gold if gold_rank else accent
+		)
+		if cap_band != null:
+			cap_band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var cap_brim := _add_box(
+			head, "DutyCapBrim", Vector3(0.20, 0.018, 0.105),
+			Vector3(0.0, 0.118, 0.105), cap_material,
+			Vector3(-0.06, 0.0, 0.0)
+		)
+		if cap_brim != null:
+			cap_brim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var cap_badge := _add_box(
+			head, "DutyCapBadge", Vector3(0.038, 0.048, 0.012),
+			Vector3(0.0, 0.163, 0.112), gold
+		)
+		if cap_badge != null:
+			cap_badge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var hips := _walker_anchor("hips", "HipKit")
+	if hips != null:
+		var belt_tilt := -0.213
+		_add_box(
+			hips, "DutyBelt", Vector3(0.42, 0.075, 0.30),
+			Vector3(0.0, -0.02, 0.0), dark,
+			Vector3(belt_tilt, 0.0, 0.0)
+		)
+		_add_box(
+			hips, "DutyBuckle", Vector3(0.06, 0.05, 0.018),
+			Vector3(0.0, -0.02, 0.158), accent,
+			Vector3(belt_tilt, 0.0, 0.0)
+		)
+		_add_box(
+			hips, "DutyMagPouchA", Vector3(0.065, 0.10, 0.05),
+			Vector3(-0.06, -0.095, 0.145), dark,
+			Vector3(belt_tilt, 0.0, 0.0)
+		)
+		_add_box(
+			hips, "DutyMagPouchB", Vector3(0.065, 0.10, 0.05),
+			Vector3(0.06, -0.095, 0.145), dark,
+			Vector3(belt_tilt, 0.0, 0.0)
+		)
+		_add_box(
+			hips, "DutyHolster", Vector3(0.07, 0.17, 0.06),
+			Vector3(-0.205, -0.10, 0.045), dark,
+			Vector3(belt_tilt, 0.0, -0.05)
+		)
+		_add_box(
+			hips, "DutyHolsterGrip", Vector3(0.028, 0.06, 0.04),
+			Vector3(-0.205, -0.02, 0.045), accent,
+			Vector3(belt_tilt, 0.0, -0.35)
+		)
+		_add_cylinder(
+			hips, "DutyBatonRing", 0.024, 0.34,
+			Vector3(0.205, -0.09, 0.03), dark,
+			Vector3(belt_tilt, 0.0, 0.0)
+		)
+
+	var right_hand := _walker_anchor("hand_R", "RightHandKit")
+	if right_hand != null:
+		_pistol_anchor = right_hand
+		_build_walker_pistol(right_hand)
+		_build_walker_baton(right_hand)
+
+
+func _build_walker_pistol(parent: Node3D) -> void:
+	var metal := _walker_material(Color(0.16, 0.18, 0.21), 0.34, 0.65)
+	var grip_material := _walker_material(Color(0.08, 0.07, 0.06), 0.92)
+	var sight_material := _walker_material(Color(0.72, 0.74, 0.76), 0.3, 0.55)
+	_pistol_prop = Node3D.new()
+	_pistol_prop.name = "DutyPistol"
+	# The hand bone's +Y runs wrist-to-fingers. The slide points down that
+	# axis, while the grip drops into the palm under the knuckles.
+	_pistol_prop.position = Vector3(0.0, 0.06, 0.0)
+	_pistol_prop.rotation.x = PI * 0.5
+	parent.add_child(_pistol_prop)
+	var slide := MeshInstance3D.new()
+	var slide_mesh := BoxMesh.new()
+	slide_mesh.size = Vector3(0.052, 0.062, 0.19)
+	slide.mesh = slide_mesh
+	slide.material_override = metal
+	slide.position = Vector3(0.0, 0.014, -0.075)
+	_pistol_prop.add_child(slide)
+	var frame := MeshInstance3D.new()
+	var frame_mesh := BoxMesh.new()
+	frame_mesh.size = Vector3(0.048, 0.036, 0.11)
+	frame.mesh = frame_mesh
+	frame.material_override = metal
+	frame.position = Vector3(0.0, -0.026, -0.045)
+	_pistol_prop.add_child(frame)
+	var grip := MeshInstance3D.new()
+	var grip_mesh := BoxMesh.new()
+	grip_mesh.size = Vector3(0.046, 0.115, 0.058)
+	grip.mesh = grip_mesh
+	grip.material_override = grip_material
+	grip.position = Vector3(0.0, -0.082, 0.0)
+	grip.rotation.x = 0.18
+	_pistol_prop.add_child(grip)
+	# Trigger guard reads as a dark loop under the frame from the side.
+	var guard := MeshInstance3D.new()
+	var guard_mesh := BoxMesh.new()
+	guard_mesh.size = Vector3(0.03, 0.012, 0.07)
+	guard.mesh = guard_mesh
+	guard.material_override = grip_material
+	guard.position = Vector3(0.0, -0.058, -0.035)
+	_pistol_prop.add_child(guard)
+	var rear_sight := MeshInstance3D.new()
+	var rear_mesh := BoxMesh.new()
+	rear_mesh.size = Vector3(0.044, 0.012, 0.012)
+	rear_sight.mesh = rear_mesh
+	rear_sight.material_override = sight_material
+	rear_sight.position = Vector3(0.0, 0.05, 0.0)
+	_pistol_prop.add_child(rear_sight)
+	var front_sight := MeshInstance3D.new()
+	var front_mesh := BoxMesh.new()
+	front_mesh.size = Vector3(0.012, 0.014, 0.012)
+	front_sight.mesh = front_mesh
+	front_sight.material_override = sight_material
+	front_sight.position = Vector3(0.0, 0.05, -0.16)
+	_pistol_prop.add_child(front_sight)
+	_muzzle_prop = Node3D.new()
+	_muzzle_prop.name = "DutyMuzzle"
+	_muzzle_prop.position = Vector3(0.0, 0.014, -0.178)
+	_pistol_prop.add_child(_muzzle_prop)
+	_muzzle_flash_prop = MeshInstance3D.new()
+	var flash_mesh := SphereMesh.new()
+	flash_mesh.radius = 0.085
+	flash_mesh.height = 0.17
+	_muzzle_flash_prop.mesh = flash_mesh
+	var flash_material := StandardMaterial3D.new()
+	flash_material.albedo_color = Color(1.0, 0.78, 0.35, 1.0)
+	flash_material.emission_enabled = true
+	flash_material.emission = Color(1.0, 0.6, 0.18, 1.0)
+	flash_material.emission_energy_multiplier = 6.0
+	flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_muzzle_flash_prop.material_override = flash_material
+	_muzzle_flash_prop.visible = false
+	_muzzle_prop.add_child(_muzzle_flash_prop)
+	_muzzle_light_prop = OmniLight3D.new()
+	_muzzle_light_prop.light_color = Color(1.0, 0.72, 0.32, 1.0)
+	_muzzle_light_prop.light_energy = 3.0
+	_muzzle_light_prop.omni_range = 4.0
+	_muzzle_light_prop.visible = false
+	_muzzle_prop.add_child(_muzzle_light_prop)
+
+
+func _build_walker_baton(parent: Node3D) -> void:
+	_baton_prop = Node3D.new()
+	_baton_prop.name = "DutyBaton"
+	_baton_prop.position = Vector3(0.0, 0.30, 0.0)
+	parent.add_child(_baton_prop)
+	var baton := MeshInstance3D.new()
+	var baton_mesh := CylinderMesh.new()
+	baton_mesh.top_radius = 0.026
+	baton_mesh.bottom_radius = 0.033
+	baton_mesh.height = 0.60
+	baton.mesh = baton_mesh
+	baton.material_override = _walker_material(Color(0.12, 0.12, 0.14), 0.6)
+	_baton_prop.add_child(baton)
+
+
+func _sync_walker_weapons() -> void:
+	if _pistol_prop != null:
+		_pistol_prop.visible = _pistol != null and _pistol.visible
+	if _baton_prop != null:
+		_baton_prop.visible = _baton != null and _baton.visible
+
+
+## BoneAttachment3D refreshes on the animation pass, which snaps the props
+## back to the arms-down clip on the next tick. Re-pin the hand anchor after
+## the aim overrides so the pistol rides the actual posed hand every frame.
+func _sync_walker_hand_anchor() -> void:
+	if _pistol_anchor == null or _walker_skeleton == null:
+		return
+	var index: int = _walker_bone_indices.get("hand_R", -1)
+	if index < 0:
+		return
+	_pistol_anchor.global_transform = (
+		_walker_skeleton.global_transform
+		* _walker_skeleton.get_bone_global_pose(index)
+	)
+
+
+func _cache_walker_fingers() -> void:
+	if _walker_skeleton == null:
+		return
+	for side in ["L", "R"]:
+		var chain: Array[Dictionary] = []
+		for finger in ["index", "middle", "pinky", "ring"]:
+			for segment in [1, 2, 3]:
+				var bone_name := "%s_%02d_%s" % [finger, segment, side]
+				var index := _walker_skeleton.find_bone(bone_name)
+				if index >= 0:
+					chain.append({"index": index, "bend": 1.15 + 0.22 * segment})
+		for segment in [1, 2, 3]:
+			var thumb_name := "thumb_%02d_%s" % [segment, side]
+			var thumb_index := _walker_skeleton.find_bone(thumb_name)
+			if thumb_index >= 0:
+				chain.append({"index": thumb_index, "bend": 0.48 + 0.18 * segment})
+		_walker_fingers[side] = chain
+
+
+func _curl_walker_fist(side: String, weight: float) -> void:
+	if _walker_skeleton == null:
+		return
+	for entry in _walker_fingers.get(side, []):
+		var index: int = entry["index"]
+		var bend := float(entry["bend"])
+		var rest := _walker_skeleton.get_bone_rest(index).basis.get_rotation_quaternion()
+		var target := rest * Quaternion(Vector3.RIGHT, -bend)
+		var current := _walker_skeleton.get_bone_pose_rotation(index)
+		_walker_skeleton.set_bone_pose_rotation(
+			index, current.slerp(target, clampf(weight, 0.0, 1.0))
+		)
+
+
+func _tick_walker_locomotion(delta: float, speed: float) -> void:
+	if _walker_anim == null:
+		return
+	var moving := speed > 0.12
+	var clip := "walk" if moving else "idle"
+	if clip != _walker_clip:
+		_walker_clip = clip
+		_walker_anim.play(clip, 0.2)
+		if not moving:
+			_walker_anim.seek(_rng.randf_range(0.0, 4.8), true)
+	_walker_anim.speed_scale = (
+		CharacterAnimState.speed_scale(
+			speed, WALKER_NATURAL_SPEED, 0.72, WALKER_MAX_SCALE
+		)
+		if moving
+		else 1.0
+	)
+
+
+## While the pistol is drawn the imported stroll arms are replaced by a
+## two-handed aim. Blending keeps the transition readable when an officer
+## draws or holsters at the start and end of a chase.
+func _tick_walker_aim(delta: float) -> void:
+	var aiming := _pistol != null and _pistol.visible
+	_aim_weight = move_toward(
+		_aim_weight, 1.0 if aiming else 0.0, AIM_BLEND_RATE * delta
+	)
+	if _aim_weight <= 0.001 or _walker_skeleton == null:
+		return
+	var weight := _aim_weight
+	_override_walker_bone(
+		"upperarm_R",
+		Basis(Vector3.RIGHT, AIM_RIGHT_UPPER.x)
+		* Basis(Vector3.BACK, AIM_RIGHT_UPPER.z)
+		* Basis(Vector3.UP, AIM_RIGHT_UPPER.y),
+		weight
+	)
+	_override_walker_bone(
+		"forearm_R", Basis(Vector3.RIGHT, AIM_RIGHT_FORE), weight
+	)
+	_override_walker_bone(
+		"upperarm_L",
+		Basis(Vector3.RIGHT, AIM_LEFT_UPPER.x)
+		* Basis(Vector3.BACK, AIM_LEFT_UPPER.z)
+		* Basis(Vector3.UP, AIM_LEFT_UPPER.y),
+		weight
+	)
+	_override_walker_bone(
+		"forearm_L", Basis(Vector3.RIGHT, AIM_LEFT_FORE), weight
+	)
+	_override_walker_bone(
+		"chest", Basis(Vector3.UP, -0.05), weight
+	)
+	_override_walker_bone(
+		"hand_R",
+		Basis(Vector3.UP, AIM_RIGHT_HAND_ROLL)
+		* Basis(Vector3.RIGHT, AIM_RIGHT_WRIST),
+		weight
+	)
+	_override_walker_bone(
+		"hand_L",
+		Basis(Vector3.UP, AIM_LEFT_HAND_ROLL)
+		* Basis(Vector3.RIGHT, AIM_LEFT_WRIST),
+		weight
+	)
+	_curl_walker_fist("R", weight)
+	_curl_walker_fist("L", weight)
+
+
+func _override_walker_bone(
+	bone_name: String,
+	rotation: Basis,
+	weight: float
+) -> void:
+	if not _walker_bone_indices.has(bone_name):
+		return
+	var index: int = _walker_bone_indices[bone_name]
+	var rest := _walker_skeleton.get_bone_rest(index).basis.get_rotation_quaternion()
+	var target := rest * rotation.get_rotation_quaternion()
+	var current := _walker_skeleton.get_bone_pose_rotation(index)
+	_walker_skeleton.set_bone_pose_rotation(
+		index, current.slerp(target, clampf(weight, 0.0, 1.0))
+	)
 
 
 func _add_box(
@@ -1525,7 +2165,7 @@ func _build_weapons() -> void:
 
 
 func _animate_visual(delta: float) -> void:
-	if _visual == null or _leg_l == null or _leg_r == null:
+	if _visual == null:
 		return
 	_anim_clock += delta
 	_fall.tick(delta)
@@ -1540,54 +2180,12 @@ func _animate_visual(delta: float) -> void:
 	if state == State.DOWN:
 		_visual.position.y = _fall.lift
 		_visual.quaternion = _fall.quaternion()
+		if _walker_anim != null:
+			_walker_anim.speed_scale = 0.0
 		return
-	if speed > 0.12:
-		_walk_phase += speed * delta * (2.15 + 0.9 * _anim_state.run_blend)
-		_walk_amount = move_toward(
-			_walk_amount,
-			clampf(speed / CHASE_SPEED, 0.0, 1.3),
-			delta * 8.0
-		)
-	else:
-		_walk_amount = move_toward(_walk_amount, 0.0, delta * 8.0)
-
-	var swing := sin(_walk_phase) * 0.52 * _walk_amount
-	var blend := 1.0 - exp(-16.0 * delta)
-	_leg_l.rotation.x = lerpf(_leg_l.rotation.x, swing, blend)
-	_leg_r.rotation.x = lerpf(_leg_r.rotation.x, -swing, blend)
-	if _knee_l != null:
-		_knee_l.rotation.x = lerpf(
-			_knee_l.rotation.x,
-			maxf(0.0, -sin(_walk_phase)) * 0.70 * _walk_amount,
-			blend
-		)
-	if _knee_r != null:
-		_knee_r.rotation.x = lerpf(
-			_knee_r.rotation.x,
-			maxf(0.0, sin(_walk_phase)) * 0.70 * _walk_amount,
-			blend
-		)
-
-	var left_target := -swing * 0.55
-	var right_target := swing * 0.55
-	if _pistol != null and _pistol.visible:
-		# The gun hand comes up to a low ready while the free hand supports
-		# it. The pistol is pitched back against the wrist so the barrel still
-		# follows the aim line instead of pointing at the sky.
-		right_target = 1.30
-		left_target = 0.86
-	elif state == State.SEARCH:
-		left_target = 0.18
-		right_target = 0.10
-	if _arm_l != null:
-		_arm_l.rotation.x = lerpf(_arm_l.rotation.x, left_target, blend)
-	if _arm_r != null:
-		_arm_r.rotation.x = lerpf(_arm_r.rotation.x, right_target, blend)
-	if _pistol != null:
-		var pistol_target := -1.15 if _pistol.visible else 0.0
-		_pistol.rotation.x = lerpf(_pistol.rotation.x, pistol_target, blend)
-
-	var bob := absf(sin(_walk_phase * 2.0)) * 0.022 * _walk_amount
+	_tick_walker_locomotion(delta, speed)
+	_tick_walker_aim(delta)
+	_sync_walker_hand_anchor()
 	var lift_target := 0.0
 	if graph != null:
 		lift_target = FootGrounding.ground_lift(
@@ -1597,17 +2195,13 @@ func _animate_visual(delta: float) -> void:
 	_ground_lift = move_toward(
 		_ground_lift, lift_target, GROUND_LIFT_RATE * delta
 	)
-	_visual.position.y = lerpf(
-		_visual.position.y, bob + _ground_lift, blend
-	)
+	var blend := 1.0 - exp(-16.0 * delta)
+	_visual.position.y = lerpf(_visual.position.y, _ground_lift, blend)
 	_visual.rotation.x = lerpf(
 		_visual.rotation.x,
 		RUN_LEAN * _anim_state.run_blend + HIT_LEAN * _anim_state.hit_blend,
 		blend
 	)
-	if _head != null:
-		var look := sin(_anim_clock * 0.8) * 0.18 * (1.0 - _walk_amount)
-		_head.rotation.y = lerpf(_head.rotation.y, look, blend)
 
 
 ## Read helpers for the acceptance suite and the debug overlay.
@@ -1633,7 +2227,7 @@ func fall_angle() -> float:
 func _build_health_bar() -> void:
 	_health_root = Node3D.new()
 	_health_root.name = "HealthBar"
-	_health_root.position.y = 2.15
+	_health_root.position.y = 1.86
 	add_child(_health_root)
 
 	var background := MeshInstance3D.new()

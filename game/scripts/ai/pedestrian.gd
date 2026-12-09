@@ -505,6 +505,7 @@ func _build_realistic_walker() -> void:
 	_walker_anim_lod2 = _walker_lod2.find_child(
 		"AnimationPlayer", true, false
 	) as AnimationPlayer
+	WalkerClips.configure(_walker_anim_lod2)
 	_walker_skeleton_lod2 = _walker_lod2.find_child(
 		"Skeleton3D", true, false
 	) as Skeleton3D
@@ -541,6 +542,7 @@ func _ensure_walker_lod1() -> void:
 	_walker_anim_lod1 = _walker_lod1.find_child(
 		"AnimationPlayer", true, false
 	) as AnimationPlayer
+	WalkerClips.configure(_walker_anim_lod1)
 	_walker_skeleton_lod1 = _walker_lod1.find_child(
 		"Skeleton3D", true, false
 	) as Skeleton3D

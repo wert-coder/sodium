@@ -419,6 +419,18 @@ func _apply_city_lights(factor: float) -> void:
 			if not disabled and not broken:
 				glow = base_emission * maxf(factor, 0.12)
 			material.emission_energy_multiplier = glow
+	# Decorative streetlight heads carry no OmniLight, so they share one
+	# emissive material per cell and follow the same artificial factor.
+	for node in get_tree().get_nodes_in_group("city_fixture_batches"):
+		var batch := node as MultiMeshInstance3D
+		if batch == null:
+			continue
+		var fixture_material := batch.get_meta("lit_material") as StandardMaterial3D
+		if fixture_material != null:
+			fixture_material.emission_energy_multiplier = (
+				float(batch.get_meta("fixture_emission", 1.35))
+				* maxf(factor, 0.0)
+			)
 	# Paint the current flicker phase immediately so a 0.5 s tick never shows
 	# a stuttering fixture at full output.
 	_apply_flicker()

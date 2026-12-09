@@ -55,6 +55,12 @@ var _int_lights: Array[Dictionary] = []
 var _interior_materials: Dictionary = {}
 var _puddles: MultiMeshInstance3D = null
 var _puddle_visible := false
+## Building masses are accumulated across the whole cell and flushed as one
+## coloured MultiMesh, plus one for roof caps. The instance colour carries the
+## building tint, so a dozen palette colours no longer cost a node each while
+## silhouette and collision stay identical.
+var _building_boxes: Dictionary = {}
+var _building_roofs: Dictionary = {}
 
 
 func setup(
@@ -86,8 +92,18 @@ func build(plan: CityCellPlan) -> void:
 	for path in plan.path_rects:
 		_create_surface(path, "path", 0.14, 0.02)
 
+	var building_body := StaticBody3D.new()
+	building_body.name = "Buildings"
+	# Bit 1 keeps actors solid; bit 64 is the pedestrian-only building mask so
+	# walkers do not catch on curb lips. All buildings share one static body;
+	# their collision shapes stay individual.
+	building_body.collision_layer = 1 | 64
+	building_body.collision_mask = 0
+	add_child(building_body)
 	for building in plan.buildings:
-		_create_building(building)
+		_create_building(building, building_body)
+	_flush_building_boxes(_building_boxes, "BuildingMasses", _batch_material())
+	_flush_building_boxes(_building_roofs, "BuildingRoofs", _roof_batch_material())
 	_create_interiors()
 	_create_facade_trims()
 	_create_window_sills(plan)
@@ -155,18 +171,13 @@ func _create_surface(surface: Rect2, material_key: String, y: float, height: flo
 	add_child(mesh)
 
 
-func _create_building(spec: Dictionary) -> void:
+func _create_building(spec: Dictionary, body: StaticBody3D) -> void:
 	var base_center: Vector3 = spec["center"]
 	var size: Vector3 = spec["size"]
 	var color: Color = spec["color"]
-
-	var body := StaticBody3D.new()
-	body.name = "Building"
-	body.position = base_center + Vector3(0, size.y * 0.5, 0)
-	# Bit 1 keeps existing actors solid against buildings; bit 64 is the
-	# pedestrian-only building mask so walkers do not catch on curb lips.
-	body.collision_layer = 1 | 64
-	body.collision_mask = 0
+	# The shared cell body sits at the cell origin, so every mesh, trim, and
+	# collision below is placed in cell-local world space.
+	var body_center := base_center + Vector3(0, size.y * 0.5, 0)
 
 	var material := _building_material(color)
 	var tiers: Array = spec.get("tiers", [])
@@ -174,24 +185,20 @@ func _create_building(spec: Dictionary) -> void:
 	var upper: Dictionary = interior.get("upper", {})
 	var band_height: float = float(interior.get("band_height", 0.0))
 	if tiers.is_empty():
-		var mesh := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = size
-		mesh.mesh = box
-		mesh.material_override = material
-		if not interior.is_empty():
-			box.size.y = size.y - band_height
-			mesh.position.y = band_height * 0.5
-		body.add_child(mesh)
+		if interior.is_empty():
+			_batch_box(_building_boxes, material, body_center, size)
+		else:
+			_batch_box(
+				_building_boxes, material,
+				body_center + Vector3(0, band_height * 0.5, 0),
+				Vector3(size.x, size.y - band_height, size.z)
+			)
 	else:
 		var split_ground := not interior.is_empty()
 		for tier in tiers:
 			var tier_center: Vector3 = tier["center"]
 			var tier_size: Vector3 = tier["size"]
-			var mesh := MeshInstance3D.new()
-			var box := BoxMesh.new()
-			box.size = tier_size
-			var offset := tier_center - body.position
+			var offset := tier_center - body_center
 			if split_ground and tier_center.y - tier_size.y * 0.5 <= base_center.y + 0.01:
 				# The street-level room replaces the bottom of the first tier.
 				# Keep the same top and footprint, but start the mass above the
@@ -203,12 +210,9 @@ func _create_building(spec: Dictionary) -> void:
 				var remaining := tier_size.y - band_height
 				if remaining <= 0.4:
 					continue
-				box.size.y = remaining
+				tier_size.y = remaining
 				offset.y += band_height * 0.5
-			mesh.mesh = box
-			mesh.material_override = material
-			mesh.position = offset
-			body.add_child(mesh)
+			_batch_box(_building_boxes, material, body_center + offset, tier_size)
 
 	# A thin roof parapet gives the skyline a hard, believable edge instead of
 	# letting every tower end on a perfectly flat box.
@@ -217,65 +221,59 @@ func _create_building(spec: Dictionary) -> void:
 		var top_size: Vector3 = top_tier["size"]
 		var top_center: Vector3 = top_tier["center"]
 		var parapet_y := top_center.y + top_size.y * 0.5 + 0.36
-		_add_trim_box(
-			body,
+		_add_building_trim(
+			material,
 			Vector3(top_center.x, parapet_y, top_center.z + top_size.z * 0.5),
-			Vector3(top_size.x + 0.4, 0.72, 0.32),
-			material
+			Vector3(top_size.x + 0.4, 0.72, 0.32)
 		)
-		_add_trim_box(
-			body,
+		_add_building_trim(
+			material,
 			Vector3(top_center.x, parapet_y, top_center.z - top_size.z * 0.5),
-			Vector3(top_size.x + 0.4, 0.72, 0.32),
-			material
+			Vector3(top_size.x + 0.4, 0.72, 0.32)
 		)
-		_add_trim_box(
-			body,
+		_add_building_trim(
+			material,
 			Vector3(top_center.x + top_size.x * 0.5, parapet_y, top_center.z),
-			Vector3(0.32, 0.72, top_size.z + 0.4),
-			material
+			Vector3(0.32, 0.72, top_size.z + 0.4)
 		)
-		_add_trim_box(
-			body,
+		_add_building_trim(
+			material,
 			Vector3(top_center.x - top_size.x * 0.5, parapet_y, top_center.z),
-			Vector3(0.32, 0.72, top_size.z + 0.4),
-			material
+			Vector3(0.32, 0.72, top_size.z + 0.4)
 		)
 		# A dark roof cap separates the top of the wall from the sky and gives
 		# rooftop plant something to sit on.
-		var roof_cap := MeshInstance3D.new()
-		var cap_box := BoxMesh.new()
-		cap_box.size = Vector3(top_size.x + 0.16, 0.16, top_size.z + 0.16)
-		roof_cap.mesh = cap_box
-		roof_cap.material_override = _roof_material(color.darkened(0.42))
-		roof_cap.position = Vector3(
+		var roof_position := Vector3(
 			top_center.x,
 			top_center.y + top_size.y * 0.5 + 0.08,
 			top_center.z
-		) - body.position
-		body.add_child(roof_cap)
+		)
+		_batch_box(
+			_building_roofs,
+			_roof_material(color.darkened(0.42)),
+			roof_position,
+			Vector3(top_size.x + 0.16, 0.16, top_size.z + 0.16)
+		)
 
 	var storefront: Dictionary = spec.get("storefront", {})
 	if not storefront.is_empty():
 		var band_material := _building_material(storefront["color"])
 		if interior.is_empty():
-			var band := MeshInstance3D.new()
-			var band_box := BoxMesh.new()
-			band_box.size = Vector3(size.x + 0.5, band_height, size.z + 0.5)
-			band.mesh = band_box
-			band.material_override = band_material
-			band.position = Vector3(0.0, -size.y * 0.5 + band_height * 0.5, 0.0)
-			body.add_child(band)
+			_batch_box(
+				_building_boxes, band_material,
+				body_center + Vector3(0.0, -size.y * 0.5 + band_height * 0.5, 0.0),
+				Vector3(size.x + 0.5, band_height, size.z + 0.5)
+			)
 		else:
 			_create_enterable_ground_floor(
 				body, spec, interior, storefront, material
 			)
 		# Projecting cornice over the shopfront glazing.
-		_add_trim_box(
-			body,
-			Vector3(0.0, -size.y * 0.5 + band_height + 0.18, 0.0),
-			Vector3(size.x + 0.9, 0.34, size.z + 0.9),
-			_building_material(color.darkened(0.22))
+		_batch_box(
+			_building_boxes,
+			_building_material(color.darkened(0.22)),
+			body_center + Vector3(0.0, -size.y * 0.5 + band_height + 0.18, 0.0),
+			Vector3(size.x + 0.9, 0.34, size.z + 0.9)
 		)
 
 	var collision := CollisionShape3D.new()
@@ -283,6 +281,7 @@ func _create_building(spec: Dictionary) -> void:
 	var add_collision := true
 	if interior.is_empty():
 		shape.size = size
+		collision.position = body_center
 	elif not upper.is_empty():
 		# The first tier is rebuilt as masses around the upper room; this box
 		# keeps the rest of the building solid above that tier.
@@ -291,18 +290,25 @@ func _create_building(spec: Dictionary) -> void:
 			add_collision = false
 		else:
 			shape.size = Vector3(size.x, size.y - tier_top, size.z)
-			collision.position.y = tier_top * 0.5
+			collision.position = Vector3(
+				body_center.x,
+				body_center.y + tier_top * 0.5,
+				body_center.z
+			)
 	else:
 		# Ground-floor collision comes from the three solid band masses. This
 		# shape keeps the tower solid from the shopfront band upward.
 		shape.size = Vector3(size.x, size.y - band_height, size.z)
-		collision.position.y = band_height * 0.5
+		collision.position = Vector3(
+			body_center.x,
+			body_center.y + band_height * 0.5,
+			body_center.z
+		)
 	if add_collision:
 		collision.shape = shape
 		body.add_child(collision)
 
 	_append_facade_relief(base_center, size, tiers, spec)
-	add_child(body)
 	_create_roof(spec)
 
 
@@ -1103,13 +1109,14 @@ func _add_ground_mass(
 	y_base: float
 ) -> void:
 	var world_center := base + basis * Vector3(u, y_base + height * 0.5, v)
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(u_size, height, v_size)
-	mesh.mesh = box
-	mesh.material_override = material
-	mesh.transform = Transform3D(basis, world_center - body.position)
-	body.add_child(mesh)
+	_batch_box_transform(
+		_building_boxes,
+		material,
+		Transform3D(
+			basis * Basis.IDENTITY.scaled(Vector3(u_size, height, v_size)),
+			world_center
+		)
+	)
 
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -2173,19 +2180,80 @@ func _create_awnings(specs: Array[Dictionary]) -> void:
 	add_child(instance)
 
 
-func _add_trim_box(
-	body: StaticBody3D,
+func _add_building_trim(
+	material: Material,
 	world_position: Vector3,
-	size: Vector3,
+	size: Vector3
+) -> void:
+	_batch_box(_building_boxes, material, world_position, size)
+
+
+## Queues one unit-cube instance for a batch. The instance colour carries the
+## material tint, so every wall/trim colour shares one draw call.
+func _batch_box(
+	batch: Dictionary,
+	material: Material,
+	world_position: Vector3,
+	size: Vector3
+) -> void:
+	_batch_box_transform(
+		batch,
+		material,
+		Transform3D(Basis.IDENTITY.scaled(size), world_position)
+	)
+
+
+func _batch_box_transform(
+	batch: Dictionary,
+	material: Material,
+	transform: Transform3D
+) -> void:
+	if not batch.has("transforms"):
+		batch["transforms"] = []
+		batch["colors"] = []
+	var color := Color.WHITE
+	if material is StandardMaterial3D:
+		color = (material as StandardMaterial3D).albedo_color
+	(batch["transforms"] as Array).append(transform)
+	(batch["colors"] as Array).append(color)
+
+
+func _flush_building_boxes(
+	batch: Dictionary,
+	node_name: String,
 	material: Material
 ) -> void:
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	mesh.material_override = material
-	mesh.position = world_position - body.position
-	body.add_child(mesh)
+	if batch.is_empty():
+		return
+	var transforms: Array = batch["transforms"]
+	var colors: Array = batch["colors"]
+	var group_mesh := MultiMesh.new()
+	group_mesh.transform_format = MultiMesh.TRANSFORM_3D
+	group_mesh.use_colors = true
+	group_mesh.mesh = BoxMesh.new()
+	group_mesh.instance_count = transforms.size()
+	for index in transforms.size():
+		group_mesh.set_instance_transform(index, transforms[index] as Transform3D)
+		group_mesh.set_instance_color(index, colors[index] as Color)
+	var group_instance := MultiMeshInstance3D.new()
+	group_instance.name = node_name
+	group_instance.multimesh = group_mesh
+	group_instance.material_override = material
+	add_child(group_instance)
+
+
+func _batch_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color.WHITE
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.85
+	return material
+
+
+func _roof_batch_material() -> StandardMaterial3D:
+	var material := WorldMaterialsScript.roof(Color.WHITE)
+	material.vertex_color_use_as_albedo = true
+	return material
 
 
 func _create_roof(spec: Dictionary) -> void:
@@ -2396,16 +2464,36 @@ func _create_curbs(transforms: Array[Transform3D]) -> void:
 
 
 ## Poles and arms are identical, so each cell draws them as two MultiMeshes.
-## Only the head, its toggleable material, and the OmniLight stay per fixture.
+## Only the two practical corners per block keep a per-fixture head material and
+## an OmniLight; the other two fixtures batch into one coloured MultiMesh and
+## glow without adding a light.
 func _create_streetlights(specs: Array[Dictionary]) -> void:
 	if specs.is_empty():
 		return
 	var poles: Array[Transform3D] = []
 	var arms: Array[Transform3D] = []
+	var decorative_lit: Array[Transform3D] = []
+	var decorative_dark: Array[Transform3D] = []
 	for spec in specs:
 		var position: Vector3 = spec["position"]
 		poles.append(Transform3D(Basis.IDENTITY, position + Vector3(0, 2.75, 0)))
 		arms.append(Transform3D(Basis.IDENTITY, position + Vector3(0.62, 5.38, 0)))
+		if bool(spec.get("practical", true)):
+			_create_streetlight_fixture(spec)
+			continue
+		var fixture_position := position + Vector3(1.25, 5.3, 0)
+		var broken := String(spec.get("condition", "working")) == "broken"
+		var lit := bool(spec.get("lit", false)) and not broken
+		var transform := Transform3D(Basis.IDENTITY, fixture_position)
+		if broken:
+			# A dead head sags slightly instead of glowing.
+			transform.basis = Basis(Vector3.BACK, 0.16)
+			decorative_dark.append(transform)
+		elif lit:
+			decorative_lit.append(transform)
+		else:
+			decorative_dark.append(transform)
+
 	var pole_mesh := CylinderMesh.new()
 	pole_mesh.top_radius = 0.07
 	pole_mesh.bottom_radius = 0.11
@@ -2415,8 +2503,23 @@ func _create_streetlights(specs: Array[Dictionary]) -> void:
 	var arm_mesh := BoxMesh.new()
 	arm_mesh.size = Vector3(1.35, 0.09, 0.09)
 	_add_multimesh(arms, arm_mesh, _materials["metal"], "StreetlightArms")
-	for spec in specs:
-		_create_streetlight_fixture(spec)
+
+	var lamp_mesh := BoxMesh.new()
+	lamp_mesh.size = Vector3(0.46, 0.14, 0.3)
+	# The decorative batch starts unlit; the world clock raises its shared
+	# emission at dusk. Its orange albedo still reads as a lamp housing by day.
+	var lit_material := _neon_material(Color("#FFB25E"), 0.0)
+	var dark_material := _neon_material(Color(0.20, 0.18, 0.15), 0.0)
+	var lit_batch := _add_multimesh(
+		decorative_lit, lamp_mesh, lit_material, "StreetlightFixturesLit", false
+	)
+	var dark_batch := _add_multimesh(
+		decorative_dark, lamp_mesh, dark_material, "StreetlightFixturesDark", false
+	)
+	if lit_batch != null:
+		lit_batch.add_to_group("city_fixture_batches")
+		lit_batch.set_meta("lit_material", lit_material)
+		lit_batch.set_meta("fixture_emission", 1.35)
 
 
 func _create_streetlight_fixture(spec: Dictionary) -> void:
@@ -2429,7 +2532,7 @@ func _create_streetlight_fixture(spec: Dictionary) -> void:
 	var lamp_box := BoxMesh.new()
 	lamp_box.size = Vector3(0.46, 0.14, 0.3)
 	lamp.mesh = lamp_box
-	# Each fixture gets its own material so a player-toggled lamp does not
+	# Each practical gets its own material so a player-toggled lamp does not
 	# switch every practical in the cell through the shared emissive cache.
 	var lamp_material := _neon_material(
 		Color("#FFB25E"), 0.0 if broken else base_emission
@@ -2449,16 +2552,16 @@ func _create_streetlight_fixture(spec: Dictionary) -> void:
 	var light := OmniLight3D.new()
 	light.position = position + Vector3(1.25, 5.15, 0)
 	light.light_color = Color("#FFB25E")
-	light.light_energy = 3.3 if lit else 0.0
-	light.omni_range = 22.0
-	light.omni_attenuation = 1.25
+	light.light_energy = 3.8 if lit else 0.0
+	light.omni_range = 26.0
+	light.omni_attenuation = 1.2
 	light.shadow_enabled = false
 	# Trees live on visual layer 2. Keeping streetlights off that layer stops
 	# a pole inside a park canopy from turning the whole crown into a glowing
 	# green blob; the moon, sky, and fill still model the silhouette.
 	light.light_cull_mask = 0xFFFFFFFF & ~(1 << 1)
 	light.add_to_group("city_lights")
-	light.set_meta("base_energy", 3.3)
+	light.set_meta("base_energy", 3.8)
 	light.set_meta("broken", broken)
 	light.set_meta("flicker", flicker)
 	light.set_meta("flicker_seed", float(spec.get("flicker_seed", 0.0)))
@@ -2477,7 +2580,7 @@ func _create_streetlight_fixture(spec: Dictionary) -> void:
 		"material": lamp_material,
 		"light": light,
 		"base_emission": base_emission,
-		"base_energy": 3.3,
+		"base_energy": 3.8,
 		"naturally_lit": lit,
 		"broken": broken,
 		"flicker": flicker,
@@ -2619,21 +2722,14 @@ func _create_benches(transforms: Array[Transform3D]) -> void:
 ## streetlight layer deliberately skips foliage so crowns stay dark masses.
 func _create_path_lights(benches: Array[Transform3D]) -> void:
 	# One lamp serves two benches; placing one at every bench doubled the
-	# light and node cost for no visible gain in the park ring.
+	# light and node cost for no visible gain in the park ring. The poles batch
+	# into one MultiMesh; only the head, its toggleable material, and the
+	# OmniLight stay per lamp.
+	var poles: Array[Transform3D] = []
 	for index in range(0, benches.size(), 2):
 		var bench := benches[index]
 		var position := bench.origin + bench.basis.z * 1.35 + Vector3(0, 0.14, 0)
-
-		var pole := MeshInstance3D.new()
-		var pole_mesh := CylinderMesh.new()
-		pole_mesh.top_radius = 0.045
-		pole_mesh.bottom_radius = 0.075
-		pole_mesh.height = 3.0
-		pole_mesh.radial_segments = 8
-		pole.mesh = pole_mesh
-		pole.material_override = _materials["metal"]
-		pole.position = position + Vector3(0, 1.5, 0)
-		add_child(pole)
+		poles.append(Transform3D(Basis.IDENTITY, position + Vector3(0, 1.5, 0)))
 
 		var head := MeshInstance3D.new()
 		var head_mesh := SphereMesh.new()
@@ -2678,6 +2774,13 @@ func _create_path_lights(benches: Array[Transform3D]) -> void:
 			"broken": false,
 			"flicker": false,
 		})
+	if not poles.is_empty():
+		var pole_mesh := CylinderMesh.new()
+		pole_mesh.top_radius = 0.045
+		pole_mesh.bottom_radius = 0.075
+		pole_mesh.height = 3.0
+		pole_mesh.radial_segments = 8
+		_add_multimesh(poles, pole_mesh, _materials["metal"], "PathLightPoles")
 
 
 ## Street hardware is batched per part so each 128 m cell pays a handful of

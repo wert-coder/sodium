@@ -65,7 +65,7 @@ The first launch imports assets and may take a few seconds.
 # Cover acceptance (48 checks: low/high classification, sight lines, scoring, agent states, drill wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/cover_test.tscn
 
-# Police acceptance (197 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, three liveries and duty kit, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, siren lifecycle, lockdown roadblock, capped knockback, HUD, main wiring)
+# Police acceptance (200 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, three liveries and duty kit, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, siren lifecycle, lockdown roadblock, capped knockback, HUD, main wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/police_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries
@@ -77,7 +77,7 @@ The first launch imports assets and may take a few seconds.
 # 10-minute unattended acceptance soak (same physics ticks, no real-time wait)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --fixed-fps 60 --path game res://tests/traffic_soak.tscn -- --soak-seconds=600
 
-# Frame-time probe at 1080p (prints avg/p95/max, then quits)
+# Frame-time probe at 1080p (prints avg/p95/max, draw calls, and triangles, then quits)
 /Applications/Godot.app/Contents/MacOS/Godot --path game --disable-vsync --resolution 1920x1080 -- --perf
 /Applications/Godot.app/Contents/MacOS/Godot --path game --disable-vsync --resolution 1920x1080 -- --perf-map
 
@@ -164,15 +164,19 @@ for deadzones, sensitivity, and the full binding table.
 
 | Melee punch animation | First-person pistol fire |
 | --- | --- |
-| ![Player throwing a right straight at the training dummy, with the extended arm, hit flash, and target health strip](docs/media/screenshot-punch.png) | ![First-person view down the pistol sights at the training dummy with a tracer, muzzle flash, ammo panel, and target health strip](docs/media/screenshot-shoot.png) |
+| ![Player throwing a right cross at the training dummy, with the attacking arm extended, the guard hand at the jaw, and the target health strip](docs/media/screenshot-punch.png) | ![First-person view down the pistol sights at the training dummy with a tracer, muzzle flash, ammo panel, and target health strip](docs/media/screenshot-shoot.png) |
 
 | Police response | Police pursuit and roadblock | Police loot drop |
 | --- | --- | --- |
-| ![Two officers holding a street with pistols drawn while the HUD shows WANTED heat; one officer has a depleted health strip](docs/media/screenshot-police.png) | ![A police cruiser parked across the lane with a red and blue light bar while a second cruiser closes, the minimap shows red/blue police blips, and the HUD shows LOCKDOWN heat](docs/media/screenshot-pursuit.png) | ![A downed officer leaves a glowing pistol pickup on the road while the HUD shows WANTED heat](docs/media/screenshot-loot.png) |
+| ![Two officers holding a street at night with two-handed pistol aim while the HUD shows WANTED heat](docs/media/screenshot-police.png) | ![A police cruiser parked across the lane with a red and blue light bar while a second cruiser closes, the minimap shows red/blue police blips, and the HUD shows LOCKDOWN heat](docs/media/screenshot-pursuit.png) | ![A downed officer leaves a glowing pistol pickup on the road while the HUD shows WANTED heat](docs/media/screenshot-loot.png) |
 
 | Police uniforms |
 | --- |
 | ![Patrol, traffic, and sergeant officers standing side by side in navy, hi-vis lime, and white shirts with dark vests, badges, radios, duty belts, holsters, and readable POLICE tabs](docs/media/screenshot-officers.png) |
+
+| Player walking gait | Police two-handed aim |
+| --- | --- |
+| ![Player mid-stride on the avenue with the imported walk cycle extending one leg and swinging the opposite arm](docs/media/screenshot-walk.png) | ![Patrol, traffic, and sergeant officers holding a two-handed pistol aim at chest height with the barrels pointed forward](docs/media/screenshot-officers-aim.png) |
 
 | Downtown avenue | Long skyline |
 | --- | --- |
@@ -325,7 +329,9 @@ the issue tracker, pull requests, CI, and release assets.
   carved doorways, batched furniture, practical lighting, and ten climbable upper floors dressed
   as apartments or workrooms; one shop carries a mixed-use dwelling above it
 - Static city content streamed in 196 128 m cells with asynchronous planning, hysteresis, and a
-  7 ms p95 frame budget; cars, pedestrians, signals, and mission markers persist across unload/reload
+  7 ms p95 frame budget; batched building masses and streetlight fixtures keep resident cells at
+  149–201 nodes and 12–15 practicals, while cars, pedestrians, signals, and mission markers persist
+  across unload/reload
 - Raycast vehicle chassis for the driven sedan: four suspension rays track the road under each
   wheel, the body heaves and rolls with terrain and weight transfer, and a pure five-speed
   drivetrain feeds a bicycle tyre model with front/rear slip, a friction circle, wet grip, and a

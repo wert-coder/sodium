@@ -79,10 +79,12 @@ settings, and an optional storefront.
   buildings may get a water tank.
 - **Neon.** Downtown and commercial blocks may get a roof-edge band and one or two vertical strips.
   Neon is emissive and unshaded, batched per cell by colour.
-- **Streetlights.** Two per block, each independently working, flickering, broken, or manually
-  switched off. Working and flickering heads cast a pooled `OmniLight3D`; broken heads stay dark
-  and offer an inspection prompt. Practicals follow the world clock and the flicker phase derives
-  from the pole position, not from extra RNG.
+- **Streetlights.** Four poles per block. Two diagonal corners carry the pooled `OmniLight3D`
+  practicals, each independently working, flickering, broken, or manually switched off; the other
+  two corners keep a glowing fixture but no light, batched into one emissive MultiMesh per cell.
+  Working and flickering practicals cast pools; broken heads stay dark and offer an inspection
+  prompt. Practicals follow the world clock and the flicker phase derives from the pole position,
+  not from extra RNG.
 - **Street benches.** Every building block gets two benches on one hashed sidewalk edge. The
   corner choice uses the block coordinate rather than the block RNG, so adding seating never
   reshuffles buildings, trees, or lights. Street benches are collected separately from park and
