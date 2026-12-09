@@ -25,8 +25,14 @@ const TAILLIGHT_MATERIALS := ["light_rear"]
 const HEADLIGHT_ENERGY := 3.4
 const TAILLIGHT_ENERGY := 1.35
 const BRAKE_ENERGY := 5.2
+const PLATE_SIZE := Vector2(0.46, 0.13)
+const PLATE_FONT_SIZE := 48
+const PLATE_PIXEL_SIZE := 0.0024
 
 @export var body_color := Color(0.62, 0.14, 0.16)
+## Empty on civilian cars. The owned sedan sets this before entering the tree,
+## so only one car in the city pays for the extra plate quads and text.
+var plate_text := ""
 
 var _parked_model: Node3D = null
 var _detail_model: Node3D = null
@@ -104,13 +110,24 @@ func _apply_paint() -> void:
 		_paint_material.clearcoat_enabled = true
 		_paint_material.clearcoat = 0.45
 		_paint_material.clearcoat_roughness = 0.12
-	_paint_material.albedo_color = body_color
+	# A battered car keeps its colour but loses gloss and picks up road grime.
+	# Condition is restored on load, so the wear reads across save sessions too.
+	var wear := clampf(1.0 - condition_ratio(), 0.0, 1.0)
+	_paint_material.metallic = lerpf(0.55, 0.34, wear)
+	_paint_material.roughness = lerpf(0.27, 0.58, wear)
+	_paint_material.clearcoat = lerpf(0.45, 0.10, wear)
+	_paint_material.albedo_color = body_color.darkened(wear * 0.22)
 	if _damage_material != null:
 		_damage_material.albedo_color = body_color.darkened(0.55)
 	if _parked_model != null:
 		_apply_paint_to_model(_parked_model)
 	if _detail_model != null:
 		_apply_paint_to_model(_detail_model)
+
+
+func set_body_color(value: Color) -> void:
+	body_color = value
+	_apply_paint()
 
 
 func _build_light_materials() -> void:
@@ -173,6 +190,7 @@ func _instantiate_model(scene: PackedScene, node_name: String) -> Node3D:
 	visual.add_child(model)
 	_apply_paint_to_model(model)
 	_apply_light_materials(model)
+	_install_plate(model)
 	return model
 
 
@@ -212,6 +230,47 @@ func _apply_light_materials(model: Node3D) -> void:
 	_override_named_surfaces(model, GLASS_MATERIALS, _glass_material)
 	_override_named_surfaces(model, HEADLIGHT_MATERIALS, _headlight_material)
 	_override_named_surfaces(model, TAILLIGHT_MATERIALS, _taillight_material)
+
+
+## The owned car carries a readable registration plate front and rear. Civilian
+## cars leave [member plate_text] empty, so the quad and label cost stays at one
+## car instead of every parked sedan in the city.
+func _install_plate(model: Node3D) -> void:
+	if model == null or plate_text.is_empty():
+		return
+	var plate_material := StandardMaterial3D.new()
+	plate_material.albedo_color = Color(0.90, 0.89, 0.83)
+	plate_material.roughness = 0.58
+	plate_material.metallic = 0.0
+	for front in [true, false]:
+		var root := Node3D.new()
+		root.name = "PlateFront" if front else "PlateRear"
+		root.position = Vector3(0.0, 0.55, 2.50 if front else -2.50)
+		if not front:
+			root.rotation.y = PI
+		model.add_child(root)
+
+		var quad := QuadMesh.new()
+		quad.size = PLATE_SIZE
+		var backing := MeshInstance3D.new()
+		backing.name = "PlateBacking"
+		backing.mesh = quad
+		backing.material_override = plate_material
+		backing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(backing)
+
+		var label := Label3D.new()
+		label.name = "PlateText"
+		label.text = plate_text
+		label.font_size = PLATE_FONT_SIZE
+		label.pixel_size = PLATE_PIXEL_SIZE
+		label.modulate = Color(0.055, 0.065, 0.075)
+		label.outline_size = 0
+		label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
+		label.double_sided = false
+		label.position = Vector3(0.0, 0.0, 0.006)
+		label.render_priority = 1
+		root.add_child(label)
 
 
 func _override_named_surfaces(
@@ -449,6 +508,7 @@ func _on_impact_damage(zone: String, _damage: float, local_point: Vector3) -> vo
 		_damage_patches[zone] = patch
 	_update_damage_patch(patch, zone, local_point)
 	_update_damage_lighting()
+	_apply_paint()
 
 
 func _ensure_damage_root() -> void:
@@ -497,6 +557,7 @@ func _on_repair_damage() -> void:
 			(patch as Node).queue_free()
 	_damage_patches.clear()
 	_update_damage_lighting()
+	_apply_paint()
 
 
 func damage_patch_count() -> int:

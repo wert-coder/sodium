@@ -35,6 +35,11 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Owned-car presentation (R3-6/R3-7): the purchased Marrow 4-door now carries a `SOD 250`
+  registration plate front and rear, wears paint wear that dulls and darkens with condition, and
+  cycles six named palette colours at the garage paint bay for $80. It is saved with its paint
+  index and plate, and the map/minimap draw it with a gold owned-car blip instead of the cyan
+  civilian marker.
 - Semantic pedestrian trips (R4-14 extension): walkers now pick `Trip.WANDER`, `Trip.COMMUTE`, or
   `Trip.ERRAND` destinations instead of walking a short loop. Errand anchors come from
   `CityGenerator.activity_errands` — benches, shop doorways, park paths, and plazas — and every

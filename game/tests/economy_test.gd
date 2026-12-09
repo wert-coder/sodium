@@ -109,6 +109,7 @@ func _ready() -> void:
 	_check_vehicle_condition()
 	await _check_world_crash_damage()
 	await _check_car_lot()
+	await _check_owned_presentation()
 	await _check_vehicle_persistence()
 	await _check_delivery_job()
 	await _check_delivery_persistence()
@@ -491,26 +492,27 @@ func _check_garage() -> void:
 ## driveway, and stop as soon as the garage prompt is in range. Ambient traffic
 ## is collision-muted for the run so a passing car cannot make this flaky, then
 ## its layers are restored.
-func _drive_into_garage() -> void:
-	if car == null or garage == null or player == null:
+func _drive_into_garage(target: Car = null) -> void:
+	var subject: Car = target if target != null else car
+	if subject == null or garage == null or player == null:
 		return
 	if player.in_vehicle:
 		player.exit_vehicle()
 	var muted: Array[Dictionary] = []
 	for node in get_tree().get_nodes_in_group("traffic"):
 		var other := node as Vehicle
-		if other == null or other == car:
+		if other == null or other == subject:
 			continue
 		muted.append({"vehicle": other, "layer": other.collision_layer})
 		other.collision_layer = 0
 
-	car.global_position = Vector3(-27.0, 0.2, 45.0)
-	car.rotation.y = -PI * 0.5
-	car.speed = 0.0
-	car.velocity = Vector3.ZERO
-	car.repair_vehicle()
-	player.global_position = car.global_position + Vector3.UP * 0.9
-	player.enter_vehicle(car)
+	subject.global_position = Vector3(-27.0, 0.2, 45.0)
+	subject.rotation.y = -PI * 0.5
+	subject.speed = 0.0
+	subject.velocity = Vector3.ZERO
+	subject.repair_vehicle()
+	player.global_position = subject.global_position + Vector3.UP * 0.9
+	player.enter_vehicle(subject)
 	Input.action_press("accelerate")
 	var reached := false
 	for _frame in 180:
@@ -519,23 +521,24 @@ func _drive_into_garage() -> void:
 			reached = true
 			break
 	Input.action_release("accelerate")
-	car.speed = 0.0
-	car.velocity = Vector3.ZERO
+	subject.speed = 0.0
+	subject.velocity = Vector3.ZERO
 	await _wait_physics(8)
 
-	_check(reached, "the car drives from the west road into the garage radius")
-	_check(
-		car.global_position.x > -18.0,
-		"the car crosses the plaza curb through the service driveway"
-	)
-	_check(
-		car.global_position.y > SidewalkGraph.SIDEWALK_Y - 0.03,
-		"the car ends on the raised plaza surface"
-	)
-	_check(
-		is_equal_approx(car.condition, Vehicle.MAX_CONDITION),
-		"the marked driveway does not count as a crash"
-	)
+	if subject == car:
+		_check(reached, "the car drives from the west road into the garage radius")
+		_check(
+			subject.global_position.x > -18.0,
+			"the car crosses the plaza curb through the service driveway"
+		)
+		_check(
+			subject.global_position.y > SidewalkGraph.SIDEWALK_Y - 0.03,
+			"the car ends on the raised plaza surface"
+		)
+		_check(
+			is_equal_approx(subject.condition, Vehicle.MAX_CONDITION),
+			"the marked driveway does not count as a crash"
+		)
 	for entry in muted:
 		var other := entry["vehicle"] as Vehicle
 		if is_instance_valid(other):
@@ -703,6 +706,18 @@ func _check_car_lot() -> void:
 			owned.body_color == VehicleGarage.DEFAULT_COLOR,
 			"the owned car uses its lot paint"
 		)
+		_check(owned.is_in_group("owned_car"), "the owned car has its own map group")
+		_check(owned.plate_text == VehicleGarage.PLATE, "the owned car carries its registration")
+		_check(
+			owned.find_child("PlateFront", true, false) != null
+			and owned.find_child("PlateRear", true, false) != null,
+			"the owned car has front and rear plate nodes"
+		)
+		var plate_label := owned.find_child("PlateText", true, false) as Label3D
+		_check(
+			plate_label != null and plate_label.text == VehicleGarage.PLATE,
+			"the plate label shows the registration"
+		)
 	await _wait_frames(2)
 	_check(
 		hud.prompt_label.text == "Owned car — Marrow 4-door",
@@ -712,6 +727,49 @@ func _check_car_lot() -> void:
 	await _wait_frames(2)
 	_check(GameState.money == 400, "a second car purchase costs nothing")
 	_check(denied_reason.contains("already own"), "the repeat refusal says the car is owned")
+
+
+## The owned car is a persistent object, not just a purchase flag: it carries a
+## registration plate, its paint is named, and the garage paint bay cycles it.
+func _check_owned_presentation() -> void:
+	var owned := vehicle_garage.owned_car
+	if owned == null:
+		_fail("the presentation check needs a purchased car")
+		return
+	_check(vehicle_garage.paint_name() == "Copper", "the lot car starts in Copper")
+	if player.in_vehicle:
+		player.exit_vehicle()
+	# The owned car starts in its lot stall, so move the paint-bay trigger to
+	# it for this check instead of teleporting a live body through the plaza
+	# collision. The spatial garage entry is covered by _check_garage().
+	var garage_home := garage.global_position
+	garage.global_position = owned.global_position
+	player.global_position = owned.global_position + Vector3.UP
+	player.enter_vehicle(owned)
+	GameState.set_money(500)
+	await _wait_physics(4)
+	await _wait_frames(3)
+	_check(garage.is_player_in_range(), "the owned car reaches the paint bay")
+	_check(
+		hud.prompt_label.text.contains("Repaint (Copper)") and hud.prompt_label.text.contains("$80"),
+		"a clean owned car offers a named repaint"
+	)
+	purchase_count = 0
+	_send_interact()
+	await _wait_frames(2)
+	_check(purchase_count == 1, "the repaint emits the purchased signal")
+	_check(purchased_kind == ServicePoint.Kind.GARAGE, "the repaint reports the garage service")
+	_check(purchased_cost == ServicePoint.REPAINT_PRICE, "the repaint reports its price")
+	_check(GameState.money == 420, "the repaint removes exactly $80")
+	_check(vehicle_garage.paint_name() == "Graphite", "the paint bay advances the palette")
+	_check(
+		owned.body_color == VehicleGarage.PAINT_COLORS[1],
+		"the repaint reaches the live car"
+	)
+	_check(hud.toast_label.text == "Repainted graphite — $80", "the repaint shows its toast")
+	garage.global_position = garage_home
+	player.exit_vehicle()
+	await _wait_physics(3)
 
 
 func _check_vehicle_persistence() -> void:
@@ -739,6 +797,11 @@ func _check_vehicle_persistence() -> void:
 	)
 	var color_data: Array = garage_data.get("color", [])
 	_check(color_data.size() == 3, "the save records the car paint")
+	_check(int(garage_data.get("paint_index", -1)) == 1, "the save records the paint choice")
+	_check(
+		str(garage_data.get("plate", "")) == VehicleGarage.PLATE,
+		"the save records the registration"
+	)
 
 	# Empty the live garage, as a fresh session would, then load the save.
 	vehicle_garage.load_save_data({})
@@ -757,9 +820,12 @@ func _check_vehicle_persistence() -> void:
 			"loading returns the car to the lot"
 		)
 		_check(
-			owned.body_color == VehicleGarage.DEFAULT_COLOR,
+			owned.body_color == VehicleGarage.PAINT_COLORS[1],
 			"loading restores the car paint"
 		)
+		_check(vehicle_garage.paint_name() == "Graphite", "loading restores the paint name")
+		_check(owned.plate_text == VehicleGarage.PLATE, "loading restores the plate")
+		_check(owned.is_in_group("owned_car"), "loading restores the owned-car map group")
 	_check(GameState.money == 400, "loading restores cash after the car purchase")
 	_check(not player.in_vehicle, "loading an owned-car save leaves the player on foot")
 

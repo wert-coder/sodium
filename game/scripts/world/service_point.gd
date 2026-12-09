@@ -23,6 +23,7 @@ const VEHICLE_PRICE := 600
 const REPAIR_BASE := 40
 const REPAIR_RATE := 1.5
 const REPAIR_STEP := 10
+const REPAINT_PRICE := 80
 
 const AMMO_COLOR := Color("#F5C451")
 const GARAGE_COLOR := Color("#7CC7FF")
@@ -74,7 +75,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		Kind.AMMO:
 			_buy_ammo()
 		Kind.GARAGE:
-			_repair_vehicle()
+			_service_garage()
 		Kind.CAR_LOT:
 			_buy_vehicle()
 	get_viewport().set_input_as_handled()
@@ -144,6 +145,10 @@ func _prompt_text() -> String:
 		return "Garage — drive a vehicle in"
 	var car := player.current_car
 	if not car.needs_repair():
+		if vehicle_garage != null and car == vehicle_garage.owned_car:
+			return "{interact} — Repaint (%s) $%d" % [
+				vehicle_garage.paint_name(), REPAINT_PRICE
+			]
 		return "Vehicle in good condition"
 	return "{interact} — Repair (%d%%) $%d" % [int(round(car.condition)), repair_cost(car)]
 
@@ -197,6 +202,37 @@ func _buy_vehicle() -> bool:
 	Sfx.play("cash", -6.0, 0.92)
 	GameState.show_toast("Bought used car — $%d" % VEHICLE_PRICE)
 	purchased.emit(kind, VEHICLE_PRICE)
+	return true
+
+
+## A clean owned car gets the paint bay; any other clean car has nothing to
+## sell. Damage always takes priority so a wreck cannot be repainted instead of
+## repaired.
+func _service_garage() -> void:
+	if player == null or not player.in_vehicle or not is_instance_valid(player.current_car):
+		_deny("Drive a vehicle into the garage")
+		return
+	var car := player.current_car
+	if car.needs_repair():
+		_repair_vehicle()
+	elif vehicle_garage != null and car == vehicle_garage.owned_car:
+		_repaint_vehicle()
+	else:
+		_deny("Vehicle in good condition")
+
+
+func _repaint_vehicle() -> bool:
+	if vehicle_garage == null or not vehicle_garage.owned:
+		_deny("Only your own car can be repainted")
+		return false
+	if GameState.money < REPAINT_PRICE:
+		_deny("Need $%d for paint" % REPAINT_PRICE)
+		return false
+	GameState.set_money(GameState.money - REPAINT_PRICE)
+	var paint := vehicle_garage.repaint()
+	Sfx.play("cash", -7.0, 0.98)
+	GameState.show_toast("Repainted %s — $%d" % [paint.to_lower(), REPAINT_PRICE])
+	purchased.emit(kind, REPAINT_PRICE)
 	return true
 
 

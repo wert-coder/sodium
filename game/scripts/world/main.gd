@@ -162,19 +162,19 @@ func _ready() -> void:
 	ammo_shop.position = AMMO_SHOP_POSITION
 	ammo_shop.setup(player, hud)
 
-	var garage: ServicePoint = ServicePointScript.new()
-	garage.name = "Garage"
-	garage.kind = ServicePoint.Kind.GARAGE
-	add_child(garage)
-	garage.position = GARAGE_POSITION
-	garage.setup(player, hud)
-
 	# The used-car lot sells one persistent sedan. The manager owns ownership,
 	# paint, and condition; the car itself returns to this lot on load.
 	vehicle_garage = VehicleGarageScript.new()
 	vehicle_garage.name = "VehicleGarage"
 	add_child(vehicle_garage)
 	vehicle_garage.setup(OWNED_CAR_POSITION, 0.0)
+
+	var garage: ServicePoint = ServicePointScript.new()
+	garage.name = "Garage"
+	garage.kind = ServicePoint.Kind.GARAGE
+	add_child(garage)
+	garage.position = GARAGE_POSITION
+	garage.setup(player, hud, vehicle_garage)
 
 	var car_lot: ServicePoint = ServicePointScript.new()
 	car_lot.name = "CarLot"

@@ -28,6 +28,7 @@ const ROAD_LINE := Color(0.850, 0.710, 0.320, 0.26)
 const PLAYER := Color("#F5F2E8")
 const OBJECTIVE := Color("#6FE3C1")
 const VEHICLE := Color("#7CC7FF")
+const OWNED_CAR := Color("#FFD166")
 const POLICE := Color("#FF4D5E")
 const POLICE_BLUE := Color("#4D8DFF")
 const SAFEHOUSE := Color("#45E0D0")
@@ -417,6 +418,16 @@ static func draw_vehicle(canvas: CanvasItem, center: Vector2, size := 4.5) -> vo
 	var rect := Rect2(center - Vector2(size, size) * 0.5, Vector2(size, size))
 	canvas.draw_rect(rect, VEHICLE)
 	canvas.draw_rect(rect, OUTLINE, false, 1.0)
+
+
+## The player's purchased car gets a warm gold blip instead of the cyan used by
+## every other drivable car, so it is findable after parking anywhere in the
+## city.
+static func draw_owned_vehicle(canvas: CanvasItem, center: Vector2, size := 7.0) -> void:
+	var rect := Rect2(center - Vector2(size, size) * 0.5, Vector2(size, size))
+	canvas.draw_rect(rect, OWNED_CAR)
+	canvas.draw_rect(rect, OUTLINE, false, 1.5)
+	canvas.draw_circle(center, maxf(1.2, size * 0.18), OUTLINE)
 
 
 ## Police blip: a red/blue diamond matching the cruiser light bar. Roadblocks

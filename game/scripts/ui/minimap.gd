@@ -125,7 +125,10 @@ func _draw() -> void:
 			continue
 		var point := world_to_local(car.global_position)
 		if inner.has_point(point):
-			CityMap.draw_vehicle(self, point)
+			if car.is_in_group("owned_car"):
+				CityMap.draw_owned_vehicle(self, point)
+			else:
+				CityMap.draw_vehicle(self, point)
 
 	for blip in police_points():
 		var point: Vector2 = blip["point"]

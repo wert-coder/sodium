@@ -9,7 +9,17 @@ extends Node3D
 
 const VEHICLE_ID := "marrow_4door"
 const DISPLAY_NAME := "Marrow 4-door"
+const PLATE := "SOD 250"
 const DEFAULT_COLOR := Color("#B25B3E")
+const PAINT_NAMES := ["Copper", "Graphite", "Teal", "Ivory", "Gold", "Midnight"]
+const PAINT_COLORS := [
+	Color("#B25B3E"),
+	Color("#3A3F45"),
+	Color("#2E6F6B"),
+	Color("#D8D2C4"),
+	Color("#C79A3B"),
+	Color("#2C3B57"),
+]
 const MAX_CONDITION := 100.0
 const CarScene := preload("res://scenes/vehicles/car.tscn")
 
@@ -18,6 +28,7 @@ var spawn_position := Vector3.ZERO
 var spawn_yaw := 0.0
 var stored_condition := MAX_CONDITION
 var body_color := DEFAULT_COLOR
+var paint_index := 0
 var owned_car: Car = null
 
 
@@ -39,6 +50,7 @@ func purchase() -> Car:
 	owned = true
 	stored_condition = MAX_CONDITION
 	body_color = DEFAULT_COLOR
+	paint_index = 0
 	var car := spawn_owned_car()
 	if car == null:
 		owned = false
@@ -58,11 +70,27 @@ func spawn_owned_car() -> Car:
 	car.name = "OwnedCar"
 	car.body_color = body_color
 	car.condition = stored_condition
+	car.plate_text = PLATE
+	car.add_to_group("owned_car")
 	add_child(car)
 	car.global_position = spawn_position
 	car.rotation.y = spawn_yaw
 	owned_car = car
 	return car
+
+
+## Cycles the owned car through the garage palette and applies the paint
+## immediately. Returns the new paint name for the service toast.
+func repaint() -> String:
+	paint_index = (paint_index + 1) % PAINT_COLORS.size()
+	body_color = PAINT_COLORS[paint_index]
+	if is_instance_valid(owned_car):
+		owned_car.set_body_color(body_color)
+	return paint_name()
+
+
+func paint_name() -> String:
+	return PAINT_NAMES[clampi(paint_index, 0, PAINT_NAMES.size() - 1)]
 
 
 ## Removes the owned car from the world while keeping its condition for the
@@ -89,6 +117,8 @@ func get_save_data() -> Dictionary:
 		"vehicle_id": VEHICLE_ID,
 		"condition": current_condition(),
 		"color": [body_color.r, body_color.g, body_color.b],
+		"paint_index": paint_index,
+		"plate": PLATE,
 	}
 
 
@@ -101,8 +131,33 @@ func load_save_data(data: Dictionary) -> void:
 		MAX_CONDITION
 	)
 	body_color = _read_color(data.get("color", []))
+	paint_index = _read_paint_index(data.get("paint_index", -1))
+	if paint_index >= 0:
+		body_color = PAINT_COLORS[paint_index]
 	if owned:
 		spawn_owned_car()
+
+
+func _read_paint_index(value: Variant) -> int:
+	if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT:
+		var index := int(value)
+		if index >= 0 and index < PAINT_COLORS.size():
+			return index
+		return 0
+	# Older saves only carry RGB; snap the nearest palette entry so the next
+	# repaint starts from a named colour instead of an arbitrary offset.
+	var best := 0
+	var best_distance := INF
+	for index in PAINT_COLORS.size():
+		var target: Color = PAINT_COLORS[index]
+		var dr := body_color.r - target.r
+		var dg := body_color.g - target.g
+		var db := body_color.b - target.b
+		var distance := dr * dr + dg * dg + db * db
+		if distance < best_distance:
+			best_distance = distance
+			best = index
+	return best
 
 
 func _read_color(value: Variant) -> Color:
