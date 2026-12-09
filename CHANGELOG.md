@@ -35,6 +35,32 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Semantic pedestrian trips (R4-14 extension): walkers now pick `Trip.WANDER`, `Trip.COMMUTE`, or
+  `Trip.ERRAND` destinations instead of walking a short loop. Errand anchors come from
+  `CityGenerator.activity_errands` — benches, shop doorways, park paths, and plazas — and every
+  route ends on another block; unreachable picks retry through `_plan_path`, and a heading bias
+  keeps the crowd crossing the city. `IDLE_CHANCE` fell 0.16 → 0.055 so destination pauses replace
+  endless corner loitering. World suite grew 433 → 447 with errand-anchor, own-block routing,
+  cross-block trip, label, and anchor checks.
+- Shared walker characters and police overhaul (R4-3/R4-4/R4-5/R4-6): the player, crowd, and all
+  six foot officers now use the CC0 Tevy casual walker body, skeleton, and clips. Police liveries
+  are texture atlases derived from the LOD1 GLB skin weights by `tools/generate_police_textures.py`,
+  preserving skin, hair, eyes, exposed forearms, and black boots for patrol, traffic, and sergeant
+  variants. The two-handed aim pose keeps both hands on the pistol at chest height and re-pins the
+  attachment after animation; fists curl the walker finger bones, the player's right cross extends
+  the attacking arm instead of flailing, and the gait capture lands a real contact stride. Police
+  suite grew 195 → 200 with walker-body, firing-hand-height, and barrel-alignment checks.
+- City batching and shadow pass (R8-3/R8-4/R8-5): buildings share one cell body and two coloured
+  MultiMeshes, ground slabs/grass/plazas/paths batch per material while collision stays per slab,
+  the forest splits into 500 m MultiMesh chunks with shadows off, the sun key covers 90 m with two
+  splits, and small furniture, trim, roof props, wheels, driver silhouettes, and the police duty
+  kit no longer cast. Spawn-probe geometry fell from 1,069 draws / 8.14M primitives to 367–704
+  draws / 1.07–1.72M primitives, and the static probe reports 601 surfaces / 1.096M triangles.
+  Streaming passed the strict local gate at 5.54/6.11 ms p95/max with zero visible misses.
+- Refreshed README captures (R8-5): all 46 referenced screenshots were re-rendered at 1920×1080
+  from the current build, with corrected framing, daylight/dusk clocks, and a deterministic frozen
+  capture camera; the spawn shot is now a dusk hero view, and the pickup, storefront, puddles,
+  traffic, driving, and vehicle scenarios were re-staged to match their captions.
 - Driving HUD condition and crash feedback (R8-2): while seated the HUD shows `BODY nn%` above
   the speedometer, names the worst damaged panel, colours the strip teal/amber/red as condition
   falls, and pulses red with an amber edge flash on a hit. The strip hides on exit. Adds a 1080p

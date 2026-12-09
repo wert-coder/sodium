@@ -1,9 +1,14 @@
 # Asset Register
 
 **Status:** Active
-**Last updated:** 2026-12-08
+**Last updated:** 2026-12-09
 
 Every asset added to the project is recorded here. No entry, no merge.
+
+Imported runtime art — models, textures, HDRIs, and generated derivatives — is pinned with source
+URL and SHA-256 in [`docs/03-technical/asset-pipeline.md`](../03-technical/asset-pipeline.md).
+That registry is canonical for binary assets; this register covers the project-original and
+approved-source envelope around them.
 
 ## Rules
 

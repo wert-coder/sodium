@@ -277,14 +277,14 @@ Run from the editor with F5.
 
 | ID | Steps | Expected |
 | --- | --- | --- |
-| WT1 | Launch `--screenshot=spawn` | Towers with lit window grids, articulated facades, ground-floor storefront glazing and signs, neon, signals, and a minimap showing more than the immediate 3 × 3 blocks |
+| WT1 | Launch `--screenshot=spawn` | A dusk hero view of the player on the plaza with the lit SAFEHOUSE, GARAGE, and AMMO stalls, surrounding towers with lit window grids, and a minimap showing more than the immediate 3 × 3 blocks |
 | WT2 | Launch `--screenshot=downtown` | A deep street canyon of 45–110 m towers with dense windows, setbacks, pilasters, balconies, and neon strips |
 | WT3 | Launch `--screenshot=skyline` | A long avenue with layered mid-rise buildings and the downtown towers in the distance |
 | WT4 | Launch `--screenshot=park` | Grass, crossed paths, trees, benches, planters, and a fountain framed by the surrounding district |
 | WT4a | Launch `--screenshot=facade` | Storefront glazing, sign lettering, awnings, pilasters, sills, and cornices read on the wall opposite the camera |
 | WT4b | Launch `--screenshot=edge` | The urban slab meets grass, the perimeter ring road, and the tree belt without a hard seam |
 | WT4c | Launch `--screenshot=coast` | The western bay, shoreline, sand shelf, water plane, and horizon hills read as one landscape |
-| WT4d | Launch `--screenshot=storefront` | The plaza frontage has a real open doorway into a lit room; glazing and sign lettering read in daylight |
+| WT4d | Launch `--screenshot=storefront` | The plaza frontage has a real open doorway into a lit room; awning, sign boards, pilasters, and upper-floor windows read in daylight |
 | WT4e | Launch `--screenshot=interior` | Inside the shop, the counter, shelving, products, ceiling fixtures, and open street doorway read as a walk-in room |
 | WT4f | Launch `--screenshot=interior_boutique` | Side clothing rails, hanging stock, the folded-stock table, mirror, and doorway read as a boutique |
 | WT4g | Launch `--screenshot=interior_cafe` | The service bar, pastry case, menu board, tables, and street doorway read as a café |
@@ -300,6 +300,13 @@ Run from the editor with F5.
 | WT4q | Launch `--screenshot=vehicle_damage` | The front-left three-quarter view shows separate dark dents on the front bumper and left door, with the HUD still readable |
 | WT4r | Launch `--screenshot=vehicle_skid` | Two curved tyre trails leave the rear wheels and a soft smoke puff hangs over the road behind the car |
 | WT4s | Run `--screenshot=vehicle_damage` at 1920×1080 | The driving HUD keeps every panel inside the safe area; the body strip and vitals stay legible at full-screen size |
+| WT4t | Launch `--screenshot=pickup` | A first-person street view through the open reception door shows the glowing pickup marker and the `First Job — Pick up the package` objective at 9 m |
+| WT4u | Launch `--screenshot=puddles` | A rainy dusk avenue reflects streetlights and shop windows in the wet asphalt, with lane paint and falling rain, and no pedestrian blocks the camera |
+| WT4v | Launch `--screenshot=traffic` | A detached aerial view of a night junction with the lane/lane-light debug overlay, crosswalk stripes, signals, and a passing car |
+| WT4w | Launch `--screenshot=walk` | The player is caught mid-stride in profile with one leg extended, the opposite arm swung forward, and the stance foot planted on the road |
+| WT4x | Launch `--screenshot=officers` | Patrol, traffic, and sergeant officers stand side by side with human proportions, readable `POLICE` tabs, badges, radios, duty belts, holsters, and black boots |
+| WT4y | Launch `--screenshot=officers_aim` | All three officers hold a two-handed aim at chest height with both hands on the pistol and the barrels pointed forward |
+| WT4z | Launch `--screenshot=punch` | The player's right cross extends the attacking arm toward the training dummy, the guard hand stays at the jaw, and the target health strip is visible |
 | WT5 | Walk or drive from downtown to the outer ring | Building heights drop, palettes shift, storefronts disappear, and industrial sheds replace towers |
 | WT6 | Open `M` and the minimap | The full map fits the 1.66 km city; parks are green, plazas grey, amber interior-service dots mark cafés/markets/receptions, and the player/objective/car/police icons stay on their world positions |
 | WT7 | Run `--perf` at 1080p in each district | Record avg/p95/max; investigate anything above the 16.7 ms budget before the next milestone |
