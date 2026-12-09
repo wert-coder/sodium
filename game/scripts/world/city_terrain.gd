@@ -18,6 +18,7 @@ const SEED := 20261114
 const TREE_COUNT := 3000
 const TREE_MIN_RING := 46.0
 const TREE_MAX_RING := 1250.0
+const TREE_CHUNK := 500.0
 
 var _noise: FastNoiseLite = null
 var _edge := 0.0
@@ -280,13 +281,16 @@ func _build_water() -> void:
 
 
 func _scatter_trees(materials: Dictionary) -> void:
+	# Trees are bucketed into 500 m tiles so the camera frustum can reject the
+	# forest behind it. One MultiMesh for the whole 3 km ring forced the GPU to
+	# submit every crown on every frame, and the tree line alone was over a
+	# third of the visible triangles at street level.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED + 911
-	var trunks: Array[Transform3D] = []
-	var lobes: Array[Transform3D] = []
-	var colors: Array[Color] = []
+	var chunks := {}
+	var tree_count := 0
 	var attempts := 0
-	while trunks.size() < TREE_COUNT and attempts < TREE_COUNT * 8:
+	while tree_count < TREE_COUNT and attempts < TREE_COUNT * 8:
 		attempts += 1
 		var x := rng.randf_range(-1450.0, 1450.0)
 		var z := rng.randf_range(-1450.0, 1450.0)
@@ -303,6 +307,16 @@ func _scatter_trees(materials: Dictionary) -> void:
 			continue
 		var scale := rng.randf_range(1.15, 2.1)
 		var origin := Vector3(x, height, z)
+		var key := Vector2i(
+			int(floor((x + 1500.0) / TREE_CHUNK)),
+			int(floor((z + 1500.0) / TREE_CHUNK))
+		)
+		if not chunks.has(key):
+			chunks[key] = {"trunks": [], "lobes": [], "colors": []}
+		var chunk: Dictionary = chunks[key]
+		var trunks: Array = chunk["trunks"]
+		var lobes: Array = chunk["lobes"]
+		var colors: Array = chunk["colors"]
 		trunks.append(Transform3D(
 			Basis.IDENTITY.scaled(Vector3(scale, scale, scale)),
 			origin + Vector3(0.0, 1.0 * scale, 0.0)
@@ -325,7 +339,10 @@ func _scatter_trees(materials: Dictionary) -> void:
 				origin + offset * scale
 			))
 		var tint := rng.randf_range(0.86, 1.22)
-		colors.append(Color(0.27, 0.38, 0.21) * tint)
+		var color := Color(0.27, 0.38, 0.21) * tint
+		for lobe in 5:
+			colors.append(color)
+		tree_count += 1
 
 	_trees = Node3D.new()
 	_trees.name = "TerrainTrees"
@@ -340,30 +357,47 @@ func _scatter_trees(materials: Dictionary) -> void:
 	if trunk_material != null:
 		trunk_material = trunk_material.duplicate() as StandardMaterial3D
 		trunk_material.vertex_color_use_as_albedo = true
-	var trunk_instance := _make_multimesh(trunks, trunk_mesh, trunk_material, "TerrainTrunks")
-	_trees.add_child(trunk_instance)
 
 	var canopy_mesh := SphereMesh.new()
 	canopy_mesh.radius = 1.0
 	canopy_mesh.height = 2.0
-	canopy_mesh.radial_segments = 7
-	canopy_mesh.rings = 4
+	canopy_mesh.radial_segments = 6
+	canopy_mesh.rings = 3
 	var canopy_material := materials.get("canopy") as StandardMaterial3D
 	if canopy_material != null:
 		canopy_material = canopy_material.duplicate() as StandardMaterial3D
 		canopy_material.vertex_color_use_as_albedo = true
-	var canopy := _make_multimesh(lobes, canopy_mesh, canopy_material, "TerrainCanopies")
-	# One colour per tree, repeated across its three lobes.
-	for index in lobes.size():
-		canopy.multimesh.set_instance_color(index, colors[index / 5])
-	_trees.add_child(canopy)
+
+	for raw_key in chunks:
+		var key: Vector2i = raw_key
+		var chunk: Dictionary = chunks[key]
+		var suffix := "%d_%d" % [key.x, key.y]
+		var trunk_transforms: Array[Transform3D] = []
+		for raw in chunk["trunks"]:
+			trunk_transforms.append(raw as Transform3D)
+		_trees.add_child(_make_multimesh(
+			trunk_transforms, trunk_mesh, trunk_material,
+			"TerrainTrunks_" + suffix, false
+		))
+		var lobe_transforms: Array[Transform3D] = []
+		var lobe_colors: Array[Color] = []
+		for raw in chunk["lobes"]:
+			lobe_transforms.append(raw as Transform3D)
+		for raw in chunk["colors"]:
+			lobe_colors.append(raw as Color)
+		_trees.add_child(_make_multimesh(
+			lobe_transforms, canopy_mesh, canopy_material,
+			"TerrainCanopies_" + suffix, false, lobe_colors
+		))
 
 
 func _make_multimesh(
 	transforms: Array[Transform3D],
 	mesh: Mesh,
 	material: Material,
-	node_name: String
+	node_name: String,
+	cast_shadow := true,
+	colors: Array[Color] = []
 ) -> MultiMeshInstance3D:
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -372,10 +406,16 @@ func _make_multimesh(
 	multimesh.instance_count = transforms.size()
 	for index in transforms.size():
 		multimesh.set_instance_transform(index, transforms[index])
-		multimesh.set_instance_color(index, Color.WHITE)
+		multimesh.set_instance_color(
+			index, colors[index] if index < colors.size() else Color.WHITE
+		)
 	var instance := MultiMeshInstance3D.new()
 	instance.name = node_name
 	instance.multimesh = multimesh
 	instance.material_override = material
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	instance.cast_shadow = (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if cast_shadow
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	)
 	return instance

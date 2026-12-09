@@ -190,6 +190,23 @@ visible misses, node count 9,316 → 9,713 (peak 10,107), and static memory 482.
 on the Low Power host reads 32.64 ms average, 36.28 ms p95, 1,069 draws, and 8.14M primitives, so
 draw-call and triangle reduction is the next R8-3 task.
 
+The follow-up R8-3 pass cut visible geometry from 1,069 draws / 8.14M primitives to 367–704 draws /
+1.07–1.72M primitives at the spawn probe (the range covers repeated 720p/1080p window runs and
+varies with which parked cars, pedestrians, and props fall inside the frame at the sampled frame).
+The best foreground sample read 10.20 ms average (98 fps) and 33.41 ms p95; later repeats on the
+same M1 host ranged from 8.74 ms at 1280×720 to 16.04–34.89 ms at 1920×1080, and a background
+`open -g` run is throttled to 48.55 ms, so absolute frame time is noisy under host load. Shadows
+were the dominant cost: the sun key now covers 90 m with two splits, the forest is bucketed into
+500 m MultiMesh chunks with shadow casting off and a lower-poly canopy, and small street furniture,
+facade trim, roof props, parked/traffic wheels, driver silhouettes, and the police duty kit no
+longer cast. A `--perf-noshadow` repeat read 15.57 ms / 581 draws / 1.47M primitives, confirming the
+shadow pass is the remaining frame-time driver. Sidewalk slabs, grass, plazas, and park paths batch
+into one MultiMesh per material while slab collision stays individual, and parked sedans keep only
+the body shadow. The static city probe reports 601 surfaces and 1.096M visible triangles. The 60 s
+streaming sweep passed the strict local gate again after the pass: frame p95/max 5.54/6.11 ms,
+build p95 5.76 ms, 9,318→9,707 nodes (peak 10,079), 482.8 MB peak 485.0 MB, zero visible misses.
+Compare draw/triangle counts across runs rather than absolute frame time on a loaded host.
+
 R3-2/R3-3/R3-4 add no per-cell cost: the drivetrain and tyre model are node-free `RefCounted`
 helpers stepped once per driven car per physics frame, and ambient traffic keeps its old
 lane-following AI. Only an occupied `Car` builds the `DrivenRig`: four wheel pivots, one body

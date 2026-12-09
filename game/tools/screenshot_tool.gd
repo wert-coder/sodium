@@ -230,6 +230,16 @@ func _run() -> void:
 			await get_tree().physics_frame
 		get_tree().paused = true
 
+	# Freeze the composed frame before reading it back. On macOS the window
+	# framebuffer can lag the simulation by a few frames, and a drifting
+	# gamepad would turn the chase camera after the scenario was framed. A
+	# detached copy of the current camera plus a paused tree keeps every frame
+	# identical while the readback catches up.
+	_freeze_capture_camera(scene)
+	get_tree().paused = true
+	for settle in 6:
+		await get_tree().process_frame
+
 	await RenderingServer.frame_post_draw
 	var image := get_viewport().get_texture().get_image()
 	var output := OS.get_user_data_dir().path_join("sodium_screenshot_%s.png" % _scenario)
@@ -241,6 +251,28 @@ func _run() -> void:
 
 	print("[Screenshot] Saved to %s" % output)
 	get_tree().quit()
+
+
+## Detaches a copy of the viewport camera at its current transform. Captures
+## read the window framebuffer a few frames late, so the camera in the saved
+## image must not keep moving after the scenario is framed.
+func _freeze_capture_camera(scene: Node) -> void:
+	var source := get_viewport().get_camera_3d()
+	if source == null:
+		return
+	var frozen := Camera3D.new()
+	frozen.name = "CaptureCamera"
+	scene.add_child(frozen)
+	frozen.global_transform = source.global_transform
+	frozen.fov = source.fov
+	frozen.near = source.near
+	frozen.far = source.far
+	frozen.cull_mask = source.cull_mask
+	frozen.keep_aspect = source.keep_aspect
+	frozen.h_offset = source.h_offset
+	frozen.v_offset = source.v_offset
+	frozen.projection = source.projection
+	frozen.current = true
 
 
 ## Nearest planned interior to a point, optionally filtered by archetype.
@@ -284,7 +316,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.global_position = Vector3(16.6, 0.2, -16.5)
 			if camera_rig:
 				camera_rig.rotation.y = PI
-				camera_rig.set("pitch", -0.02)
+				camera_rig.set_look_pitch(-0.02)
 			if clock != null:
 				match scenario:
 					"dawn":
@@ -308,7 +340,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.global_position = Vector3(16.6, 0.2, -16.5)
 			if camera_rig:
 				camera_rig.rotation.y = PI
-				camera_rig.set("pitch", -0.02)
+				camera_rig.set_look_pitch(-0.02)
 			if clock != null:
 				clock.set_hour(10.0, true)
 				clock.set_weather("clear", true)
@@ -323,19 +355,68 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 					controller.camera_rig.set_crouch(1.0)
 					controller.firearm.set_armed(false)
 		"spawn":
-			# Fixed south-facing hero view of the plaza and service row. Without
-			# an explicit yaw a drifting gamepad can slowly spin the capture.
-			if camera_rig:
-				camera_rig.rotation.y = PI
-				camera_rig.set("pitch", -0.2)
+			# Hero view of the opening: the player in front of the safehouse,
+			# with the service row and plaza behind. A detached camera keeps the
+			# framing fixed when a connected gamepad drifts.
+			var spawn_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if spawn_clock != null:
+				spawn_clock.set_hour(19.2, true)
+				spawn_clock.set_weather("clear", true)
+				spawn_clock.time_scale = 0.0
+			player.global_position = Vector3(0.0, 0.2, 30.0)
+			var spawn_visual := player.get_node_or_null("Visual") as Node3D
+			if spawn_visual:
+				spawn_visual.rotation.y = 0.0
+			var spawn_camera := Camera3D.new()
+			spawn_camera.name = "SpawnHeroCamera"
+			spawn_camera.fov = 55.0
+			player.get_parent().add_child(spawn_camera)
+			spawn_camera.global_position = Vector3(2.7, 1.72, 24.4)
+			spawn_camera.look_at(Vector3(0.0, 1.05, 30.0), Vector3.UP)
+			spawn_camera.current = true
 		"pickup":
-			# Stand just south of the pickup marker, angled so marker and player
-			# do not overlap in the capture.
-			player.global_position = Vector3(18.0, 0.2, 20.5)
+			# The First Job starts inside the focus reception. Stand across
+			# the office doorway so the lit room and glowing objective read
+			# from the street; the prompt itself is the interior_pickup shot.
+			var pickup_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if pickup_clock != null:
+				pickup_clock.set_hour(11.5, true)
+				pickup_clock.set_weather("clear", true)
+				pickup_clock.time_scale = 0.0
+			var pickup_city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var pickup_focus: Dictionary = {}
+			if pickup_city != null:
+				for raw in pickup_city.enterable_buildings:
+					var entry := raw as Dictionary
+					if bool(entry.get("focus", false)):
+						pickup_focus = entry
+						break
+			if pickup_focus.is_empty():
+				push_warning("[Screenshot] No focus reception found")
+				return
+			var controller := player as PlayerController
+			if controller != null:
+				controller.firearm.set_armed(false)
+				controller.camera_rig.set_explicit_view(true)
+			var pickup_outward: Vector3 = (
+				(pickup_focus["outward"] as Vector3).normalized()
+			)
+			player.global_position = (
+				(pickup_focus["door"] as Vector3)
+				+ pickup_outward * 4.6 + Vector3.UP * 0.2
+			)
 			if camera_rig:
-				camera_rig.rotation.y = -0.25
+				camera_rig.rotation.y = atan2(
+					pickup_outward.x, pickup_outward.z
+				)
+				camera_rig.set_look_pitch(-0.03)
 		"sidewalk":
 			# Stand on the raised slab looking out over the curb and road.
+			var sidewalk_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if sidewalk_clock != null:
+				sidewalk_clock.set_hour(10.6, true)
+				sidewalk_clock.set_weather("clear", true)
+				sidewalk_clock.time_scale = 0.0
 			player.global_position = Vector3(18.6, 0.32, -16.5)
 			if camera_rig:
 				camera_rig.rotation.y = -PI * 0.5
@@ -351,7 +432,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			if camera_rig:
 				camera_rig.rotation.y = PI * 0.5
 				camera_rig.position.y = 0.74
-				camera_rig.set("pitch", -0.04)
+				camera_rig.set_look_pitch(-0.04)
 				var footing_arm := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
 				if footing_arm:
 					footing_arm.spring_length = 2.15
@@ -375,7 +456,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.global_position = Vector3(22.0, 0.2, 37.7)
 			if camera_rig:
 				camera_rig.rotation.y = 0.0
-				camera_rig.set("pitch", -0.12)
+				camera_rig.set_look_pitch(-0.12)
 			if _knockdown_walker != null:
 				_knockdown_walker.set_physics_process(false)
 				var spot := Vector3(22.0, 0.2, 36.0)
@@ -391,7 +472,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				if camera_rig:
 					camera_rig.rotation.y = 0.64
 					camera_rig.position.y = 1.05
-					camera_rig.set("pitch", -0.3)
+					camera_rig.set_look_pitch(-0.3)
 					var knockdown_arm := camera_rig.get_node_or_null(
 						"SpringArm3D"
 					) as SpringArm3D
@@ -404,13 +485,16 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			# reflections, and lane paint all read in one frame.
 			var puddle_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
 			if puddle_clock != null:
-				puddle_clock.set_hour(16.4, true)
+				puddle_clock.set_hour(18.4, true)
 				puddle_clock.set_weather("rain", true)
 				puddle_clock.time_scale = 0.0
-			player.global_position = Vector3(17.0, 0.32, -8.0)
+			# Stand in the gutter lane, not on the walkway, so passing
+			# pedestrians never fill the camera's near plane. Looking north
+			# along the curb puts the crosswalk and reflections ahead.
+			player.global_position = Vector3(21.2, 0.18, -7.0)
 			if camera_rig:
-				camera_rig.rotation.y = -PI * 0.5
-				camera_rig.set("pitch", -0.34)
+				camera_rig.rotation.y = PI
+				camera_rig.set_look_pitch(-0.14)
 		"facade":
 			# Look straight up the storefront wall from the opposite curb so
 			# glazing, signs, awnings, pilasters, sills, and cornices read.
@@ -422,7 +506,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.global_position = Vector3(18.6, 0.32, -16.5)
 			if camera_rig:
 				camera_rig.rotation.y = 0.0
-				camera_rig.set("pitch", 0.26)
+				camera_rig.set_look_pitch(0.26)
 				var spring := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
 				if spring:
 					spring.rotation.x = 0.26
@@ -480,7 +564,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			if camera_rig:
 				var to_target := target - player.global_position
 				camera_rig.rotation.y = atan2(-to_target.x, -to_target.z)
-				camera_rig.set("pitch", 0.12)
+				camera_rig.set_look_pitch(0.12)
 				var spring := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
 				if spring != null:
 					spring.rotation.x = 0.12
@@ -494,7 +578,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				player.global_position = Vector3(846.0, 0.2, 36.0)
 				if camera_rig != null:
 					camera_rig.rotation.y = -PI * 0.5
-					camera_rig.set("pitch", -0.03)
+					camera_rig.set_look_pitch(-0.03)
 			else:
 				var terrain := player.get_parent().get_node_or_null("Terrain") as CityTerrain
 				var shore_y := 0.2
@@ -503,7 +587,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				player.global_position = Vector3(-900.0, shore_y, 27.0)
 				if camera_rig != null:
 					camera_rig.rotation.y = PI * 0.5
-					camera_rig.set("pitch", -0.03)
+					camera_rig.set_look_pitch(-0.03)
 		"interior_upper":
 			# Stand just inside a stair frontage and look across the room at
 			# the rear stair, open ceiling slot, and upper landing.
@@ -540,7 +624,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			)
 			if camera_rig != null:
 				camera_rig.rotation.y = atan2(outward.x, outward.z)
-				camera_rig.set("pitch", 0.02)
+				camera_rig.set_look_pitch(0.02)
 		"interior_apartment":
 			# Stand in a mixed-use apartment above a shop, looking across the
 			# bed, wardrobe, sofa, and rug toward the street windows.
@@ -587,7 +671,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			if camera_rig != null:
 				var look := (outward + tangent * 0.28).normalized()
 				camera_rig.rotation.y = atan2(-look.x, -look.z)
-				camera_rig.set("pitch", -0.06)
+				camera_rig.set_look_pitch(-0.06)
 		"interior_upper_room":
 			# Stand in the upper room looking back at the stair opening and
 			# guard rail, with the work desk and storage in frame.
@@ -629,7 +713,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			if camera_rig != null:
 				var look := (-outward + tangent * 0.40).normalized()
 				camera_rig.rotation.y = atan2(-look.x, -look.z)
-				camera_rig.set("pitch", -0.03)
+				camera_rig.set_look_pitch(-0.03)
 		"interior_service":
 			# Stand at a loaded café bar with the coffee counter in reach, so
 			# the capture shows the diegetic prompt and the bar itself.
@@ -666,7 +750,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.global_position = position - facing * 1.45 + Vector3(0.0, 0.2, 0.0)
 			if camera_rig != null:
 				camera_rig.rotation.y = atan2(-facing.x, -facing.z)
-				camera_rig.set("pitch", -0.08)
+				camera_rig.set_look_pitch(-0.08)
 		"interior_pickup":
 			# The First Job now starts inside the focus reception. Stand just
 			# inside the doorway so the capture shows the doorway framing, the
@@ -701,7 +785,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				# Look in from the door, biased toward the reception counter on
 				# the left wall so the desk, stair, and marker share the frame.
 				camera_rig.rotation.y = atan2(outward.x, outward.z) + 0.32
-				camera_rig.set("pitch", -0.03)
+				camera_rig.set_look_pitch(-0.03)
 		"interior", "interior_boutique", "interior_cafe", "interior_home", "interior_office", "storefront":
 			var main := player.get_parent()
 			var clock := main.get_node_or_null("WorldClock") as WorldClock
@@ -744,7 +828,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				controller.camera_rig.set_explicit_view(true)
 			if scenario == "storefront":
 				player.global_position = (
-					door + outward * 3.0 + Vector3(0.0, 0.2, 0.0)
+					door + outward * 5.5 + Vector3(0.0, 0.2, 0.0)
 				)
 				if camera_rig != null:
 					camera_rig.rotation.y = atan2(outward.x, outward.z)
@@ -777,10 +861,11 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				if camera_rig != null:
 					camera_rig.rotation.y = atan2(-outward.x, -outward.z)
 			if camera_rig != null:
-				camera_rig.set("pitch", -0.03)
+				var interior_pitch := 0.06 if scenario == "storefront" else -0.03
+				camera_rig.set_look_pitch(interior_pitch)
 				var spring := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
 				if spring != null:
-					spring.rotation.x = -0.03
+					spring.rotation.x = interior_pitch
 		"bench":
 			var main := player.get_parent()
 			var clock := main.get_node_or_null("WorldClock") as WorldClock
@@ -806,7 +891,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				if camera_rig != null:
 					var facing := atan2(-bench.basis.z.x, -bench.basis.z.z)
 					camera_rig.rotation.y = facing + PI * 0.72
-					camera_rig.set("pitch", -0.12)
+					camera_rig.set_look_pitch(-0.12)
 				else:
 					push_warning("[Screenshot] No bench found")
 		"failed":
@@ -820,10 +905,30 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				push_warning("[Screenshot] MissionManager not found")
 		"traffic":
 			# Stand on the north-east sidewalk looking at the nearby intersection
-			# with the lane/light debug overlay enabled.
+			# with the lane/light debug overlay enabled. The foot chase camera
+			# sits against the facade here, so a detached three-quarter view of
+			# the nearest intersection makes the overlay the subject.
 			player.global_position = Vector3(36.0, 0.2, 44.0)
 			if camera_rig:
 				camera_rig.rotation.y = 0.5
+			var traffic_city := player.get_parent().get_node_or_null("City") as CityGenerator
+			if traffic_city != null and traffic_city.road_centers.size() >= 2:
+				var junction := player.global_position
+				var junction_distance := INF
+				for road_x in traffic_city.road_centers:
+					for road_z in traffic_city.road_centers:
+						var center := Vector3(road_x, 0.0, road_z)
+						var distance := center.distance_squared_to(player.global_position)
+						if distance < junction_distance:
+							junction_distance = distance
+							junction = center
+				var overview := Camera3D.new()
+				overview.name = "TrafficOverviewCamera"
+				overview.fov = 58.0
+				player.get_parent().add_child(overview)
+				overview.global_position = junction + Vector3(-15.0, 14.0, 15.0)
+				overview.look_at(junction + Vector3(0.0, 0.6, 0.0), Vector3.UP)
+				overview.current = true
 			var debug := get_tree().get_first_node_in_group("traffic_debug") as TrafficDebug
 			if debug != null:
 				debug.set_enabled(true)
@@ -968,8 +1073,13 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			var to_car := car.global_position - player.global_position
 			if camera_rig != null:
 				camera_rig.rotation.y = atan2(-to_car.x, -to_car.z)
-				camera_rig.set("pitch", -0.08)
+				camera_rig.set_look_pitch(-0.08)
 		"car":
+			var car_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if car_clock != null:
+				car_clock.set_hour(18.4, true)
+				car_clock.set_weather("clear", true)
+				car_clock.time_scale = 0.0
 			var cars := get_tree().get_nodes_in_group("cars")
 			if cars.is_empty():
 				push_warning("[Screenshot] No cars in scene")
@@ -1126,7 +1236,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.global_position = Vector3(7.0, 0.25, 41.0)
 			if camera_rig:
 				camera_rig.rotation.y = 0.0
-				camera_rig.set("pitch", -0.06)
+				camera_rig.set_look_pitch(-0.06)
 				var spring := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
 				if spring:
 					spring.rotation.x = -0.06
@@ -1196,7 +1306,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.global_position = Vector3(19.4, 0.32, -16.5)
 			if camera_rig:
 				camera_rig.rotation.y = PI * 0.5
-				camera_rig.set("pitch", -0.20)
+				camera_rig.set_look_pitch(-0.20)
 			var controller := player as PlayerController
 			if controller != null:
 				controller.camera_rig.set_explicit_view(true)
@@ -1239,7 +1349,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.global_position = Vector3(19.4, 0.32, -16.5)
 			if camera_rig:
 				camera_rig.rotation.y = PI * 0.5
-				camera_rig.set("pitch", -0.20)
+				camera_rig.set_look_pitch(-0.20)
 			var aim_controller := player as PlayerController
 			if aim_controller != null:
 				aim_controller.camera_rig.set_explicit_view(true)
@@ -1366,7 +1476,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.global_position = Vector3(-8.0, 0.2, 33.15)
 			if camera_rig:
 				camera_rig.rotation.y = PI
-				camera_rig.set("pitch", 0.0)
+				camera_rig.set_look_pitch(0.0)
 				var economy_arm := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
 				if economy_arm:
 					economy_arm.spring_length = 3.0
@@ -1375,6 +1485,11 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 		"driveway":
 			# A car on the marked service driveway, seen from the west road.
 			# This is the approach a driver takes to the garage and used-car lot.
+			var approach_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if approach_clock != null:
+				approach_clock.set_hour(15.6, true)
+				approach_clock.set_weather("clear", true)
+				approach_clock.time_scale = 0.0
 			var approach_garage := player.get_parent().get_node_or_null("VehicleGarage") as VehicleGarage
 			if approach_garage != null:
 				approach_garage.purchase()
@@ -1419,7 +1534,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				bay_car.set_physics_process(false)
 			if camera_rig:
 				camera_rig.rotation.y = PI
-				camera_rig.set("pitch", -0.06)
+				camera_rig.set_look_pitch(-0.06)
 				var garage_arm := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
 				if garage_arm:
 					garage_arm.spring_length = 4.4
@@ -1428,6 +1543,11 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 		"carlot":
 			# Buy the sedan so the capture shows the lot sign, painted stall,
 			# spawned car, and the blue repair bay in one frame.
+			var carlot_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if carlot_clock != null:
+				carlot_clock.set_hour(15.6, true)
+				carlot_clock.set_weather("clear", true)
+				carlot_clock.time_scale = 0.0
 			var garage := player.get_parent().get_node_or_null("VehicleGarage") as VehicleGarage
 			if garage != null:
 				garage.purchase()
@@ -1510,16 +1630,26 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.global_position = Vector3(-135.0, 0.2, 27.0)
 			if camera_rig:
 				camera_rig.rotation.y = -PI * 0.5
-				camera_rig.set("pitch", 0.08)
+				camera_rig.set_look_pitch(0.08)
 		"skyline":
 			# Stand on the western ring road and look east down the long avenue
 			# toward the downtown towers.
+			var skyline_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if skyline_clock != null:
+				skyline_clock.set_hour(18.3, true)
+				skyline_clock.set_weather("clear", true)
+				skyline_clock.time_scale = 0.0
 			player.global_position = Vector3(-300.0, 0.2, 27.0)
 			if camera_rig:
 				camera_rig.rotation.y = -PI * 0.5
-				camera_rig.set("pitch", 0.12)
+				camera_rig.set_look_pitch(0.12)
 		"park":
 			# Find the park closest to the centre and look across it.
+			var park_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if park_clock != null:
+				park_clock.set_hour(10.3, true)
+				park_clock.set_weather("clear", true)
+				park_clock.time_scale = 0.0
 			var city := player.get_parent().get_node_or_null("City") as CityGenerator
 			var best := Vector3.ZERO
 			var best_distance := INF
@@ -1563,7 +1693,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				var to_target := target - player.global_position
 				if camera_rig:
 					camera_rig.rotation.y = atan2(-to_target.x, -to_target.z) + 0.26
-					camera_rig.set("pitch", -0.4)
+					camera_rig.set_look_pitch(-0.4)
 			else:
 				push_warning("[Screenshot] No hydrant planned near spawn")
 		"gamepad":

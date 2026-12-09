@@ -61,6 +61,11 @@ var _puddle_visible := false
 ## silhouette and collision stay identical.
 var _building_boxes: Dictionary = {}
 var _building_roofs: Dictionary = {}
+## Flat ground pieces (sidewalk slabs, grass, plaza, park paths) were one
+## MeshInstance3D each, which made a cell pay ~100 draw calls for boxes that
+## share one material. They accumulate here and flush as one MultiMesh per
+## material; the sidewalk collision bodies stay individual.
+var _flat_batches: Dictionary = {}
 
 
 func setup(
@@ -91,6 +96,7 @@ func build(plan: CityCellPlan) -> void:
 		_create_surface(plaza, "plaza", 0.125, 0.02)
 	for path in plan.path_rects:
 		_create_surface(path, "path", 0.14, 0.02)
+	_flush_flat_batches()
 
 	var building_body := StaticBody3D.new()
 	building_body.name = "Buildings"
@@ -142,12 +148,10 @@ func _create_slab(slab: Rect2) -> void:
 	body.collision_mask = 0
 
 	var size := Vector3(slab.size.x, SIDEWALK_HEIGHT, slab.size.y)
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	mesh.material_override = _materials["sidewalk"]
-	body.add_child(mesh)
+	_add_flat_box(
+		"sidewalk",
+		Transform3D(Basis.IDENTITY.scaled(size), body.position)
+	)
 
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -162,13 +166,34 @@ func _create_slab(slab: Rect2) -> void:
 ## Visual-only raised surface: grass, plaza paving, or a park path. The
 ## sidewalk body underneath already owns collision.
 func _create_surface(surface: Rect2, material_key: String, y: float, height: float) -> void:
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(surface.size.x, height, surface.size.y)
-	mesh.mesh = box
-	mesh.material_override = _materials[material_key]
-	mesh.position = Vector3(surface.get_center().x, y, surface.get_center().y)
-	add_child(mesh)
+	_add_flat_box(
+		material_key,
+		Transform3D(
+			Basis.IDENTITY.scaled(Vector3(surface.size.x, height, surface.size.y)),
+			Vector3(surface.get_center().x, y, surface.get_center().y)
+		)
+	)
+
+
+func _add_flat_box(material_key: String, transform: Transform3D) -> void:
+	if not _flat_batches.has(material_key):
+		_flat_batches[material_key] = []
+	(_flat_batches[material_key] as Array).append(transform)
+
+
+func _flush_flat_batches() -> void:
+	for raw_key in _flat_batches:
+		var key := String(raw_key)
+		var transforms: Array[Transform3D] = []
+		for raw in _flat_batches[key]:
+			transforms.append(raw as Transform3D)
+		_add_multimesh(
+			transforms,
+			BoxMesh.new(),
+			_materials[key],
+			"Surface_%s" % key,
+			false
+		)
 
 
 func _create_building(spec: Dictionary, body: StaticBody3D) -> void:
@@ -2101,7 +2126,8 @@ func _create_facade_trims() -> void:
 		_facade_trims,
 		BoxMesh.new(),
 		_materials["trim"],
-		"FacadeTrim"
+		"FacadeTrim",
+		false
 	)
 
 
@@ -2316,7 +2342,7 @@ func _create_roof(spec: Dictionary) -> void:
 			_roof_mesh(group["kind"]),
 			_roof_material(group["color"]),
 			"Roof_%s" % key,
-			true
+			false
 		)
 	if not tips.is_empty():
 		_add_multimesh(
@@ -2499,10 +2525,10 @@ func _create_streetlights(specs: Array[Dictionary]) -> void:
 	pole_mesh.bottom_radius = 0.11
 	pole_mesh.height = 5.5
 	pole_mesh.radial_segments = 8
-	_add_multimesh(poles, pole_mesh, _materials["metal"], "StreetlightPoles")
+	_add_multimesh(poles, pole_mesh, _materials["metal"], "StreetlightPoles", false)
 	var arm_mesh := BoxMesh.new()
 	arm_mesh.size = Vector3(1.35, 0.09, 0.09)
-	_add_multimesh(arms, arm_mesh, _materials["metal"], "StreetlightArms")
+	_add_multimesh(arms, arm_mesh, _materials["metal"], "StreetlightArms", false)
 
 	var lamp_mesh := BoxMesh.new()
 	lamp_mesh.size = Vector3(0.46, 0.14, 0.3)
@@ -2712,9 +2738,9 @@ func _create_benches(transforms: Array[Transform3D]) -> void:
 		backs.append(transform * _scaled_offset(Vector3(1.8, 0.5, 0.1), Vector3(0, 0.58, -0.2)))
 		legs.append(transform * _scaled_offset(Vector3(0.1, 0.28, 0.45), Vector3(-0.7, 0.14, 0)))
 		legs.append(transform * _scaled_offset(Vector3(0.1, 0.28, 0.45), Vector3(0.7, 0.14, 0)))
-	_add_multimesh(seats, BoxMesh.new(), _materials["bench_wood"], "BenchSeats")
-	_add_multimesh(backs, BoxMesh.new(), _materials["bench_wood"], "BenchBacks")
-	_add_multimesh(legs, BoxMesh.new(), _materials["metal"], "BenchLegs")
+	_add_multimesh(seats, BoxMesh.new(), _materials["bench_wood"], "BenchSeats", false)
+	_add_multimesh(backs, BoxMesh.new(), _materials["bench_wood"], "BenchBacks", false)
+	_add_multimesh(legs, BoxMesh.new(), _materials["metal"], "BenchLegs", false)
 
 
 ## Slim park lamps beside every other bench. They give the park and plaza a
@@ -2780,7 +2806,7 @@ func _create_path_lights(benches: Array[Transform3D]) -> void:
 		pole_mesh.bottom_radius = 0.075
 		pole_mesh.height = 3.0
 		pole_mesh.radial_segments = 8
-		_add_multimesh(poles, pole_mesh, _materials["metal"], "PathLightPoles")
+		_add_multimesh(poles, pole_mesh, _materials["metal"], "PathLightPoles", false)
 
 
 ## Street hardware is batched per part so each 128 m cell pays a handful of
@@ -2822,35 +2848,35 @@ func _create_hydrants(transforms: Array[Transform3D]) -> void:
 	base_mesh.bottom_radius = 0.21
 	base_mesh.height = 0.12
 	base_mesh.radial_segments = 10
-	_add_multimesh(bases, base_mesh, _materials["hydrant"], "HydrantBases")
+	_add_multimesh(bases, base_mesh, _materials["hydrant"], "HydrantBases", false)
 
 	var barrel_mesh := CylinderMesh.new()
 	barrel_mesh.top_radius = 0.105
 	barrel_mesh.bottom_radius = 0.135
 	barrel_mesh.height = 0.52
 	barrel_mesh.radial_segments = 10
-	_add_multimesh(barrels, barrel_mesh, _materials["hydrant"], "HydrantBarrels")
+	_add_multimesh(barrels, barrel_mesh, _materials["hydrant"], "HydrantBarrels", false)
 
 	var dome_mesh := SphereMesh.new()
 	dome_mesh.radius = 0.12
 	dome_mesh.height = 0.2
 	dome_mesh.radial_segments = 10
 	dome_mesh.rings = 5
-	_add_multimesh(domes, dome_mesh, _materials["hydrant"], "HydrantDomes")
+	_add_multimesh(domes, dome_mesh, _materials["hydrant"], "HydrantDomes", false)
 
 	var bonnet_mesh := CylinderMesh.new()
 	bonnet_mesh.top_radius = 0.045
 	bonnet_mesh.bottom_radius = 0.07
 	bonnet_mesh.height = 0.08
 	bonnet_mesh.radial_segments = 6
-	_add_multimesh(bonnets, bonnet_mesh, _materials["metal"], "HydrantBonnets")
+	_add_multimesh(bonnets, bonnet_mesh, _materials["metal"], "HydrantBonnets", false)
 
 	var nozzle_mesh := CylinderMesh.new()
 	nozzle_mesh.top_radius = 0.05
 	nozzle_mesh.bottom_radius = 0.06
 	nozzle_mesh.height = 0.14
 	nozzle_mesh.radial_segments = 8
-	_add_multimesh(nozzles, nozzle_mesh, _materials["metal"], "HydrantNozzles")
+	_add_multimesh(nozzles, nozzle_mesh, _materials["metal"], "HydrantNozzles", false)
 
 
 func _create_bins(transforms: Array[Transform3D]) -> void:
@@ -2864,9 +2890,9 @@ func _create_bins(transforms: Array[Transform3D]) -> void:
 		bodies.append(transform * _scaled_offset(Vector3(0.56, 0.92, 0.52), Vector3(0, 0.5, 0)))
 		lids.append(transform * _scaled_offset(Vector3(0.6, 0.07, 0.56), Vector3(0, 0.99, 0)))
 		bands.append(transform * _scaled_offset(Vector3(0.58, 0.07, 0.54), Vector3(0, 0.26, 0)))
-	_add_multimesh(bodies, BoxMesh.new(), _materials["bin"], "BinBodies")
-	_add_multimesh(lids, BoxMesh.new(), _materials["metal"], "BinLids")
-	_add_multimesh(bands, BoxMesh.new(), _materials["metal"], "BinBands")
+	_add_multimesh(bodies, BoxMesh.new(), _materials["bin"], "BinBodies", false)
+	_add_multimesh(lids, BoxMesh.new(), _materials["metal"], "BinLids", false)
+	_add_multimesh(bands, BoxMesh.new(), _materials["metal"], "BinBands", false)
 
 
 func _create_bollards(transforms: Array[Transform3D]) -> void:
@@ -2885,21 +2911,21 @@ func _create_bollards(transforms: Array[Transform3D]) -> void:
 	post_mesh.bottom_radius = 0.1
 	post_mesh.height = 0.82
 	post_mesh.radial_segments = 8
-	_add_multimesh(posts, post_mesh, _materials["metal"], "BollardPosts")
+	_add_multimesh(posts, post_mesh, _materials["metal"], "BollardPosts", false)
 
 	var cap_mesh := SphereMesh.new()
 	cap_mesh.radius = 0.09
 	cap_mesh.height = 0.12
 	cap_mesh.radial_segments = 8
 	cap_mesh.rings = 4
-	_add_multimesh(caps, cap_mesh, _materials["metal"], "BollardCaps")
+	_add_multimesh(caps, cap_mesh, _materials["metal"], "BollardCaps", false)
 
 	var ring_mesh := CylinderMesh.new()
 	ring_mesh.top_radius = 0.087
 	ring_mesh.bottom_radius = 0.087
 	ring_mesh.height = 0.07
 	ring_mesh.radial_segments = 8
-	_add_multimesh(rings, ring_mesh, _materials["lane"], "BollardRings")
+	_add_multimesh(rings, ring_mesh, _materials["lane"], "BollardRings", false)
 
 
 func _create_manholes(transforms: Array[Transform3D]) -> void:
@@ -2916,14 +2942,14 @@ func _create_manholes(transforms: Array[Transform3D]) -> void:
 	ring_mesh.bottom_radius = 0.42
 	ring_mesh.height = 0.03
 	ring_mesh.radial_segments = 16
-	_add_multimesh(rings, ring_mesh, _materials["metal"], "ManholeRings")
+	_add_multimesh(rings, ring_mesh, _materials["metal"], "ManholeRings", false)
 
 	var disc_mesh := CylinderMesh.new()
 	disc_mesh.top_radius = 0.34
 	disc_mesh.bottom_radius = 0.34
 	disc_mesh.height = 0.014
 	disc_mesh.radial_segments = 16
-	_add_multimesh(discs, disc_mesh, _materials["grate"], "ManholeCovers")
+	_add_multimesh(discs, disc_mesh, _materials["grate"], "ManholeCovers", false)
 
 
 func _create_drains(transforms: Array[Transform3D]) -> void:
@@ -2939,8 +2965,8 @@ func _create_drains(transforms: Array[Transform3D]) -> void:
 				Vector3(0.08, 0.02, 0.34),
 				Vector3(offset_x, 0.045, 0)
 			))
-	_add_multimesh(frames, BoxMesh.new(), _materials["metal"], "DrainFrames")
-	_add_multimesh(slats, BoxMesh.new(), _materials["grate"], "DrainSlats")
+	_add_multimesh(frames, BoxMesh.new(), _materials["metal"], "DrainFrames", false)
+	_add_multimesh(slats, BoxMesh.new(), _materials["grate"], "DrainSlats", false)
 
 
 func _create_planters(transforms: Array[Transform3D]) -> void:
@@ -2951,8 +2977,8 @@ func _create_planters(transforms: Array[Transform3D]) -> void:
 	for transform in transforms:
 		boxes.append(transform * _scaled_offset(Vector3(1.4, 0.5, 1.4), Vector3(0, 0.25, 0)))
 		foliage.append(transform * _scaled_offset(Vector3(1.1, 0.5, 1.1), Vector3(0, 0.75, 0)))
-	_add_multimesh(boxes, BoxMesh.new(), _materials["planter"], "Planters")
-	_add_multimesh(foliage, BoxMesh.new(), _materials["foliage"], "PlanterFoliage")
+	_add_multimesh(boxes, BoxMesh.new(), _materials["planter"], "Planters", false)
+	_add_multimesh(foliage, BoxMesh.new(), _materials["foliage"], "PlanterFoliage", false)
 
 
 func _create_fountain(fountain: Dictionary) -> void:

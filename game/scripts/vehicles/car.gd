@@ -59,6 +59,7 @@ func _ready() -> void:
 	_clear_proxy_visuals()
 	_parked_model = _instantiate_model(SEDAN_PARKED, "ParkedSedan")
 	_parked_model.visible = true
+	_prune_parked_shadows(_parked_model)
 
 
 ## The base class owns throttle, steering, and crash checks. The override adds
@@ -134,6 +135,19 @@ func _build_light_materials() -> void:
 	_taillight_material.emission = Color(1.0, 0.035, 0.02)
 	_taillight_material.emission_energy_multiplier = TAILLIGHT_ENERGY
 	_taillight_material.roughness = 0.3
+
+
+## A parked sedan is mostly trim, glass, interior, and wheels. Only the body
+## needs to cast; the rest adds dozens of shadow-pass surfaces per car for
+## shadows no one can see beside a kerb.
+func _prune_parked_shadows(model: Node3D) -> void:
+	if model == null:
+		return
+	for child in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := child as MeshInstance3D
+		if mesh_instance.name == "body":
+			continue
+		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _clear_proxy_visuals() -> void:

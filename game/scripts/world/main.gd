@@ -402,7 +402,12 @@ func _setup_environment() -> void:
 	sun.light_color = Color("#B9C9F2")
 	sun.light_energy = 0.68
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 190.0
+	# The moon key only needs crisp shadows around the player's block. At
+	# 190 m the four-split atlas re-rendered most of the streamed city for
+	# shadows the street lighting already hides; 90 m with two splits keeps
+	# the near contact shadows and removes roughly two thirds of that pass.
+	sun.directional_shadow_max_distance = 90.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.shadow_bias = 0.018
 	sun.shadow_normal_bias = 0.9
 	add_child(sun)

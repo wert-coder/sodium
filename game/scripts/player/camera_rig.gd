@@ -228,6 +228,15 @@ func set_crouch(value: float) -> void:
 	_crouch = clampf(value, 0.0, 1.0)
 
 
+## Sets the chase/aim pitch directly. Scripted captures and tests use this so
+## the stored pitch and the spring arm never disagree (a bare `pitch` write
+## leaves the arm at its previous angle).
+func set_look_pitch(value: float) -> void:
+	var limits := _pitch_limits()
+	pitch = clampf(value, limits.x, limits.y)
+	spring_arm.rotation.x = pitch
+
+
 ## Short downward camera impulse on a hard landing.
 func add_landing_kick(strength: float) -> void:
 	_landing_offset = maxf(_landing_offset, clampf(strength, 0.0, 0.18))

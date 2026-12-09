@@ -1644,6 +1644,18 @@ func _build_walker_kit() -> void:
 		_build_walker_pistol(right_hand)
 		_build_walker_baton(right_hand)
 
+	# The duty kit is a stack of small plates, straps, pouches, and badges.
+	# Their individual shadows are invisible at gameplay distance but the
+	# shadow pass pays for every surface; the walker body still grounds the
+	# officer. Disable kit shadows once, after every piece exists.
+	for anchor in [chest, head, hips, right_hand]:
+		if anchor == null:
+			continue
+		for child in anchor.find_children("*", "MeshInstance3D", true, false):
+			(child as MeshInstance3D).cast_shadow = (
+				GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			)
+
 
 func _build_walker_pistol(parent: Node3D) -> void:
 	var metal := _walker_material(Color(0.16, 0.18, 0.21), 0.34, 0.65)

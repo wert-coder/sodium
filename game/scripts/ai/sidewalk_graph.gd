@@ -114,6 +114,25 @@ func node_count() -> int:
 	return points.size()
 
 
+## Block index owning a graph node. Each block contributes four corner nodes
+## in a fixed order, so the division is exact and needs no lookup table.
+func block_of_node(id: int) -> int:
+	if id < 0 or id >= points.size():
+		return -1
+	return id / 4
+
+
+## Block index containing a world position, using the same grid rounding as
+## [method sidewalk_height]. Trip planning uses this to reject errands on the
+## walker's current block without a nearest-node search.
+func block_of_position(position: Vector3) -> int:
+	if _grid_size <= 0:
+		return -1
+	var i := clampi(roundi((position.x + _origin_offset) / _pitch), 0, _grid_size - 1)
+	var j := clampi(roundi((position.z + _origin_offset) / _pitch), 0, _grid_size - 1)
+	return i * _grid_size + j
+
+
 func point(id: int) -> Vector3:
 	if id < 0 or id >= points.size():
 		return Vector3.ZERO

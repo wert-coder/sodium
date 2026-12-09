@@ -17,6 +17,7 @@ const SAMPLE_FRAMES := 600
 
 var _active := false
 var _open_map := false
+var _no_shadow := false
 var _frames := 0
 var _last_usec := 0
 var _samples: Array[float] = []
@@ -29,6 +30,9 @@ func _ready() -> void:
 		elif argument == "--perf-map":
 			_active = true
 			_open_map = true
+		elif argument == "--perf-noshadow":
+			_active = true
+			_no_shadow = true
 	if not _active:
 		set_process(false)
 		return
@@ -36,6 +40,13 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _no_shadow and _frames == 1:
+		var sun := get_tree().root.find_child("Sun", true, false) as DirectionalLight3D
+		if sun != null:
+			sun.shadow_enabled = false
+		else:
+			print("[PERF] sun not found for --perf-noshadow")
+
 	var now := Time.get_ticks_usec()
 	if _last_usec > 0:
 		_samples.append(float(now - _last_usec) / 1000.0)
@@ -65,8 +76,11 @@ func _process(_delta: float) -> void:
 	var triangles := int(RenderingServer.get_rendering_info(
 		RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME
 	))
+	var objects := int(RenderingServer.get_rendering_info(
+		RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME
+	))
 	var line := (
-		"[PERF] mode=%s frames=%d avg=%.2fms p95=%.2fms max=%.2fms fps=%.1f draws=%d tris=%d"
+		"[PERF] mode=%s frames=%d avg=%.2fms p95=%.2fms max=%.2fms fps=%.1f draws=%d objects=%d tris=%d"
 		% [
 			"map" if _open_map else "gameplay",
 			count,
@@ -75,6 +89,7 @@ func _process(_delta: float) -> void:
 			worst,
 			1000.0 / maxf(average, 0.001),
 			draw_calls,
+			objects,
 			triangles,
 		]
 	)

@@ -9,13 +9,20 @@ extends CharacterBody3D
 ## produces the same destinations and pauses every run.
 
 enum State { WALK, IDLE, FLEE, GRABBED, THROWN, DOWN, DEFEATED }
+## Why a walker is on the pavement. A commute crosses several blocks, an
+## errand ends at a bench, shop doorway, park, or plaza, and a stroll is a
+## short neighbourhood loop. The trip label lets debug overlays and tests see
+## that a walker is actually going somewhere.
+enum Trip { WANDER, COMMUTE, ERRAND }
 
 const PLAYER_AVOID_RADIUS := 2.2
 const CAR_AVOID_RADIUS := 3.0
 const FAST_CAR_AVOID_RADIUS := 14.0
 const PEOPLE_AVOID_RADIUS := 1.25
 const MAX_AVOID_OFFSET := 0.8
-const IDLE_CHANCE := 0.16
+## Corner pauses are seasoning, not the main event: a walker that stops at
+## every node reads as a loop. Most of the life now happens at the destination.
+const IDLE_CHANCE := 0.055
 const ARRIVE_RADIUS := 0.45
 const AVOID_REFRESH := 0.25
 const CAR_COLLISION_MASK := 4 | 8
@@ -35,8 +42,17 @@ const HIT_FLASH_TIME := 0.18
 const THROW_GRAVITY := 22.0
 const SOLID_MASK := 1 | WALK_MASK
 const WEAPON_PANIC_RADIUS := 11.0
-const MIN_ROUTE_DISTANCE := 22.0
-const MAX_ROUTE_DISTANCE := 130.0
+const MIN_ROUTE_DISTANCE := 24.0
+const MAX_ROUTE_DISTANCE := 250.0
+## Commuters travel across the district; strollers keep to a few blocks.
+const COMMUTE_MIN_DISTANCE := 80.0
+const COMMUTE_MAX_DISTANCE := 240.0
+const STROLL_MIN_DISTANCE := 26.0
+const STROLL_MAX_DISTANCE := 72.0
+## Errand anchors are picked from real city furniture, not graph corners.
+const ERRAND_CHANCE := 0.34
+const ERRAND_MIN_DISTANCE := 30.0
+const ERRAND_MAX_DISTANCE := 165.0
 
 ## Realistic crowd assets. Every tevy civilian shares the same 55-bone rig and
 ## locomotion clips, so variants cost only their skinned meshes. LOD2 is cheap
@@ -185,6 +201,16 @@ var _anim_clock := 0.0
 var _anim_state := CharacterAnimState.new()
 var _reaction_timer := 0.0
 var _last_destination := -1
+## Active trip plan. `trip_kind` is public so the debug overlay and the
+## acceptance suite can verify that walkers cross blocks toward real places.
+var trip_kind := Trip.WANDER
+var trip_label := "walk"
+var _heading := Vector3.ZERO
+var _last_trip_was_errand := false
+var _trip_anchor := Vector3.ZERO
+var _trip_activity := PedestrianActivity.Kind.NONE
+var _trip_bench: Dictionary = {}
+var _trip_idle := 0.0
 var _population_active := true
 var _population_visible := true
 ## Test seam: a pedestrian placed by the debug helpers stays simulated even if
@@ -893,6 +919,7 @@ func panic_from(threat: Vector3, duration := FLEE_TIME) -> void:
 	_threat_position = threat
 	_flee_time = maxf(duration, 0.5)
 	state = State.FLEE
+	_clear_trip()
 	path.clear()
 	path_index = 0
 	velocity = Vector3.ZERO
@@ -934,6 +961,7 @@ func _tick_flee(delta: float) -> void:
 	collision_mask = WALK_MASK
 	state = State.WALK
 	_set_panic_mark(false)
+	_clear_trip()
 	if graph != null:
 		current_node = graph.nearest_node(global_position)
 		_choose_destination()
@@ -983,6 +1011,7 @@ func _tick_defeated(delta: float) -> void:
 	health = MAX_HEALTH
 	_flash = 0.0
 	state = State.WALK
+	_clear_trip()
 	_fall.reset()
 	_walker_lean = 0.0
 	if _visual != null:
@@ -1007,6 +1036,7 @@ func rescue_to_sidewalk(node: int) -> void:
 		return
 	health = MAX_HEALTH
 	state = State.WALK
+	_clear_trip()
 	path.clear()
 	path_index = 0
 	current_node = node
@@ -1096,6 +1126,7 @@ func relocate_to_node(node: int) -> void:
 		return
 	health = MAX_HEALTH
 	state = State.WALK
+	_clear_trip()
 	path.clear()
 	path_index = 0
 	current_node = node
@@ -1310,10 +1341,29 @@ func _arrive_at_node() -> void:
 			_begin_idle(_rng.randf_range(1.0, 3.2), _rng.randf_range(-0.9, 0.9))
 		return
 
-	# Destination reached: always pause briefly before choosing a new route.
-	# Rain shortens the pause; nightlife stretches it.
+	# Destination reached. An errand ends at its real place: the last graph
+	# node is only the nearest kerb, so the walker finishes with a short
+	# off-graph walk to the bench, doorway, or path before settling in.
+	if trip_kind == Trip.ERRAND and _trip_anchor != Vector3.ZERO:
+		var anchor := _trip_anchor
+		var activity := _trip_activity
+		var bench := _trip_bench
+		var stay := _trip_idle
+		_clear_trip()
+		_walk_to_local(
+			Vector3(anchor.x, graph.sidewalk_height(anchor), anchor.z),
+			activity, stay, bench
+		)
+		return
+
+	# Ordinary travel: a short pause, then the next trip. Commuters barely
+	# stop; rain shortens every pause and nightlife stretches it.
+	var pause := _rng.randf_range(0.6, 2.2)
+	if trip_kind == Trip.COMMUTE:
+		pause = _rng.randf_range(0.35, 1.3)
+	_clear_trip()
 	_begin_idle(
-		_rng.randf_range(0.6, 2.2) * clampf(schedule_idle_scale, 0.5, 1.5),
+		pause * clampf(schedule_idle_scale, 0.5, 1.5),
 		_rng.randf_range(-0.6, 0.6)
 	)
 
@@ -1665,6 +1715,11 @@ func debug_activity(kind: int, bench: Dictionary = {}) -> void:
 	_enter_idle(kind, 60.0, 0.0, bench)
 
 
+## Plans the next trip. Walkers choose a real errand (a bench, a shop door, a
+## park path, or a plaza) about a third of the time; the rest are commutes
+## across several blocks or short strolls. Every destination sits on a
+## different block, and the heading bias keeps the crowd flowing across the
+## city instead of orbiting one kerb.
 func _choose_destination() -> void:
 	if graph == null or graph.node_count() < 2:
 		return
@@ -1672,28 +1727,159 @@ func _choose_destination() -> void:
 		current_node = graph.nearest_node(global_position)
 	if current_node < 0:
 		return
-
 	var origin := graph.point(current_node)
-	for attempt in 12:
-		var destination := _rng.randi_range(0, graph.node_count() - 1)
-		if destination == current_node or destination == _last_destination:
-			continue
-		var distance := graph.point(destination).distance_to(origin)
-		if distance < MIN_ROUTE_DISTANCE or distance > MAX_ROUTE_DISTANCE:
-			continue
+
+	if not _last_trip_was_errand and _rng.randf() < ERRAND_CHANCE:
+		var errand := _pick_errand(origin)
+		if not errand.is_empty():
+			var anchor: Vector3 = errand["point"]
+			var destination := graph.nearest_node(anchor)
+			if (destination >= 0
+				and graph.block_of_node(destination) != graph.block_of_node(current_node)):
+				var found := graph.find_path(current_node, destination)
+				if found.size() >= 2:
+					_begin_trip(found, destination, Trip.ERRAND, errand)
+					return
+
+	var commute := _rng.randf() < 0.62
+	var plan := {}
+	var kind := Trip.COMMUTE
+	if commute:
+		plan = _plan_path(
+			origin, COMMUTE_MIN_DISTANCE, COMMUTE_MAX_DISTANCE
+		)
+	if plan.is_empty():
+		kind = Trip.WANDER
+		plan = _plan_path(
+			origin, STROLL_MIN_DISTANCE, STROLL_MAX_DISTANCE
+		)
+	if plan.is_empty():
+		kind = Trip.WANDER
+		plan = _plan_path(
+			origin, MIN_ROUTE_DISTANCE, MAX_ROUTE_DISTANCE
+		)
+	if not plan.is_empty():
+		_begin_trip(
+			plan["path"], int(plan["destination"]), kind, {}
+		)
+		return
+
+	# Fallback: walk to a neighbour so a pedestrian never stands route-less.
+	# A crosswalk neighbour crosses the street and keeps the trip off-block.
+	var fallback_neighbor := -1
+	for neighbor in graph.astar.get_point_connections(current_node):
+		var candidate := int(neighbor)
+		if fallback_neighbor < 0:
+			fallback_neighbor = candidate
+		if graph.block_of_node(candidate) != graph.block_of_node(current_node):
+			fallback_neighbor = candidate
+			break
+	if fallback_neighbor >= 0:
+		var fallback: Array[int] = [current_node, fallback_neighbor]
+		_begin_trip(fallback, fallback_neighbor, Trip.WANDER, {})
+
+
+## Picks a reachable destination in a distance band. Unreachable picks are
+## retried instead of silently falling back to a same-block neighbour, so a
+## walker that commits to a trip always arrives somewhere new.
+func _plan_path(origin: Vector3, low: float, high: float) -> Dictionary:
+	for attempt in 6:
+		var destination := _pick_route_node(origin, low, high)
+		if destination < 0:
+			break
 		var found := graph.find_path(current_node, destination)
 		if found.size() >= 2:
-			path = found
-			path_index = 1
-			_last_destination = destination
-			return
+			return {"path": found, "destination": destination}
+	return {}
 
-	# Fallback: walk to any neighbour so a pedestrian never stands route-less.
-	for neighbor in graph.astar.get_point_connections(current_node):
-		var fallback: Array[int] = [current_node, int(neighbor)]
-		path = fallback
-		path_index = 1
-		return
+
+## Picks a graph node in a distance band on another block. A heading dot
+## product keeps consecutive trips moving the same way; candidates behind the
+## walker are only used when the band has nothing else.
+func _pick_route_node(origin: Vector3, low: float, high: float) -> int:
+	var fallback := -1
+	var block := graph.block_of_node(current_node)
+	for attempt in 24:
+		var candidate := _rng.randi_range(0, graph.node_count() - 1)
+		if candidate == current_node or candidate == _last_destination:
+			continue
+		if graph.block_of_node(candidate) == block:
+			continue
+		var target := graph.point(candidate)
+		var distance := target.distance_to(origin)
+		if distance < low or distance > high:
+			continue
+		if fallback < 0:
+			fallback = candidate
+		if _heading.length_squared() > 0.0001:
+			var direction := target - origin
+			direction.y = 0.0
+			if direction.normalized().dot(_heading) < -0.15:
+				continue
+		return candidate
+	return fallback
+
+
+## Chooses a real place to go: a bench seat, an enterable shop doorway, a park
+## path, or a plaza centre. The returned dictionary carries the off-graph
+## anchor, the pose to hold, and how long to stay.
+func _pick_errand(origin: Vector3) -> Dictionary:
+	if city == null or city.activity_errands.is_empty():
+		return {}
+	var candidates: Array[Dictionary] = []
+	for raw in city.activity_errands:
+		var errand := raw as Dictionary
+		var point: Vector3 = errand["point"]
+		var distance := Vector2(
+			point.x - origin.x, point.z - origin.z
+		).length()
+		if distance < ERRAND_MIN_DISTANCE or distance > ERRAND_MAX_DISTANCE:
+			continue
+		if graph.block_of_position(point) == graph.block_of_position(origin):
+			continue
+		candidates.append(errand)
+	if candidates.is_empty():
+		return {}
+	var pick: Dictionary = candidates[_rng.randi_range(0, candidates.size() - 1)].duplicate()
+	pick["duration"] = _rng.randf_range(
+		float(pick.get("min_stay", 3.0)), float(pick.get("max_stay", 7.0))
+	)
+	return pick
+
+
+func _begin_trip(
+	route: Array[int], destination: int, kind: int, errand: Dictionary
+) -> void:
+	path = route
+	path_index = 1
+	_last_destination = destination
+	trip_kind = kind
+	_last_trip_was_errand = kind == Trip.ERRAND
+	_trip_anchor = errand.get("point", Vector3.ZERO)
+	_trip_activity = int(errand.get("activity", PedestrianActivity.Kind.NONE))
+	_trip_bench = errand.get("bench", {})
+	_trip_idle = float(errand.get("duration", 0.0))
+	var end := graph.point(destination)
+	var heading := end - graph.point(current_node)
+	heading.y = 0.0
+	if heading.length_squared() > 0.0001:
+		_heading = heading.normalized()
+	match kind:
+		Trip.COMMUTE:
+			trip_label = "commute"
+		Trip.ERRAND:
+			trip_label = String(errand.get("label", "errand"))
+		_:
+			trip_label = "stroll"
+
+
+func _clear_trip() -> void:
+	trip_kind = Trip.WANDER
+	trip_label = "walk"
+	_trip_anchor = Vector3.ZERO
+	_trip_activity = PedestrianActivity.Kind.NONE
+	_trip_bench = {}
+	_trip_idle = 0.0
 
 
 func _compute_avoidance(desired: Vector3, delta: float) -> Vector3:
@@ -1902,6 +2088,7 @@ func debug_place(start_node: int, destination_node: int) -> void:
 	collision_mask = WALK_MASK
 	_fall.reset()
 	_walker_lean = 0.0
+	_clear_trip()
 	_reset_activity_state()
 	if _visual != null:
 		_visual.visible = true

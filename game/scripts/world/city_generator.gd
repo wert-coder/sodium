@@ -201,6 +201,10 @@ var _traffic_director: TrafficDirector = null
 ## these arrays instead of walking the streamed scene tree.
 var activity_benches: Array[Dictionary] = []
 var shelter_points: Array[Vector3] = []
+## Every place a pedestrian trip can end: bench seats, shop doorways, park
+## paths, and plaza paving. The crowd picks errands from this list so walkers
+## cross blocks toward real destinations instead of orbiting one kerb.
+var activity_errands: Array[Dictionary] = []
 
 
 ## Resolves a semantic mission anchor to a stable world position. Mission JSON
@@ -570,22 +574,67 @@ func _build_block_specs() -> void:
 ## enterable doorway. Both derive from the existing plans without new RNG.
 func _build_activity_points() -> void:
 	activity_benches.clear()
+	activity_errands.clear()
 	for block in _blocks:
 		for key in ["benches", "street_benches"]:
 			for raw in block.get(key, []):
 				var bench: Transform3D = raw
 				var facing := bench.basis.z
-				activity_benches.append({
-					"seat": bench.origin + bench.basis * Vector3(0.0, 0.34, 0.0),
+				var seat := bench.origin + bench.basis * Vector3(0.0, 0.34, 0.0)
+				var bench_entry := {
+					"seat": seat,
 					"yaw": atan2(-facing.x, -facing.z),
 					"origin": bench.origin,
+				}
+				activity_benches.append(bench_entry)
+				activity_errands.append({
+					"kind": "bench",
+					"label": "bench",
+					"point": seat,
+					"activity": PedestrianActivity.Kind.SIT,
+					"bench": bench_entry,
+					"min_stay": 8.0,
+					"max_stay": 20.0,
 				})
 	shelter_points.clear()
 	for raw in enterable_buildings:
 		var entry := raw as Dictionary
 		var door: Vector3 = entry["door"]
 		var outward: Vector3 = entry["outward"]
-		shelter_points.append(door + outward * 0.95 + Vector3.UP * 0.02)
+		var threshold := door + outward * 0.95 + Vector3.UP * 0.02
+		shelter_points.append(threshold)
+		activity_errands.append({
+			"kind": "shop",
+			"label": "shop",
+			"point": threshold,
+			"activity": PedestrianActivity.Kind.LOOK,
+			"min_stay": 3.5,
+			"max_stay": 8.0,
+		})
+	# Park paths and plazas are open ground inside the block. The walker
+	# routes to the nearest corner and crosses the grass or paving locally.
+	for raw in map_paths:
+		var rect: Rect2 = (raw as Dictionary)["rect"]
+		var center := rect.get_center()
+		activity_errands.append({
+			"kind": "park",
+			"label": "park",
+			"point": Vector3(center.x, 0.14, center.y),
+			"activity": PedestrianActivity.Kind.LOOK,
+			"min_stay": 4.0,
+			"max_stay": 11.0,
+		})
+	for raw in map_plazas:
+		var rect: Rect2 = (raw as Dictionary)["rect"]
+		var center := rect.get_center()
+		activity_errands.append({
+			"kind": "plaza",
+			"label": "plaza",
+			"point": Vector3(center.x, 0.14, center.y),
+			"activity": PedestrianActivity.Kind.TALK,
+			"min_stay": 3.0,
+			"max_stay": 8.0,
+		})
 
 
 ## Nearest bench seat within `max_distance`, or an empty dictionary. The bench

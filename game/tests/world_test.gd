@@ -51,6 +51,7 @@ func _ready() -> void:
 	await _check_vehicle_dynamics()
 	await _check_weather_schedule()
 	await _check_pedestrian_activities()
+	await _check_pedestrian_trips()
 	await _check_puddles()
 	await _check_view_modes()
 	await _check_crouch()
@@ -852,6 +853,86 @@ func _check_pedestrian_activities() -> void:
 	clock.wetness = 0.0
 	clock.set_hour(21.0, true)
 	await _wait_physics(2)
+
+
+## R8-5: pedestrian trips must end at real places instead of orbiting a kerb.
+## The city plans anchors for benches, shop doors, park paths, and plazas; the
+## planner must leave the current block and label the trip for debug/tests.
+func _check_pedestrian_trips() -> void:
+	var city := main.get("city") as CityGenerator
+	_check(city != null, "the city is available for the trip probe")
+	if city == null or city.sidewalk_graph == null:
+		return
+	var graph := city.sidewalk_graph
+	_check(
+		city.activity_errands.size() >= 80,
+		"the city plans a broad set of errand anchors"
+	)
+	var kinds := {}
+	var on_own_block := 0
+	for raw in city.activity_errands:
+		var errand := raw as Dictionary
+		kinds[String(errand.get("kind", ""))] = true
+		var anchor: Vector3 = errand["point"]
+		var node := graph.nearest_node(anchor)
+		if node >= 0 and graph.block_of_node(node) == graph.block_of_position(anchor):
+			on_own_block += 1
+	_check(
+		on_own_block == city.activity_errands.size(),
+		"every errand routes to a node on its own block"
+	)
+	_check(
+		kinds.has("bench") and kinds.has("shop")
+		and kinds.has("park") and kinds.has("plaza"),
+		"errands cover benches, shop doors, parks, and plazas"
+	)
+
+	var walker := get_tree().get_first_node_in_group("pedestrians") as Pedestrian
+	_check(walker != null, "a walker is available for the trip probe")
+	if walker == null:
+		return
+	var start := graph.block_node(15, 15, 2)
+	var errand := walker.call("_pick_errand", graph.point(start)) as Dictionary
+	_check(not errand.is_empty(), "a corner can plan a real errand")
+	if not errand.is_empty():
+		var anchor: Vector3 = errand["point"]
+		_check(
+			graph.block_of_position(anchor) != graph.block_of_node(start),
+			"errands end on another block"
+		)
+		_check(
+			String(errand.get("label", "")) != "",
+			"errands carry a destination label"
+		)
+
+	var cross_block := 0
+	var labels := {}
+	var errands := 0
+	for attempt in 12:
+		walker.current_node = start
+		walker.path = [start]
+		walker.path_index = 0
+		walker._rng.seed = 1000 + attempt
+		walker.call("_choose_destination")
+		if walker.path.size() < 2:
+			continue
+		labels[walker.trip_label] = true
+		var destination := int(walker.path[walker.path.size() - 1])
+		if graph.block_of_node(destination) != graph.block_of_node(start):
+			cross_block += 1
+		if walker.trip_kind == Pedestrian.Trip.ERRAND:
+			errands += 1
+			_check(
+				(walker.get("_trip_anchor") as Vector3) != Vector3.ZERO,
+				"an errand trip carries its real-world anchor"
+			)
+	_check(
+		cross_block >= 10,
+		"planned trips cross to another block (%d/12)" % cross_block
+	)
+	_check(labels.size() >= 2, "trip labels name the errand or commute")
+	_check(errands > 0, "the planner sends some walkers on real errands")
+	walker.rescue_to_sidewalk(start)
 
 
 ## R9-2: puddles are deterministic per cell and only draw when the road is wet.
@@ -2258,7 +2339,12 @@ func _check_scale_metrics() -> void:
 	player.camera_rig.set_crouch(0.0)
 	player.camera_rig.set_seated(0.0)
 	player.camera_rig.set_explicit_view(true)
-	await _wait_physics(12)
+	# The blend runs on render frames; wait for it to settle instead of racing
+	# a fixed frame count on a loaded host.
+	for settle in 60:
+		await _wait_physics(1)
+		if player.camera_rig.view_blend() > 0.99:
+			break
 	var eye_height := player.camera_rig.position.y + player.camera_rig.camera.position.y
 	_check(
 		eye_height > 1.58 and eye_height < 1.72,

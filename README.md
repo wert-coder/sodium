@@ -156,7 +156,7 @@ for deadzones, sensitivity, and the full binding table.
 
 | Spawn | Pickup |
 | --- | --- |
-| ![Spawn view](docs/media/screenshot-spawn.png) | ![Pickup marker and prompt](docs/media/screenshot-pickup.png) |
+| ![Spawn view](docs/media/screenshot-spawn.png) | ![First Job objective and the glowing pickup marker seen through the reception doorway from the street](docs/media/screenshot-pickup.png) |
 
 | Driving | Physical sidewalk and curb |
 | --- | --- |
@@ -188,7 +188,7 @@ for deadzones, sensitivity, and the full binding table.
 
 | Shopfront | Inside the shop |
 | --- | --- |
-| ![Storefront with an open doorway, lit interior, sign lettering, and pilasters](docs/media/screenshot-storefront.png) | ![Shop interior with a counter, stocked shelving, ceiling lights, and the open street doorway](docs/media/screenshot-interior.png) |
+| ![Storefront with an open doorway, lit interior, awning, pilasters, and upper-floor windows](docs/media/screenshot-storefront.png) | ![Shop interior with a counter, stocked shelving, ceiling lights, and the open street doorway](docs/media/screenshot-interior.png) |
 
 | Boutique | Café |
 | --- | --- |
@@ -232,7 +232,7 @@ for deadzones, sensitivity, and the full binding table.
 
 | Rain puddles and wet asphalt |
 | --- |
-| ![A rainy dusk street with bright puddle reflections along the gutter, lane paint, storefronts, and falling rain](docs/media/screenshot-puddles.png) |
+| ![A rainy dusk avenue with wet asphalt reflecting streetlights and shop windows, lane paint, and falling rain](docs/media/screenshot-puddles.png) |
 
 | Safehouse services | Service driveway | Used-car lot | Courier board | Chop shop | Shakedown board |
 | --- | --- | --- | --- | --- | --- |

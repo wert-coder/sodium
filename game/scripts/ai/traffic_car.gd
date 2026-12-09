@@ -153,6 +153,14 @@ func _build_visual() -> void:
 		# Source faces +Z; TrafficCar.look_at() treats -Z as forward.
 		sedan.rotation.y = PI
 		visual.add_child(sedan)
+		# The pre-baked car is three surfaces. The wheel is tiny and the
+		# lamps are flat; only the body needs to enter the shadow pass.
+		for child in sedan.find_children("*", "MeshInstance3D", true, false):
+			var mesh_instance := child as MeshInstance3D
+			if String(mesh_instance.name).begins_with("wheel"):
+				mesh_instance.cast_shadow = (
+					GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				)
 
 	var headlight := StandardMaterial3D.new()
 	headlight.albedo_color = Color(1, 0.95, 0.8)
@@ -238,6 +246,7 @@ func _add_box(
 	mesh.mesh = box
 	mesh.material_override = material
 	mesh.position = box_position
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mesh)
 	return mesh
 
@@ -258,21 +267,29 @@ func _add_driver_visual(parent: Node3D) -> void:
 	_driver_visual.position = Vector3(-0.34, 1.02, 0.12)
 	parent.add_child(_driver_visual)
 
+	# The silhouette is seen through tinted glass at traffic distance; a
+	# high-resolution capsule and sphere here cost ~7,700 triangles per car.
 	var torso := MeshInstance3D.new()
 	var torso_mesh := CapsuleMesh.new()
 	torso_mesh.radius = 0.17
 	torso_mesh.height = 0.42
+	torso_mesh.radial_segments = 8
+	torso_mesh.rings = 4
 	torso.mesh = torso_mesh
 	torso.material_override = coat
+	torso.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_driver_visual.add_child(torso)
 
 	var head := MeshInstance3D.new()
 	var head_mesh := SphereMesh.new()
 	head_mesh.radius = 0.14
 	head_mesh.height = 0.28
+	head_mesh.radial_segments = 8
+	head_mesh.rings = 4
 	head.mesh = head_mesh
 	head.material_override = skin
 	head.position.y = 0.31
+	head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_driver_visual.add_child(head)
 
 
