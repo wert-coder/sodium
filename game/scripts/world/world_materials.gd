@@ -141,17 +141,16 @@ static func build() -> Dictionary:
 	# Rain puddles. A dark, almost mirror-flat water surface with just enough
 	# asphalt normal detail to break the reflection. Water is dielectric, so the
 	# specular reflection stays bright even when the albedo is nearly black.
+	# Clearcoat is deliberately omitted: at street scale it doubled the shading
+	# cost of every wet cell for a highlight the metallic response already sells.
 	var puddle := StandardMaterial3D.new()
 	puddle.albedo_color = Color(0.025, 0.035, 0.045)
-	puddle.roughness = 0.035
-	puddle.metallic = 0.0
+	puddle.roughness = 0.045
+	puddle.metallic = 0.28
 	puddle.metallic_specular = 1.0
-	puddle.clearcoat_enabled = true
-	puddle.clearcoat = 1.0
-	puddle.clearcoat_roughness = 0.03
 	puddle.normal_enabled = true
 	puddle.normal_texture = ASPHALT_NORMAL
-	puddle.normal_scale = 0.05
+	puddle.normal_scale = 0.035
 	_configure_triplanar(puddle, 0.8)
 	materials["puddle"] = puddle
 	return materials

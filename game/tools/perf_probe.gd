@@ -18,9 +18,13 @@ const SAMPLE_FRAMES := 600
 var _active := false
 var _open_map := false
 var _no_shadow := false
+var _rain := false
+var _rain_nofx := false
+var _rain_nopuddle := false
 var _frames := 0
 var _last_usec := 0
 var _samples: Array[float] = []
+var _clock: WorldClock = null
 
 
 func _ready() -> void:
@@ -33,6 +37,17 @@ func _ready() -> void:
 		elif argument == "--perf-noshadow":
 			_active = true
 			_no_shadow = true
+		elif argument == "--perf-rain":
+			_active = true
+			_rain = true
+		elif argument == "--perf-rain-nofx":
+			_active = true
+			_rain = true
+			_rain_nofx = true
+		elif argument == "--perf-rain-nopuddle":
+			_active = true
+			_rain = true
+			_rain_nopuddle = true
 	if not _active:
 		set_process(false)
 		return
@@ -46,6 +61,21 @@ func _process(_delta: float) -> void:
 			sun.shadow_enabled = false
 		else:
 			print("[PERF] sun not found for --perf-noshadow")
+	if _rain and _frames == 30:
+		_clock = get_tree().get_first_node_in_group("world_clock") as WorldClock
+		if _clock != null:
+			_clock.set_hour(21.0, true)
+			_clock.set_weather("rain", true)
+		else:
+			print("[PERF] world clock not found for --perf-rain")
+	if _rain and _frames == 45:
+		if _clock != null and _rain_nofx:
+			_clock.rain_fx_enabled = false
+		if _rain_nopuddle:
+			for node in get_tree().get_nodes_in_group("city_puddles"):
+				var puddles := node as Node3D
+				if puddles != null:
+					puddles.visible = false
 
 	var now := Time.get_ticks_usec()
 	if _last_usec > 0:
@@ -82,7 +112,7 @@ func _process(_delta: float) -> void:
 	var line := (
 		"[PERF] mode=%s frames=%d avg=%.2fms p95=%.2fms max=%.2fms fps=%.1f draws=%d objects=%d tris=%d"
 		% [
-			"map" if _open_map else "gameplay",
+			"rain" if _rain else "map" if _open_map else "gameplay",
 			count,
 			average,
 			p95,

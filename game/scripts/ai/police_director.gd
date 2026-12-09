@@ -278,6 +278,9 @@ func _refresh_cruisers() -> void:
 func _sync_cruisers(district: int, tier: int) -> void:
 	if player == null or city == null:
 		return
+	# A stolen cruiser is the player's car now, not a responder. Drop it from the
+	# fleet before counting or the director would retire or respawn around it.
+	_prune_cruisers()
 	if tier < 3:
 		_remove_roadblocks()
 	var target: int = CRUISER_COUNTS[clampi(tier, 0, CRUISER_COUNTS.size() - 1)]
@@ -420,7 +423,7 @@ func _nearest_road_center(value: float) -> float:
 
 func _has_roadblock() -> bool:
 	for cruiser in cruisers:
-		if is_instance_valid(cruiser) and cruiser.roadblock_mode:
+		if is_instance_valid(cruiser) and cruiser.roadblock_mode and not cruiser.driver:
 			return true
 	return false
 
@@ -428,7 +431,7 @@ func _has_roadblock() -> bool:
 func _remove_roadblocks() -> void:
 	for index in range(cruisers.size() - 1, -1, -1):
 		var cruiser := cruisers[index]
-		if is_instance_valid(cruiser) and cruiser.roadblock_mode:
+		if is_instance_valid(cruiser) and cruiser.roadblock_mode and not cruiser.driver:
 			_retire_cruiser(index)
 
 
@@ -437,7 +440,7 @@ func _farthest_cruiser_index() -> int:
 	var best_distance := -1.0
 	for index in cruisers.size():
 		var cruiser := cruisers[index]
-		if not is_instance_valid(cruiser):
+		if not is_instance_valid(cruiser) or cruiser.driver:
 			continue
 		var distance := cruiser.global_position.distance_squared_to(player.global_position)
 		if distance > best_distance:
@@ -449,13 +452,15 @@ func _farthest_cruiser_index() -> int:
 func _retire_cruiser(index: int) -> void:
 	var cruiser := cruisers[index]
 	cruisers.remove_at(index)
-	if is_instance_valid(cruiser):
+	if is_instance_valid(cruiser) and not cruiser.driver:
 		cruiser.queue_free()
 
 
 func _clear_cruisers() -> void:
 	for cruiser in cruisers:
-		if is_instance_valid(cruiser):
+		# A carjacked cruiser belongs to the player; clearing heat must not
+		# delete the car out from under them.
+		if is_instance_valid(cruiser) and not cruiser.driver:
 			cruiser.queue_free()
 	cruisers.clear()
 
@@ -463,7 +468,11 @@ func _clear_cruisers() -> void:
 func _prune_cruisers() -> void:
 	for index in range(cruisers.size() - 1, -1, -1):
 		var cruiser := cruisers[index]
-		if not is_instance_valid(cruiser) or cruiser.is_queued_for_deletion():
+		if (
+			not is_instance_valid(cruiser)
+			or cruiser.is_queued_for_deletion()
+			or cruiser.driver
+		):
 			cruisers.remove_at(index)
 
 

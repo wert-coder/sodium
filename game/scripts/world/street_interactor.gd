@@ -183,7 +183,7 @@ func _scan() -> void:
 func _nearest_vehicle() -> Vehicle:
 	var nearest: Vehicle = null
 	var best := VEHICLE_RANGE
-	for group in ["cars", "traffic"]:
+	for group in ["cars", "traffic", "police_cruisers"]:
 		for node in get_tree().get_nodes_in_group(group):
 			var car := node as Vehicle
 			if car == null or not is_instance_valid(car):

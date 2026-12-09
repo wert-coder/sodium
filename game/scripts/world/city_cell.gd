@@ -2269,10 +2269,22 @@ func _flush_building_boxes(
 
 
 func _batch_material() -> StandardMaterial3D:
+	# One shared concrete surface for every building mass. Instance colours still
+	# carry the district palette, but the scan gives walls real relief, grime,
+	# and a consistent texel density instead of flat painted boxes.
 	var material := StandardMaterial3D.new()
+	material.albedo_texture = WorldMaterialsScript.CONCRETE_COLOR
 	material.albedo_color = Color.WHITE
 	material.vertex_color_use_as_albedo = true
-	material.roughness = 0.85
+	material.roughness = 0.90
+	material.metallic = 0.0
+	material.normal_enabled = true
+	material.normal_texture = WorldMaterialsScript.CONCRETE_NORMAL
+	material.normal_scale = 0.30
+	material.uv1_triplanar = true
+	material.uv1_world_triplanar = true
+	material.uv1_scale = Vector3.ONE * 0.34
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return material
 
 
@@ -2459,6 +2471,7 @@ func _create_puddles(transforms: Array[Transform3D]) -> void:
 		false
 	)
 	if _puddles != null:
+		_puddles.add_to_group("city_puddles")
 		_puddle_visible = WorldMaterialsScript.current_wetness > PUDDLE_WETNESS
 		_puddles.visible = _puddle_visible
 
@@ -2578,16 +2591,16 @@ func _create_streetlight_fixture(spec: Dictionary) -> void:
 	var light := OmniLight3D.new()
 	light.position = position + Vector3(1.25, 5.15, 0)
 	light.light_color = Color("#FFB25E")
-	light.light_energy = 3.8 if lit else 0.0
-	light.omni_range = 26.0
-	light.omni_attenuation = 1.2
+	light.light_energy = 4.8 if lit else 0.0
+	light.omni_range = 29.0
+	light.omni_attenuation = 1.15
 	light.shadow_enabled = false
 	# Trees live on visual layer 2. Keeping streetlights off that layer stops
 	# a pole inside a park canopy from turning the whole crown into a glowing
 	# green blob; the moon, sky, and fill still model the silhouette.
 	light.light_cull_mask = 0xFFFFFFFF & ~(1 << 1)
 	light.add_to_group("city_lights")
-	light.set_meta("base_energy", 3.8)
+	light.set_meta("base_energy", 4.8)
 	light.set_meta("broken", broken)
 	light.set_meta("flicker", flicker)
 	light.set_meta("flicker_seed", float(spec.get("flicker_seed", 0.0)))

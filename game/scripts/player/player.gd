@@ -487,7 +487,7 @@ func _refresh_vehicle_condition() -> void:
 func try_enter_vehicle() -> void:
 	var nearest: Vehicle = null
 	var best := ENTER_RANGE
-	for group in ["cars", "traffic"]:
+	for group in ["cars", "traffic", "police_cruisers"]:
 		for node in get_tree().get_nodes_in_group(group):
 			if not is_instance_valid(node):
 				continue

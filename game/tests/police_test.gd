@@ -384,8 +384,20 @@ func _check_cruisers() -> void:
 		_check(absf(absf(delta) - PI * 0.5) < 0.2, "a roadblock parks across the lane")
 		_check(_near_road(block.global_position), "a roadblock sits on the lane it seals")
 		_check(Sfx.siren_active(block), "a roadblock keeps its siren running")
+		_check(block.is_in_group("police_cruisers"), "a roadblock is parked in the police fleet")
 		block.set_driver(true)
 		_check(not Sfx.siren_active(block), "carjacking a cruiser silences its siren")
+		_check(block.is_physics_processing(), "a carjacked roadblock wakes its physics")
+		_check(block.is_in_group("cars"), "a carjacked cruiser becomes a drivable car")
+		_check(
+			not block.is_in_group("police_cruisers"),
+			"a carjacked cruiser leaves the police fleet group"
+		)
+		director._prune_cruisers()
+		_check(
+			not director.cruisers.has(block),
+			"the director drops a carjacked cruiser from its roster"
+		)
 		block.set_driver(false)
 
 	director.clear_heat()
@@ -833,6 +845,33 @@ func _check_main_wiring() -> void:
 	_check(main_police.current_district == CityGenerator.District.DOWNTOWN, "main starts in downtown")
 	_check(main_police.total_heat() == 0.0, "main starts with no heat")
 	_check(main_hud.police_label.text == "DOWNTOWN · CALM", "main HUD starts calm")
+
+	# Carjack the response fleet through the same group search the player uses.
+	# A roadblock sleeps with physics off, so this also proves entry wakes it.
+	var stolen := PoliceCruiser.new()
+	stolen.name = "StolenRoadblock"
+	stolen.setup_roadblock(
+		main_police.city.road_centers,
+		main_police.city.sidewalk_graph,
+		main_player.global_position + Vector3(1.6, 0.1, 0.0),
+		Vector3.RIGHT,
+		0.0,
+		CityGenerator.CITY_EXTENT
+	)
+	main.add_child(stolen)
+	await _wait_physics(2)
+	stolen.global_position = main_player.global_position + Vector3(1.6, 0.1, 0.0)
+	await _wait_physics(1)
+	main_player.try_enter_vehicle()
+	await _wait_physics(1)
+	_check(main_player.in_vehicle, "the player can enter a police cruiser")
+	_check(main_player.current_car == stolen, "the entered cruiser becomes the current car")
+	_check(stolen.driver, "the stolen cruiser hands over the wheel")
+	_check(stolen.is_physics_processing(), "the stolen cruiser wakes its roadblock physics")
+	if main_player.in_vehicle:
+		main_player.exit_vehicle()
+	await _wait_physics(3)
+	stolen.queue_free()
 
 	var before := main_police.crimes_reported
 	main_player.firearm.shot_fired.emit(false, false)

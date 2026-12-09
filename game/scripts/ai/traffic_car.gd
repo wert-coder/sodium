@@ -66,8 +66,14 @@ const REVERSE_COOLDOWN := 0.25
 ## parked car touched by the player stays harmless.
 const PLAYER_IMPACT_SPEED := 3.2
 const PLAYER_IMPACT_COOLDOWN := 0.85
+const DESTINATION_MIN_DISTANCE := 70.0
+## A small hysteresis bonus for carrying straight on. It must stay in metres:
+## scaling the whole Manhattan score made the bonus grow with distance, so
+## cars ignored every useful turn until their far axis was exhausted.
+const STRAIGHT_PREFERENCE := 1.5
 
 var direction := Vector3.RIGHT
+var destination := Vector3.ZERO
 var body_color := Color(0.55, 0.55, 0.58)
 var driver_color := Color(0.2, 0.24, 0.32)
 var cruise_speed := 10.0
@@ -138,6 +144,7 @@ func _ready() -> void:
 	_build_visual()
 	_build_sensor()
 	speed = cruise_speed
+	_pick_destination()
 	_plan_next_leg()
 
 
@@ -469,6 +476,9 @@ func _become_player_car() -> void:
 	remove_from_group("traffic")
 	add_to_group("cars")
 	collision_layer = 4
+	# Roadblock cruisers park with physics switched off; taking the wheel has to
+	# wake the body or the stolen car would sit frozen in the lane.
+	set_physics_process(true)
 	if _sensor != null:
 		_sensor.enabled = false
 	if _rear_sensor != null:
@@ -587,6 +597,32 @@ func _plan_next_leg() -> void:
 
 
 func _choose_turn() -> Vector3:
+	var options: Array[Vector3] = [
+		direction,
+		direction.rotated(Vector3.UP, -PI * 0.5),
+		direction.rotated(Vector3.UP, PI * 0.5),
+	]
+	# Ambient cars are not random walkers: each one carries a cross-city
+	# destination and picks the legal forward turn that reduces the grid
+	# distance to it. The small straight preference stops needless weaving.
+	if destination != Vector3.ZERO and not road_centers.is_empty():
+		var best := direction
+		var best_score := INF
+		for option in options:
+			var exit := _intersection_center + option * EXIT_DISTANCE + _lane_offset(option)
+			var score := (
+				absf(exit.x - destination.x)
+				+ absf(exit.z - destination.z)
+			)
+			if option == direction:
+				score -= STRAIGHT_PREFERENCE
+			if score < best_score:
+				best_score = score
+				best = option
+		if best != direction:
+			turns_taken += 1
+		return best
+
 	var roll := _rng.randf()
 	var result := direction
 	if roll >= 0.55 and roll < 0.8:
@@ -597,6 +633,29 @@ func _choose_turn() -> Vector3:
 	if result != direction:
 		turns_taken += 1
 	return result
+
+
+## Picks a new map point at least one district away. Destinations come from the
+## same road-centre grid the lane follower already uses, so the route is always
+## drivable and no new pathfinding graph is needed.
+func _pick_destination() -> void:
+	if road_centers.is_empty():
+		destination = global_position + direction * 120.0
+		return
+	var best := Vector3.ZERO
+	var best_distance := -1.0
+	for _attempt in 6:
+		var x: float = road_centers[_rng.randi_range(0, road_centers.size() - 1)]
+		var z: float = road_centers[_rng.randi_range(0, road_centers.size() - 1)]
+		var point := Vector3(x, 0.0, z)
+		var distance := point.distance_to(global_position)
+		if distance >= DESTINATION_MIN_DISTANCE:
+			destination = point
+			return
+		if distance > best_distance:
+			best_distance = distance
+			best = point
+	destination = best if best_distance > 1.0 else global_position + direction * 120.0
 
 
 ## A following car should wait behind a queue at a red light or a car holding
@@ -787,7 +846,9 @@ func _cancel_detour() -> void:
 func _sensor_speed_cap(gap: float, current: float) -> float:
 	if gap == INF:
 		return current
-	return 0.0 if gap < 4.5 else minf(current, cruise_speed * 0.3)
+	if gap < 3.4:
+		return 0.0
+	return minf(current, minf(cruise_speed * 0.62, (gap - 3.4) * 1.25))
 
 
 func _inward_direction() -> Vector3:
@@ -918,6 +979,8 @@ func _complete_leg() -> void:
 	_release_reservation()
 	_waiting = false
 	direction = _next_direction
+	if destination != Vector3.ZERO and global_position.distance_to(destination) < 28.0:
+		_pick_destination()
 	_plan_next_leg()
 
 
@@ -1009,15 +1072,19 @@ func _wrap_at_bounds() -> bool:
 	if absf(direction.x) > 0.1:
 		if global_position.x > bounds:
 			global_position.x = -bounds
+			_pick_destination()
 			return true
 		elif global_position.x < -bounds:
 			global_position.x = bounds
+			_pick_destination()
 			return true
 	else:
 		if global_position.z > bounds:
 			global_position.z = -bounds
+			_pick_destination()
 			return true
 		elif global_position.z < -bounds:
 			global_position.z = bounds
+			_pick_destination()
 			return true
 	return false

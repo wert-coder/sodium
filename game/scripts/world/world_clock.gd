@@ -61,6 +61,9 @@ const WEATHER_FOG := {
 var hour := START_HOUR
 var weather := "clear"
 var rain_intensity := 0.0
+## Development probe hook: the rain particle field can be disabled to measure
+## its fill-rate cost without changing the weather or wet-road state.
+var rain_fx_enabled := true
 var wetness := 0.0
 var night_factor := 1.0
 var window_glow := 1.0
@@ -80,6 +83,7 @@ var _artificial := 1.0
 var _flicker_lights: Array[OmniLight3D] = []
 var _hud_time := 0.0
 var _sky_time := 0.0
+var _wet_timer := 0.0
 var _wet_applied := -1.0
 var _flash := 0.0
 var _flash_timer := 0.0
@@ -171,7 +175,12 @@ func _advance_weather(delta: float) -> void:
 	var dry_rate := 0.035 if target_wet < wetness else 0.13
 	wetness = move_toward(wetness, target_wet, delta * dry_rate)
 
-	if absf(wetness - _wet_applied) > 0.012:
+	# Surface materials are shared city-wide. Re-tinting them every 0.23 s through
+	# a rain ramp is wasted work, so batch the visual update at 3 Hz while the
+	# conditional wetness value the car and puddles read stays exact per frame.
+	_wet_timer -= delta
+	if _wet_timer <= 0.0 and absf(wetness - _wet_applied) > 0.012:
+		_wet_timer = 0.34
 		_apply_wetness(false)
 
 	# Storms flash a few times a minute, with the thunder arriving after the
@@ -315,8 +324,10 @@ func _apply_lighting() -> void:
 		sun_energy = (0.08 + 1.55 * smoothstep(0.0, 0.45, sun_height)) * sun_scale
 		celestial = sun_direction
 	else:
-		sun_energy = 0.17 * night_factor * (1.0 - rain_intensity * 0.55)
-		sun_color = Color("#A9BEE8")
+		# A city never goes fully black: the moon plus the accumulated glow of
+		# windows, lamps, and signs keeps pavements and faces readable at 1080p.
+		sun_energy = 0.24 * night_factor * (1.0 - rain_intensity * 0.5)
+		sun_color = Color("#AFC4F0")
 		celestial = moon_direction
 
 	if _sun != null:
@@ -327,20 +338,21 @@ func _apply_lighting() -> void:
 		_sun.look_at(_sun.global_position - celestial, up)
 
 	if _fill != null:
-		_fill.light_energy = lerpf(0.34, 0.28, day) + twilight * 0.06 + rain_intensity * 0.06
+		_fill.light_energy = lerpf(0.46, 0.30, day) + twilight * 0.06 + rain_intensity * 0.06
+		_fill.light_color = Color("#7C8CA8").lerp(Color("#52698F"), day)
 		_fill.visible = _fill.light_energy > 0.01
 
-	var fog_color := Color("#1B2434").lerp(Color("#A7B5C6"), day)
+	var fog_color := Color("#232D40").lerp(Color("#A7B5C6"), day)
 	fog_color = fog_color.lerp(Color("#D08A63"), twilight * 0.42)
 	fog_color = fog_color.lerp(Color("#555E6B"), rain_intensity * 0.55)
 	_environment.fog_light_color = fog_color
-	_environment.fog_light_energy = lerpf(0.42, 0.78, day) * (1.0 + rain_intensity * 0.24)
+	_environment.fog_light_energy = lerpf(0.50, 0.78, day) * (1.0 + rain_intensity * 0.24)
 	_environment.fog_density = lerpf(0.0010, 0.0014, day) + float(WEATHER_FOG[weather]) * 0.55
 	_environment.fog_sky_affect = lerpf(0.10, 0.22, day) + rain_intensity * 0.18
-	_environment.background_energy_multiplier = (lerpf(0.56, 0.86, day) + twilight * 0.08) * (1.0 - rain_intensity * 0.16)
-	_environment.ambient_light_energy = (lerpf(0.78, 0.70, day) + twilight * 0.22) * (1.0 - rain_intensity * 0.18)
-	_environment.tonemap_exposure = lerpf(1.12, 0.98, day) + rain_intensity * 0.04
-	_environment.glow_intensity = lerpf(0.5, 0.16, day)
+	_environment.background_energy_multiplier = (lerpf(0.62, 0.86, day) + twilight * 0.08) * (1.0 - rain_intensity * 0.16)
+	_environment.ambient_light_energy = (lerpf(0.94, 0.72, day) + twilight * 0.22) * (1.0 - rain_intensity * 0.16)
+	_environment.tonemap_exposure = lerpf(1.18, 0.98, day) + rain_intensity * 0.04
+	_environment.glow_intensity = lerpf(0.56, 0.16, day)
 
 	_light_time -= get_process_delta_time()
 	if _light_time <= 0.0:
@@ -476,15 +488,15 @@ func _build_rain() -> void:
 		return
 	_rain = GPUParticles3D.new()
 	_rain.name = "RainField"
-	_rain.amount = 4200
-	_rain.lifetime = 1.05
-	_rain.preprocess = 0.9
-	_rain.visibility_aabb = AABB(Vector3(-30, -22, -30), Vector3(60, 46, 60))
+	_rain.amount = 2600
+	_rain.lifetime = 0.95
+	_rain.preprocess = 0.8
+	_rain.visibility_aabb = AABB(Vector3(-24, -22, -24), Vector3(48, 46, 48))
 	_rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	var process := ParticleProcessMaterial.new()
 	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	process.emission_box_extents = Vector3(21.0, 1.2, 21.0)
+	process.emission_box_extents = Vector3(18.0, 1.2, 18.0)
 	process.direction = Vector3(0.14, -1.0, 0.05)
 	process.spread = 3.0
 	process.initial_velocity_min = 20.0
@@ -495,11 +507,11 @@ func _build_rain() -> void:
 	_rain.process_material = process
 
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.016, 0.46)
+	quad.size = Vector2(0.020, 0.50)
 	var drop := StandardMaterial3D.new()
 	drop.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	drop.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	drop.albedo_color = Color(0.66, 0.76, 0.92, 0.24)
+	drop.albedo_color = Color(0.66, 0.76, 0.92, 0.30)
 	drop.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	drop.billboard_keep_scale = true
 	drop.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -515,7 +527,7 @@ func _update_rain(_delta: float) -> void:
 	if _rain == null or _player == null:
 		return
 	_rain.global_position = _player.global_position + Vector3(0.0, 12.0, 0.0)
-	var active := rain_intensity > 0.01
+	var active := rain_fx_enabled and rain_intensity > 0.01
 	_rain.visible = active
 	_rain.emitting = active
 	_rain.amount_ratio = clampf(rain_intensity, 0.0, 1.0)
