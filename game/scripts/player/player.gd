@@ -6,9 +6,10 @@ extends CharacterBody3D
 signal died
 signal respawned
 
-const WALK_SPEED := 4.2
-const SPRINT_SPEED := 7.6
-const CROUCH_SPEED := 2.3
+const WALK_SPEED := 5.0
+const SPRINT_SPEED := 8.6
+const WALK_SLOW_SPEED := 2.6
+const CROUCH_SPEED := 2.8
 const JUMP_VELOCITY := 4.8
 const ACCELERATION := 18.0
 const AIR_ACCELERATION := 7.0
@@ -16,6 +17,11 @@ const TURN_RATE := 12.0
 const ENTER_RANGE := 4.5
 const EXIT_OFFSET := 2.2
 const STEP_HEIGHT := 0.35
+## Driving look: the wheel stops the camera from snapping while the player
+## looks around, then eases it back behind the car once the mouse settles.
+const DRIVE_LOOK_HOLD := 1.6
+const DRIVE_CAMERA_RECENTER := 7.0
+const DRIVE_PITCH := -0.16
 const COYOTE_TIME := 0.12
 const JUMP_BUFFER_TIME := 0.12
 const GROUND_DECELERATION := 26.0
@@ -85,6 +91,7 @@ var _coyote_time := 0.0
 var _jump_buffer := 0.0
 var _sprint_blend := 0.0
 var _crouch_blend := 0.0
+var _look_hold := 0.0
 var _exhausted := false
 var _condition_timer := 0.0
 var _was_on_floor := true
@@ -209,8 +216,9 @@ func _on_grabbed(target: Node3D) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if dead:
 		return
-	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not in_vehicle:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		camera_rig.apply_look(event.relative)
+		_look_hold = DRIVE_LOOK_HOLD
 
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -315,6 +323,9 @@ func _physics_process(delta: float) -> void:
 		velocity.y *= 0.55
 
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	# Analogue sticks walk when tilted and run when pushed; keyboard and
+	# digital bindings stay at full deflection. Diagonals are clamped to 1.
+	var analog_scale := minf(input_dir.length(), 1.0)
 	var direction := camera_rig.global_basis * Vector3(input_dir.x, 0.0, input_dir.y)
 	direction.y = 0.0
 	if direction.length_squared() > 0.001:
@@ -329,14 +340,21 @@ func _physics_process(delta: float) -> void:
 		elif melee.stamina >= SPRINT_RECOVERY_THRESHOLD:
 			_exhausted = false
 	var wants_sprint := Input.is_action_pressed("sprint") and direction.length_squared() > 0.001
-	var sprinting := wants_sprint and not crouched and not _exhausted and not staggered
+	var wants_walk := Input.is_action_pressed("walk")
+	var sprinting := (
+		wants_sprint and not crouched and not _exhausted and not staggered
+		and not wants_walk
+	)
 	var target_speed := WALK_SPEED
 	if crouched:
 		target_speed = CROUCH_SPEED
+	elif wants_walk:
+		target_speed = WALK_SLOW_SPEED
 	elif sprinting:
 		target_speed = SPRINT_SPEED
 	target_speed *= combat_scale
 	target_speed *= _injury_speed_scale()
+	target_speed *= analog_scale
 	if sprinting and melee != null:
 		var pace := clampf(Vector2(velocity.x, velocity.z).length() / SPRINT_SPEED, 0.0, 1.0)
 		melee.drain_stamina(SPRINT_STAMINA_DRAIN * delta * (0.55 + pace * 0.45), delta)
@@ -399,6 +417,7 @@ func _apply_stick_look(delta: float) -> void:
 	var look := Input.get_vector("look_left", "look_right", "look_up", "look_down")
 	if look.length_squared() > 0.0:
 		camera_rig.apply_stick_look(look, delta)
+		_look_hold = DRIVE_LOOK_HOLD
 
 
 ## Plays a deterministic footstep every STEP_DISTANCE metres while grounded.
@@ -450,7 +469,16 @@ func _follow_vehicle(delta: float) -> void:
 	velocity = Vector3.ZERO
 	_sprint_blend = 0.0
 	camera_rig.set_sprint_blend(0.0)
-	camera_rig.rotation.y = lerp_angle(camera_rig.rotation.y, current_car.rotation.y, 6.0 * delta)
+	_apply_stick_look(delta)
+	_look_hold = maxf(0.0, _look_hold - delta)
+	# Mouse/right-stick look wins for a moment, then the chase camera eases
+	# back behind the car so the road stays framed without fighting the driver.
+	if _look_hold <= 0.0:
+		camera_rig.rotation.y = lerp_angle(
+			camera_rig.rotation.y,
+			current_car.rotation.y,
+			DRIVE_CAMERA_RECENTER * delta
+		)
 	var speed_ratio := clampf(absf(current_car.speed) / Vehicle.TOP_SPEED, 0.0, 1.0)
 	var slip_ratio := clampf(
 		maxf(
@@ -525,6 +553,10 @@ func enter_vehicle(car: Vehicle) -> void:
 		_refresh_vehicle_condition()
 	crouched = false
 	_crouch_blend = 0.0
+	# Entering resets the view to a road-readable pitch; the player can still
+	# look around with the mouse, and the chase camera recenters after a pause.
+	camera_rig.set_look_pitch(DRIVE_PITCH)
+	_look_hold = 0.0
 	camera_rig.set_crouch(0.0)
 	_doorway_blend = 0.0
 	_doorway_scan = 0.0

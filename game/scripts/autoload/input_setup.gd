@@ -13,6 +13,7 @@ const ACTION_KEYS := {
 	"move_left": [KEY_A, KEY_LEFT],
 	"move_right": [KEY_D, KEY_RIGHT],
 	"sprint": [KEY_SHIFT],
+	"walk": [KEY_ALT],
 	"jump": [KEY_SPACE],
 	"crouch": [KEY_C],
 	"toggle_view": [KEY_V],

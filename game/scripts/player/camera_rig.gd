@@ -9,7 +9,7 @@ const MAX_PITCH := 0.4
 const FP_MIN_PITCH := -1.35
 const FP_MAX_PITCH := 1.35
 const FOOT_DISTANCE := 5.5
-const DRIVE_DISTANCE := 7.5
+const DRIVE_DISTANCE := 8.0
 const BASE_SENSITIVITY := 0.0025
 const AIM_SENSITIVITY_SCALE := 0.62
 const STICK_YAW_SPEED := 2.8
@@ -29,8 +29,8 @@ const DOORWAY_DROP := 0.10
 ## Driving feel: a speed-scaled FOV stretch, a slightly longer chase arm, and a
 ## short decaying shake on impacts. All three are cosmetic; none change vehicle
 ## physics or steering.
-const DRIVE_FOV_BOOST := 9.0
-const DRIVE_ARM_STRETCH := 1.15
+const DRIVE_FOV_BOOST := 10.0
+const DRIVE_ARM_STRETCH := 1.6
 const IMPACT_SHAKE_DECAY := 2.1
 const IMPACT_SHAKE_MAX := 0.85
 

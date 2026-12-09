@@ -9,17 +9,17 @@ extends CharacterBody3D
 ## traffic can share the same body without accidentally responding to the
 ## player, and the AI keeps its cheap lane-following motion.
 
-const TOP_SPEED := 22.0
+const TOP_SPEED := 28.0
 const ACCELERATION := 12.0
 const BRAKE_FORCE := 25.0
 const TURN_SPEED := 1.8
 ## Rain handling. The road stays drivable, but a wet carriageway costs
 ## acceleration, top speed, steering response, and braking distance. The
 ## factors are pure so the HUD and tests can compare them without a car.
-const WET_GRIP_FLOOR := 0.72
-const WET_BRAKE_FLOOR := 0.58
-const WET_STEER_FLOOR := 0.72
-const WET_TOP_SPEED_FLOOR := 0.90
+const WET_GRIP_FLOOR := 0.78
+const WET_BRAKE_FLOOR := 0.62
+const WET_STEER_FLOOR := 0.78
+const WET_TOP_SPEED_FLOOR := 0.92
 const WEATHER_SAMPLE_INTERVAL := 0.4
 ## Below this closing speed a bumper touch is a nudge, not a crash. This is
 ## what keeps a parked or stopped car from hurting someone who walks into it.
@@ -28,7 +28,14 @@ const VEHICLE_CRASH_SPEED := 5.0
 ## A wall or curb hit needs real closing speed. The vertical curb lip is a
 ## static body, so this is also what stops a car from taking damage while it
 ## rolls over the marked service driveway.
-const WORLD_CRASH_SPEED := 5.0
+const WORLD_CRASH_SPEED := 7.5
+## CharacterBody3D will not climb a step on its own. A car bumps up a 12 cm
+## city curb at any real speed, so the controller tests a body-height lift
+## before the move and takes a small speed cut for the bump.
+const STEP_HEIGHT := 0.20
+const STEP_MIN_SPEED := 1.5
+const STEP_COOLDOWN := 0.22
+const STEP_SPEED_LOSS := 0.86
 const PEDESTRIAN_LAYER := 16
 const PEDESTRIAN_HIT_COOLDOWN_MS := 1400
 ## The slice tracks body condition so the garage has something to sell. Full
@@ -72,6 +79,7 @@ var road_wetness := 0.0
 var _weather_clock: WorldClock = null
 var _weather_timer := 0.0
 var _steer_input := 0.0
+var _step_cooldown := 0.0
 var _pedestrian_hits: Dictionary = {}
 var _crash_cooldown := 0.0
 var _pre_move_velocity := Vector3.ZERO
@@ -183,6 +191,8 @@ func _drive(delta: float) -> void:
 	velocity.x = planar.x
 	velocity.z = planar.z
 	velocity.y -= gravity * delta
+	_step_cooldown = maxf(0.0, _step_cooldown - delta)
+	_try_step_up(delta)
 	_pre_move_velocity = velocity
 	move_and_slide()
 
@@ -192,6 +202,34 @@ func _drive(delta: float) -> void:
 	speed = dynamics.forward_speed
 	_after_move(delta)
 	_update_vehicle_audio(throttle, handbrake, top_speed_for(wet))
+
+
+## CharacterBody3D cannot climb a ledge on its own, so a curb currently acts as
+## a wall. If the planned move is blocked but the same move clears after a
+## 20 cm body lift, raise the chassis and take a small speed cut. Building
+## walls and props are taller than the lift, so they still stop the car.
+func _try_step_up(delta: float) -> void:
+	if _step_cooldown > 0.0 or not is_on_floor():
+		return
+	if absf(dynamics.forward_speed) < STEP_MIN_SPEED:
+		return
+	var motion := Vector3(velocity.x, 0.0, velocity.z) * delta
+	if motion.length_squared() < 0.000001:
+		return
+	if not test_move(global_transform, motion):
+		return
+	if test_move(global_transform, Vector3.UP * STEP_HEIGHT):
+		return
+	var raised := global_transform
+	raised.origin.y += STEP_HEIGHT
+	if test_move(raised, motion):
+		return
+	global_position.y += STEP_HEIGHT
+	_step_cooldown = STEP_COOLDOWN
+	dynamics.forward_speed *= STEP_SPEED_LOSS
+	dynamics.lateral_speed *= STEP_SPEED_LOSS
+	velocity.x *= STEP_SPEED_LOSS
+	velocity.z *= STEP_SPEED_LOSS
 
 
 ## Engine, rolling-tyre, and skid beds share the driven-car lifecycle. The

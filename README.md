@@ -216,7 +216,7 @@ for deadzones, sensitivity, and the full binding table.
 
 | Driven sedan cornering | Directional panel damage |
 | --- | --- |
-| ![A dark sedan mid-corner in daylight with the front wheels steered and the body rolling onto the suspension, seen from the chase camera](docs/media/screenshot-vehicle-drive.png) | ![A red sedan from the front-left with dark dent patches on the front bumper and left rear door](docs/media/screenshot-vehicle-damage.png) |
+| ![A dark-red sedan mid-corner at 39 km/h in daylight, body rolling onto the suspension, seen from the chase camera](docs/media/screenshot-vehicle-drive.png) | ![A red sedan from the front-left with dark dent patches on the front bumper and left rear door](docs/media/screenshot-vehicle-damage.png) |
 
 | Handbrake skid trails |
 | --- |
@@ -266,9 +266,10 @@ the issue tracker, pull requests, CI, and release assets.
 ### What works today
 
 - Third-person character controller with mouse-look and right-stick camera, an articulated walk
-  cycle with arm swing, bob, lean, jump tuck, landing dip, coyote time, jump buffering, and sprint
-  FOV blending; drawing the pistol blends into a first-person view with a procedural viewmodel,
-  and holstering or driving returns cleanly to the chase camera
+  cycle with arm swing, bob, lean, jump tuck, landing dip, coyote time, jump buffering, three
+  on-foot paces (Alt walk, default jog, Shift run) with sprint FOV blending, and an analogue stick
+  that scales pace with deflection; drawing the pistol blends into a first-person view with a
+  procedural viewmodel, and holstering or driving returns cleanly to the chase camera
 - Full controller parity for movement, camera, sprint, jump, interaction, vehicles, pause, and map,
   with deadzones and glyphs that switch between keyboard, Xbox, and PlayStation labels
 - Melee combat: a three-hit punch combo with a procedural shoulder/arm rig that visibly winds up,
@@ -335,11 +336,14 @@ the issue tracker, pull requests, CI, and release assets.
 - Raycast vehicle chassis for the driven sedan: four suspension rays track the road under each
   wheel, the body heaves and rolls with terrain and weight transfer, and a pure five-speed
   drivetrain feeds a bicycle tyre model with front/rear slip, a friction circle, wet grip, and a
-  rear-only handbrake. Reverse steering is solved in each wheel frame, so backing up turns the
-  nose the correct way, and the HUD swaps its on-foot verbs for throttle, brake/reverse, steer,
-  handbrake, and exit. Animated enter/exit door glides remain, including carjacking any ambient
-  traffic car: the AI driver is pulled out as a fleeing pedestrian and the stolen car stays
-  drivable after exit
+  rear-only handbrake. A 390 Nm engine pulls the sedan to a 28 m/s street ceiling, 1.30 g dry grip
+  turns a city corner at speed, and a 20 cm step-up lets the body mount 12 cm curbs instead of
+  stopping dead at them. Reverse steering is solved in each wheel frame, so backing up turns the
+  nose the correct way, and the chase camera adds a speed-scaled FOV stretch and a longer arm,
+  holds mouse/right-stick free-look for 1.6 s, then eases back behind the car. The HUD swaps its
+  on-foot verbs for throttle, brake/reverse, steer, handbrake, and exit. Animated enter/exit door
+  glides remain, including carjacking any ambient traffic car: the AI driver is pulled out as a
+  fleeing pedestrian and the stolen car stays drivable after exit
 - Directional crash damage: a local impact point classifies into front, rear, left, or right,
   each zone accumulates up to 100, paint-tinted dent patches appear on the struck panels, front
   damage dims the headlights, and garage repair clears the panels and lamps. While driving, the

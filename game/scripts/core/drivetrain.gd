@@ -14,10 +14,10 @@ const FINAL_DRIVE := 3.73
 const WHEEL_RADIUS := 0.334
 const IDLE_RPM := 780.0
 const REDLINE_RPM := 6400.0
-const SHIFT_UP_RPM := 4700.0
+const SHIFT_UP_RPM := 5200.0
 const SHIFT_DOWN_RPM := 1650.0
 const SHIFT_TIME := 0.26
-const MAX_TORQUE := 330.0
+const MAX_TORQUE := 390.0
 const PEAK_TORQUE_RPM := 3600.0
 const DRIVELINE_EFFICIENCY := 0.9
 const ENGINE_BRAKE_TORQUE := 70.0
@@ -41,7 +41,7 @@ static func torque_at(engine_rpm: float) -> float:
 	var rpm_value := clampf(engine_rpm, IDLE_RPM, REDLINE_RPM)
 	if rpm_value <= PEAK_TORQUE_RPM:
 		var rise := inverse_lerp(IDLE_RPM, PEAK_TORQUE_RPM, rpm_value)
-		return MAX_TORQUE * lerpf(0.62, 1.0, rise)
+		return MAX_TORQUE * lerpf(0.72, 1.0, rise)
 	var fall := inverse_lerp(PEAK_TORQUE_RPM, REDLINE_RPM, rpm_value)
 	return MAX_TORQUE * lerpf(1.0, 0.62, fall)
 

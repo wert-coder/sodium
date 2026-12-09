@@ -269,8 +269,12 @@ func _check_vehicle_dynamics() -> void:
 			ratios_descend = false
 	_check(ratios_descend, "forward gear ratios step down through the box")
 	_check(
-		VehicleDynamics.max_steer_for(0.0) > VehicleDynamics.max_steer_for(22.0),
+		VehicleDynamics.max_steer_for(0.0) > VehicleDynamics.max_steer_for(Vehicle.TOP_SPEED),
 		"steering lock tightens as speed rises"
+	)
+	_check(
+		Vehicle.STEP_HEIGHT > CityCell.SIDEWALK_HEIGHT,
+		"a driven car can lift its body over a city curb"
 	)
 	_check(
 		VehicleDamage.zone_for(Vector3(0.1, 0.6, -2.2)) == "front"
@@ -342,18 +346,31 @@ func _check_vehicle_dynamics() -> void:
 	var rpm_in_range := true
 	var finite_state := true
 	for index in 60 * 10:
-		dyn.step(1.0 / 60.0, drive, 1.0, 0.0, 0.0, false, 0.0, 22.0)
+		dyn.step(1.0 / 60.0, drive, 1.0, 0.0, 0.0, false, 0.0, Vehicle.TOP_SPEED)
 		if drive.rpm < Drivetrain.IDLE_RPM - 0.1 or drive.rpm > Drivetrain.REDLINE_RPM + 0.1:
 			rpm_in_range = false
 		if not (is_finite(dyn.forward_speed) and is_finite(dyn.lateral_speed) and is_finite(dyn.yaw_rate)):
 			finite_state = false
 	_check(dyn.forward_speed > 15.0, "full throttle accelerates the sedan")
-	_check(dyn.forward_speed <= 22.5, "the top-speed governor holds the street ceiling")
+	_check(
+		dyn.forward_speed <= Vehicle.TOP_SPEED + 0.5,
+		"the top-speed governor holds the street ceiling"
+	)
 	_check(drive.upshifts >= 2, "the automatic climbs through more than one gear")
 	_check(drive.gear >= 3, "the gearbox reaches its tall cruising gear")
 	_check(rpm_in_range, "engine speed stays inside idle and redline")
 	_check(finite_state, "the chassis state stays finite under full throttle")
 	_check(absf(dyn.lateral_speed) < 0.1, "a straight-line launch does not crab sideways")
+
+	# Arcade-sim feel gate: the tuned sedan has to reach city speed quickly
+	# enough that a 40 m block does not feel like a runway.
+	drive.reset()
+	dyn.reset()
+	var reach_time := 0.0
+	while dyn.forward_speed < 13.9 and reach_time < 6.0:
+		dyn.step(1.0 / 60.0, drive, 1.0, 0.0, 0.0, false, 0.0, Vehicle.TOP_SPEED)
+		reach_time += 1.0 / 60.0
+	_check(reach_time < 4.0, "the sedan reaches 50 km/h in under four seconds")
 
 	_check(
 		_vehicle_brake_distance(0.0) < _vehicle_brake_distance(0.9),
@@ -367,19 +384,19 @@ func _check_vehicle_dynamics() -> void:
 	drive.reset()
 	dyn.reset()
 	for index in 60 * 4:
-		dyn.step(1.0 / 60.0, drive, 0.0, 1.0, 0.0, false, 0.0, 22.0)
+		dyn.step(1.0 / 60.0, drive, 0.0, 1.0, 0.0, false, 0.0, Vehicle.TOP_SPEED)
 	_check(drive.reversing and dyn.forward_speed < -2.0, "holding brake at rest engages reverse")
 	for index in 60 * 6:
-		dyn.step(1.0 / 60.0, drive, 0.0, 1.0, 0.0, false, 0.0, 22.0)
+		dyn.step(1.0 / 60.0, drive, 0.0, 1.0, 0.0, false, 0.0, Vehicle.TOP_SPEED)
 	_check(dyn.forward_speed >= -7.2, "reverse is capped at a walking pace")
 
 	drive.reset()
 	dyn.reset()
 	for index in 60 * 2:
-		dyn.step(1.0 / 60.0, drive, 0.0, 1.0, 0.0, false, 0.0, 22.0)
+		dyn.step(1.0 / 60.0, drive, 0.0, 1.0, 0.0, false, 0.0, Vehicle.TOP_SPEED)
 	var reverse_heading := 0.0
 	for index in 30:
-		dyn.step(1.0 / 60.0, drive, 0.0, 1.0, 1.0, false, 0.0, 22.0)
+		dyn.step(1.0 / 60.0, drive, 0.0, 1.0, 1.0, false, 0.0, Vehicle.TOP_SPEED)
 		reverse_heading += dyn.yaw_rate / 60.0
 	_check(
 		reverse_heading < -0.15,
@@ -391,7 +408,7 @@ func _check_vehicle_dynamics() -> void:
 	dyn.reset(7.0)
 	var city_heading := 0.0
 	for index in 60:
-		dyn.step(1.0 / 60.0, drive, 0.0, 0.0, 1.0, false, 0.0, 22.0)
+		dyn.step(1.0 / 60.0, drive, 0.0, 0.0, 1.0, false, 0.0, Vehicle.TOP_SPEED)
 		city_heading += dyn.yaw_rate / 60.0
 	_check(
 		city_heading > 0.7,
@@ -433,7 +450,7 @@ func _check_vehicle_dynamics() -> void:
 	dyn.reset(20.0)
 	var high_speed_yaw := 0.0
 	for index in 60:
-		dyn.step(1.0 / 60.0, drive, 0.3, 0.0, 1.0, false, 0.0, 22.0)
+		dyn.step(1.0 / 60.0, drive, 0.3, 0.0, 1.0, false, 0.0, Vehicle.TOP_SPEED)
 		high_speed_yaw = maxf(high_speed_yaw, absf(dyn.yaw_rate))
 	_check(
 		absf(dyn.steer_angle) <= VehicleDynamics.max_steer_for(absf(dyn.forward_speed)) + 0.01,
@@ -565,7 +582,7 @@ func _check_vehicle_dynamics() -> void:
 		)
 		player.exit_vehicle()
 		_check(
-			hud.hint_label.text.contains("sprint"),
+			hud.hint_label.text.contains("run") and hud.hint_label.text.contains("walk"),
 			"the HUD returns to on-foot controls on exit"
 		)
 		_check(
@@ -610,7 +627,7 @@ func _vehicle_brake_distance(wetness: float) -> float:
 		if dyn.forward_speed <= 0.1:
 			break
 		distance += dyn.forward_speed / 60.0
-		dyn.step(1.0 / 60.0, drive, 0.0, 1.0, 0.0, false, wetness, 22.0)
+		dyn.step(1.0 / 60.0, drive, 0.0, 1.0, 0.0, false, wetness, Vehicle.TOP_SPEED)
 	return distance
 
 
@@ -625,7 +642,7 @@ func _vehicle_turn_result(handbrake: bool) -> Dictionary:
 	var max_lateral_accel := 0.0
 	var max_slip := 0.0
 	for index in 30:
-		dyn.step(1.0 / 60.0, drive, 0.0, 0.0, 1.0, handbrake, 0.0, 22.0)
+		dyn.step(1.0 / 60.0, drive, 0.0, 0.0, 1.0, handbrake, 0.0, Vehicle.TOP_SPEED)
 		heading += dyn.yaw_rate / 60.0
 		max_yaw = maxf(max_yaw, absf(dyn.yaw_rate))
 		max_lateral = maxf(max_lateral, absf(dyn.lateral_speed))
@@ -1036,6 +1053,20 @@ func _check_sprint_stamina() -> void:
 	_check(hud.stamina_bar.value < 99.0, "HUD stamina bar follows the drain")
 	await _wait_physics(120)
 	_check(player.melee.stamina > sprint_stamina, "stamina regenerates after sprinting")
+
+	# The walk modifier is a real third pace, not a label: holding it after a
+	# sprint settles the body back to a controlled step.
+	Input.action_press("move_forward")
+	Input.action_press("walk")
+	await _wait_physics(45)
+	var walk_speed := Vector2(player.velocity.x, player.velocity.z).length()
+	Input.action_release("walk")
+	Input.action_release("move_forward")
+	_check(
+		walk_speed > 1.0 and walk_speed < PlayerController.WALK_SPEED * 0.85,
+		"holding walk caps the body at a walking pace"
+	)
+	await _wait_physics(10)
 
 	Input.action_press("move_right")
 	await _wait_physics(24)

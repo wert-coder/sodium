@@ -20,28 +20,29 @@ const CG_TO_REAR := 1.53
 const CG_HEIGHT := 0.50
 const TRACK_WIDTH := 1.59
 const YAW_INERTIA := 1850.0
-const MAX_STEER := 0.56
-const MIN_STEER := 0.12
-const STEER_RATE := 2.6
-const STEER_RETURN_RATE := 4.6
+const MAX_STEER := 0.62
+const MIN_STEER := 0.18
+const STEER_RATE := 4.2
+const STEER_RETURN_RATE := 6.5
 const FRONT_CORNERING := 8.2
 const REAR_CORNERING := 9.4
 ## The sedan runs a performance street tyre. The old 0.98 g ceiling made a
 ## 14 m city intersection impossible above walking pace and read as
-## understeer; 1.10 g keeps the car planted while the slip model still breaks
-## the rear loose under a handbrake or in rain.
-const DRY_MU := 1.10
-const WET_MU := 0.74
-const WET_BRAKE_FLOOR := 0.72
+## understeer; 1.30 g keeps the car planted and gives the keyboard a clear
+## turn-in, while the slip model still breaks the rear loose under a handbrake
+## or in rain.
+const DRY_MU := 1.30
+const WET_MU := 0.95
+const WET_BRAKE_FLOOR := 0.78
 const HANDBRAKE_REAR_MU := 0.55
-const MAX_BRAKE_FORCE := 24000.0
+const MAX_BRAKE_FORCE := 30000.0
 const HANDBRAKE_FORCE := 6000.0
-const AERO_DRAG := 0.43
-const ROLLING_RESISTANCE := 210.0
-const YAW_DAMPING := 0.40
-const MAX_YAW_RATE := 2.4
+const AERO_DRAG := 0.32
+const ROLLING_RESISTANCE := 170.0
+const YAW_DAMPING := 0.52
+const MAX_YAW_RATE := 2.7
 const REVERSE_TOP_SPEED := 7.0
-const LOW_SPEED_BLEND := 6.5
+const LOW_SPEED_BLEND := 8.0
 const LOW_SPEED_BLEND_STRENGTH := 0.70
 const SUSPENSION_REST := 0.16
 const SUSPENSION_TRAVEL := 0.14
@@ -85,7 +86,7 @@ func reset(initial_speed: float = 0.0) -> void:
 
 
 static func max_steer_for(speed: float) -> float:
-	var ratio := clampf(absf(speed) / 22.0, 0.0, 1.0)
+	var ratio := clampf(absf(speed) / 28.0, 0.0, 1.0)
 	return lerpf(MAX_STEER, MIN_STEER, pow(ratio, 0.7))
 
 

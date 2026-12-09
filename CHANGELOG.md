@@ -10,6 +10,16 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Changed
 
+- Driving feel and on-foot pace (R10-7): the sedan's street ceiling rose 22→28 m/s with a
+  390 Nm torque curve, a 5,200 rpm shift point, stronger low-end pull, and lower aero/rolling
+  drag. Dry grip rose 1.10→1.30 g, steering lock 0.56→0.62 rad with a 2.6→4.2 input ramp and a
+  0.12→0.18 rad high-speed minimum, brakes 24→30 kN, and the yaw ceiling 2.4→2.7 rad/s. A 20 cm
+  step-up lets the chassis mount 12 cm city curbs instead of stopping dead at them. The chase
+  camera stretches to 8 m with a 1.6× arm and +10° FOV, accepts mouse/right-stick free-look while
+  driving, holds that look for 1.6 s, then eases back behind the car. On foot the default pace is
+  now 5.0 m/s, Shift runs at 8.6 m/s, Alt walks at 2.6 m/s, crouch is 2.8 m/s, and analogue stick
+  deflection scales all three. World suite grew 447→450 with a 0–50 km/h launch gate, a curb-step
+  contract, and a live walk-modifier pace check; the HUD reads Shift run / Alt walk.
 - HUD prompt and objective overrides are now keyed by the owning node. Overlapping services and
   side jobs show the newest text and restore the previous owner's text instead of clearing the
   label, and the courier, chop-shop, and shakedown boards refuse to run at the same time.
