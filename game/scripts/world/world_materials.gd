@@ -25,6 +25,18 @@ const CONCRETE_NORMAL := preload(
 const CONCRETE_ROUGHNESS := preload(
 	"res://assets/third_party/ambientcg/concrete042a_1k/Concrete042A_1K-JPG_Roughness.jpg"
 )
+## Weathered red brick for low-rise commercial and residential frontages. The
+## 1K scan carries its own colour variation, so the batch only needs a neutral
+## tint and world-space triplanar mapping.
+const BRICK_COLOR := preload(
+	"res://assets/third_party/ambientcg/bricks097_1k/Bricks097_1K-JPG_Color.jpg"
+)
+const BRICK_NORMAL := preload(
+	"res://assets/third_party/ambientcg/bricks097_1k/Bricks097_1K-JPG_NormalGL.jpg"
+)
+const BRICK_ROUGHNESS := preload(
+	"res://assets/third_party/ambientcg/bricks097_1k/Bricks097_1K-JPG_Roughness.jpg"
+)
 const GRASS_COLOR := preload(
 	"res://assets/third_party/ambientcg/grass004_1k/Grass004_1K-JPG_Color.jpg"
 )
@@ -47,6 +59,9 @@ const SAND_ROUGHNESS := preload(
 const ASPHALT_TILE := 0.34
 const CONCRETE_TILE := 0.22
 const FACADE_TILE := 0.22
+## One brick tile spans about 2.8 m, putting the scan's courses near real
+## 0.20 m brick height at gameplay distance.
+const BRICK_TILE := 0.36
 
 ## Street surfaces register here so the weather director can darken and slick
 ## them without rebuilding shared materials or per-cell overrides. WeakRefs keep

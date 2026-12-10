@@ -25,8 +25,6 @@ const DRIVE_PITCH := -0.16
 const COYOTE_TIME := 0.12
 const JUMP_BUFFER_TIME := 0.12
 const GROUND_DECELERATION := 26.0
-const SPRINT_STAMINA_DRAIN := 8.5
-const SPRINT_RECOVERY_THRESHOLD := 18.0
 const BLEED_HEALTH_RATE := 0.55
 const BLEED_STAMINA_RATE := 2.2
 const BLEED_FLOOR := 5.0
@@ -92,7 +90,6 @@ var _jump_buffer := 0.0
 var _sprint_blend := 0.0
 var _crouch_blend := 0.0
 var _look_hold := 0.0
-var _exhausted := false
 var _condition_timer := 0.0
 var _was_on_floor := true
 var _ride_transition := RideTransition.NONE
@@ -331,18 +328,13 @@ func _physics_process(delta: float) -> void:
 	if direction.length_squared() > 0.001:
 		direction = direction.normalized()
 
-	# Sprinting is limited by the same stamina pool that pays for punches,
-	# blocks, grabs, and throws. Exhaustion has hysteresis so the player cannot
-	# stutter-sprint on the last few points of stamina.
-	if melee != null:
-		if melee.stamina <= 0.4:
-			_exhausted = true
-		elif melee.stamina >= SPRINT_RECOVERY_THRESHOLD:
-			_exhausted = false
+	# Running is not stamina-gated. Stamina is the fight resource: punches,
+	# blocks, grabs, and bleeding spend it, and it recovers once the player
+	# disengages. A chase should never strand the player at a walk.
 	var wants_sprint := Input.is_action_pressed("sprint") and direction.length_squared() > 0.001
 	var wants_walk := Input.is_action_pressed("walk")
 	var sprinting := (
-		wants_sprint and not crouched and not _exhausted and not staggered
+		wants_sprint and not crouched and not staggered
 		and not wants_walk
 	)
 	var target_speed := WALK_SPEED
@@ -355,9 +347,6 @@ func _physics_process(delta: float) -> void:
 	target_speed *= combat_scale
 	target_speed *= _injury_speed_scale()
 	target_speed *= analog_scale
-	if sprinting and melee != null:
-		var pace := clampf(Vector2(velocity.x, velocity.z).length() / SPRINT_SPEED, 0.0, 1.0)
-		melee.drain_stamina(SPRINT_STAMINA_DRAIN * delta * (0.55 + pace * 0.45), delta)
 	if staggered:
 		target_speed = 0.0
 	var target := direction * target_speed
@@ -1138,12 +1127,6 @@ func load_save_data(data: Dictionary) -> void:
 	_refresh_condition()
 
 
-## True when the last sprint emptied the stamina bar and it has not recovered
-## past the hysteresis threshold yet.
-func is_exhausted() -> bool:
-	return _exhausted
-
-
 func is_crouched() -> bool:
 	return crouched
 
@@ -1290,9 +1273,7 @@ func _refresh_condition() -> void:
 		parts.append("LIMPING")
 	if arm_wounded:
 		parts.append("ARM WOUND")
-	if _exhausted:
-		parts.append("EXHAUSTED")
-	elif melee != null and melee.stamina < 25.0:
+	if melee != null and melee.stamina < 25.0:
 		parts.append("WINDED")
 	if seated:
 		parts.append("SEATED")
@@ -1304,8 +1285,6 @@ func _refresh_condition() -> void:
 	var color := Color("#8FA5A0")
 	if bleeding > 0.05:
 		color = Color("#E56B6F")
-	elif _exhausted:
-		color = Color("#E3B15B")
 	hud.set_condition(" · ".join(parts), color)
 	if in_vehicle and current_car != null:
 		_refresh_vehicle_condition()

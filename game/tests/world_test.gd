@@ -55,7 +55,7 @@ func _ready() -> void:
 	await _check_puddles()
 	await _check_view_modes()
 	await _check_crouch()
-	await _check_sprint_stamina()
+	await _check_sprint_pace()
 	await _check_animation_state()
 	await _check_foot_grounding()
 	await _check_hit_reactions()
@@ -1034,7 +1034,7 @@ func _check_crouch() -> void:
 	_check(player.camera_rig.position.y > 1.8, "camera returns to standing height")
 
 
-func _check_sprint_stamina() -> void:
+func _check_sprint_pace() -> void:
 	player.global_position = Vector3(27.0, 0.2, 27.0)
 	player.camera_rig.rotation.y = PI * 0.5
 	player.velocity = Vector3.ZERO
@@ -1048,11 +1048,11 @@ func _check_sprint_stamina() -> void:
 	print("[WORLD] sprint speed %.2f at %s" % [sprint_speed, player.global_position])
 	Input.action_release("sprint")
 	Input.action_release("move_forward")
-	_check(sprint_stamina < 96.0, "sprinting drains stamina")
+	_check(sprint_stamina >= 99.9, "running is free of stamina drain")
 	_check(sprint_speed > PlayerController.WALK_SPEED, "sprint is faster than a walk")
-	_check(hud.stamina_bar.value < 99.0, "HUD stamina bar follows the drain")
+	_check(hud.stamina_bar.value >= 99.0, "the combat stamina bar stays full while running")
 	await _wait_physics(120)
-	_check(player.melee.stamina > sprint_stamina, "stamina regenerates after sprinting")
+	_check(player.melee.stamina >= 99.9, "stamina is still available after a run")
 
 	# The walk modifier is a real third pace, not a label: holding it after a
 	# sprint settles the body back to a controlled step.

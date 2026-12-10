@@ -65,6 +65,7 @@ Status values: `candidate`, `probe`, `imported`, `rejected`.
 | Race Marshal LOD1/LOD2 | Pedestrian/officer variant base | tevy.dev | CC0 1.0 | [`race-marshal/v1/lod0.glb`](https://tevy.dev/models/race-marshal/v1/lod0.glb), `lod1`, `lod2` | `57dadb80176cb4ca55ca1e6e5125e012ba32e1168c0832f613b52e4191b8db29` (lod1) | imported |
 | Asphalt 031 1K | Road surface | ambientCG | CC0 1.0 | `https://ambientCG.com/get?file=Asphalt031_1K-JPG.zip` | `d8301ee35f486ba073bdd5fda3ea9ed7e40f768aa1def75c420bcc5c055e3534` (Color) | imported |
 | Concrete 042 A 1K | Sidewalk/plaza/curb/path | ambientCG | CC0 1.0 | `https://ambientCG.com/get?file=Concrete042A_1K-JPG.zip` | `22986233ff2b78703bc6808a351cafea0da80bfb76a932675034722a356f691c` (Color) | imported |
+| Bricks 097 1K | Low-rise brick frontages | ambientCG | CC0 1.0 | `https://ambientCG.com/get?file=Bricks097_1K-JPG.zip` | `218f7343091f1c0d9044fd642247d23dd322087271df1b45c8f51fdff91042dd` (Color) | imported |
 | Grass 004 1K | Verge, park, tree belt | ambientCG | CC0 1.0 | `https://ambientCG.com/get?file=Grass004_1K-JPG.zip` | `9e1c60da44b34a9738b1256ba827541f097dc583521b1d281e61b5f4b4217bc5` (Color) | imported |
 | Ground 054 1K | Bay shore and sand shelf | ambientCG | CC0 1.0 | `https://ambientCG.com/get?file=Ground054_1K-JPG.zip` | `77c0b5ac13eead1420887c608b2c28209a1ae5ba70761bf29953aa23cf3dc31b` (Color) | imported |
 | Shanghai Bund night HDRI 1K | Sky/lighting | Poly Haven | CC0 1.0 | `https://polyhaven.com/a/shanghai_bund` | `77276a6b67cbf09611efc46e55871eead34e1fc6fa107db412207b91cf74697e` | imported |

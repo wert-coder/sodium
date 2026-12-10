@@ -461,6 +461,14 @@ func block_kind(i: int, j: int) -> String:
 	return String(_blocks[i * GRID_SIZE + j]["kind"])
 
 
+## Read-only building specs planned for a block. Screenshot/debug tools use
+## this to frame a facade without duplicating any placement logic.
+func block_buildings(i: int, j: int) -> Array:
+	if i < 0 or i >= GRID_SIZE or j < 0 or j >= GRID_SIZE:
+		return []
+	return _blocks[i * GRID_SIZE + j]["buildings"]
+
+
 ## Read-only street hardware planned for a block. Screenshot/debug tools use
 ## this to frame props without duplicating any placement logic.
 func block_furniture(i: int, j: int) -> Dictionary:
@@ -537,7 +545,7 @@ func _district_window_density(district: int) -> float:
 		District.COMMERCIAL:
 			return 0.60
 		District.RESIDENTIAL:
-			return 0.45
+			return 0.55
 		_:
 			return 0.15
 
@@ -1014,6 +1022,9 @@ func _plan_buildings(
 			foot, width, depth, height, color, district, block_rng, false
 		)
 		var outward := _outward_direction(offset, force_focus, block_rng)
+		# Stored so cell planning can keep glazing, awnings, and signs on the
+		# street face instead of wrapping every elevation.
+		building["outward"] = outward
 		var enterable_chance := 0.34
 		if district == District.DOWNTOWN:
 			enterable_chance = 0.22
@@ -1361,10 +1372,34 @@ func _make_building(
 				cell_building_bounds[cell] = []
 			(cell_building_bounds[cell] as Array).append(bounds)
 
+	# Brick is a presentation style for low-rise frontages, not a new layout
+	# draw: hashing the footprint keeps the existing block RNG sequence intact,
+	# so adding masonry cannot reshuffle buildings, windows, or street props.
+	var brick := false
+	if not landmark and height <= 32.0:
+		var brick_chance := 0.0
+		match district:
+			District.RESIDENTIAL:
+				brick_chance = 0.44
+			District.INDUSTRIAL:
+				brick_chance = 0.34
+			District.COMMERCIAL:
+				brick_chance = 0.16
+		if brick_chance > 0.0:
+			var style_roll := float(
+				absi(hash(Vector3i(
+					roundi(base_center.x * 10.0),
+					roundi(base_center.z * 10.0),
+					739
+				))) % 1000
+			) / 1000.0
+			brick = style_roll < brick_chance
+
 	return {
 		"center": base_center,
 		"size": size,
 		"color": color,
+		"brick": brick,
 		"tiers": tiers,
 		"roof": roof,
 		"windows": windows,
@@ -1889,6 +1924,9 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 	var half_w := size.x * 0.5
 	var half_d := size.z * 0.5
 	var enterable: Dictionary = building.get("enterable", {})
+	var facing: Vector3 = building.get("outward", Vector3(0.0, 0.0, 1.0))
+	var facing_x := absf(facing.x) > 0.5
+	var facing_z := absf(facing.z) > 0.5
 	var outward := Vector3.ZERO
 	var door_span := 0.0
 	if not enterable.is_empty():
@@ -1915,6 +1953,8 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 	var cols_x := maxi(2, int(size.x / 4.2))
 	var cols_z := maxi(2, int(size.z / 4.2))
 	for side: float in [-1.0, 1.0]:
+		if not facing_z or side != signf(facing.z):
+			continue
 		for column in cols_x:
 			if shop_rng.randf() < 0.18:
 				continue
@@ -1948,6 +1988,8 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 				shop_rng
 			)
 	for side: float in [-1.0, 1.0]:
+		if not facing_x or side != signf(facing.x):
+			continue
 		for column in cols_z:
 			if shop_rng.randf() < 0.18:
 				continue
@@ -2017,7 +2059,7 @@ func _maybe_add_awning(
 		yaw = PI * 0.5 if outward.x > 0.0 else -PI * 0.5
 	var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.13)
 	basis = _scaled_basis(basis, Vector3(width + 0.5, 0.09, 1.25))
-	var center := window_center + outward * 0.62 + Vector3(0.0, 0.88, 0.0)
+	var center := window_center + outward * 0.33 + Vector3(0.0, 0.88, 0.0)
 	plan.awnings.append({
 		"transform": Transform3D(basis, center),
 		"color": AWNING_COLORS[rng.randi_range(0, AWNING_COLORS.size() - 1)],

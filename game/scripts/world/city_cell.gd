@@ -60,6 +60,9 @@ var _puddle_visible := false
 ## building tint, so a dozen palette colours no longer cost a node each while
 ## silhouette and collision stay identical.
 var _building_boxes: Dictionary = {}
+## Low-rise brick masses split from the shared concrete batch so the same
+## per-cell draw call can carry a real masonry scan instead of a tinted box.
+var _brick_boxes: Dictionary = {}
 var _building_roofs: Dictionary = {}
 ## Flat ground pieces (sidewalk slabs, grass, plaza, park paths) were one
 ## MeshInstance3D each, which made a cell pay ~100 draw calls for boxes that
@@ -109,12 +112,14 @@ func build(plan: CityCellPlan) -> void:
 	for building in plan.buildings:
 		_create_building(building, building_body)
 	_flush_building_boxes(_building_boxes, "BuildingMasses", _batch_material())
+	_flush_building_boxes(_brick_boxes, "BrickMasses", _brick_batch_material())
 	_flush_building_boxes(_building_roofs, "BuildingRoofs", _roof_batch_material())
 	_create_interiors()
 	_create_facade_trims()
 	_create_window_sills(plan)
 	_create_awnings(plan.awnings)
 	_create_shop_signs(plan.shop_signs)
+	_create_facade_service(plan.buildings)
 	_create_windows(plan.windows_warm, plan.windows_warm_buffer, "WindowsWarm", "window_warm")
 	_create_windows(plan.windows_cool, plan.windows_cool_buffer, "WindowsCool", "window_cool")
 	_create_windows(plan.windows_dark, plan.windows_dark_buffer, "WindowsDark", "window_dark")
@@ -205,16 +210,19 @@ func _create_building(spec: Dictionary, body: StaticBody3D) -> void:
 	var body_center := base_center + Vector3(0, size.y * 0.5, 0)
 
 	var material := _building_material(color)
+	var brick := bool(spec.get("brick", false))
+	var mass_batch := _brick_boxes if brick else _building_boxes
+	var mass_material := _brick_batch_material() if brick else material
 	var tiers: Array = spec.get("tiers", [])
 	var interior: Dictionary = spec.get("enterable", {})
 	var upper: Dictionary = interior.get("upper", {})
 	var band_height: float = float(interior.get("band_height", 0.0))
 	if tiers.is_empty():
 		if interior.is_empty():
-			_batch_box(_building_boxes, material, body_center, size)
+			_batch_box(mass_batch, mass_material, body_center, size)
 		else:
 			_batch_box(
-				_building_boxes, material,
+				mass_batch, mass_material,
 				body_center + Vector3(0, band_height * 0.5, 0),
 				Vector3(size.x, size.y - band_height, size.z)
 			)
@@ -237,7 +245,7 @@ func _create_building(spec: Dictionary, body: StaticBody3D) -> void:
 					continue
 				tier_size.y = remaining
 				offset.y += band_height * 0.5
-			_batch_box(_building_boxes, material, body_center + offset, tier_size)
+			_batch_box(mass_batch, mass_material, body_center + offset, tier_size)
 
 	# A thin roof parapet gives the skyline a hard, believable edge instead of
 	# letting every tower end on a perfectly flat box.
@@ -2185,8 +2193,27 @@ func _create_awnings(specs: Array[Dictionary]) -> void:
 	if specs.is_empty():
 		return
 	for spec in specs:
-		_awning_transforms.append(spec["transform"])
-		_awning_colors.append(spec["color"])
+		var transform: Transform3D = spec["transform"]
+		var color: Color = spec["color"]
+		_awning_transforms.append(transform)
+		_awning_colors.append(color)
+		# A hanging valance turns the flat canvas slab into a shop awning.
+		# It shares this batch and material, so the extra fabric is free.
+		var width := transform.basis.x.length()
+		var x_axis := transform.basis.x.normalized()
+		var z_axis := x_axis.cross(Vector3.UP).normalized()
+		var valance_basis := Basis(
+			x_axis * width,
+			Vector3.UP * 0.26,
+			z_axis * 0.05
+		)
+		var valance_center := (
+			transform.origin
+			+ transform.basis.z * 0.50
+			+ Vector3.DOWN * 0.16
+		)
+		_awning_transforms.append(Transform3D(valance_basis, valance_center))
+		_awning_colors.append(color.darkened(0.10))
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color.WHITE
 	material.vertex_color_use_as_albedo = true
@@ -2204,6 +2231,73 @@ func _create_awnings(specs: Array[Dictionary]) -> void:
 	instance.multimesh = multimesh
 	instance.material_override = material
 	add_child(instance)
+
+
+func _create_facade_service(specs: Array[Dictionary]) -> void:
+	# Low-rise masonry buildings carry external downpipes and meter boxes.
+	# Two batching draws per cell pay for the whole block's service detail.
+	var pipes: Array[Transform3D] = []
+	var boxes: Array[Transform3D] = []
+	for spec in specs:
+		if not bool(spec.get("brick", false)) or bool(spec.get("landmark", false)):
+			continue
+		var base: Vector3 = spec["center"]
+		var size: Vector3 = spec["size"]
+		var seed := absi(hash(Vector3i(
+			roundi(base.x * 10.0), roundi(base.z * 10.0), 911
+		)))
+		var corner := seed % 4
+		var signs := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+		var picks: Array[int] = [corner, (corner + 2) % 4]
+		for pick in picks:
+			var sign: Vector2 = signs[pick]
+			var pipe_height := maxf(size.y - 0.8, 4.0)
+			pipes.append(Transform3D(
+				Basis.IDENTITY.scaled(Vector3(1.0, pipe_height, 1.0)),
+				Vector3(
+					base.x + sign.x * (size.x * 0.5 + 0.07),
+					base.y + pipe_height * 0.5,
+					base.z + sign.y * (size.z * 0.5 + 0.07)
+				)
+			))
+		if seed % 3 == 0:
+			continue
+		var face := (seed >> 2) & 3
+		var along := lerpf(-size.x * 0.36, size.x * 0.36, float((seed >> 4) % 100) / 99.0)
+		var depth := size.z * 0.5 + 0.12
+		var center := Vector3(base.x + along, base.y + 1.05, base.z + depth)
+		var basis := Basis.IDENTITY
+		if face == 1:
+			center = Vector3(base.x - depth, base.y + 0.95, base.z + lerpf(
+				-size.z * 0.36, size.z * 0.36, float((seed >> 4) % 100) / 99.0
+			))
+			basis = Basis(Vector3.UP, PI * 0.5)
+		elif face == 2:
+			center = Vector3(base.x + along, base.y + 1.15, base.z - depth)
+			basis = Basis(Vector3.UP, PI)
+		elif face == 3:
+			center = Vector3(base.x + depth, base.y + 0.90, base.z + lerpf(
+				-size.z * 0.36, size.z * 0.36, float((seed >> 4) % 100) / 99.0
+			))
+			basis = Basis(Vector3.UP, -PI * 0.5)
+		boxes.append(Transform3D(
+			basis * Basis.IDENTITY.scaled(Vector3(0.62, 0.78, 0.24)),
+			center
+		))
+	if not pipes.is_empty():
+		var pipe_mesh := CylinderMesh.new()
+		pipe_mesh.height = 1.0
+		pipe_mesh.top_radius = 0.055
+		pipe_mesh.bottom_radius = 0.055
+		pipe_mesh.radial_segments = 6
+		pipe_mesh.rings = 1
+		_add_multimesh(
+			pipes, pipe_mesh, _materials["grate"], "FacadePipes", false
+		)
+	if not boxes.is_empty():
+		_add_multimesh(
+			boxes, BoxMesh.new(), _materials["grate"], "FacadeService", false
+		)
 
 
 func _add_building_trim(
@@ -2284,6 +2378,26 @@ func _batch_material() -> StandardMaterial3D:
 	material.uv1_triplanar = true
 	material.uv1_world_triplanar = true
 	material.uv1_scale = Vector3.ONE * 0.34
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return material
+
+
+func _brick_batch_material() -> StandardMaterial3D:
+	# A second cell batch only for low-rise masonry. The scan carries the brick
+	# colour and mortar relief; instance colours stay white, so every brick
+	# building on the block collapses into one MultiMesh.
+	var material := StandardMaterial3D.new()
+	material.albedo_texture = WorldMaterialsScript.BRICK_COLOR
+	material.albedo_color = Color(0.86, 0.82, 0.78)
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.94
+	material.metallic = 0.0
+	material.normal_enabled = true
+	material.normal_texture = WorldMaterialsScript.BRICK_NORMAL
+	material.normal_scale = 0.45
+	material.uv1_triplanar = true
+	material.uv1_world_triplanar = true
+	material.uv1_scale = Vector3.ONE * WorldMaterialsScript.BRICK_TILE
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return material
 

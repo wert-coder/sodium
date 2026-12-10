@@ -1666,6 +1666,109 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.global_position = best + Vector3(0.0, 0.2, 15.0)
 			if camera_rig:
 				camera_rig.rotation.y = 0.0
+		"residential":
+			# A low-rise residential street, used to review the masonry and
+			# storefront detail away from the downtown towers.
+			var home_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if home_clock != null:
+				home_clock.set_hour(15.8, true)
+				home_clock.set_weather("clear", true)
+				home_clock.time_scale = 0.0
+			var city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var best := Vector3.ZERO
+			var best_distance := INF
+			if city != null:
+				for i in CityGenerator.GRID_SIZE:
+					for j in CityGenerator.GRID_SIZE:
+						if city.block_kind(i, j) != "buildings":
+							continue
+						var center := city.block_center(i, j)
+						if city.district_at_world(center) != CityGenerator.District.RESIDENTIAL:
+							continue
+						var distance := Vector2(center.x, center.z).length()
+						if distance < best_distance:
+							best_distance = distance
+							best = center
+			player.global_position = best + Vector3(0.0, 0.2, 18.5)
+			if camera_rig:
+				camera_rig.rotation.y = 0.0
+				camera_rig.set_look_pitch(0.06)
+		"masonry":
+			# Face-on look at a sunlit brick frontage, framed with a detached
+			# camera so street furniture and the chase arm cannot hide the
+			# masonry, storefront, or service detail.
+			var masonry_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if masonry_clock != null:
+				masonry_clock.set_hour(15.7, true)
+				masonry_clock.set_weather("clear", true)
+				masonry_clock.time_scale = 0.0
+			var city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var sun := Vector3(
+				cos((15.7 - 6.0) / 12.0 * PI), 0.0, -0.32
+			).normalized()
+			var target: Dictionary = {}
+			var target_face := Vector3.ZERO
+			var target_outward := Vector3.ZERO
+			var best_score := INF
+			if city != null:
+				for i in CityGenerator.GRID_SIZE:
+					for j in CityGenerator.GRID_SIZE:
+						if city.block_kind(i, j) != "buildings":
+							continue
+						var block_center := city.block_center(i, j)
+						if city.district_at_world(block_center) != CityGenerator.District.RESIDENTIAL:
+							continue
+						var block_distance := Vector2(
+							block_center.x, block_center.z
+						).length()
+						if block_distance > 780.0:
+							continue
+						for raw_spec in city.block_buildings(i, j):
+							var spec := raw_spec as Dictionary
+							if not bool(spec.get("brick", false)):
+								continue
+							var offset: Vector3 = spec["center"] - block_center
+							var outward := Vector3.ZERO
+							if absf(offset.x) > absf(offset.z):
+								outward = Vector3(signf(offset.x), 0.0, 0.0)
+							else:
+								outward = Vector3(0.0, 0.0, signf(offset.z))
+							if outward.dot(sun) < 0.35:
+								continue
+							var size: Vector3 = spec["size"]
+							if size.y < 7.0 or size.y > 30.0:
+								continue
+							var score := block_distance + absf(size.y - 14.0) * 4.0
+							if score >= best_score:
+								continue
+							best_score = score
+							target = spec
+							target_face = (
+								(spec["center"] as Vector3)
+								+ outward * (
+									size.x * 0.5 if outward.x != 0.0 else size.z * 0.5
+								)
+							)
+							target_outward = outward
+			if target.is_empty():
+				push_warning("[Screenshot] No sunlit brick frontage found")
+				return
+			var face_height := (target["size"] as Vector3).y
+			var masonry_camera := Camera3D.new()
+			masonry_camera.name = "MasonryCamera"
+			masonry_camera.fov = 60.0
+			player.get_parent().add_child(masonry_camera)
+			masonry_camera.global_position = (
+				target_face + target_outward * 15.5 + Vector3.UP * 2.7
+			)
+			masonry_camera.look_at(
+				target_face + Vector3.UP * minf(face_height * 0.45, 6.5),
+				Vector3.UP
+			)
+			masonry_camera.current = true
+			player.global_position = (
+				target_face + target_outward * 18.0 + Vector3.UP * 0.2
+			)
 		"furniture":
 			# Find the hydrant closest to spawn and stand on the sidewalk just
 			# inside it. The slight yaw offset keeps the player silhouette from

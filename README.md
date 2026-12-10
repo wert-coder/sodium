@@ -127,7 +127,7 @@ commands and rules.
 | --- | --- | --- |
 | Move | `W` `A` `S` `D` | Left stick |
 | Look | Mouse | Right stick |
-| Sprint / stamina | `Shift` (hold) | `RT` / `R2` (hold) |
+| Sprint | `Shift` (hold) | `RT` / `R2` (hold) |
 | Jump | `Space` | `A` / Cross |
 | Crouch | `C` | L3 |
 | Toggle first / third person | `V` | R3 |
@@ -182,13 +182,17 @@ for deadzones, sensitivity, and the full binding table.
 | --- | --- |
 | ![Downtown street canyon with lit towers, storefronts, and neon](docs/media/screenshot-downtown.png) | ![Layered avenue leading toward the downtown towers at dusk](docs/media/screenshot-skyline.png) |
 
+| Brick residential frontage |
+| --- |
+| ![Sunlit weathered brick frontage with real masonry relief, staggered windows, downpipes, a meter box, and dark shop glazing under awnings](docs/media/screenshot-masonry.png) |
+
 | Park | Full city map |
 | --- | --- |
 | ![Park with grass, crossed paths, trees, benches, and planters surrounded by buildings](docs/media/screenshot-park.png) | ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
 
 | Shopfront | Inside the shop |
 | --- | --- |
-| ![Storefront with an open doorway, lit interior, awning, pilasters, and upper-floor windows](docs/media/screenshot-storefront.png) | ![Shop interior with a counter, stocked shelving, ceiling lights, and the open street doorway](docs/media/screenshot-interior.png) |
+| ![Brick storefront with an open doorway, lit interior, dark shop glazing, canvas awning, pilasters, and upper-floor windows](docs/media/screenshot-storefront.png) | ![Shop interior with a counter, stocked shelving, ceiling lights, and the open street doorway](docs/media/screenshot-interior.png) |
 
 | Boutique | Café |
 | --- | --- |
@@ -268,8 +272,10 @@ the issue tracker, pull requests, CI, and release assets.
 - Third-person character controller with mouse-look and right-stick camera, an articulated walk
   cycle with arm swing, bob, lean, jump tuck, landing dip, coyote time, jump buffering, three
   on-foot paces (Alt walk, default jog, Shift run) with sprint FOV blending, and an analogue stick
-  that scales pace with deflection; drawing the pistol blends into a first-person view with a
-  procedural viewmodel, and holstering or driving returns cleanly to the chase camera
+  that scales pace with deflection; running is never stamina-gated, so chases stay at full speed,
+  while stamina remains the melee resource for punches, blocks, grabs, and bleeding; drawing the
+  pistol blends into a first-person view with a procedural viewmodel, and holstering or driving
+  returns cleanly to the chase camera
 - Full controller parity for movement, camera, sprint, jump, interaction, vehicles, pause, and map,
   with deadzones and glyphs that switch between keyboard, Xbox, and PlayStation labels
 - Melee combat: a three-hit punch combo with a procedural shoulder/arm rig that visibly winds up,

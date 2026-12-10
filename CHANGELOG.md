@@ -20,6 +20,15 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   now 5.0 m/s, Shift runs at 8.6 m/s, Alt walks at 2.6 m/s, crouch is 2.8 m/s, and analogue stick
   deflection scales all three. World suite grew 447→450 with a 0–50 km/h launch gate, a curb-step
   contract, and a live walk-modifier pace check; the HUD reads Shift run / Alt walk.
+- Brick facades and shopfront repair (R10-5): low-rise residential, industrial, and commercial
+  buildings use an ambientCG Bricks097 colour/normal/roughness scan on one extra triplanar
+  per-cell batch, chosen by a footprint hash at 44/34/16% and capped at 32 m so the existing city
+  layout, windows, and props do not move. Residential window density rose 0.45→0.55. Masonry
+  frontages carry batched downpipes and meter boxes, awnings gained hanging valances, and the
+  daytime window shader keeps shop glazing dark with only a hashed minority of lit displays.
+- Running is no longer stamina-gated (R4-12 tweak): Shift sprint and full-deflection analogue run
+  are free, while stamina now pays only for punches, blocks, grabs, and bleeding. The exhausted
+  movement lock and its HUD state were removed, so a chase never strands the player at a walk.
 - HUD prompt and objective overrides are now keyed by the owning node. Overlapping services and
   side jobs show the newest text and restore the previous owner's text instead of clearing the
   label, and the courier, chop-shop, and shakedown boards refuse to run at the same time.
@@ -35,6 +44,11 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Fixed
 
+- Shopfront wrapping and awning stand-off (R10-5): glazing, awnings, and sign boxes now appear
+  only on the street-facing elevation instead of every side of a building, and awnings sit
+  against the wall instead of floating 29 cm out. Shop glass no longer renders as flat beige
+  panels in daylight; it stays dark with a hashed minority of lit displays and returns to warm
+  display light at dusk.
 - Driving reverse and city steering (R3-4): slip angles are now measured in each axle's steered
   wheel frame, so a reversing car with left lock swings its nose right instead of double-flipping
   the yaw moment, and reverse speed stays clamped at 7 m/s even while sliding. Dry/wet grip rose

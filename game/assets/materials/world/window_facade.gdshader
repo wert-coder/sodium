@@ -68,12 +68,28 @@ void fragment() {
 		* step(0.55, seed)
 	);
 	float interior = max(0.0, 0.58 + ceiling - curtain) * brightness;
-	vec3 interior_color = pane_color * interior;
+	// A soft display shelf breaks the flat lit panel on trading shopfronts.
+	float shelf = shopfront * (
+		smoothstep(0.30, 0.36, uv.y) * (1.0 - smoothstep(0.42, 0.48, uv.y))
+	);
+	vec3 interior_color = pane_color * interior * (
+		1.0 - shopfront * 0.35 + shelf * 0.9
+	);
 	float emission = pane * pane_energy * (1.0 - blinds * 0.78);
 	// By day the glass is mostly reflection, not interior light. A few rooms
 	// keep a faint glow; the rest read as dark panes under the sky.
 	float day_floor = mix(0.035, 0.07, 1.0 - shopfront);
-	emission *= mix(day_floor, 1.0, world_window_glow);
+	// Shop lighting follows trading hours: dark glazing through the day, full
+	// warm display light after dusk. Residential rooms keep their faint day glow.
+	float shop_energy = mix(
+		0.015, 1.0, smoothstep(0.25, 0.85, world_window_glow)
+	);
+	float energy_scale = mix(day_floor, 1.0, world_window_glow);
+	energy_scale = mix(energy_scale, shop_energy, shopfront);
+	// A few shops trade with the lights on through the day. Hashing the bay
+	// keeps the same window lit while its neighbours stay dark glass.
+	energy_scale = max(energy_scale, shopfront * step(0.84, seed) * 0.14);
+	emission *= energy_scale;
 
 	// Glass is not a black hole in daylight. Upper panes pick up a faint cool
 	// sky sheen; shopfronts reflect more of the street and read as glazing.
@@ -89,7 +105,7 @@ void fragment() {
 	// keeps the glazing from reading as flat grey in daylight.
 	float shop_day = pane * shopfront * (1.0 - world_window_glow);
 	EMISSION = interior_color * emission;
-	EMISSION += shop_day * pane_color * 0.018;
+	EMISSION += shop_day * pane_color * 0.006;
 	EMISSION += pane * glass * (1.0 - world_window_glow) * 0.10;
 	AO = mix(0.58, 1.0, pane);
 	AO_LIGHT_AFFECT = 0.30;
