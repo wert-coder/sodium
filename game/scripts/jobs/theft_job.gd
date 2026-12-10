@@ -588,6 +588,10 @@ func _build_lockup() -> void:
 		false
 	)
 	_add_light(LOCKUP_COLOR)
+	# Shutter, slats, posts, and sign become one vertex-coloured mesh, keeping
+	# their palette and emissive sign for one lit and one shadow draw. The
+	# active target marker is hidden at build time and stays separate.
+	MeshBatch.merge_vertex_colored(self, "ChopShopBatch")
 
 
 func _emissive_material(color: Color, energy: float) -> StandardMaterial3D:

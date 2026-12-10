@@ -49,6 +49,9 @@ func _build_barriers() -> void:
 	low.size = LOW_SIZE
 	low.position = Vector3(-1.4, 0.0, 0.0)
 	add_child(low)
+	# Body and warning stripe weld into one vertex-coloured mesh. The barrier
+	# keeps its collision child, so cover queries are unaffected.
+	MeshBatch.merge_vertex_colored(low, "BarrierBatch")
 	barriers.append(low)
 
 	var high: CoverBarrier = CoverBarrierScript.new()
@@ -56,6 +59,7 @@ func _build_barriers() -> void:
 	high.size = HIGH_SIZE
 	high.position = Vector3(3.6, 0.0, 1.2)
 	add_child(high)
+	MeshBatch.merge_vertex_colored(high, "BarrierBatch")
 	barriers.append(high)
 
 
@@ -65,6 +69,11 @@ func _build_trainee() -> void:
 	trainee.position = Vector3(1.0, 0.05, 3.8)
 	trainee.rotation.y = PI
 	add_child(trainee)
+	# The visible body, head, and vest weld inside the Visual node so the
+	# crouch animation still scales the whole silhouette.
+	var visual := trainee.get_node_or_null("Visual") as Node3D
+	if visual != null:
+		MeshBatch.merge_vertex_colored(visual, "TraineeBatch")
 
 
 func _build_sign() -> void:

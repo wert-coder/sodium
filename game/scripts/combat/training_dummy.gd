@@ -163,6 +163,10 @@ func _build_visual() -> void:
 	shackle.position = Vector3(0, 0.21, 0)
 	_visual.add_child(shackle)
 
+	# Rubber, steel, and tape each collapse to one surface. The padded bag
+	# material stays shared so the hit flash still lights every padded part.
+	MeshBatch.batch_by_material(_visual, "DummyBatch")
+
 
 func _add_cylinder(
 	node_name: String,

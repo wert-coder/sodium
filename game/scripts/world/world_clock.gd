@@ -425,24 +425,41 @@ func _apply_city_lights(factor: float) -> void:
 		light.light_energy = energy
 		light.visible = factor > 0.02 and not disabled and not broken
 		var material := light.get_meta("fixture_material") as StandardMaterial3D
+		var base_emission := float(light.get_meta("fixture_emission", 0.0))
+		var glow := 0.0
+		if not disabled and not broken:
+			glow = base_emission * maxf(factor, 0.12)
 		if material != null:
-			var base_emission := float(light.get_meta("fixture_emission", 0.0))
-			var glow := 0.0
-			if not disabled and not broken:
-				glow = base_emission * maxf(factor, 0.12)
 			material.emission_energy_multiplier = glow
-	# Decorative streetlight heads carry no OmniLight, so they share one
-	# emissive material per cell and follow the same artificial factor.
+		_set_fixture_glow(light, glow)
+	# Decorative streetlight heads carry no OmniLight. They share the cell's
+	# practical fixture batch, whose custom data holds a glow per instance.
 	for node in get_tree().get_nodes_in_group("city_fixture_batches"):
 		var batch := node as MultiMeshInstance3D
-		if batch == null:
+		if batch == null or batch.multimesh == null:
 			continue
-		var fixture_material := batch.get_meta("lit_material") as StandardMaterial3D
-		if fixture_material != null:
-			fixture_material.emission_energy_multiplier = (
-				float(batch.get_meta("fixture_emission", 1.35))
+		var decorative := batch.get_meta("decorative_indices", []) as Array
+		if not decorative.is_empty():
+			var glow := (
+				float(batch.get_meta("decorative_emission", 1.35))
 				* maxf(factor, 0.0)
 			)
+			for raw in decorative:
+				var index := int(raw)
+				if index < 0 or index >= batch.multimesh.instance_count:
+					continue
+				var state := batch.multimesh.get_instance_custom_data(index)
+				state.r = glow
+				batch.multimesh.set_instance_custom_data(index, state)
+		# Decorative batches are driven entirely by per-instance custom data;
+		# they carry no shared material that needs an emission update.
+		if batch.has_meta("lit_material"):
+			var fixture_material := batch.get_meta("lit_material") as StandardMaterial3D
+			if fixture_material != null:
+				fixture_material.emission_energy_multiplier = (
+					float(batch.get_meta("fixture_emission", 1.35))
+					* maxf(factor, 0.0)
+				)
 	# Paint the current flicker phase immediately so a 0.5 s tick never shows
 	# a stuttering fixture at full output.
 	_apply_flicker()
@@ -471,9 +488,23 @@ func _apply_flicker() -> void:
 		var material := light.get_meta("fixture_material") as StandardMaterial3D
 		if material != null:
 			var base_emission := float(light.get_meta("fixture_emission", 0.0))
-			material.emission_energy_multiplier = (
-				base_emission * scale * maxf(_artificial, 0.12)
-			)
+			var glow := base_emission * scale * maxf(_artificial, 0.12)
+			material.emission_energy_multiplier = glow
+			_set_fixture_glow(light, glow)
+
+
+## Batched practical heads carry their emission in per-instance custom data.
+## Lamps that still own a standalone mesh simply have no fixture_batch meta.
+func _set_fixture_glow(light: OmniLight3D, glow: float) -> void:
+	var batch := light.get_meta("fixture_batch", null) as MultiMesh
+	if batch == null:
+		return
+	var index := int(light.get_meta("fixture_instance", -1))
+	if index < 0 or index >= batch.instance_count:
+		return
+	var state := batch.get_instance_custom_data(index)
+	state.r = glow
+	batch.set_instance_custom_data(index, state)
 
 
 func _apply_wetness(force: bool) -> void:

@@ -111,15 +111,16 @@ func node_count() -> int:
 		+ trees.size() + benches.size() + planters.size() + fountains.size()
 
 
-## Packs the window transforms into MultiMesh's 12-float instance layout:
-## three basis rows, each followed by that row's origin component. Planning
-## runs on a worker thread, so the main-thread attach only assigns the finished
-## buffer instead of calling set_instance_transform thousands of times.
+## Packs the window transforms into the complete MultiMesh instance layout:
+## twelve transform floats plus four custom floats whose first slot selects the
+## facade preset. Planning runs on a worker thread, so the main-thread attach
+## only concatenates four finished buffers instead of repacking thousands of
+## transforms.
 func build_buffers() -> void:
-	windows_warm_buffer = _pack_transforms(windows_warm)
-	windows_cool_buffer = _pack_transforms(windows_cool)
-	windows_dark_buffer = _pack_transforms(windows_dark)
-	windows_shop_buffer = _pack_transforms(windows_shop)
+	windows_warm_buffer = _pack_window_instances(windows_warm, 0.0)
+	windows_cool_buffer = _pack_window_instances(windows_cool, 1.0)
+	windows_dark_buffer = _pack_window_instances(windows_dark, 2.0)
+	windows_shop_buffer = _pack_window_instances(windows_shop, 3.0)
 	_build_window_sills()
 	window_sills_buffer = _pack_transforms(window_sills)
 	window_lintels_buffer = _pack_transforms(window_lintels)
@@ -138,29 +139,59 @@ func _build_window_sills() -> void:
 				continue
 			var scale_x := window_transform.basis.x.length()
 			var scale_y := window_transform.basis.y.length()
-			var scale_z := window_transform.basis.z.length()
-			if scale_x <= 0.001 or scale_y <= 0.001 or scale_z <= 0.001:
+			if scale_x <= 0.001 or scale_y <= 0.001:
 				continue
-			var sill_size := (
-				Vector3(scale_x * 1.16, 0.09, 0.34)
-				if scale_z < scale_x
-				else Vector3(0.34, 0.09, scale_z * 1.16)
+			# Windows carry a yaw so their pane normal points out of the wall.
+			# The sill steps along whichever world axis the rotated local X
+			# spans, keeping sills flush under both facade orientations.
+			var width_axis := window_transform.basis.x
+			# A flat shelf rather than a full box: only the top and outer face
+			# of a sill can be read from the street, and a quad cuts ten
+			# triangles per window. Lintels are left to the window shader frame.
+			var yaw := 0.0 if absf(width_axis.x) >= absf(width_axis.z) else PI * 0.5
+			var sill_basis := (
+				Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -PI * 0.5)
+			)
+			sill_basis = Basis(
+				sill_basis.x * (scale_x * 1.16),
+				sill_basis.y * 0.34,
+				sill_basis.z
 			)
 			var position := (
 				window_transform.origin
 				+ Vector3(0.0, -scale_y * 0.5 - 0.035, 0.0)
 			)
-			window_sills.append(Transform3D(Basis.IDENTITY.scaled(sill_size), position))
-			var lintel_size := sill_size
-			lintel_size.y = 0.08
-			if lintel_size.x < 0.5:
-				lintel_size.x = 0.24
-			else:
-				lintel_size.z = 0.24
-			window_lintels.append(Transform3D(
-				Basis.IDENTITY.scaled(lintel_size),
-				window_transform.origin + Vector3(0.0, scale_y * 0.5 + 0.035, 0.0)
-			))
+			window_sills.append(Transform3D(sill_basis, position))
+
+
+static func _pack_window_instances(
+	transforms: Array[Transform3D],
+	variant: float
+) -> PackedFloat32Array:
+	var buffer := PackedFloat32Array()
+	buffer.resize(transforms.size() * 16)
+	var offset := 0
+	for transform in transforms:
+		var basis := transform.basis
+		var origin := transform.origin
+		buffer[offset] = basis.x.x
+		buffer[offset + 1] = basis.y.x
+		buffer[offset + 2] = basis.z.x
+		buffer[offset + 3] = origin.x
+		buffer[offset + 4] = basis.x.y
+		buffer[offset + 5] = basis.y.y
+		buffer[offset + 6] = basis.z.y
+		buffer[offset + 7] = origin.y
+		buffer[offset + 8] = basis.x.z
+		buffer[offset + 9] = basis.y.z
+		buffer[offset + 10] = basis.z.z
+		buffer[offset + 11] = origin.z
+		buffer[offset + 12] = variant
+		buffer[offset + 13] = 0.0
+		buffer[offset + 14] = 0.0
+		buffer[offset + 15] = 0.0
+		offset += 16
+	return buffer
 
 
 static func _pack_transforms(transforms: Array[Transform3D]) -> PackedFloat32Array:

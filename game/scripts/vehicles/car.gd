@@ -34,6 +34,23 @@ const PLATE_PIXEL_SIZE := 0.0024
 ## so only one car in the city pays for the extra plate quads and text.
 var plate_text := ""
 
+# The parked LOD2 sedan is plain-coloured with no palette textures, so it bakes
+# once into a paint shell, glass, taillights, and one vertex-coloured body.
+# Every parked car then costs four draws instead of sixteen while still taking
+# per-car paint and brake-light updates through the shared body materials.
+static var _parked_parts := {}
+static var _parked_shell_material: ShaderMaterial = null
+const PARKED_SHELL_SHADER := """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	METALLIC = COLOR.a;
+	ROUGHNESS = mix(0.88, 0.16, COLOR.a);
+}
+"""
+
 var _parked_model: Node3D = null
 var _detail_model: Node3D = null
 var _paint_material: StandardMaterial3D = null
@@ -162,7 +179,7 @@ func _prune_parked_shadows(model: Node3D) -> void:
 		return
 	for child in model.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := child as MeshInstance3D
-		if mesh_instance.name == "body":
+		if mesh_instance.name == "body" or mesh_instance.name == "Paint":
 			continue
 		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -181,6 +198,8 @@ func _instantiate_model(scene: PackedScene, node_name: String) -> Node3D:
 	var visual := get_node_or_null("Visual") as Node3D
 	if visual == null:
 		return null
+	if scene == SEDAN_PARKED:
+		return _instantiate_baked_parked(visual, node_name)
 	var model := scene.instantiate() as Node3D
 	if model == null:
 		return null
@@ -192,6 +211,132 @@ func _instantiate_model(scene: PackedScene, node_name: String) -> Node3D:
 	_apply_light_materials(model)
 	_install_plate(model)
 	return model
+
+
+## Replaces the sixteen-surface parked sedan with four meshes: paint, glass,
+## taillights, and one vertex-coloured shell. The source has no palette
+## textures, so baking the static surfaces keeps their colours and metallic
+## response without losing the per-car paint or brake-light materials.
+func _instantiate_baked_parked(visual: Node3D, node_name: String) -> Node3D:
+	var parts := _baked_parked_parts()
+	if parts.is_empty():
+		return null
+	var model := Node3D.new()
+	model.name = node_name
+	model.rotation.y = PI
+	var node_names := {
+		"paint": "Paint",
+		"glass": "Glass",
+		"headlight": "Headlight",
+		"taillight": "Taillight",
+		"static": "Shell",
+	}
+	for key in parts:
+		var mesh_instance := MeshInstance3D.new()
+		mesh_instance.name = node_names.get(key, String(key).capitalize())
+		mesh_instance.mesh = parts[key]
+		match key:
+			"paint":
+				mesh_instance.material_override = _paint_material
+				mesh_instance.cast_shadow = (
+					GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				)
+			"glass":
+				mesh_instance.material_override = _glass_material
+				mesh_instance.cast_shadow = (
+					GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				)
+			"headlight":
+				mesh_instance.material_override = _headlight_material
+				mesh_instance.cast_shadow = (
+					GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				)
+			"taillight":
+				mesh_instance.material_override = _taillight_material
+				mesh_instance.cast_shadow = (
+					GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				)
+			_:
+				if _parked_shell_material == null:
+					var shader := Shader.new()
+					shader.code = PARKED_SHELL_SHADER
+					_parked_shell_material = ShaderMaterial.new()
+					_parked_shell_material.shader = shader
+				mesh_instance.material_override = _parked_shell_material
+				mesh_instance.cast_shadow = (
+					GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				)
+		model.add_child(mesh_instance)
+	visual.add_child(model)
+	_install_plate(model)
+	return model
+
+
+static func _baked_parked_parts() -> Dictionary:
+	if not _parked_parts.is_empty():
+		return _parked_parts
+	var scene := SEDAN_PARKED.instantiate() as Node3D
+	if scene == null:
+		return {}
+	var buckets := {
+		"paint": [], "glass": [], "headlight": [], "taillight": [], "static": []
+	}
+	for raw in scene.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := raw as MeshInstance3D
+		if mesh_instance == null or mesh_instance.mesh == null:
+			continue
+		var transform := _relative_model_transform(mesh_instance, scene)
+		for surface in mesh_instance.mesh.get_surface_count():
+			var material := mesh_instance.get_active_material(surface)
+			var material_name := (
+				String(material.resource_name) if material != null else ""
+			)
+			var bucket := "static"
+			if PAINT_MATERIALS.has(material_name):
+				bucket = "paint"
+			elif GLASS_MATERIALS.has(material_name):
+				bucket = "glass"
+			elif HEADLIGHT_MATERIALS.has(material_name):
+				bucket = "headlight"
+			elif TAILLIGHT_MATERIALS.has(material_name):
+				bucket = "taillight"
+			var color := Color.WHITE
+			if bucket == "static" and material is StandardMaterial3D:
+				var standard := material as StandardMaterial3D
+				# Alpha carries metallic into the shell shader.
+				color = Color(
+					standard.albedo_color.r,
+					standard.albedo_color.g,
+					standard.albedo_color.b,
+					clampf(standard.metallic, 0.0, 1.0)
+				)
+			(buckets[bucket] as Array).append({
+				"mesh": mesh_instance.mesh,
+				"surface": surface,
+				"transform": transform,
+				"color": color,
+			})
+	var parts := {}
+	for key in buckets:
+		var entries: Array = buckets[key]
+		if entries.is_empty():
+			continue
+		var mesh := MeshBatch.build_surfaces(entries, key == "static")
+		if mesh.get_surface_count() > 0:
+			parts[key] = mesh
+	scene.free()
+	_parked_parts = parts
+	return _parked_parts
+
+
+static func _relative_model_transform(node: Node3D, root: Node) -> Transform3D:
+	var transform := Transform3D.IDENTITY
+	var current: Node = node
+	while current != null and current != root:
+		if current is Node3D:
+			transform = (current as Node3D).transform * transform
+		current = current.get_parent()
+	return transform
 
 
 func _ensure_detail_model() -> void:

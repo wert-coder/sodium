@@ -37,6 +37,11 @@ const SEDAN_VARIANTS := [
 
 const LANE_OFFSET := 3.0
 const SENSOR_LENGTH := 9.0
+## The driver bust is only legible through the glass up close. Hiding it past
+## this range removes one draw call per distant traffic car without changing
+## the carjack path: the player is always inside the range when they can reach
+## the door.
+const DRIVER_VISIBLE_RANGE := 60.0
 const CRUISE_ACCELERATION := 7.0
 const BRAKE_DECELERATION := 26.0
 const STEER_ACCELERATION := 24.0
@@ -92,8 +97,10 @@ var _abandoned := false
 var _sensor: RayCast3D
 var _rear_sensor: RayCast3D
 var _visual_root: Node3D = null
+var _lamp_cluster: Node3D = null
 var _taillight_material: StandardMaterial3D
 var _driver_visual: Node3D = null
+var _driver_near := true
 var _headlight_beam: SpotLight3D = null
 var _schedule_speed_scale := 1.0
 var _braking := false
@@ -160,14 +167,15 @@ func _build_visual() -> void:
 		# Source faces +Z; TrafficCar.look_at() treats -Z as forward.
 		sedan.rotation.y = PI
 		visual.add_child(sedan)
-		# The pre-baked car is three surfaces. The wheel is tiny and the
-		# lamps are flat; only the body needs to enter the shadow pass.
-		for child in sedan.find_children("*", "MeshInstance3D", true, false):
-			var mesh_instance := child as MeshInstance3D
-			if String(mesh_instance.name).begins_with("wheel"):
-				mesh_instance.cast_shadow = (
-					GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				)
+		# The pre-baked car arrives as three mesh nodes with identical textured
+		# materials that the importer duplicated per node. Weld them into one
+		# mesh so a visible car costs two draws (lit pass and shadow) instead of
+		# five. Wheels now join the shadow pass, invisible at traffic distance.
+		MeshBatch.merge_textured(sedan, "TrafficBodyBatch")
+
+	_lamp_cluster = Node3D.new()
+	_lamp_cluster.name = "LampCluster"
+	visual.add_child(_lamp_cluster)
 
 	var headlight := StandardMaterial3D.new()
 	headlight.albedo_color = Color(1, 0.95, 0.8)
@@ -177,7 +185,7 @@ func _build_visual() -> void:
 	headlight.roughness = 0.18
 	for x in [-0.63, 0.63]:
 		_add_box(
-			visual,
+			_lamp_cluster,
 			"Headlight",
 			Vector3(0.30, 0.10, 0.05),
 			Vector3(x, 0.735, -2.285),
@@ -192,12 +200,17 @@ func _build_visual() -> void:
 	_taillight_material.roughness = 0.25
 	for x in [-0.67, 0.67]:
 		_add_box(
-			visual,
+			_lamp_cluster,
 			"Taillight",
 			Vector3(0.34, 0.11, 0.05),
 			Vector3(x, 0.955, 2.365),
 			_taillight_material
 		)
+
+	# The four lamp plates are tiny and share the glass box; one vertex-coloured
+	# merge removes three draws per visible traffic car. The brake light still
+	# animates because both plates are baked from the same emissive material.
+	MeshBatch.merge_vertex_colored(_lamp_cluster, "LampBatch")
 
 	_add_driver_visual(visual)
 
@@ -299,6 +312,28 @@ func _add_driver_visual(parent: Node3D) -> void:
 	head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_driver_visual.add_child(head)
 
+	# Coat and skin collapse to one surface. The driver node itself stays so
+	# the carjack ejection can hide the bust without touching the car lamps.
+	MeshBatch.merge_vertex_colored(_driver_visual, "DriverBatch")
+
+
+## Distance LOD for the driver bust. The node stays in the tree so the carjack
+## ejection can still hide it, but distant cars skip the extra draw call.
+func _tick_driver_lod() -> void:
+	if _driver_visual == null:
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var near := (
+		camera.global_position.distance_squared_to(global_position)
+		< DRIVER_VISIBLE_RANGE * DRIVER_VISIBLE_RANGE
+	)
+	if near == _driver_near:
+		return
+	_driver_near = near
+	_driver_visual.visible = near
+
 
 func _build_sensor() -> void:
 	_sensor = RayCast3D.new()
@@ -331,6 +366,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if _abandoned:
 		return
+	_tick_driver_lod()
 	_tick_schedule()
 	_player_hit_cooldown = maxf(0.0, _player_hit_cooldown - delta)
 	if _path.is_empty():

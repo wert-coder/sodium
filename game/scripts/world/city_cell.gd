@@ -11,6 +11,7 @@ var coord := Vector2i.ZERO
 var rect := Rect2()
 
 const WorldMaterialsScript := preload("res://scripts/world/world_materials.gd")
+const MeshBatchScript := preload("res://scripts/world/mesh_batch.gd")
 const SHOP_SIGN_SHADER := preload(
 	"res://assets/materials/world/shop_sign.gdshader"
 )
@@ -69,6 +70,34 @@ var _building_roofs: Dictionary = {}
 ## share one material. They accumulate here and flush as one MultiMesh per
 ## material; the sidewalk collision bodies stay individual.
 var _flat_batches: Dictionary = {}
+## Street furniture is plain-coloured and shadow-free. Unit boxes batch into
+## one colour-per-instance MultiMesh; the remaining non-box kit welds into one
+## vertex-coloured mesh, keeping a cell's furniture to two draws.
+var _prop_entries: Array = []
+## Unit-box props go to one colour-per-instance MultiMesh. Welding hundreds
+## of identical boxes through SurfaceTool cost several milliseconds per attach;
+## instancing keeps the draw count at one while moving only the box transforms.
+var _box_prop_transforms: Array[Transform3D] = []
+var _box_prop_colors: Array[Color] = []
+## Practical streetlight heads all share one vertex-coloured, per-instance
+## emissive batch per cell. Each lamp still owns an OmniLight and a proxy
+## material for interaction, while the batch carries the visible glow.
+var _lamp_fixtures: Array[Dictionary] = []
+var _lamp_batch_shader_material: ShaderMaterial = null
+## Facade relief, sills, and curbs share the two concrete materials. They queue
+## here so a cell submits one trim draw and one curb draw instead of four.
+var _concrete_batches: Dictionary = {}
+## Roof plant queues by shape for the whole cell. One tower used to emit its own
+## batch per kind, so a block of towers paid that draw count once per building.
+var _roof_batches: Dictionary = {}
+var _roof_spire_tips: Array[Transform3D] = []
+## Road paint is flat colour, so centreline, lane edges, and crosswalks weld
+## into one vertex-coloured MultiMesh per cell.
+var _paint_transforms: Array[Transform3D] = []
+var _paint_colors: Array[Color] = []
+## Fountain water and crown share a material but different primitives; they
+## queue as merge entries so a plaza pays one water draw, not one per piece.
+var _fountain_water_entries: Array = []
 
 
 func setup(
@@ -89,6 +118,7 @@ func build(plan: CityCellPlan) -> void:
 	_create_paint(plan.paint_center, "paint_center", "centerline")
 	_create_paint(plan.paint_edge, "paint_edge", "lane")
 	_create_paint(plan.paint_crosswalk, "paint_crosswalk", "lane")
+	_flush_paint()
 	_create_puddles(plan.puddles)
 
 	for slab in plan.slabs:
@@ -113,17 +143,13 @@ func build(plan: CityCellPlan) -> void:
 		_create_building(building, building_body)
 	_flush_building_boxes(_building_boxes, "BuildingMasses", _batch_material())
 	_flush_building_boxes(_brick_boxes, "BrickMasses", _brick_batch_material())
-	_flush_building_boxes(_building_roofs, "BuildingRoofs", _roof_batch_material())
 	_create_interiors()
 	_create_facade_trims()
 	_create_window_sills(plan)
 	_create_awnings(plan.awnings)
 	_create_shop_signs(plan.shop_signs)
 	_create_facade_service(plan.buildings)
-	_create_windows(plan.windows_warm, plan.windows_warm_buffer, "WindowsWarm", "window_warm")
-	_create_windows(plan.windows_cool, plan.windows_cool_buffer, "WindowsCool", "window_cool")
-	_create_windows(plan.windows_dark, plan.windows_dark_buffer, "WindowsDark", "window_dark")
-	_create_windows(plan.windows_shop, plan.windows_shop_buffer, "WindowsShop", "window_shop")
+	_create_windows_merged(plan)
 
 	if not plan.curbs.is_empty():
 		_create_curbs(plan.curbs)
@@ -140,6 +166,73 @@ func build(plan: CityCellPlan) -> void:
 	_create_planters(plan.planters)
 	for fountain in plan.fountains:
 		_create_fountain(fountain)
+	_flush_fountain_water()
+	_flush_lamp_fixtures()
+	_flush_prop_batch()
+	_flush_concrete_batches()
+	_flush_roof_batches()
+
+
+## Queues concrete relief by material so trims, sills, and curb faces weld into
+## one MultiMesh per material inside this cell.
+func _queue_concrete(material_key: String, transforms: Array[Transform3D]) -> void:
+	if transforms.is_empty():
+		return
+	if not _concrete_batches.has(material_key):
+		_concrete_batches[material_key] = []
+	(_concrete_batches[material_key] as Array).append_array(transforms)
+
+
+func _flush_concrete_batches() -> void:
+	# Trims and curbs share the concrete scan, so colour per instance lets one
+	# cell submit both as a single draw. Sills keep their flat quad mesh and a
+	# separate draw; swapping them back to boxes would cost ten triangles a
+	# window for a face nobody can see.
+	var welded: Array[Transform3D] = []
+	var welded_colors: Array[Color] = []
+	for key in ["trim", "curb"]:
+		if not _concrete_batches.has(key):
+			continue
+		var material := _materials[key] as StandardMaterial3D
+		for raw in _concrete_batches[key]:
+			welded.append(raw as Transform3D)
+			welded_colors.append(material.albedo_color)
+	if not welded.is_empty():
+		var multimesh := MultiMesh.new()
+		multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		multimesh.use_colors = true
+		multimesh.mesh = BoxMesh.new()
+		multimesh.instance_count = welded.size()
+		for index in welded.size():
+			multimesh.set_instance_transform(index, welded[index])
+			multimesh.set_instance_color(index, welded_colors[index])
+		var instance := MultiMeshInstance3D.new()
+		instance.name = "ConcreteBatch_weld"
+		instance.multimesh = multimesh
+		instance.material_override = _concrete_weld_material()
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(instance)
+	if _concrete_batches.has("sills"):
+		var sills: Array[Transform3D] = []
+		for raw in _concrete_batches["sills"]:
+			sills.append(raw as Transform3D)
+		_add_multimesh(
+			sills,
+			_window_sill_mesh(),
+			_materials["curb"],
+			"ConcreteBatch_sills",
+			false
+		)
+
+
+func _concrete_weld_material() -> StandardMaterial3D:
+	if _materials.has("concrete_weld"):
+		return _materials["concrete_weld"] as StandardMaterial3D
+	var material := (_materials["curb"] as StandardMaterial3D).duplicate()
+	material.albedo_color = Color.WHITE
+	material.vertex_color_use_as_albedo = true
+	_materials["concrete_weld"] = material
+	return material
 
 
 func _create_slab(slab: Rect2) -> void:
@@ -1809,50 +1902,28 @@ func _interior_box(
 
 
 ## Emits every interior batch and practical once the cell's buildings exist.
+## Wood and practical fixtures keep named MultiMeshes because tests and
+## screenshots read them directly; the rest of the room dressing joins the
+## cell's welded furniture batch to save a handful of draws per enterable shop.
 func _create_interiors() -> void:
-	_add_multimesh(
-		_int_plaster, BoxMesh.new(), _interior_material("plaster"),
-		"InteriorPlaster", false
-	)
+	_batch_prop(_int_plaster, BoxMesh.new(), _interior_material("plaster"))
 	_add_multimesh(
 		_int_wood, BoxMesh.new(), _interior_material("wood"),
 		"InteriorWood", false
 	)
-	_add_multimesh(
-		_int_metal, BoxMesh.new(), _interior_material("metal"),
-		"InteriorMetal", false
-	)
-	_add_multimesh(
-		_int_glass, BoxMesh.new(), _interior_material("glass"),
-		"InteriorGlass", false
-	)
-	_add_multimesh(
-		_int_floor_wood, BoxMesh.new(), _interior_material("floor_wood"),
-		"InteriorFloorWood", false
-	)
-	_add_multimesh(
-		_int_floor_tile, BoxMesh.new(), _interior_material("floor_tile"),
-		"InteriorFloorTile", false
-	)
+	_batch_prop(_int_metal, BoxMesh.new(), _interior_material("metal"))
+	_batch_prop(_int_glass, BoxMesh.new(), _interior_material("glass"))
+	_batch_prop(_int_floor_wood, BoxMesh.new(), _interior_material("floor_wood"))
+	_batch_prop(_int_floor_tile, BoxMesh.new(), _interior_material("floor_tile"))
 	_add_multimesh(
 		_int_emissive, BoxMesh.new(), _interior_material("fixture"),
 		"InteriorFixtures", false
 	)
 	if not _int_accent.is_empty():
-		var multimesh := MultiMesh.new()
-		multimesh.transform_format = MultiMesh.TRANSFORM_3D
-		multimesh.use_colors = true
-		multimesh.mesh = BoxMesh.new()
-		multimesh.instance_count = _int_accent.size()
-		for index in _int_accent.size():
-			multimesh.set_instance_transform(index, _int_accent[index])
-			multimesh.set_instance_color(index, _int_accent_colors[index])
-		var instance := MultiMeshInstance3D.new()
-		instance.name = "InteriorAccents"
-		instance.multimesh = multimesh
-		instance.material_override = _interior_material("accent")
-		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(instance)
+		_batch_prop(
+			_int_accent, BoxMesh.new(), _interior_material("accent"),
+			_int_accent_colors
+		)
 	for light in _int_lights:
 		var lamp := OmniLight3D.new()
 		lamp.position = light["position"]
@@ -2155,63 +2226,48 @@ func _push_facade_trim(world_position: Vector3, trim_size: Vector3) -> void:
 
 
 func _create_facade_trims() -> void:
-	_add_multimesh(
-		_facade_trims,
-		BoxMesh.new(),
-		_materials["trim"],
-		"FacadeTrim",
-		false
-	)
+	_queue_concrete("trim", _facade_trims)
 
 
 ## Window sills are only laid on the lower storeys where the player can read
 ## them at street level. Upper floors keep the shader frame and skip the extra
 ## triangles.
 func _create_window_sills(plan: CityCellPlan) -> void:
-	var instance := _add_multimesh(
-		plan.window_sills,
-		BoxMesh.new(),
-		_materials["curb"],
-		"WindowSills",
-		false,
-		plan.window_sills_buffer
-	)
-	if instance != null:
-		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var lintel_instance := _add_multimesh(
-		plan.window_lintels,
-		BoxMesh.new(),
-		_materials["trim"],
-		"WindowLintels",
-		false,
-		plan.window_lintels_buffer
-	)
-	if lintel_instance != null:
-		lintel_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_queue_concrete("sills", plan.window_sills)
+
+
+## Sills are flat shelves now, so the same unit quad the windows use is the
+## cheapest mesh. The buffer scales its local X to the pane width and its local
+## Y to the 0.34 m ledge depth; the transform already lays it horizontal.
+func _window_sill_mesh() -> ArrayMesh:
+	return _window_quad_mesh()
 
 
 func _create_shop_signs(specs: Array[Dictionary]) -> void:
 	if specs.is_empty():
 		return
-	var groups := {}
+	var transforms: Array[Transform3D] = []
+	var colors: Array[Color] = []
 	for spec in specs:
-		var color: Color = spec["color"]
-		var key := color.to_html()
-		if not groups.has(key):
-			groups[key] = {"color": color, "transforms": []}
-		(groups[key]["transforms"] as Array).append(spec["transform"])
-	for key in groups:
-		var group: Dictionary = groups[key]
-		var transforms: Array[Transform3D] = []
-		for raw in group["transforms"]:
-			transforms.append(raw as Transform3D)
-		_add_multimesh(
-			transforms,
-			BoxMesh.new(),
-			_sign_material(group["color"]),
-			"ShopSigns_%s" % key,
-			false
+		transforms.append(spec["transform"] as Transform3D)
+		colors.append(spec["color"] as Color)
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_custom_data = true
+	multimesh.mesh = BoxMesh.new()
+	multimesh.instance_count = transforms.size()
+	for index in transforms.size():
+		multimesh.set_instance_transform(index, transforms[index])
+		# Custom data is consumed as linear light, matching source_color.
+		multimesh.set_instance_custom_data(
+			index, colors[index].srgb_to_linear()
 		)
+	var instance := MultiMeshInstance3D.new()
+	instance.name = "ShopSigns"
+	instance.multimesh = multimesh
+	instance.material_override = _sign_batch_material()
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instance)
 
 
 func _create_awnings(specs: Array[Dictionary]) -> void:
@@ -2239,23 +2295,9 @@ func _create_awnings(specs: Array[Dictionary]) -> void:
 		)
 		_awning_transforms.append(Transform3D(valance_basis, valance_center))
 		_awning_colors.append(color.darkened(0.10))
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color.WHITE
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 0.9
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.use_colors = true
-	multimesh.mesh = BoxMesh.new()
-	multimesh.instance_count = _awning_transforms.size()
-	for index in _awning_transforms.size():
-		multimesh.set_instance_transform(index, _awning_transforms[index])
-		multimesh.set_instance_color(index, _awning_colors[index])
-	var instance := MultiMeshInstance3D.new()
-	instance.name = "Awnings"
-	instance.multimesh = multimesh
-	instance.material_override = material
-	add_child(instance)
+	# Awnings join the cell's welded roof/awning batch at the end of build.
+	# They were already a per-cell MultiMesh; folding them into the roof weld
+	# saves a draw without changing their colours or shadows.
 
 
 func _create_facade_service(specs: Array[Dictionary]) -> void:
@@ -2428,24 +2470,24 @@ func _brick_batch_material() -> StandardMaterial3D:
 
 
 func _roof_batch_material() -> StandardMaterial3D:
+	if _building_materials.has("roof_batch"):
+		return _building_materials["roof_batch"] as StandardMaterial3D
 	var material := WorldMaterialsScript.roof(Color.WHITE)
 	material.vertex_color_use_as_albedo = true
+	_building_materials["roof_batch"] = material
 	return material
 
 
 func _create_roof(spec: Dictionary) -> void:
-	# Roof plant is batched by kind and colour. A tower can carry six props,
-	# and one node per vent was the single largest node-count regression in
-	# the building-detail pass.
-	var groups := {}
-	var tips: Array[Transform3D] = []
+	# Roof plant queues by shape for the whole cell, carrying colour per
+	# instance. Every tower on the block then shares one draw per roof kind
+	# instead of each building emitting its own batch.
 	for prop in spec.get("roof", []):
 		var kind: String = prop.get("kind", "box")
 		var position: Vector3 = prop["position"]
 		var color: Color = prop.get("color", Color(0.42, 0.44, 0.47))
-		var key := "%s_%s" % [kind, color.to_html()]
-		if not groups.has(key):
-			groups[key] = {"kind": kind, "color": color, "transforms": []}
+		if not _roof_batches.has(kind):
+			_roof_batches[kind] = {"kind": kind, "transforms": [], "colors": []}
 		var transform := Transform3D()
 		match kind:
 			"antenna":
@@ -2471,7 +2513,7 @@ func _create_roof(spec: Dictionary) -> void:
 					Basis.IDENTITY.scaled(Vector3(1.0, spire_height, 1.0)),
 					position + Vector3(0, spire_height * 0.5, 0)
 				)
-				tips.append(Transform3D(
+				_roof_spire_tips.append(Transform3D(
 					Basis.IDENTITY,
 					position + Vector3(0, spire_height + 0.15, 0)
 				))
@@ -2481,28 +2523,71 @@ func _create_roof(spec: Dictionary) -> void:
 					Basis.IDENTITY.scaled(box_size),
 					position + Vector3(0, box_size.y * 0.5, 0)
 				)
-		(groups[key]["transforms"] as Array).append(transform)
+		(_roof_batches[kind]["transforms"] as Array).append(transform)
+		(_roof_batches[kind]["colors"] as Array).append(color)
 
-	for key in groups:
-		var group: Dictionary = groups[key]
-		var transforms: Array[Transform3D] = []
-		for raw in group["transforms"]:
-			transforms.append(raw as Transform3D)
+
+## Emits roof caps, rooftop plant, and shop awnings as one welded mesh.
+##
+## All three used plain vertex-coloured geometry, but each shape and each
+## building's roof cap paid its own draw. Welding every static top-of-building
+## piece into one mesh turns five to seven draws per cell into one lit plus one
+## shadow draw. Spire tips stay separate because they use an emissive material.
+func _flush_roof_batches() -> void:
+	if (
+		_roof_batches.is_empty()
+		and _roof_spire_tips.is_empty()
+		and _building_roofs.is_empty()
+		and _awning_transforms.is_empty()
+	):
+		return
+	var box := BoxMesh.new()
+	var entries: Array = []
+	for raw_key in _roof_batches:
+		var group: Dictionary = _roof_batches[raw_key]
+		var mesh := _roof_mesh(group["kind"])
+		var transforms: Array = group["transforms"]
+		var colors: Array = group["colors"]
+		for index in transforms.size():
+			entries.append({
+				"mesh": mesh,
+				"transform": transforms[index] as Transform3D,
+				"color": colors[index] as Color,
+			})
+	if _building_roofs.has("transforms"):
+		var roof_transforms: Array = _building_roofs["transforms"]
+		var roof_colors: Array = _building_roofs["colors"]
+		for index in roof_transforms.size():
+			entries.append({
+				"mesh": box,
+				"transform": roof_transforms[index] as Transform3D,
+				"color": roof_colors[index] as Color,
+			})
+	for index in _awning_transforms.size():
+		entries.append({
+			"mesh": box,
+			"transform": _awning_transforms[index],
+			"color": _awning_colors[index],
+		})
+	if not entries.is_empty():
+		var instance := MeshInstance3D.new()
+		instance.name = "RoofPlant"
+		instance.mesh = MeshBatch.build(entries, true)
+		instance.material_override = _roof_batch_material()
+		add_child(instance)
+	if not _roof_spire_tips.is_empty():
 		_add_multimesh(
-			transforms,
-			_roof_mesh(group["kind"]),
-			_roof_material(group["color"]),
-			"Roof_%s" % key,
-			false
-		)
-	if not tips.is_empty():
-		_add_multimesh(
-			tips,
+			_roof_spire_tips,
 			_roof_mesh("spire_tip"),
 			_neon_material(Color("#FF7048"), 1.6),
 			"RoofSpireTips",
 			false
 		)
+	_roof_batches.clear()
+	_building_roofs.clear()
+	_awning_transforms.clear()
+	_awning_colors.clear()
+	_roof_spire_tips.clear()
 
 
 func _roof_mesh(kind: String) -> Mesh:
@@ -2546,49 +2631,85 @@ func _roof_mesh(kind: String) -> Mesh:
 			return box
 
 
-func _create_windows(
-	transforms: Array[Transform3D],
-	buffer: PackedFloat32Array,
-	node_name: String,
-	material_key: String
-) -> void:
-	if transforms.is_empty():
+## One MultiMesh for all four facade presets: custom data selects
+## warm/cool/dark/shopfront in the shader, so a cell spends one window draw.
+## Each window is two crossed quads rather than a six-face box, matching both
+## facade orientations with the existing box transforms and cutting window
+## triangles by roughly two thirds. The procedural frame still supplies the
+## recessed pane detail.
+func _create_windows_merged(plan: CityCellPlan) -> void:
+	var groups := [
+		plan.windows_warm_buffer,
+		plan.windows_cool_buffer,
+		plan.windows_dark_buffer,
+		plan.windows_shop_buffer,
+	]
+	var buffer := PackedFloat32Array()
+	for raw in groups:
+		buffer.append_array(raw as PackedFloat32Array)
+	if buffer.is_empty():
 		return
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = BoxMesh.new()
-	multimesh.instance_count = transforms.size()
-	assert(buffer.size() == transforms.size() * 12, "window buffer does not match its transforms")
-	if buffer.size() == transforms.size() * 12:
-		multimesh.buffer = buffer
-	else:
-		for index in transforms.size():
-			multimesh.set_instance_transform(index, transforms[index])
+	multimesh.use_custom_data = true
+	multimesh.mesh = _window_quad_mesh()
+	multimesh.instance_count = buffer.size() / 16
+	multimesh.buffer = buffer
 
 	var instance := MultiMeshInstance3D.new()
-	instance.name = node_name
+	instance.name = "Windows"
 	instance.multimesh = multimesh
-	instance.material_override = _materials[material_key]
+	instance.material_override = _materials["window_merged"]
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
 
 
-func _create_paint(transforms: Array[Transform3D], node_name: String, material_key: String) -> void:
+## One unit quad in local XY with its normal on +Z. Window transforms carry a
+## facade yaw and sit a few millimetres proud of the wall, so a single pane
+## needs two triangles instead of a box's twelve. The procedural frame still
+## supplies the recessed pane detail.
+func _window_quad_mesh() -> ArrayMesh:
+	var vertices := PackedVector3Array([
+		Vector3(-0.5, -0.5, 0.0), Vector3(0.5, -0.5, 0.0),
+		Vector3(0.5, 0.5, 0.0), Vector3(-0.5, 0.5, 0.0),
+	])
+	var normals := PackedVector3Array([
+		Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK,
+	])
+	var uvs := PackedVector2Array([
+		Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1),
+	])
+	var indices := PackedInt32Array([0, 1, 2, 0, 2, 3])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _create_paint(transforms: Array[Transform3D], _node_name: String, material_key: String) -> void:
 	if transforms.is_empty():
 		return
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = BoxMesh.new()
-	multimesh.instance_count = transforms.size()
-	for index in transforms.size():
-		multimesh.set_instance_transform(index, transforms[index])
+	var material := _materials[material_key] as StandardMaterial3D
+	var color := material.albedo_color
+	for transform in transforms:
+		_paint_transforms.append(transform)
+		_paint_colors.append(color)
 
-	var instance := MultiMeshInstance3D.new()
-	instance.name = node_name
-	instance.multimesh = multimesh
-	instance.material_override = _materials[material_key]
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(instance)
+
+## Emits the cell's road markings as one vertex-coloured batch. Centreline,
+## lane paint, and crosswalks use different materials but no texture, so their
+## albedo becomes a per-instance colour and the cell spends one paint draw.
+func _flush_paint() -> void:
+	if _paint_transforms.is_empty():
+		return
+	_add_colored_multimesh(
+		_paint_transforms, _paint_colors, BoxMesh.new(), "Paint"
+	)
 
 
 ## One flattened cylinder MultiMesh per wet cell. Clear weather keeps the node
@@ -2626,19 +2747,7 @@ func _process(_delta: float) -> void:
 
 
 func _create_curbs(transforms: Array[Transform3D]) -> void:
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = BoxMesh.new()
-	multimesh.instance_count = transforms.size()
-	for index in transforms.size():
-		multimesh.set_instance_transform(index, transforms[index])
-
-	var instance := MultiMeshInstance3D.new()
-	instance.name = "Curbs"
-	instance.multimesh = multimesh
-	instance.material_override = _materials["curb"]
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(instance)
+	_queue_concrete("curb", transforms)
 
 
 ## Poles and arms are identical, so each cell draws them as two MultiMeshes.
@@ -2650,8 +2759,6 @@ func _create_streetlights(specs: Array[Dictionary]) -> void:
 		return
 	var poles: Array[Transform3D] = []
 	var arms: Array[Transform3D] = []
-	var decorative_lit: Array[Transform3D] = []
-	var decorative_dark: Array[Transform3D] = []
 	for spec in specs:
 		var position: Vector3 = spec["position"]
 		poles.append(Transform3D(Basis.IDENTITY, position + Vector3(0, 2.75, 0)))
@@ -2659,45 +2766,32 @@ func _create_streetlights(specs: Array[Dictionary]) -> void:
 		if bool(spec.get("practical", true)):
 			_create_streetlight_fixture(spec)
 			continue
+		# Non-practical heads join the same custom-data batch as the practicals;
+		# their glow is driven at dusk by the decorative index list on the batch.
 		var fixture_position := position + Vector3(1.25, 5.3, 0)
 		var broken := String(spec.get("condition", "working")) == "broken"
 		var lit := bool(spec.get("lit", false)) and not broken
-		var transform := Transform3D(Basis.IDENTITY, fixture_position)
-		if broken:
-			# A dead head sags slightly instead of glowing.
-			transform.basis = Basis(Vector3.BACK, 0.16)
-			decorative_dark.append(transform)
-		elif lit:
-			decorative_lit.append(transform)
-		else:
-			decorative_dark.append(transform)
+		_lamp_fixtures.append({
+			"position": fixture_position,
+			"broken": broken,
+			"glow": 0.0,
+			"color": (
+				Color(0.20, 0.18, 0.15) if broken else Color("#FFB25E")
+			),
+			"entry": {},
+			"decorative": true,
+		})
 
 	var pole_mesh := CylinderMesh.new()
 	pole_mesh.top_radius = 0.07
 	pole_mesh.bottom_radius = 0.11
 	pole_mesh.height = 5.5
 	pole_mesh.radial_segments = 8
-	_add_multimesh(poles, pole_mesh, _materials["metal"], "StreetlightPoles", false)
+	_batch_prop(poles, pole_mesh, _materials["metal"])
 	var arm_mesh := BoxMesh.new()
 	arm_mesh.size = Vector3(1.35, 0.09, 0.09)
-	_add_multimesh(arms, arm_mesh, _materials["metal"], "StreetlightArms", false)
+	_batch_prop(arms, arm_mesh, _materials["metal"])
 
-	var lamp_mesh := BoxMesh.new()
-	lamp_mesh.size = Vector3(0.46, 0.14, 0.3)
-	# The decorative batch starts unlit; the world clock raises its shared
-	# emission at dusk. Its orange albedo still reads as a lamp housing by day.
-	var lit_material := _neon_material(Color("#FFB25E"), 0.0)
-	var dark_material := _neon_material(Color(0.20, 0.18, 0.15), 0.0)
-	var lit_batch := _add_multimesh(
-		decorative_lit, lamp_mesh, lit_material, "StreetlightFixturesLit", false
-	)
-	var dark_batch := _add_multimesh(
-		decorative_dark, lamp_mesh, dark_material, "StreetlightFixturesDark", false
-	)
-	if lit_batch != null:
-		lit_batch.add_to_group("city_fixture_batches")
-		lit_batch.set_meta("lit_material", lit_material)
-		lit_batch.set_meta("fixture_emission", 1.35)
 
 
 func _create_streetlight_fixture(spec: Dictionary) -> void:
@@ -2706,12 +2800,10 @@ func _create_streetlight_fixture(spec: Dictionary) -> void:
 	var broken := condition == "broken"
 	var flicker := condition == "flicker"
 	var base_emission := 1.35
-	var lamp := MeshInstance3D.new()
-	var lamp_box := BoxMesh.new()
-	lamp_box.size = Vector3(0.46, 0.14, 0.3)
-	lamp.mesh = lamp_box
-	# Each practical gets its own material so a player-toggled lamp does not
-	# switch every practical in the cell through the shared emissive cache.
+	# Each practical gets its own proxy material so a player-toggled lamp does
+	# not switch every practical through the shared emissive cache. The visible
+	# head belongs to the cell's emissive batch, so the proxy is only the
+	# interaction/test surface.
 	var lamp_material := _neon_material(
 		Color("#FFB25E"), 0.0 if broken else base_emission
 	).duplicate() as StandardMaterial3D
@@ -2720,11 +2812,6 @@ func _create_streetlight_fixture(spec: Dictionary) -> void:
 		# glowing lamp. The pole and arm stay intact for the maintenance story.
 		lamp_material.albedo_color = Color(0.20, 0.18, 0.15)
 		lamp_material.emission_energy_multiplier = 0.0
-	lamp.material_override = lamp_material
-	lamp.position = position + Vector3(1.25, 5.3, 0)
-	lamp.rotation.z = 0.16 if broken else 0.0
-	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(lamp)
 
 	var lit := bool(spec.get("lit", false)) and not broken
 	var light := OmniLight3D.new()
@@ -2751,10 +2838,10 @@ func _create_streetlight_fixture(spec: Dictionary) -> void:
 	light.visible = lit
 	add_child(light)
 
-	interactable_lamps.append({
+	var entry := {
 		"position": light.global_position if is_inside_tree() else light.position,
 		"base": position,
-		"lamp": lamp,
+		"lamp": null,
 		"material": lamp_material,
 		"light": light,
 		"base_emission": base_emission,
@@ -2762,22 +2849,106 @@ func _create_streetlight_fixture(spec: Dictionary) -> void:
 		"naturally_lit": lit,
 		"broken": broken,
 		"flicker": flicker,
+	}
+	interactable_lamps.append(entry)
+	_lamp_fixtures.append({
+		"position": position + Vector3(1.25, 5.3, 0),
+		"broken": broken,
+		"glow": 0.0 if broken or not lit else base_emission,
+		"color": (
+			Color(0.20, 0.18, 0.15) if broken else Color("#FFB25E")
+		),
+		"entry": entry,
 	})
+
+
+## One MultiMesh for every practical head in the cell. Per-instance custom
+## data carries the current glow so a switch or a flicker dropout touches one
+## instance instead of a whole material.
+func _flush_lamp_fixtures() -> void:
+	if _lamp_fixtures.is_empty():
+		return
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.46, 0.14, 0.3)
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	multimesh.use_custom_data = true
+	multimesh.mesh = mesh
+	multimesh.instance_count = _lamp_fixtures.size()
+	var decorative_indices: Array[int] = []
+	for index in _lamp_fixtures.size():
+		var fixture: Dictionary = _lamp_fixtures[index]
+		var broken := bool(fixture["broken"])
+		multimesh.set_instance_transform(index, Transform3D(
+			Basis(Vector3.BACK, 0.16 if broken else 0.0),
+			fixture["position"] as Vector3
+		))
+		multimesh.set_instance_color(index, fixture["color"] as Color)
+		multimesh.set_instance_custom_data(
+			index, Color(float(fixture["glow"]), 0.0, 0.0, 0.0)
+		)
+		if bool(fixture.get("decorative", false)):
+			decorative_indices.append(index)
+			continue
+		var entry: Dictionary = fixture["entry"]
+		entry["fixture_batch"] = multimesh
+		entry["fixture_index"] = index
+		var light := entry["light"] as OmniLight3D
+		light.set_meta("fixture_batch", multimesh)
+		light.set_meta("fixture_instance", index)
+	var instance := MultiMeshInstance3D.new()
+	instance.name = "PracticalFixtures"
+	instance.multimesh = multimesh
+	instance.material_override = _lamp_batch_material()
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not decorative_indices.is_empty():
+		instance.add_to_group("city_fixture_batches")
+		instance.set_meta("decorative_indices", decorative_indices)
+		instance.set_meta("decorative_emission", 1.35)
+	add_child(instance)
+	for fixture in _lamp_fixtures:
+		var entry := fixture["entry"] as Dictionary
+		if not entry.is_empty():
+			entry["lamp"] = instance
+	_lamp_fixtures.clear()
+
+
+func _lamp_batch_material() -> ShaderMaterial:
+	if _lamp_batch_shader_material != null:
+		return _lamp_batch_shader_material
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+varying vec4 fixture_state;
+void vertex() {
+	fixture_state = INSTANCE_CUSTOM;
+}
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 0.42;
+	EMISSION = COLOR.rgb * fixture_state.x;
+}
+"""
+	_lamp_batch_shader_material = ShaderMaterial.new()
+	_lamp_batch_shader_material.shader = shader
+	return _lamp_batch_shader_material
 
 
 func _create_neon(band: Dictionary) -> void:
 	var size: Vector3 = band["size"]
 	var center: Vector3 = band["center"]
 	var color: Color = band["color"]
-
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	mesh.material_override = _neon_material(color, 3.5)
-	mesh.position = center
-	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mesh)
+	# Signs and light bands are static emissive boxes. They join the cell's
+	# welded batch with emissive alpha, so seven bands cost no extra draws.
+	_batch_prop(
+		[Transform3D(Basis.IDENTITY.scaled(size), center)],
+		BoxMesh.new(),
+		_neon_material(color, 1.0),
+		[],
+		3.5
+	)
 
 
 func _create_trees(transforms: Array[Transform3D]) -> void:
@@ -2815,7 +2986,7 @@ func _create_trees(transforms: Array[Transform3D]) -> void:
 	trunk_mesh.bottom_radius = 0.28
 	trunk_mesh.height = 2.6
 	trunk_mesh.radial_segments = 6
-	_add_multimesh(trunks, trunk_mesh, _materials["trunk"], "TreeTrunks")
+	_batch_prop(trunks, trunk_mesh, _materials["trunk"])
 
 	# Broadleaf canopies are a cluster of overlapping lobes rather than one
 	# perfect sphere. Nine uneven clumps keep the silhouette from reading as a
@@ -2852,28 +3023,44 @@ func _create_trees(transforms: Array[Transform3D]) -> void:
 	canopy_mesh.height = 2.0
 	canopy_mesh.radial_segments = 8
 	canopy_mesh.rings = 5
-	var canopy := _add_multimesh(
-		canopy_lobes,
-		canopy_mesh,
-		_materials["canopy"],
-		"TreeCanopies"
+	# Crown and understory share the canopy mesh and one vertex-coloured
+	# MultiMesh. The understory colour rides per instance instead of costing a
+	# second draw; its old sphere was the same shape at 40% height.
+	var canopy_material := (
+		(_materials["canopy"] as StandardMaterial3D).duplicate()
+		as StandardMaterial3D
 	)
-	if canopy != null:
-		canopy.layers = 1 << 1
-	var shrub_mesh := SphereMesh.new()
-	shrub_mesh.radius = 1.0
-	shrub_mesh.height = 0.8
-	shrub_mesh.radial_segments = 7
-	shrub_mesh.rings = 4
-	var shrub_instance := _add_multimesh(
-		shrubs,
-		shrub_mesh,
-		_materials["foliage"],
-		"TreeUnderstory"
-	)
-	if shrub_instance != null:
-		shrub_instance.layers = 1 << 1
-		shrub_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	canopy_material.vertex_color_use_as_albedo = true
+	var canopy_color: Color = canopy_material.albedo_color
+	var understory_color: Color = (
+		_materials["foliage"] as StandardMaterial3D
+	).albedo_color
+	var foliage: Array[Transform3D] = []
+	var foliage_colors: Array[Color] = []
+	for transform in canopy_lobes:
+		foliage.append(transform)
+		foliage_colors.append(canopy_color)
+	for shrub in shrubs:
+		var scaled := shrub
+		var basis := shrub.basis
+		basis.y = basis.y * 0.4
+		scaled.basis = basis
+		foliage.append(scaled)
+		foliage_colors.append(understory_color)
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	multimesh.mesh = canopy_mesh
+	multimesh.instance_count = foliage.size()
+	for index in foliage.size():
+		multimesh.set_instance_transform(index, foliage[index])
+		multimesh.set_instance_color(index, foliage_colors[index])
+	var canopy := MultiMeshInstance3D.new()
+	canopy.name = "TreeCanopies"
+	canopy.multimesh = multimesh
+	canopy.material_override = canopy_material
+	canopy.layers = 1 << 1
+	add_child(canopy)
 
 
 func _create_benches(transforms: Array[Transform3D]) -> void:
@@ -2890,9 +3077,9 @@ func _create_benches(transforms: Array[Transform3D]) -> void:
 		backs.append(transform * _scaled_offset(Vector3(1.8, 0.5, 0.1), Vector3(0, 0.58, -0.2)))
 		legs.append(transform * _scaled_offset(Vector3(0.1, 0.28, 0.45), Vector3(-0.7, 0.14, 0)))
 		legs.append(transform * _scaled_offset(Vector3(0.1, 0.28, 0.45), Vector3(0.7, 0.14, 0)))
-	_add_multimesh(seats, BoxMesh.new(), _materials["bench_wood"], "BenchSeats", false)
-	_add_multimesh(backs, BoxMesh.new(), _materials["bench_wood"], "BenchBacks", false)
-	_add_multimesh(legs, BoxMesh.new(), _materials["metal"], "BenchLegs", false)
+	_batch_prop(seats, BoxMesh.new(), _materials["bench_wood"])
+	_batch_prop(backs, BoxMesh.new(), _materials["bench_wood"])
+	_batch_prop(legs, BoxMesh.new(), _materials["metal"])
 
 
 ## Slim park lamps beside every other bench. They give the park and plaza a
@@ -2958,7 +3145,7 @@ func _create_path_lights(benches: Array[Transform3D]) -> void:
 		pole_mesh.bottom_radius = 0.075
 		pole_mesh.height = 3.0
 		pole_mesh.radial_segments = 8
-		_add_multimesh(poles, pole_mesh, _materials["metal"], "PathLightPoles", false)
+		_batch_prop(poles, pole_mesh, _materials["metal"])
 
 
 ## Street hardware is batched per part so each 128 m cell pays a handful of
@@ -3085,18 +3272,14 @@ func _create_street_commerce(plan: CityCellPlan) -> void:
 	_add_multimesh(
 		wood, BoxMesh.new(), _materials["bench_wood"], "CommerceWood", false
 	)
-	_add_multimesh(
-		metal, BoxMesh.new(), _materials["metal"], "CommerceMetal", false
-	)
+	_batch_prop(metal, BoxMesh.new(), _materials["metal"])
 	if not wheels.is_empty():
 		var wheel_mesh := CylinderMesh.new()
 		wheel_mesh.height = 0.12
 		wheel_mesh.top_radius = 0.34
 		wheel_mesh.bottom_radius = 0.34
 		wheel_mesh.radial_segments = 10
-		_add_multimesh(
-			wheels, wheel_mesh, _materials["metal"], "CommerceWheels", false
-		)
+		_batch_prop(wheels, wheel_mesh, _materials["metal"])
 	_add_colored_multimesh(
 		canopies, canopy_colors, BoxMesh.new(), "CommerceCanopies"
 	)
@@ -3177,35 +3360,35 @@ func _create_hydrants(transforms: Array[Transform3D]) -> void:
 	base_mesh.bottom_radius = 0.21
 	base_mesh.height = 0.12
 	base_mesh.radial_segments = 10
-	_add_multimesh(bases, base_mesh, _materials["hydrant"], "HydrantBases", false)
+	_batch_prop(bases, base_mesh, _materials["hydrant"])
 
 	var barrel_mesh := CylinderMesh.new()
 	barrel_mesh.top_radius = 0.105
 	barrel_mesh.bottom_radius = 0.135
 	barrel_mesh.height = 0.52
 	barrel_mesh.radial_segments = 10
-	_add_multimesh(barrels, barrel_mesh, _materials["hydrant"], "HydrantBarrels", false)
+	_batch_prop(barrels, barrel_mesh, _materials["hydrant"])
 
 	var dome_mesh := SphereMesh.new()
 	dome_mesh.radius = 0.12
 	dome_mesh.height = 0.2
 	dome_mesh.radial_segments = 10
 	dome_mesh.rings = 5
-	_add_multimesh(domes, dome_mesh, _materials["hydrant"], "HydrantDomes", false)
+	_batch_prop(domes, dome_mesh, _materials["hydrant"])
 
 	var bonnet_mesh := CylinderMesh.new()
 	bonnet_mesh.top_radius = 0.045
 	bonnet_mesh.bottom_radius = 0.07
 	bonnet_mesh.height = 0.08
 	bonnet_mesh.radial_segments = 6
-	_add_multimesh(bonnets, bonnet_mesh, _materials["metal"], "HydrantBonnets", false)
+	_batch_prop(bonnets, bonnet_mesh, _materials["metal"])
 
 	var nozzle_mesh := CylinderMesh.new()
 	nozzle_mesh.top_radius = 0.05
 	nozzle_mesh.bottom_radius = 0.06
 	nozzle_mesh.height = 0.14
 	nozzle_mesh.radial_segments = 8
-	_add_multimesh(nozzles, nozzle_mesh, _materials["metal"], "HydrantNozzles", false)
+	_batch_prop(nozzles, nozzle_mesh, _materials["metal"])
 
 
 func _create_bins(transforms: Array[Transform3D]) -> void:
@@ -3219,9 +3402,9 @@ func _create_bins(transforms: Array[Transform3D]) -> void:
 		bodies.append(transform * _scaled_offset(Vector3(0.56, 0.92, 0.52), Vector3(0, 0.5, 0)))
 		lids.append(transform * _scaled_offset(Vector3(0.6, 0.07, 0.56), Vector3(0, 0.99, 0)))
 		bands.append(transform * _scaled_offset(Vector3(0.58, 0.07, 0.54), Vector3(0, 0.26, 0)))
-	_add_multimesh(bodies, BoxMesh.new(), _materials["bin"], "BinBodies", false)
-	_add_multimesh(lids, BoxMesh.new(), _materials["metal"], "BinLids", false)
-	_add_multimesh(bands, BoxMesh.new(), _materials["metal"], "BinBands", false)
+	_batch_prop(bodies, BoxMesh.new(), _materials["bin"])
+	_batch_prop(lids, BoxMesh.new(), _materials["metal"])
+	_batch_prop(bands, BoxMesh.new(), _materials["metal"])
 
 
 func _create_bollards(transforms: Array[Transform3D]) -> void:
@@ -3240,21 +3423,21 @@ func _create_bollards(transforms: Array[Transform3D]) -> void:
 	post_mesh.bottom_radius = 0.1
 	post_mesh.height = 0.82
 	post_mesh.radial_segments = 8
-	_add_multimesh(posts, post_mesh, _materials["metal"], "BollardPosts", false)
+	_batch_prop(posts, post_mesh, _materials["metal"])
 
 	var cap_mesh := SphereMesh.new()
 	cap_mesh.radius = 0.09
 	cap_mesh.height = 0.12
 	cap_mesh.radial_segments = 8
 	cap_mesh.rings = 4
-	_add_multimesh(caps, cap_mesh, _materials["metal"], "BollardCaps", false)
+	_batch_prop(caps, cap_mesh, _materials["metal"])
 
 	var ring_mesh := CylinderMesh.new()
 	ring_mesh.top_radius = 0.087
 	ring_mesh.bottom_radius = 0.087
 	ring_mesh.height = 0.07
 	ring_mesh.radial_segments = 8
-	_add_multimesh(rings, ring_mesh, _materials["lane"], "BollardRings", false)
+	_batch_prop(rings, ring_mesh, _materials["lane"])
 
 
 func _create_manholes(transforms: Array[Transform3D]) -> void:
@@ -3271,14 +3454,14 @@ func _create_manholes(transforms: Array[Transform3D]) -> void:
 	ring_mesh.bottom_radius = 0.42
 	ring_mesh.height = 0.03
 	ring_mesh.radial_segments = 16
-	_add_multimesh(rings, ring_mesh, _materials["metal"], "ManholeRings", false)
+	_batch_prop(rings, ring_mesh, _materials["metal"])
 
 	var disc_mesh := CylinderMesh.new()
 	disc_mesh.top_radius = 0.34
 	disc_mesh.bottom_radius = 0.34
 	disc_mesh.height = 0.014
 	disc_mesh.radial_segments = 16
-	_add_multimesh(discs, disc_mesh, _materials["grate"], "ManholeCovers", false)
+	_batch_prop(discs, disc_mesh, _materials["grate"])
 
 
 func _create_drains(transforms: Array[Transform3D]) -> void:
@@ -3294,8 +3477,8 @@ func _create_drains(transforms: Array[Transform3D]) -> void:
 				Vector3(0.08, 0.02, 0.34),
 				Vector3(offset_x, 0.045, 0)
 			))
-	_add_multimesh(frames, BoxMesh.new(), _materials["metal"], "DrainFrames", false)
-	_add_multimesh(slats, BoxMesh.new(), _materials["grate"], "DrainSlats", false)
+	_batch_prop(frames, BoxMesh.new(), _materials["metal"])
+	_batch_prop(slats, BoxMesh.new(), _materials["grate"])
 
 
 func _create_planters(transforms: Array[Transform3D]) -> void:
@@ -3306,59 +3489,163 @@ func _create_planters(transforms: Array[Transform3D]) -> void:
 	for transform in transforms:
 		boxes.append(transform * _scaled_offset(Vector3(1.4, 0.5, 1.4), Vector3(0, 0.25, 0)))
 		foliage.append(transform * _scaled_offset(Vector3(1.1, 0.5, 1.1), Vector3(0, 0.75, 0)))
-	_add_multimesh(boxes, BoxMesh.new(), _materials["planter"], "Planters", false)
-	_add_multimesh(foliage, BoxMesh.new(), _materials["foliage"], "PlanterFoliage", false)
+	_batch_prop(boxes, BoxMesh.new(), _materials["planter"])
+	_batch_prop(foliage, BoxMesh.new(), _materials["foliage"])
 
 
 func _create_fountain(fountain: Dictionary) -> void:
 	var center: Vector3 = fountain["center"]
 	var radius: float = fountain["radius"]
 
-	var basin := MeshInstance3D.new()
 	var basin_mesh := CylinderMesh.new()
 	basin_mesh.top_radius = radius
 	basin_mesh.bottom_radius = radius
 	basin_mesh.height = 0.6
 	basin_mesh.radial_segments = 20
-	basin.mesh = basin_mesh
-	basin.material_override = _materials["plaza"]
-	basin.position = center + Vector3(0, 0.3, 0)
-	add_child(basin)
+	_batch_prop(
+		[Transform3D(Basis.IDENTITY, center + Vector3(0, 0.3, 0))],
+		basin_mesh,
+		_materials["plaza"]
+	)
 
-	var water := MeshInstance3D.new()
 	var water_mesh := CylinderMesh.new()
 	water_mesh.top_radius = maxf(0.4, radius - 0.25)
 	water_mesh.bottom_radius = maxf(0.4, radius - 0.25)
 	water_mesh.height = 0.08
 	water_mesh.radial_segments = 20
-	water.mesh = water_mesh
-	water.material_override = _materials["water"]
-	water.position = center + Vector3(0, 0.58, 0)
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(water)
+	_fountain_water_entries.append({
+		"mesh": water_mesh,
+		"transform": Transform3D(Basis.IDENTITY, center + Vector3(0, 0.58, 0)),
+	})
 
-	var column := MeshInstance3D.new()
 	var column_mesh := CylinderMesh.new()
 	column_mesh.top_radius = 0.24
 	column_mesh.bottom_radius = 0.36
 	column_mesh.height = 1.8
 	column_mesh.radial_segments = 10
-	column.mesh = column_mesh
-	column.material_override = _materials["metal"]
-	column.position = center + Vector3(0, 1.5, 0)
-	add_child(column)
+	_batch_prop(
+		[Transform3D(Basis.IDENTITY, center + Vector3(0, 1.5, 0))],
+		column_mesh,
+		_materials["metal"]
+	)
 
-	var crown := MeshInstance3D.new()
 	var crown_mesh := SphereMesh.new()
 	crown_mesh.radius = 0.55
 	crown_mesh.height = 1.1
 	crown_mesh.radial_segments = 10
 	crown_mesh.rings = 6
-	crown.mesh = crown_mesh
-	crown.material_override = _materials["water"]
-	crown.position = center + Vector3(0, 2.55, 0)
-	crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(crown)
+	_fountain_water_entries.append({
+		"mesh": crown_mesh,
+		"transform": Transform3D(Basis.IDENTITY, center + Vector3(0, 2.55, 0)),
+	})
+
+
+## Basin and column joined the cell's welded prop batch above; water and crown
+## share the transparent water material, so one merged mesh per cell covers
+## every fountain jet without losing the material.
+func _flush_fountain_water() -> void:
+	if _fountain_water_entries.is_empty():
+		return
+	var mesh := MeshBatch.build(_fountain_water_entries, false)
+	_fountain_water_entries.clear()
+	if mesh.get_surface_count() == 0:
+		return
+	var instance := MeshInstance3D.new()
+	instance.name = "FountainWater"
+	instance.mesh = mesh
+	instance.material_override = _materials["water"]
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instance)
+
+
+## Adds plain props to the cell's shared welded mesh. The material's albedo
+## becomes a vertex colour with zero alpha, because the shared merge shader
+## treats alpha as emissive strength. Interactive props keep their transforms
+## in the interactable arrays, so merging the visual costs no interaction.
+func _batch_prop(
+	transforms: Array[Transform3D],
+	mesh: Mesh,
+	material: Material,
+	colors: Array[Color] = [],
+	glow := 0.0
+) -> void:
+	if transforms.is_empty():
+		return
+	var base := Color.WHITE
+	if material is StandardMaterial3D:
+		base = (material as StandardMaterial3D).albedo_color
+	base.a = glow
+	var unit_box := (
+		mesh is BoxMesh
+		and (mesh as BoxMesh).size.is_equal_approx(Vector3.ONE)
+		and glow <= 0.0
+	)
+	for index in transforms.size():
+		var color := base
+		if index < colors.size():
+			color = colors[index]
+			color.a = glow
+		if unit_box:
+			_box_prop_transforms.append(transforms[index])
+			_box_prop_colors.append(color)
+			continue
+		_prop_entries.append({
+			"mesh": mesh,
+			"transform": transforms[index],
+			"color": color,
+		})
+
+
+## Most street furniture is a unit box scaled by its transform, so it needs
+## no welding: per-instance colour on a single MultiMesh keeps that group to
+## one draw while skipping hundreds of SurfaceTool appends per streamed cell.
+func _flush_box_props() -> void:
+	if _box_prop_transforms.is_empty():
+		return
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	multimesh.mesh = BoxMesh.new()
+	multimesh.instance_count = _box_prop_transforms.size()
+	for index in _box_prop_transforms.size():
+		multimesh.set_instance_transform(index, _box_prop_transforms[index])
+		multimesh.set_instance_color(index, _box_prop_colors[index])
+	_box_prop_transforms.clear()
+	_box_prop_colors.clear()
+	var instance := MultiMeshInstance3D.new()
+	instance.name = "StreetFurnitureBoxes"
+	instance.multimesh = multimesh
+	instance.material_override = _box_prop_material()
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instance)
+
+
+func _box_prop_material() -> StandardMaterial3D:
+	if _materials.has("box_prop_weld"):
+		return _materials["box_prop_weld"] as StandardMaterial3D
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color.WHITE
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.62
+	material.metallic = 0.18
+	_materials["box_prop_weld"] = material
+	return material
+
+
+func _flush_prop_batch() -> void:
+	_flush_box_props()
+	if _prop_entries.is_empty():
+		return
+	var mesh := MeshBatchScript.build(_prop_entries, true)
+	_prop_entries = []
+	if mesh.get_surface_count() == 0:
+		return
+	var instance := MeshInstance3D.new()
+	instance.name = "StreetFurniture"
+	instance.mesh = mesh
+	instance.material_override = MeshBatchScript.vertex_color_material()
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instance)
 
 
 func _add_multimesh(
@@ -3424,6 +3711,18 @@ func _sign_material(color: Color) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = SHOP_SIGN_SHADER
 	material.set_shader_parameter("sign_color", color)
+	return material
+
+
+## One shared sign material for the cell. Board colours arrive as per-instance
+## custom data instead of one material per colour.
+func _sign_batch_material() -> ShaderMaterial:
+	if _materials.has("sign_batch"):
+		return _materials["sign_batch"] as ShaderMaterial
+	var material := ShaderMaterial.new()
+	material.shader = SHOP_SIGN_SHADER
+	material.set_shader_parameter("use_instance_color", 1.0)
+	_materials["sign_batch"] = material
 	return material
 
 

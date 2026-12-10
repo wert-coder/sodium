@@ -1323,10 +1323,14 @@ func _build_walker_body() -> void:
 	_walker.rotation.y = PI
 	_visual.add_child(_walker)
 	var uniform_texture := _walker_texture()
+	var body_meshes := {}
 	for node in _walker.find_children("*", "MeshInstance3D", true, false):
 		var mesh_instance := node as MeshInstance3D
 		if mesh_instance.mesh == null:
 			continue
+		# The imported body is the only part that needs a shadow; the duty kit
+		# and weapons are small enough that their shadow pass is invisible.
+		body_meshes[mesh_instance] = true
 		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for surface in mesh_instance.mesh.get_surface_count():
 			var source := mesh_instance.get_active_material(surface)
@@ -1362,6 +1366,10 @@ func _build_walker_body() -> void:
 		_cache_walker_fingers()
 	_build_walker_kit()
 	_sync_walker_weapons()
+	for node in _walker.find_children("*", "MeshInstance3D", true, false):
+		var kit_mesh := node as MeshInstance3D
+		if not body_meshes.has(kit_mesh):
+			kit_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _walker_texture() -> Texture2D:
@@ -1645,6 +1653,13 @@ func _build_walker_kit() -> void:
 		_build_walker_baton(right_hand)
 
 	# The duty kit is a stack of small plates, straps, pouches, and badges.
+	# Batching each bone anchor turns a dozen tiny surfaces into one draw
+	# while keeping the kit attached to the animated chest, head, and hips.
+	# Weapons stay separate because their visibility toggles per state.
+	for anchor in [chest, head, hips]:
+		if anchor != null:
+			_merge_kit_anchor(anchor, "DutyKitBatch")
+
 	# Their individual shadows are invisible at gameplay distance but the
 	# shadow pass pays for every surface; the walker body still grounds the
 	# officer. Disable kit shadows once, after every piece exists.
@@ -1655,6 +1670,48 @@ func _build_walker_kit() -> void:
 			(child as MeshInstance3D).cast_shadow = (
 				GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			)
+
+
+static var _kit_batch_material_cache: ShaderMaterial = null
+const KIT_BATCH_SHADER := """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 0.62;
+	METALLIC = 0.18;
+	EMISSION = COLOR.rgb * COLOR.a;
+}
+"""
+
+
+## One vertex-coloured surface per bone anchor. Alpha in the merged colour
+## array carries emissive strength, so the high-vis vest and reflective bands
+## still glow while gold badges stay metallic-looking at distance.
+func _merge_kit_anchor(anchor: Node3D, batch_name: String) -> void:
+	var entries := MeshBatch.entries_from(anchor)
+	if entries.is_empty():
+		return
+	var mesh := MeshBatch.build(entries, true)
+	if mesh.get_surface_count() == 0:
+		return
+	for raw in anchor.find_children("*", "MeshInstance3D", true, false):
+		var child := raw as MeshInstance3D
+		if child.get_parent() != null:
+			child.get_parent().remove_child(child)
+		child.queue_free()
+	if _kit_batch_material_cache == null:
+		var shader := Shader.new()
+		shader.code = KIT_BATCH_SHADER
+		_kit_batch_material_cache = ShaderMaterial.new()
+		_kit_batch_material_cache.shader = shader
+	var batch := MeshInstance3D.new()
+	batch.name = batch_name
+	batch.mesh = mesh
+	batch.material_override = _kit_batch_material_cache
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	anchor.add_child(batch)
 
 
 func _build_walker_pistol(parent: Node3D) -> void:

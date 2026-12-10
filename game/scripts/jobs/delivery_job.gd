@@ -411,6 +411,10 @@ func _build_board() -> void:
 		Vector3(0.0, 2.35, 0.13)
 	)
 	_add_light(BOARD_COLOR)
+	# The board is a dozen tiny static plates; weld them into one
+	# vertex-coloured mesh so the landmark costs one lit and one shadow draw.
+	# The animated drop marker is hidden at build time and stays separate.
+	MeshBatch.merge_vertex_colored(self, "CourierBatch")
 
 
 func _emissive_material(color: Color, energy: float) -> StandardMaterial3D:

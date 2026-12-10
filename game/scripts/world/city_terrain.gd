@@ -10,7 +10,9 @@ extends Node3D
 ## finer silhouette.
 
 const SIZE := 3000.0
-const VISUAL_STEP := 10.0
+## The hills are silhouette work beyond a 90 m flat coastal plain, so a 12 m
+## grid reads smoothly under fog and saves a third of the ground triangles.
+const VISUAL_STEP := 12.0
 const COLLISION_STEP := 20.0
 const WATER_LEVEL := -2.6
 const SHORE_X := -980.0
@@ -321,14 +323,14 @@ func _scatter_trees(materials: Dictionary) -> void:
 			Basis.IDENTITY.scaled(Vector3(scale, scale, scale)),
 			origin + Vector3(0.0, 1.0 * scale, 0.0)
 		))
-		# Five overlapping crowns read as a broadleaf at distance without the
-		# nine-lobe hero tree used inside the city parks.
+		# Three overlapping crowns read as a broadleaf at distance without the
+		# nine-lobe hero tree used inside the city parks. Terrain crowns are
+		# fogged hillside silhouettes, so two side lobes and a taller centre
+		# keep the outline while dropping two fifths of the crown triangles.
 		for lobe in [
 			[Vector3(0.0, 3.15, 0.0), 1.0],
 			[Vector3(0.62, 2.95, 0.24), 0.76],
 			[Vector3(-0.46, 3.28, -0.28), 0.72],
-			[Vector3(0.08, 3.78, 0.04), 0.60],
-			[Vector3(0.24, 2.52, 0.52), 0.54],
 		]:
 			var offset: Vector3 = lobe[0]
 			var lobe_scale: float = float(lobe[1]) * scale
@@ -340,7 +342,7 @@ func _scatter_trees(materials: Dictionary) -> void:
 			))
 		var tint := rng.randf_range(0.86, 1.22)
 		var color := Color(0.27, 0.38, 0.21) * tint
-		for lobe in 5:
+		for lobe in 3:
 			colors.append(color)
 		tree_count += 1
 
@@ -348,11 +350,12 @@ func _scatter_trees(materials: Dictionary) -> void:
 	_trees.name = "TerrainTrees"
 	add_child(_trees)
 
-	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.15
-	trunk_mesh.bottom_radius = 0.26
-	trunk_mesh.height = 2.2
-	trunk_mesh.radial_segments = 5
+	# Hillside trunks are a few pixels wide at the nearest verge, so a box
+	# reads the same as a cylinder from the street and costs twelve triangles
+	# instead of sixty. At 3,000 trees that saves roughly 144k triangles from
+	# the terrain ring without touching the hero trees in the city.
+	var trunk_mesh := BoxMesh.new()
+	trunk_mesh.size = Vector3(0.42, 2.2, 0.42)
 	var trunk_material := materials.get("trunk") as StandardMaterial3D
 	if trunk_material != null:
 		trunk_material = trunk_material.duplicate() as StandardMaterial3D
@@ -361,8 +364,13 @@ func _scatter_trees(materials: Dictionary) -> void:
 	var canopy_mesh := SphereMesh.new()
 	canopy_mesh.radius = 1.0
 	canopy_mesh.height = 2.0
-	canopy_mesh.radial_segments = 6
-	canopy_mesh.rings = 3
+	# Terrain trees start outside the city verge and read as fogged hillside
+	# silhouettes, so a five-sided, two-ring crown is enough; the hero park and
+	# sidewalk trees keep their denser meshes. The old 6x3 crown spent roughly
+	# a third of the street-level triangle budget on crowns that are never
+	# closer than the city edge.
+	canopy_mesh.radial_segments = 5
+	canopy_mesh.rings = 2
 	var canopy_material := materials.get("canopy") as StandardMaterial3D
 	if canopy_material != null:
 		canopy_material = canopy_material.duplicate() as StandardMaterial3D

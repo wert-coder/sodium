@@ -335,10 +335,16 @@ func _toggle_lamp(entry: Dictionary) -> void:
 	light.light_energy = 0.0 if disable else float(entry.get("base_energy", 3.3))
 	light.visible = not disable
 	var material := entry.get("material") as StandardMaterial3D
+	var glow := 0.0 if disable else float(entry.get("base_emission", 1.35))
 	if material != null:
-		material.emission_energy_multiplier = (
-			0.0 if disable else float(entry.get("base_emission", 1.35))
-		)
+		material.emission_energy_multiplier = glow
+	var batch := entry.get("fixture_batch") as MultiMesh
+	if batch != null:
+		var index := int(entry.get("fixture_index", -1))
+		if index >= 0 and index < batch.instance_count:
+			var state := batch.get_instance_custom_data(index)
+			state.r = glow
+			batch.set_instance_custom_data(index, state)
 	Sfx.play("ui_click", -10.0)
 	GameState.show_toast("Streetlight %s" % ("off" if disable else "on"))
 

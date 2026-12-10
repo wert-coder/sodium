@@ -1940,6 +1940,14 @@ func _create_materials() -> void:
 	_materials["window_shop"] = _make_window_material(
 		Color("#FFD09A"), 0.68, 0.0, true
 	)
+	# One facade material for the whole city. Per-instance custom data picks
+	# the warm/cool/dark/shopfront preset, so a cell submits one window draw
+	# instead of four. The procedural shader is unchanged.
+	var merged_window := _make_window_material(
+		Color("#FFD7A0"), 1.35, 0.60, false
+	)
+	merged_window.set_shader_parameter("variant_mode", 1.0)
+	_materials["window_merged"] = merged_window
 
 	var water := _make_material(Color("#2F6F86"), 0.2, 0.1)
 	water.emission_enabled = true
@@ -2204,9 +2212,15 @@ func _append_windows(plan: CityCellPlan, building: Dictionary) -> void:
 				for side: float in [-1.0, 1.0]:
 					if window_rng.randf() > density:
 						continue
-					var z := center.z + side * (half_d - 0.025)
+					# Facade panes are single quads, so every window carries a
+					# canonical yaw with its width on local X and its normal
+					# pointing out of the wall. Sills read that rotation back.
+					var z := center.z + side * (half_d + 0.006)
 					var transform := Transform3D(
-						Basis.IDENTITY.scaled(Vector3(window_width, window_height, 0.06)),
+						Basis(Vector3.UP, 0.0 if side > 0.0 else PI)
+						* Basis.IDENTITY.scaled(
+							Vector3(window_width, window_height, 0.06)
+						),
 						Vector3(x, y, z)
 					)
 					_add_window(plan, transform, window_rng, warm_chance, cool_chance)
@@ -2215,9 +2229,12 @@ func _append_windows(plan: CityCellPlan, building: Dictionary) -> void:
 				for side: float in [-1.0, 1.0]:
 					if window_rng.randf() > density:
 						continue
-					var x := center.x + side * (half_w - 0.025)
+					var x := center.x + side * (half_w + 0.006)
 					var transform := Transform3D(
-						Basis.IDENTITY.scaled(Vector3(0.06, window_height, window_width)),
+						Basis(Vector3.UP, side * PI * 0.5)
+						* Basis.IDENTITY.scaled(
+							Vector3(window_width, window_height, 0.06)
+						),
 						Vector3(x, y, z)
 					)
 					_add_window(plan, transform, window_rng, warm_chance, cool_chance)
@@ -2285,7 +2302,8 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 				base.z + side * (half_d + 0.29)
 			)
 			plan.windows_shop.append(Transform3D(
-				Basis.IDENTITY.scaled(Vector3(2.1, 1.5, 0.08)),
+				Basis(Vector3.UP, 0.0 if side > 0.0 else PI)
+				* Basis.IDENTITY.scaled(Vector3(2.1, 1.5, 0.08)),
 				shop_position
 			))
 			_maybe_add_awning(
@@ -2320,7 +2338,8 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 				base.z + z
 			)
 			plan.windows_shop.append(Transform3D(
-				Basis.IDENTITY.scaled(Vector3(0.08, 1.5, 2.1)),
+				Basis(Vector3.UP, side * PI * 0.5)
+				* Basis.IDENTITY.scaled(Vector3(2.1, 1.5, 0.08)),
 				shop_position
 			))
 			_maybe_add_awning(

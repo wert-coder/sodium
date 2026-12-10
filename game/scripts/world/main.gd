@@ -222,8 +222,35 @@ func _ready() -> void:
 	add_child(street_interactor)
 	street_interactor.setup(player, hud)
 
+	_prune_decor_shadows()
 	GameState.show_toast("Welcome to Nightfall City")
 	print("[Main] Sodium ready")
+
+
+## Small dressing around the spawn plaza (door panels, dummy limbs, boards,
+## rails, crates) does not need its own shadow pass: the silhouette is under
+## the player's feet. Large walls and roofs keep their authored shadows.
+const DECOR_SHADOW_ROOTS := [
+	"ServiceDriveway", "Safehouse", "TrainingDummy", "CoverDrill",
+	"AmmoShop", "Garage", "CarLot", "CourierBoard", "ChopShop",
+	"ShakedownBoard",
+]
+
+
+func _prune_decor_shadows() -> void:
+	for root_name in DECOR_SHADOW_ROOTS:
+		var root := get_node_or_null(root_name)
+		if root == null:
+			continue
+		for raw in root.find_children("*", "MeshInstance3D", true, false):
+			var mesh_instance := raw as MeshInstance3D
+			if mesh_instance.mesh == null:
+				continue
+			var size := mesh_instance.mesh.get_aabb().size
+			if maxf(size.x, maxf(size.y, size.z)) <= 2.5:
+				mesh_instance.cast_shadow = (
+					GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				)
 
 
 ## Routes crimes and city state into the police director, and its state into

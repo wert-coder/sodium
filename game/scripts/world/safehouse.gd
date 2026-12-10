@@ -119,6 +119,7 @@ func _build_visuals() -> void:
 	_add_light(Color("#FFD3A0"), 1.15, 4.8, Vector3(0, 2.25, 0.05))
 
 	# Potted shrubs flank the door.
+	var shrub := _material(Color("#2E4427"), 0.95, 0.0)
 	for side: float in [-1.0, 1.0]:
 		_add_cylinder(
 			"Pot%.0f" % side,
@@ -132,10 +133,15 @@ func _build_visuals() -> void:
 			"Shrub%.0f" % side,
 			0.34,
 			Vector3(side * 1.35, 0.72, 0.62),
-			_material(Color("#2E4427"), 0.95, 0.0),
+			shrub,
 			8,
 			5
 		)
+
+	# The frontage is hand-built from ~40 tiny plates with a dozen materials.
+	# One vertex-coloured mesh keeps its palette and emissive sconces for two
+	# draws (lit pass plus shadow) instead of nineteen.
+	MeshBatch.merge_vertex_colored(self, "SafehouseBatch")
 
 	_add_collision(Vector3(4.4, 3.2, 0.24), Vector3(0, 1.6, 1.05))
 	_add_collision(Vector3(0.24, 3.2, 1.2), Vector3(-2.1, 1.6, 0.45))

@@ -269,6 +269,9 @@ func _build_visuals() -> void:
 		_build_car_lot(CAR_LOT_COLOR)
 	else:
 		_build_ammo_counter(AMMO_COLOR)
+	# Every piece is static and shares a handful of palette materials, so the
+	# whole service point collapses to one surface per material and shadow mode.
+	MeshBatch.batch_by_material(self, "ServiceBatch")
 
 
 ## All three service points are diegetic now: a sidewalk ammo kiosk, an open

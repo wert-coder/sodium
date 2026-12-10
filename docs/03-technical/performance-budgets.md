@@ -1,7 +1,7 @@
 # Performance Budgets
 
 **Status:** Active
-**Last updated:** 2026-12-10
+**Last updated:** 2026-12-11
 
 ## Target hardware
 
@@ -206,6 +206,21 @@ the body shadow. The static city probe reports 601 surfaces and 1.096M visible t
 streaming sweep passed the strict local gate again after the pass: frame p95/max 5.54/6.11 ms,
 build p95 5.76 ms, 9,318→9,707 nodes (peak 10,079), 482.8 MB peak 485.0 MB, zero visible misses.
 Compare draw/triangle counts across runs rather than absolute frame time on a loaded host.
+
+R8-3 closed after the welding pass and a Retina-aware measurement correction. On this Mac a
+`1568×882` window renders a `1921×1081` texture under the canvas-items stretch mode, while a
+`1920×1080` window renders `2880×1620`; the true-1080p probe therefore uses the smaller window and
+reads its actual `tex=` size before comparing numbers. With project `msaa_3d=0` (FXAA remains on)
+and a 2048 directional shadow atlas, two 600-frame uncapped runs read 15.04 ms average and
+19.26–19.34 ms p95 at 1921×1081, 343–344 draws, and 1.108M visible triangles. Cell welding now
+uses `SurfaceTool.append_from` in C++ instead of a per-vertex GDScript loop, the planning worker
+packs the full 16-float window instance buffer, and unit-box street furniture renders as one
+colour-per-instance MultiMesh per cell; only non-box furniture is welded. The 60 s streaming sweep
+passed the strict local gate: frame p95/max 6.39/6.46 ms, build p95 6.17 ms, planning max 22.43 ms,
+27 loads and 20 unloads, node count 8,329 → 8,607 (peak 8,878), static memory 493.8 → 498.8 MB
+(peak 501.6 MB), zero visible misses. Full sequential gate green: smoke 533, melee 141, firearm 195,
+death 76, cover 48, world 488, police 210, economy 586, streaming 16; traffic soak 30 s with 0
+stalled windows, 63 turns, 157 signal stops, 160 pedestrians, and 34 crossings.
 
 R3-2/R3-3/R3-4 add no per-cell cost: the drivetrain and tyre model are node-free `RefCounted`
 helpers stepped once per driven car per physics frame, and ambient traffic keeps its old

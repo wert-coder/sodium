@@ -8,10 +8,14 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform vec3 sign_color : source_color = vec3(0.36, 0.12, 0.10);
 uniform float frame_width = 0.055;
 uniform float night_glow = 1.35;
+// When 1, INSTANCE_CUSTOM.rgb carries the board colour, so every sign in a
+// cell shares one material and one draw call.
+uniform float use_instance_color = 0.0;
 
 global uniform float world_window_glow : hint_range(0.0, 1.0) = 1.0;
 
 varying vec3 instance_origin;
+varying vec3 instance_tint;
 
 float hash21(vec2 p) {
 	p = fract(p * vec2(127.31, 311.7));
@@ -21,9 +25,11 @@ float hash21(vec2 p) {
 
 void vertex() {
 	instance_origin = MODEL_MATRIX[3].xyz;
+	instance_tint = INSTANCE_CUSTOM.rgb;
 }
 
 void fragment() {
+	vec3 base_color = mix(sign_color, instance_tint, use_instance_color);
 	vec2 uv = UV;
 	float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
 	float frame = 1.0 - smoothstep(frame_width, frame_width + 0.014, edge);
@@ -40,7 +46,7 @@ void fragment() {
 	glyph *= step(0.22, hash21(vec2(index, seed * 37.0)));
 	float accent = step(0.86, hash21(vec2(index + 11.0, seed * 53.0)));
 
-	vec3 paint = sign_color * mix(0.72, 1.08, uv.y);
+	vec3 paint = base_color * mix(0.72, 1.08, uv.y);
 	vec3 lettering = mix(vec3(1.0, 0.93, 0.78), vec3(0.72, 0.88, 1.0), accent);
 	// Lettering is painted on the board, so it reads in daylight as well as
 	// glowing after dusk. Emission alone made every sign a blank coloured slab

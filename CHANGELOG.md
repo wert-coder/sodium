@@ -10,6 +10,15 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Changed
 
+- Performance and streaming (R8-3): the streamed city now welds props through C++
+  `SurfaceTool.append_from` instead of a per-vertex GDScript loop, the planning worker packs the
+  full 16-float window instance buffer, and unit-box street furniture draws as one
+  colour-per-instance MultiMesh per cell while only non-box kit is welded. Ambient-traffic driver
+  busts hide beyond 60 m. MSAA is off (FXAA remains) and the directional shadow atlas is 2048.
+  Measured at true 1080p — a 1568×882 window renders 1921×1081 on this Retina host — gameplay
+  holds 15.04 ms average and 19.3 ms p95 with 343–344 draws and 1.108M visible triangles. The
+  60 s streaming sweep runs at 6.4 ms p95 with zero visible misses, and the full acceptance gate
+  is green.
 - Living street activity (R10-6): fourteen cart vendors now staff the snack carts nearest the
   centre, 58 m apart and drawn from the same 160-walker budget, so a cart has a worker behind the
   counter instead of an unattended crate. Vendors use the casual/hiker looks, hold a vendor pose

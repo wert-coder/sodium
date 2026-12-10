@@ -3,11 +3,15 @@ extends Node
 ##
 ## Dormant unless `--perf` or `--perf-map` is passed. Measures process-frame
 ## deltas after a warmup, prints average/p95/max, then quits. Run windowed with
-## `--disable-vsync --resolution 1920x1080` to approximate an uncapped 1080p
-## frame budget:
+## `--disable-vsync` for an uncapped frame budget:
 ##
-##   Godot --path game --disable-vsync --resolution 1920x1080 -- --perf
-##   Godot --path game --disable-vsync --resolution 1920x1080 -- --perf-map
+##   Godot --path game --disable-vsync --resolution 1568x882 -- --perf
+##   Godot --path game --disable-vsync --resolution 1568x882 -- --perf-map
+##
+## The `tex=` field is the actual 3D render size. On a HiDPI macOS display the
+## canvas_items stretch mode can render larger than the window: a 1280x720 base
+## project at 1568x882 measures 1921x1081. Use `tex=` to confirm the resolution
+## before comparing frame times.
 ##
 ## The result is also written to `user://sodium_perf.txt`, so a background
 ## launch (`open -g`) can be read without capturing stdout.
@@ -109,8 +113,11 @@ func _process(_delta: float) -> void:
 	var objects := int(RenderingServer.get_rendering_info(
 		RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME
 	))
+	var viewport_size := get_viewport().get_visible_rect().size
+	var window_size := DisplayServer.window_get_size()
+	var texture_size := get_viewport().get_texture().get_size()
 	var line := (
-		"[PERF] mode=%s frames=%d avg=%.2fms p95=%.2fms max=%.2fms fps=%.1f draws=%d objects=%d tris=%d"
+		"[PERF] mode=%s frames=%d avg=%.2fms p95=%.2fms max=%.2fms fps=%.1f draws=%d objects=%d tris=%d res=%dx%d win=%dx%d tex=%dx%d scale=%.2f msaa=%d"
 		% [
 			"rain" if _rain else "map" if _open_map else "gameplay",
 			count,
@@ -121,6 +128,14 @@ func _process(_delta: float) -> void:
 			draw_calls,
 			objects,
 			triangles,
+			int(viewport_size.x),
+			int(viewport_size.y),
+			window_size.x,
+			window_size.y,
+			texture_size.x,
+			texture_size.y,
+			get_viewport().scaling_3d_scale,
+			get_viewport().msaa_3d,
 		]
 	)
 	print(line)
@@ -131,3 +146,5 @@ func _process(_delta: float) -> void:
 	if file != null:
 		file.store_line(line)
 	get_tree().quit()
+
+
