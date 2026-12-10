@@ -10,6 +10,19 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Changed
 
+- Living street activity (R10-6): fourteen cart vendors now staff the snack carts nearest the
+  centre, 58 m apart and drawn from the same 160-walker budget, so a cart has a worker behind the
+  counter instead of an unattended crate. Vendors use the casual/hiker looks, hold a vendor pose
+  facing the open sidewalk, keep their post through streaming recycle, and walk back after panic
+  or a knockdown. Shop frontages plan a window-shopping errand 1.30 m beside the door and 1.10 m
+  out, using a new BROWSE pose with a `shopping_bag`; offices, lobbies, and shops plan staff
+  breaks with a `coffee_cup` in the SMOKE/LEAN poses, and errands fix the walker's facing on
+  arrival. Carried props (bag, toolbox, briefcase, cup) read while the walker is still walking
+  and are built lazily on the foreground LOD only. World suite grew 468→488 with vendor
+  staffing/facing/post, browse/break errand, and carried-prop checks; the smoke route check
+  exempts posted vendors, and the police pursuit window widened to 13 s because a panicking
+  walker can cross the cruiser's lane and the car correctly yields first. Added the
+  `street_activity` capture and restaged `street_vendor` with a staffed counter.
 - Street commerce and shop thresholds (R10-5): shops now set their door leaf, reveal, and mat
   0.90 m behind the facade (offices and lobbies 0.55 m) inside a real alcove with side returns,
   a soffit, and its own floor tile. Commercial frontages plan up to two café sets (wood tables,
@@ -56,6 +69,9 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Fixed
 
+- Vendor spawn transform (R10-6): a cart vendor is positioned locally before it enters the tree
+  and enters its post once from `_ready`, removing the `!is_inside_tree()` errors the first
+  vendor pass emitted for every cart.
 - Cart produce placement (R10-5): the fruit transforms inherited the crate's non-uniform scale
   and sat inside the box; cart-space offsets now put the six fruit instances on top of the crate,
   where they read as produce at street distance.

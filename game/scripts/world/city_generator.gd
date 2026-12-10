@@ -29,6 +29,11 @@ const CENTER_INDEX := 15
 const SEED := 20261114
 const TRAFFIC_COUNT := 48
 const PEDESTRIAN_COUNT := 160
+## A handful of carts near the centre keep a vendor behind the counter. They
+## are drawn from the same 160-walker pool, so a staffed stall costs no extra
+## crowd slot; the spacing keeps the first few carts from clustering.
+const STREET_VENDOR_COUNT := 14
+const STREET_VENDOR_SPACING := 58.0
 ## The crowd is a bounded, streamed pool: walkers near the player simulate,
 ## mid-distance walkers stay drawn but idle, and far walkers are hidden. When
 ## the local working set drops, hidden walkers are recycled onto sidewalks
@@ -203,8 +208,12 @@ var activity_benches: Array[Dictionary] = []
 ## Café chairs also read as seat anchors, but are kept separately so tests and
 ## captures can find a table without scanning every bench.
 var activity_cafe_seats: Array[Dictionary] = []
-## Vendor stalls planned across the city: {position, service, facing, anchor}.
+## Vendor stalls planned across the city: {position, service, facing, anchor,
+## staff, staff_yaw}.
 var commerce_vendor_stalls: Array[Dictionary] = []
+## Carts that actually have a vendor standing behind them, nearest the centre
+## first. Each entry is the stall dictionary plus its walker.
+var street_vendors: Array[Dictionary] = []
 ## Café and cart anchors for captures and tooling: {kind, anchor, outward,
 ## tangent, seat/table or cart}.
 var commerce_sites: Array[Dictionary] = []
@@ -592,6 +601,7 @@ func _build_activity_points() -> void:
 	activity_benches.clear()
 	activity_cafe_seats.clear()
 	commerce_vendor_stalls.clear()
+	street_vendors.clear()
 	commerce_sites.clear()
 	activity_errands.clear()
 	for block in _blocks:
@@ -655,10 +665,18 @@ func _build_activity_points() -> void:
 			var service: Dictionary = vendor_set.get("service", {})
 			if service.is_empty():
 				continue
+			var anchor: Vector3 = vendor_set["anchor"]
+			var outward: Vector3 = vendor_set["outward"]
+			var staff_point := anchor - outward * 0.62
+			staff_point.y = 0.14
 			commerce_vendor_stalls.append({
-				"anchor": vendor_set["anchor"],
+				"anchor": anchor,
+				"outward": outward,
+				"tangent": vendor_set["tangent"],
 				"position": service["position"],
 				"service": service,
+				"staff": staff_point,
+				"staff_yaw": atan2(-outward.x, -outward.z),
 			})
 			commerce_sites.append({
 				"kind": "vendor",
@@ -680,6 +698,7 @@ func _build_activity_points() -> void:
 		var entry := raw as Dictionary
 		var door: Vector3 = entry["door"]
 		var outward: Vector3 = entry["outward"]
+		var tangent: Vector3 = entry["tangent"]
 		var threshold := door + outward * 0.95 + Vector3.UP * 0.02
 		shelter_points.append(threshold)
 		activity_errands.append({
@@ -690,6 +709,59 @@ func _build_activity_points() -> void:
 			"min_stay": 3.5,
 			"max_stay": 8.0,
 		})
+		var activity_seed := absi(hash(Vector3i(
+			roundi(door.x * 10.0), roundi(door.z * 10.0), 9137
+		)))
+		var side := -1.0 if (activity_seed & 1) == 0 else 1.0
+		var break_side := side
+		var break_tangent := 3.15
+		var break_outward := 1.25
+		if String(entry.get("archetype", "")) == "shop":
+			# Window shopping beside the door, clear of the café tables and
+			# vendor carts that sit further along the same frontage. The
+			# shopper carries the bag home after the browse.
+			var browse_point := door + outward * 1.10
+			browse_point += tangent * side * 1.30
+			browse_point.y = 0.14
+			activity_errands.append({
+				"kind": "browse",
+				"label": "browse",
+				"point": browse_point,
+				"activity": PedestrianActivity.Kind.BROWSE,
+				"yaw": atan2(outward.x, outward.z),
+				"outward": outward,
+				"tangent": tangent,
+				"side": side,
+				"carry": "shopping_bag",
+				"min_stay": 4.0,
+				"max_stay": 10.0,
+			})
+			break_side = -side
+			break_tangent = 4.35
+			break_outward = 1.45
+		if (activity_seed & 3) == 0:
+			# Staff take a wall-side break with a coffee, clear of the carts
+			# and café sets on a shop frontage.
+			var break_point := door + outward * break_outward
+			break_point += tangent * break_side * break_tangent
+			break_point.y = 0.14
+			activity_errands.append({
+				"kind": "break",
+				"label": "break",
+				"point": break_point,
+				"activity": (
+					PedestrianActivity.Kind.SMOKE
+					if (activity_seed & 4) == 0
+					else PedestrianActivity.Kind.LEAN
+				),
+				"yaw": atan2(-outward.x, -outward.z),
+				"outward": outward,
+				"tangent": tangent,
+				"side": break_side,
+				"carry": "coffee_cup",
+				"min_stay": 8.0,
+				"max_stay": 18.0,
+			})
 	# Park paths and plazas are open ground inside the block. The walker
 	# routes to the nearest corner and crosses the grass or paving locally.
 	for raw in map_paths:
@@ -2727,9 +2799,11 @@ func _spawn_pedestrians() -> void:
 		var start_node := sidewalk_graph.block_node(entry[0], entry[1], entry[2])
 		_add_pedestrian(start_node, index)
 
+	var vendor_count := _spawn_street_vendors()
+
 	var used: Dictionary = {}
 	var central_radius := 9
-	var random_count := PEDESTRIAN_COUNT - foreground_count
+	var random_count := PEDESTRIAN_COUNT - foreground_count - vendor_count
 	for random_index in random_count:
 		var cell := Vector2i(-1, -1)
 		var central := random_index < int(random_count * 0.45)
@@ -2767,6 +2841,54 @@ func _add_pedestrian(start_node: int, index: int) -> void:
 	)
 	add_child(pedestrian)
 	pedestrians.append(pedestrian)
+
+
+## Staffs a bounded set of carts near the centre. These walkers come out of the
+## same population budget as the crowd, but stay on their post behind the
+## counter instead of wandering, so a player who walks up to a snack cart finds
+## a vendor working it rather than an unattended crate.
+func _spawn_street_vendors() -> int:
+	var candidates: Array[Dictionary] = []
+	for raw in commerce_vendor_stalls:
+		candidates.append(raw as Dictionary)
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var pa: Vector3 = a["staff"]
+		var pb: Vector3 = b["staff"]
+		return Vector2(pa.x, pa.z).length_squared() \
+			< Vector2(pb.x, pb.z).length_squared()
+	)
+	var chosen: Array[Dictionary] = []
+	for raw in candidates:
+		if chosen.size() >= STREET_VENDOR_COUNT:
+			break
+		var stall := raw as Dictionary
+		var staff: Vector3 = stall["staff"]
+		var clear := true
+		for raw_taken in chosen:
+			var taken := raw_taken as Dictionary
+			var other: Vector3 = taken["staff"]
+			if Vector2(staff.x, staff.z).distance_to(
+				Vector2(other.x, other.z)
+			) < STREET_VENDOR_SPACING:
+				clear = false
+				break
+		if clear:
+			chosen.append(stall)
+	for index in chosen.size():
+		var stall := chosen[index]
+		var pedestrian: Pedestrian = PedestrianScript.new()
+		pedestrian.setup_vendor(
+			sidewalk_graph,
+			stall,
+			SEED + 14159 + index * 6553,
+			self
+		)
+		add_child(pedestrian)
+		pedestrians.append(pedestrian)
+		var staffed := stall.duplicate()
+		staffed["walker"] = pedestrian
+		street_vendors.append(staffed)
+	return chosen.size()
 
 
 ## Sends every walker inside the radius running from `origin`. Main wires this

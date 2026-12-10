@@ -94,7 +94,7 @@ The first launch imports assets and may take a few seconds.
 ```
 
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
-`traffic`, `pedestrians`, `pedestrian_activity`, `street_commerce`, `street_vendor`, `gamepad`, `punch`, `shoot`, `police`, `officers`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
+`traffic`, `pedestrians`, `pedestrian_activity`, `street_commerce`, `street_vendor`, `street_activity`, `gamepad`, `punch`, `shoot`, `police`, `officers`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
 `economy`, `carlot`, `courier`, `theft`, `intimidation`, `dawn`, `day`, `dusk`, `rain`, `storm`,
 `first_person`, `crouch`, `jobs`, `bench`, `facade`, `edge`, `coast`, `interior`,
 `interior_apartment`, `interior_boutique`, `interior_cafe`, `interior_home`, `interior_office`,

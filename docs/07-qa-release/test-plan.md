@@ -30,7 +30,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 468 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 488 acceptance checks cover the live clock,
    weather, layered city ambience and scheduled street events, wet-road grip and puddles,
    time-and-weather crowd/traffic schedules, the shared
    idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
@@ -51,6 +51,8 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    practical lighting, solid furniture, walkable floor, distinct shop/office/lobby floor plans,
    and the 0.90 m shop / 0.55 m office entry recess), street commerce (planned café tables,
    paired chairs, umbrellas, and hash-placed vendor carts with a $3 street-snack counter),
+   living street activity (posted cart vendors with a fixed stance and facing, planned
+   window-shopping and staff-break errands, and lazily built carried props),
    stairs and upper floors (climb, standing, carved volume, practical light, more than
    one frontage, and apartment/office dressing that matches the ground-floor use), the scale and
    texel-density contract (player and pedestrian envelopes, doorway and room dimensions,
@@ -311,6 +313,7 @@ Run from the editor with F5.
 | WT4z | Launch `--screenshot=punch` | The player's right cross extends the attacking arm toward the training dummy, the guard hand stays at the jaw, and the target health strip is visible |
 | WT4aa | Launch `--screenshot=street_commerce` | A café frontage shows two wood tables, paired chairs, an umbrella, and a deep recessed shop doorway, with two walkers seated at one table |
 | WT4ab | Launch `--screenshot=street_vendor` | A snack cart with a coloured canopy, crates, and fruit stands on the sidewalk with a walker at the counter, and the `E — Buy street snack ($3)` prompt is shown |
+| WT4ac | Launch `--screenshot=street_activity` | A shopfront in daylight shows a window shopper holding a shopping bag and a worker on a coffee break, both facing the storefront instead of walking past |
 | WT5 | Walk or drive from downtown to the outer ring | Building heights drop, palettes shift, storefronts disappear, and industrial sheds replace towers |
 | WT6 | Open `M` and the minimap | The full map fits the 1.66 km city; parks are green, plazas grey, amber interior-service dots mark cafés/markets/receptions, and the player/objective/car/police icons stay on their world positions |
 | WT7 | Run `--perf` at 1080p in each district | Record avg/p95/max; investigate anything above the 16.7 ms budget before the next milestone |

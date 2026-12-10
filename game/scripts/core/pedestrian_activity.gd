@@ -8,7 +8,9 @@ extends RefCounted
 ## takes priority: a walker with a nearby doorway heads for shelter instead of
 ## lingering in the open.
 
-enum Kind { NONE, LOOK, TALK, PHONE, SMOKE, LEAN, SIT, SHELTER }
+enum Kind {
+	NONE, LOOK, TALK, PHONE, SMOKE, LEAN, SIT, SHELTER, VENDOR, BROWSE
+}
 
 ## Above this wetness the street is treated as properly raining, matching the
 ## crowd streamer's shelter band.
@@ -80,6 +82,10 @@ static func label(kind: int) -> String:
 			return "sit"
 		Kind.SHELTER:
 			return "shelter"
+		Kind.VENDOR:
+			return "vendor"
+		Kind.BROWSE:
+			return "browse"
 		_:
 			return "none"
 
@@ -113,4 +119,6 @@ static func needs_pose(kind: int) -> bool:
 		Kind.LEAN,
 		Kind.SIT,
 		Kind.SHELTER,
+		Kind.VENDOR,
+		Kind.BROWSE,
 	]

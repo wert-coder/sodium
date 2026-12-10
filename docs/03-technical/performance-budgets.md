@@ -239,6 +239,15 @@ streaming sweep stayed well inside the strict gate: frame p95/max 3.66/3.67 ms, 
 3.44/3.47 ms, planning max 22.97 ms, zero visible misses, 9,366→9,757 nodes (peak 10,191), and
 484.1→489.1 MB (peak 491.8 MB), roughly 60 peak nodes and 4 MB above the stamina-removal run.
 
+R10-6 reuses the existing crowd budget: fourteen of the 160 walkers are posted behind carts, so
+street activity adds no extra walker nodes or archetypes. Vendor and browse poses ride the
+existing additive pose modifier, and carried props are built lazily on the foreground LOD only
+with at most one visible per walker, so distant walkers stay prop-free. The 60 s sweep stayed
+inside the strict gate: frame p95/max 4.40/4.61 ms, build p95/max 4.28/4.34 ms, planning max
+28.13 ms, nodes 9,373→9,760 (peak 10,201), 485.4→490.3 MB (peak 493.0 MB), and zero visible
+misses. The frame delta above the R10-5 sweep tracks host load; the layer adds no colliders,
+lights, or materials of its own, and the errands reuse the planned frontage data.
+
 The 31 × 31 city has not yet had a full 1080p frame-time pass. The old 14-agent baseline above is
 kept only as history; re-run `--perf` before treating any FPS number as current.
 

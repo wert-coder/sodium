@@ -718,7 +718,13 @@ func _check_pedestrians(scene_ref: Node) -> void:
 	var routed := true
 	for node in pedestrians:
 		var pedestrian := node as Pedestrian
-		if pedestrian == null or pedestrian.graph == null or pedestrian.path.size() < 2:
+		if pedestrian == null:
+			routed = false
+			break
+		# Cart vendors hold a permanent post instead of walking a route.
+		if pedestrian.is_street_vendor():
+			continue
+		if pedestrian.graph == null or pedestrian.path.size() < 2:
 			routed = false
 			break
 	_check(routed, "every pedestrian starts with a graph route")

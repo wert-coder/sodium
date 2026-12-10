@@ -342,9 +342,10 @@ func _check_cruisers() -> void:
 		)
 
 	# Targeting is only real if the car actually closes in. The probe starts
-	# 48-66 m out; give it enough time to navigate one or two intersections.
+	# 48-66 m out; give it enough time to navigate one or two intersections and
+	# yield to a panicking walker crossing the lane.
 	var gap_before := cruiser.global_position.distance_to(actor.global_position)
-	await _wait_physics(540)
+	await _wait_physics(780)
 	var gap_after := cruiser.global_position.distance_to(actor.global_position)
 	_check(
 		gap_after < gap_before - 20.0,

@@ -53,6 +53,7 @@ func _ready() -> void:
 	await _check_pedestrian_activities()
 	await _check_pedestrian_trips()
 	await _check_street_commerce()
+	await _check_street_activity()
 	await _check_puddles()
 	await _check_view_modes()
 	await _check_crouch()
@@ -952,6 +953,136 @@ func _check_pedestrian_trips() -> void:
 	_check(labels.size() >= 2, "trip labels name the errand or commute")
 	_check(errands > 0, "the planner sends some walkers on real errands")
 	walker.rescue_to_sidewalk(start)
+
+
+## R10-6: staffed carts, window shoppers, staff breaks, and carried props.
+## Pure activity rules are checked first, then the plan data, then live walkers.
+func _check_street_activity() -> void:
+	var city := main.get("city") as CityGenerator
+	_check(city != null, "the city is available for the street-activity probe")
+	if city == null:
+		return
+	_check(
+		PedestrianActivity.label(PedestrianActivity.Kind.VENDOR) == "vendor"
+		and PedestrianActivity.label(PedestrianActivity.Kind.BROWSE) == "browse",
+		"vendor and browse activities report their labels"
+	)
+	_check(
+		PedestrianActivity.needs_pose(PedestrianActivity.Kind.VENDOR)
+		and PedestrianActivity.needs_pose(PedestrianActivity.Kind.BROWSE),
+		"vendor and browse activities request the additive pose layer"
+	)
+	_check(
+		city.pedestrians.size() == CityGenerator.PEDESTRIAN_COUNT,
+		"street vendors come out of the existing crowd budget"
+	)
+	_check(
+		city.street_vendors.size() >= 8,
+		"nearby snack carts are staffed by vendors"
+	)
+	var staffed_ok := true
+	for raw in city.street_vendors:
+		var stall := raw as Dictionary
+		var staffed := stall.get("walker") as Pedestrian
+		if staffed == null or not staffed.is_street_vendor():
+			staffed_ok = false
+	_check(staffed_ok, "every staffed cart owns a live vendor walker")
+
+	var browse: Dictionary = {}
+	var break_errand: Dictionary = {}
+	for raw in city.activity_errands:
+		var errand := raw as Dictionary
+		match String(errand.get("kind", "")):
+			"browse":
+				browse = errand
+			"break":
+				break_errand = errand
+	_check(not browse.is_empty(), "shop frontages plan window-browsing errands")
+	_check(not break_errand.is_empty(), "office frontages plan staff-break errands")
+	_check(
+		String(browse.get("carry", "")) == "shopping_bag",
+		"window shoppers carry a shopping bag"
+	)
+	_check(
+		String(break_errand.get("carry", "")) == "coffee_cup",
+		"staff on a break carry a coffee"
+	)
+	_check(
+		browse.has("yaw") and break_errand.has("yaw"),
+		"browse and break errands fix the walker's facing"
+	)
+
+	if city.street_vendors.is_empty():
+		return
+	var stall: Dictionary = city.street_vendors[0]
+	var anchor: Vector3 = stall["anchor"]
+	var outward: Vector3 = (stall["outward"] as Vector3).normalized()
+	var staff: Vector3 = stall["staff"]
+	var service_position: Vector3 = (stall["service"] as Dictionary)["position"]
+	_check(
+		(staff - anchor).dot(outward) < -0.1,
+		"the vendor post sits behind the cart"
+	)
+	_check(
+		service_position.distance_to(anchor) > staff.distance_to(anchor),
+		"customers reach the counter from the open sidewalk"
+	)
+
+	# A live vendor keeps the post, faces the street, and works the counter.
+	var vendor := stall.get("walker") as Pedestrian
+	if vendor != null:
+		vendor.set_population_active(true)
+		vendor._set_walker_near(true)
+		await _wait_physics(36)
+		_check(
+			vendor.activity_name() == "vendor",
+			"staffed carts run the vendor pose"
+		)
+		_check(
+			vendor.activity_blend() > 0.8,
+			"the vendor pose reaches full blend"
+		)
+		_check(
+			vendor.global_position.distance_to(staff) < 0.35,
+			"the vendor stays on its post"
+		)
+		_check(
+			vendor.facing().dot(outward) > 0.75,
+			"the vendor faces the open sidewalk"
+		)
+
+	# A live shopper browses with a bag; a commuter carries a case on the move.
+	var walker := get_tree().get_first_node_in_group("pedestrians") as Pedestrian
+	if walker == null:
+		_check(false, "a walker is available for the street-activity probe")
+		return
+	var browse_node := city.sidewalk_graph.nearest_node(player.global_position)
+	var browse_spot := city.sidewalk_graph.point(browse_node)
+	walker.debug_reset_at(browse_spot + Vector3(1.2, 0.0, 0.0))
+	walker._set_walker_near(true)
+	walker.debug_carry("shopping_bag")
+	walker.debug_activity(PedestrianActivity.Kind.BROWSE)
+	await _wait_physics(28)
+	_check(
+		walker.activity_name() == "browse",
+		"the window-shopping activity reports its label"
+	)
+	_check(
+		walker.prop_visible("shopping_bag"),
+		"the foreground shopper holds a shopping bag"
+	)
+	var walk_node := city.sidewalk_graph.nearest_node(player.global_position)
+	var walk_point := city.sidewalk_graph.point(walk_node)
+	walker.debug_reset_at(walk_point + Vector3(1.2, 0.0, 0.0))
+	walker._set_walker_near(true)
+	await _wait_physics(2)
+	walker.debug_carry("briefcase")
+	await _wait_physics(8)
+	_check(
+		walker.prop_visible("briefcase"),
+		"a commuter carries a briefcase while walking"
+	)
+	walker.debug_carry("")
 
 
 ## R10-5: café furniture and vendor carts must land on real shop frontages,

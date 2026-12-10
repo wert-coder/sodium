@@ -970,10 +970,8 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			var vendor_site: Dictionary = {}
 			var vendor_best := INF
 			if vendor_city != null:
-				for raw_site in vendor_city.commerce_sites:
+				for raw_site in vendor_city.street_vendors:
 					var candidate := raw_site as Dictionary
-					if String(candidate.get("kind", "")) != "vendor":
-						continue
 					var vendor_anchor: Vector3 = candidate["anchor"]
 					var vendor_distance := vendor_anchor.distance_squared_to(
 						player.global_position
@@ -981,6 +979,20 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 					if vendor_distance < vendor_best:
 						vendor_best = vendor_distance
 						vendor_site = candidate
+				if vendor_site.is_empty():
+					for raw_site in vendor_city.commerce_sites:
+						var candidate := raw_site as Dictionary
+						if String(candidate.get("kind", "")) != "vendor":
+							continue
+						var vendor_anchor: Vector3 = candidate["anchor"]
+						var vendor_distance := (
+							vendor_anchor.distance_squared_to(
+								player.global_position
+							)
+						)
+						if vendor_distance < vendor_best:
+							vendor_best = vendor_distance
+							vendor_site = candidate
 			if vendor_site.is_empty():
 				push_warning("[Screenshot] No vendor commerce site found")
 				return
@@ -1010,10 +1022,12 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			if vendor_visual != null:
 				vendor_visual.visible = false
 			# A customer waiting at the counter sells the commerce idea better
-			# than an empty cart.
+			# than an empty cart. The vendor behind the counter keeps its post.
 			var vendor_walkers := get_tree().get_nodes_in_group("pedestrians")
-			if not vendor_walkers.is_empty():
-				var customer := vendor_walkers[0] as Pedestrian
+			for raw_walker in vendor_walkers:
+				var customer := raw_walker as Pedestrian
+				if customer == null or customer.is_street_vendor():
+					continue
 				var customer_spot := vendor_service + vendor_tangent * 0.85
 				customer_spot -= vendor_outward * 0.35
 				customer.debug_reset_at(
@@ -1021,6 +1035,133 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				)
 				customer.rotation.y = atan2(-vendor_outward.x, -vendor_outward.z)
 				customer.debug_activity(PedestrianActivity.Kind.TALK)
+				break
+		"street_activity":
+			# A shopfront in daylight: one window shopper with a bag and one
+			# staff member on a coffee break further along the same frontage.
+			var activity_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if activity_clock != null:
+				activity_clock.set_hour(11.6, true)
+				activity_clock.set_weather("clear", true)
+				activity_clock.time_scale = 0.0
+			var activity_city := player.get_parent().get_node_or_null("City") as CityGenerator
+			if activity_city == null:
+				push_warning("[Screenshot] No city for the street-activity capture")
+				return
+			var browse_errands: Array[Dictionary] = []
+			var break_errands: Array[Dictionary] = []
+			for raw_errand in activity_city.activity_errands:
+				var errand := raw_errand as Dictionary
+				match String(errand.get("kind", "")):
+					"browse":
+						browse_errands.append(errand)
+					"break":
+						break_errands.append(errand)
+			var browse_pick: Dictionary = {}
+			var break_pick: Dictionary = {}
+			var pair_best := INF
+			for candidate in browse_errands:
+				var candidate_point: Vector3 = candidate["point"]
+				var nearest_break: Dictionary = {}
+				var nearest_distance := 16.0 * 16.0
+				for raw_break in break_errands:
+					var candidate_break := raw_break as Dictionary
+					var break_distance := (
+						(candidate_break["point"] as Vector3)
+						.distance_squared_to(candidate_point)
+					)
+					if break_distance < nearest_distance:
+						nearest_distance = break_distance
+						nearest_break = candidate_break
+				if nearest_break.is_empty():
+					continue
+				var score := candidate_point.distance_squared_to(
+					player.global_position
+				)
+				score += nearest_distance * 0.2
+				if score < pair_best:
+					pair_best = score
+					browse_pick = candidate
+					break_pick = nearest_break
+			if browse_pick.is_empty():
+				var browse_best := INF
+				for candidate in browse_errands:
+					var distance := (
+						(candidate["point"] as Vector3)
+						.distance_squared_to(player.global_position)
+					)
+					if distance < browse_best:
+						browse_best = distance
+						browse_pick = candidate
+			if browse_pick.is_empty():
+				push_warning("[Screenshot] No shop window found for the activity capture")
+				return
+			var browse_point: Vector3 = browse_pick["point"]
+			var browse_outward: Vector3 = (
+				browse_pick.get("outward", Vector3.FORWARD) as Vector3
+			).normalized()
+			var browse_tangent: Vector3 = (
+				browse_pick.get("tangent", Vector3.RIGHT) as Vector3
+			).normalized()
+			var browse_side := float(browse_pick.get("side", 1.0))
+			var focus := browse_point
+			if not break_pick.is_empty():
+				focus = (browse_point + (break_pick["point"] as Vector3)) * 0.5
+			var street_spot := focus + browse_outward * 5.2
+			street_spot += browse_tangent * browse_side * 1.2
+			player.global_position = Vector3(street_spot.x, 0.2, street_spot.z)
+			var street_face := focus + Vector3(0.0, 1.25, 0.0) - street_spot
+			if camera_rig != null:
+				camera_rig.rotation.y = atan2(-street_face.x, -street_face.z)
+				camera_rig.set_look_pitch(-0.05)
+			var activity_controller := player as PlayerController
+			if activity_controller != null:
+				activity_controller.firearm.set_armed(false)
+				activity_controller.camera_rig.set_explicit_view(true)
+			var activity_visual := player.get_node_or_null("Visual") as Node3D
+			if activity_visual != null:
+				activity_visual.visible = false
+			var actors: Array[Pedestrian] = []
+			for raw_walker in get_tree().get_nodes_in_group("pedestrians"):
+				var actor := raw_walker as Pedestrian
+				if actor != null and not actor.is_street_vendor():
+					actors.append(actor)
+			var shopper: Pedestrian = null
+			var worker: Pedestrian = null
+			for actor in actors:
+				if shopper == null and actor._walker_variant_index == 0:
+					shopper = actor
+				if worker == null and actor._walker_variant_index == 2:
+					worker = actor
+			if shopper == null and not actors.is_empty():
+				shopper = actors[0]
+			if worker == null:
+				for actor in actors:
+					if actor != shopper:
+						worker = actor
+						break
+			if shopper != null:
+				shopper.debug_reset_at(
+					Vector3(browse_point.x, 0.12, browse_point.z)
+				)
+				shopper.rotation.y = float(browse_pick.get("yaw", 0.0))
+				shopper.debug_carry("shopping_bag")
+				shopper.debug_activity(PedestrianActivity.Kind.BROWSE)
+			if worker != null and not break_pick.is_empty():
+				var break_point: Vector3 = break_pick["point"]
+				worker.debug_reset_at(
+					Vector3(break_point.x, 0.12, break_point.z)
+				)
+				worker.rotation.y = atan2(
+					-(street_spot.x - break_point.x),
+					-(street_spot.z - break_point.z)
+				)
+				worker.debug_carry("coffee_cup")
+				worker.debug_activity(
+					int(break_pick.get(
+						"activity", PedestrianActivity.Kind.LEAN
+					))
+				)
 		"failed":
 			player.global_position = Vector3(18.0, 0.2, 20.5)
 			if camera_rig:

@@ -41,6 +41,10 @@ func _process_modification_with_delta(_delta: float) -> void:
 			_sit()
 		PedestrianActivity.Kind.SHELTER:
 			_shelter()
+		PedestrianActivity.Kind.VENDOR:
+			_vendor()
+		PedestrianActivity.Kind.BROWSE:
+			_browse()
 		_:
 			pass
 
@@ -129,3 +133,35 @@ func _shelter() -> void:
 	_rotate("upperarm_R", Vector3.RIGHT, 1.20)
 	_rotate("forearm_L", Vector3.RIGHT, 2.00)
 	_rotate("forearm_R", Vector3.RIGHT, 2.00)
+
+
+func _vendor() -> void:
+	# Behind the cart: torso over the counter, both hands working, head down
+	# on the produce with a slow alternating reach between the crates.
+	var reach := sin(phase * 1.8) * 0.10
+	_rotate("spine", Vector3.RIGHT, 0.12)
+	_rotate("chest", Vector3.RIGHT, 0.05)
+	_rotate("head", Vector3.RIGHT, 0.20)
+	_rotate("head", Vector3.UP, sin(phase * 0.7) * 0.14)
+	_rotate("upperarm_L", Vector3.BACK, 1.15 + reach)
+	_rotate("upperarm_R", Vector3.BACK, -1.15 + reach)
+	_rotate("upperarm_L", Vector3.RIGHT, 0.25)
+	_rotate("upperarm_R", Vector3.RIGHT, 0.25)
+	_rotate("forearm_L", Vector3.RIGHT, 1.30 - reach)
+	_rotate("forearm_R", Vector3.RIGHT, 1.30 + reach)
+	_rotate("chest", Vector3.UP, sin(phase * 0.9) * 0.03)
+
+
+func _browse() -> void:
+	# Window shopper: weight forward, left hand tucked behind the back, head
+	# scanning the display. The right hand keeps the shopping bag it carries.
+	var scan := sin(phase * 0.55) * 0.18
+	_rotate("spine", Vector3.RIGHT, 0.05)
+	_rotate("head", Vector3.RIGHT, 0.06 + sin(phase * 0.9) * 0.03)
+	_rotate("head", Vector3.UP, scan)
+	_rotate("upperarm_L", Vector3.BACK, -0.55)
+	_rotate("upperarm_L", Vector3.RIGHT, -0.10)
+	_rotate("forearm_L", Vector3.RIGHT, 0.85)
+	_rotate("upperarm_R", Vector3.BACK, -0.10)
+	_rotate("forearm_R", Vector3.RIGHT, 0.18)
+	_rotate("thigh_L", Vector3.RIGHT, -0.05)

@@ -211,6 +211,16 @@ var _trip_anchor := Vector3.ZERO
 var _trip_activity := PedestrianActivity.Kind.NONE
 var _trip_bench: Dictionary = {}
 var _trip_idle := 0.0
+## Errands can carry a prop and a fixed facing (window shoppers and staff on a
+## break), and a cart vendor keeps the post it was spawned at.
+var _trip_yaw := NAN
+var _carry_prop := ""
+var _pending_yaw := NAN
+var _vendor_duty := false
+var _vendor_staff := Vector3.ZERO
+var _vendor_yaw := 0.0
+var _vendor_stall: Dictionary = {}
+var _walker_variant_override := -1
 var _population_active := true
 var _population_visible := true
 ## Test seam: a pedestrian placed by the debug helpers stays simulated even if
@@ -258,6 +268,44 @@ func setup(
 		position = graph.point(start_node)
 
 
+## Places a walker permanently behind a cart. The vendor occupies a seat in the
+## same crowd pool as every other walker, but `can_recycle` keeps it from being
+## teleported away from the post when the player leaves the district.
+func setup_vendor(
+	graph_ref: SidewalkGraph,
+	stall: Dictionary,
+	seed_value: int,
+	city_ref: CityGenerator = null
+) -> void:
+	var staff: Vector3 = stall["staff"]
+	graph = graph_ref
+	city = city_ref
+	walk_speed = 1.35
+	jacket_color = Color(0.24, 0.27, 0.30)
+	_rng.seed = seed_value
+	_avoid_phase = float(abs(seed_value) % 7) * 0.01
+	_vendor_duty = true
+	_vendor_stall = stall
+	_vendor_staff = staff
+	_vendor_yaw = float(stall.get("staff_yaw", 0.0))
+	# Casual and hiker variants only: a race marshal or road worker in a hard
+	# hat behind a snack cart would read as a mistake.
+	_walker_variant_override = 1 if (seed_value & 1) != 0 else 0
+	position = staff
+	rotation.y = _vendor_yaw
+	if graph != null:
+		current_node = graph.nearest_node(staff)
+	# The post is entered from `_ready`, where the walker is in the tree.
+
+
+func _enter_vendor_post() -> void:
+	state = State.IDLE
+	_idle_time = 1.0e9
+	_activity_time = _rng.randf_range(0.0, 12.0)
+	rotation.y = _vendor_yaw
+	_enter_idle(PedestrianActivity.Kind.VENDOR, _idle_time, 0.0, {}, _vendor_yaw)
+
+
 func _ready() -> void:
 	add_to_group("pedestrians")
 	add_to_group("melee_targets")
@@ -270,7 +318,9 @@ func _ready() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	_build_visual()
 	_build_collision()
-	if graph != null and current_node >= 0:
+	if _vendor_duty:
+		_enter_vendor_post()
+	elif graph != null and current_node >= 0:
 		_choose_destination()
 
 
@@ -515,7 +565,10 @@ func _build_realistic_walker() -> void:
 	var look_rng := RandomNumberGenerator.new()
 	look_rng.seed = _rng.seed ^ 0x2C1B3C6D
 	_walker_scale = look_rng.randf_range(0.94, 1.04)
-	_walker_variant_index = look_rng.randi_range(0, WALKER_VARIANTS.size() - 1)
+	if _walker_variant_override >= 0:
+		_walker_variant_index = _walker_variant_override
+	else:
+		_walker_variant_index = look_rng.randi_range(0, WALKER_VARIANTS.size() - 1)
 	_walker_walk_offset = look_rng.randf()
 
 	_walker_lod2 = (
@@ -905,6 +958,7 @@ func _tick_idle(delta: float) -> void:
 	state = State.WALK
 	_activity_offset_target = Vector3.ZERO
 	_set_activity(PedestrianActivity.Kind.NONE)
+	_carry_prop = ""
 	if path_index >= path.size():
 		_choose_destination()
 
@@ -923,6 +977,7 @@ func panic_from(threat: Vector3, duration := FLEE_TIME) -> void:
 	path.clear()
 	path_index = 0
 	velocity = Vector3.ZERO
+	_carry_prop = ""
 	collision_mask = SOLID_MASK
 	_set_panic_mark(true)
 
@@ -962,6 +1017,12 @@ func _tick_flee(delta: float) -> void:
 	state = State.WALK
 	_set_panic_mark(false)
 	_clear_trip()
+	if _vendor_duty:
+		_walk_to_local(
+			_vendor_staff, PedestrianActivity.Kind.VENDOR, 1.0e9, {},
+			_vendor_yaw
+		)
+		return
 	if graph != null:
 		current_node = graph.nearest_node(global_position)
 		_choose_destination()
@@ -1012,6 +1073,7 @@ func _tick_defeated(delta: float) -> void:
 	_flash = 0.0
 	state = State.WALK
 	_clear_trip()
+	_carry_prop = ""
 	_fall.reset()
 	_walker_lean = 0.0
 	if _visual != null:
@@ -1021,6 +1083,12 @@ func _tick_defeated(delta: float) -> void:
 	collision_layer = 16
 	collision_mask = WALK_MASK
 	_set_panic_mark(false)
+	if _vendor_duty:
+		_walk_to_local(
+			_vendor_staff, PedestrianActivity.Kind.VENDOR, 1.0e9, {},
+			_vendor_yaw
+		)
+		return
 	if graph != null:
 		current_node = graph.nearest_node(global_position)
 		if current_node >= 0:
@@ -1037,6 +1105,7 @@ func rescue_to_sidewalk(node: int) -> void:
 	health = MAX_HEALTH
 	state = State.WALK
 	_clear_trip()
+	_carry_prop = ""
 	path.clear()
 	path_index = 0
 	current_node = node
@@ -1057,6 +1126,12 @@ func rescue_to_sidewalk(node: int) -> void:
 		_visual.position.y = 0.0
 	_set_panic_mark(false)
 	global_position = graph.point(node)
+	if _vendor_duty:
+		_walk_to_local(
+			_vendor_staff, PedestrianActivity.Kind.VENDOR, 1.0e9, {},
+			_vendor_yaw
+		)
+		return
 	_choose_destination()
 
 
@@ -1113,7 +1188,7 @@ func set_population_visible(visible_now: bool) -> void:
 ## A walker can be moved into the local pool only when it is not held by a
 ## player action, knocked down, or being debugged.
 func can_recycle() -> bool:
-	if _lod_debug_hold:
+	if _lod_debug_hold or _vendor_duty:
 		return false
 	return state == State.WALK or state == State.IDLE or state == State.FLEE
 
@@ -1127,6 +1202,7 @@ func relocate_to_node(node: int) -> void:
 	health = MAX_HEALTH
 	state = State.WALK
 	_clear_trip()
+	_carry_prop = ""
 	path.clear()
 	path_index = 0
 	current_node = node
@@ -1165,6 +1241,7 @@ func _defeat(direction := Vector3.ZERO) -> void:
 	defeats += 1
 	_respawn_time = RESPAWN_TIME
 	velocity = Vector3.ZERO
+	_carry_prop = ""
 	_collision.disabled = true
 	collision_layer = 0
 	collision_mask = 0
@@ -1349,10 +1426,11 @@ func _arrive_at_node() -> void:
 		var activity := _trip_activity
 		var bench := _trip_bench
 		var stay := _trip_idle
+		var fixed_yaw := _trip_yaw
 		_clear_trip()
 		_walk_to_local(
 			Vector3(anchor.x, graph.sidewalk_height(anchor), anchor.z),
-			activity, stay, bench
+			activity, stay, bench, fixed_yaw
 		)
 		return
 
@@ -1362,6 +1440,7 @@ func _arrive_at_node() -> void:
 	if trip_kind == Trip.COMMUTE:
 		pause = _rng.randf_range(0.35, 1.3)
 	_clear_trip()
+	_carry_prop = ""
 	_begin_idle(
 		pause * clampf(schedule_idle_scale, 0.5, 1.5),
 		_rng.randf_range(-0.6, 0.6)
@@ -1404,14 +1483,17 @@ func _enter_idle(
 	kind: int,
 	duration: float,
 	yaw_offset: float,
-	bench: Dictionary = {}
+	bench: Dictionary = {},
+	fixed_yaw := NAN
 ) -> void:
 	state = State.IDLE
 	_idle_time = duration
 	_activity_time = 0.0
 	_activity_offset_target = Vector3.ZERO
 	_set_activity(kind)
-	if kind == PedestrianActivity.Kind.SIT and not bench.is_empty():
+	if not is_nan(fixed_yaw):
+		_idle_yaw = fixed_yaw
+	elif kind == PedestrianActivity.Kind.SIT and not bench.is_empty():
 		_idle_yaw = float(bench.get("yaw", rotation.y))
 		var seat: Vector3 = bench["seat"]
 		var local := Basis(Vector3.UP, _idle_yaw).inverse() * (
@@ -1428,17 +1510,20 @@ func _enter_idle(
 
 
 ## Short walk from the sidewalk ring to furniture or a doorway that the A*
-## graph does not cover.
+## graph does not cover. `fixed_yaw` turns the walker to face a window or
+## counter on arrival instead of keeping the last travel heading.
 func _walk_to_local(
 	target: Vector3,
 	kind: int,
 	duration: float,
-	bench: Dictionary = {}
+	bench: Dictionary = {},
+	fixed_yaw := NAN
 ) -> void:
 	_local_target = target
 	_pending_activity = kind
 	_pending_idle_time = duration
 	_pending_bench = bench
+	_pending_yaw = fixed_yaw
 	state = State.WALK
 	path.clear()
 	path_index = 0
@@ -1453,12 +1538,16 @@ func _tick_local_approach(delta: float) -> void:
 		var kind := _pending_activity
 		var duration := _pending_idle_time
 		var bench := _pending_bench
+		var fixed_yaw := _pending_yaw
 		_pending_activity = PedestrianActivity.Kind.NONE
 		_pending_idle_time = 0.0
 		_pending_bench = {}
+		_pending_yaw = NAN
 		if kind == PedestrianActivity.Kind.NONE:
 			kind = PedestrianActivity.Kind.LOOK
-		_enter_idle(kind, maxf(duration, 1.0), 0.0, bench)
+		_enter_idle(
+			kind, maxf(duration, 1.0), 0.0, bench, fixed_yaw
+		)
 		return
 	var direction := to_target.normalized()
 	var speed := walk_speed * schedule_speed_scale
@@ -1602,86 +1691,186 @@ func _reset_activity_state() -> void:
 
 
 ## Props are only built for the foreground LOD: a distant phone is sub-pixel
-## and the node budget is protected by keeping sixty walkers prop-free.
+## and the node budget is protected by keeping sixty walkers prop-free. A
+## carried errand prop stays visible while walking, so a shopper's bag or a
+## worker's toolbox reads before the walker stops.
 func _update_activity_props() -> void:
 	for raw in _prop_nodes.values():
 		var entry := raw as Dictionary
 		for key in entry:
 			(entry[key] as Node3D).visible = false
-	var prop := PedestrianActivity.prop_kind(activity)
-	if (
-		prop == ""
-		or state != State.IDLE
-		or not _walker_near
-		or _activity_blend < 0.25
-	):
+	var prop := ""
+	if _walker_near:
+		if _carry_prop != "":
+			prop = _carry_prop
+		elif state == State.IDLE and _activity_blend >= 0.25:
+			prop = PedestrianActivity.prop_kind(activity)
+	if prop == "":
 		return
 	var skeleton := _walker_skeleton_lod1
 	if skeleton == null:
 		return
 	var entry: Dictionary = _prop_nodes.get(skeleton, {})
-	if entry.is_empty():
-		entry = _create_activity_props(skeleton)
+	if not entry.has(prop):
+		var created := _create_activity_prop(skeleton, prop)
+		if created == null:
+			return
+		entry[prop] = created
 		_prop_nodes[skeleton] = entry
-	if entry.has(prop):
-		(entry[prop] as Node3D).visible = true
+	(entry[prop] as Node3D).visible = true
 
 
-func _create_activity_props(skeleton: Skeleton3D) -> Dictionary:
-	var binder := BoneAttachment3D.new()
-	binder.name = "ActivityHand"
-	binder.bone_name = "hand_R"
-	skeleton.add_child(binder)
-
-	var phone := Node3D.new()
-	phone.name = "Phone"
-	phone.position = Vector3(0.0, 0.03, 0.0)
-	binder.add_child(phone)
-	var phone_mesh := MeshInstance3D.new()
-	var phone_box := BoxMesh.new()
-	phone_box.size = Vector3(0.055, 0.105, 0.012)
-	phone_mesh.mesh = phone_box
-	var phone_material := StandardMaterial3D.new()
-	phone_material.albedo_color = Color(0.03, 0.035, 0.045)
-	phone_material.roughness = 0.28
-	phone_material.emission_enabled = true
-	phone_material.emission = Color(0.42, 0.68, 1.0)
-	phone_material.emission_energy_multiplier = 1.6
-	phone_mesh.material_override = phone_material
-	phone.add_child(phone_mesh)
-	phone.visible = false
-
-	var cigarette := Node3D.new()
-	cigarette.name = "Cigarette"
-	cigarette.position = Vector3(0.0, 0.045, 0.0)
-	binder.add_child(cigarette)
-	var stick := MeshInstance3D.new()
-	var stick_mesh := CylinderMesh.new()
-	stick_mesh.top_radius = 0.005
-	stick_mesh.bottom_radius = 0.005
-	stick_mesh.height = 0.07
-	stick.mesh = stick_mesh
-	var paper := StandardMaterial3D.new()
-	paper.albedo_color = Color(0.92, 0.9, 0.84)
-	paper.roughness = 0.85
-	stick.material_override = paper
-	cigarette.add_child(stick)
-	var ember := MeshInstance3D.new()
-	var ember_mesh := SphereMesh.new()
-	ember_mesh.radius = 0.006
-	ember_mesh.height = 0.012
-	ember.mesh = ember_mesh
-	var ember_material := StandardMaterial3D.new()
-	ember_material.albedo_color = Color(1.0, 0.45, 0.15)
-	ember_material.emission_enabled = true
-	ember_material.emission = Color(1.0, 0.35, 0.08)
-	ember_material.emission_energy_multiplier = 2.4
-	ember.material_override = ember_material
-	ember.position.y = 0.038
-	cigarette.add_child(ember)
-	cigarette.visible = false
-
-	return {"phone": phone, "cigarette": cigarette}
+func _create_activity_prop(skeleton: Skeleton3D, prop: String) -> Node3D:
+	var binder := skeleton.get_node_or_null("ActivityHand") as BoneAttachment3D
+	if binder == null:
+		binder = BoneAttachment3D.new()
+		binder.name = "ActivityHand"
+		binder.bone_name = "hand_R"
+		skeleton.add_child(binder)
+	var prop_node := Node3D.new()
+	prop_node.name = prop.to_pascal_case()
+	match prop:
+		"phone":
+			prop_node.position = Vector3(0.0, 0.03, 0.0)
+			var phone_mesh := MeshInstance3D.new()
+			var phone_box := BoxMesh.new()
+			phone_box.size = Vector3(0.055, 0.105, 0.012)
+			phone_mesh.mesh = phone_box
+			var phone_material := StandardMaterial3D.new()
+			phone_material.albedo_color = Color(0.03, 0.035, 0.045)
+			phone_material.roughness = 0.28
+			phone_material.emission_enabled = true
+			phone_material.emission = Color(0.42, 0.68, 1.0)
+			phone_material.emission_energy_multiplier = 1.6
+			phone_mesh.material_override = phone_material
+			prop_node.add_child(phone_mesh)
+		"cigarette":
+			prop_node.position = Vector3(0.0, 0.045, 0.0)
+			var stick := MeshInstance3D.new()
+			var stick_mesh := CylinderMesh.new()
+			stick_mesh.top_radius = 0.005
+			stick_mesh.bottom_radius = 0.005
+			stick_mesh.height = 0.07
+			stick.mesh = stick_mesh
+			var paper := StandardMaterial3D.new()
+			paper.albedo_color = Color(0.92, 0.9, 0.84)
+			paper.roughness = 0.85
+			stick.material_override = paper
+			prop_node.add_child(stick)
+			var ember := MeshInstance3D.new()
+			var ember_mesh := SphereMesh.new()
+			ember_mesh.radius = 0.006
+			ember_mesh.height = 0.012
+			ember.mesh = ember_mesh
+			var ember_material := StandardMaterial3D.new()
+			ember_material.albedo_color = Color(1.0, 0.45, 0.15)
+			ember_material.emission_enabled = true
+			ember_material.emission = Color(1.0, 0.35, 0.08)
+			ember_material.emission_energy_multiplier = 2.4
+			ember.material_override = ember_material
+			ember.position.y = 0.038
+			prop_node.add_child(ember)
+		"shopping_bag":
+			prop_node.position = Vector3(0.0, -0.10, 0.02)
+			var bag := MeshInstance3D.new()
+			var bag_mesh := BoxMesh.new()
+			bag_mesh.size = Vector3(0.20, 0.26, 0.11)
+			bag.mesh = bag_mesh
+			var bag_material := StandardMaterial3D.new()
+			bag_material.albedo_color = Color(0.62, 0.48, 0.30)
+			bag_material.roughness = 0.94
+			bag.material_override = bag_material
+			bag.position.y = -0.11
+			prop_node.add_child(bag)
+			var band := MeshInstance3D.new()
+			var band_mesh := BoxMesh.new()
+			band_mesh.size = Vector3(0.205, 0.035, 0.115)
+			band.mesh = band_mesh
+			var band_material := StandardMaterial3D.new()
+			band_material.albedo_color = Color(0.38, 0.28, 0.16)
+			band_material.roughness = 0.95
+			band.material_override = band_material
+			band.position.y = 0.005
+			prop_node.add_child(band)
+		"toolbox":
+			prop_node.position = Vector3(0.0, -0.06, 0.03)
+			var box := MeshInstance3D.new()
+			var box_mesh := BoxMesh.new()
+			box_mesh.size = Vector3(0.30, 0.18, 0.16)
+			box.mesh = box_mesh
+			var box_material := StandardMaterial3D.new()
+			box_material.albedo_color = Color(0.58, 0.06, 0.05)
+			box_material.roughness = 0.45
+			box_material.metallic = 0.35
+			box.material_override = box_material
+			box.position.y = -0.09
+			prop_node.add_child(box)
+			var handle := MeshInstance3D.new()
+			var handle_mesh := BoxMesh.new()
+			handle_mesh.size = Vector3(0.16, 0.018, 0.018)
+			handle.mesh = handle_mesh
+			var handle_material := StandardMaterial3D.new()
+			handle_material.albedo_color = Color(0.10, 0.10, 0.11)
+			handle_material.roughness = 0.5
+			handle_material.metallic = 0.5
+			handle.material_override = handle_material
+			handle.position.y = 0.01
+			prop_node.add_child(handle)
+		"briefcase":
+			prop_node.position = Vector3(0.0, -0.08, 0.03)
+			var case := MeshInstance3D.new()
+			var case_mesh := BoxMesh.new()
+			case_mesh.size = Vector3(0.31, 0.24, 0.08)
+			case.mesh = case_mesh
+			var case_material := StandardMaterial3D.new()
+			case_material.albedo_color = Color(0.20, 0.12, 0.07)
+			case_material.roughness = 0.55
+			case.material_override = case_material
+			case.position.y = -0.12
+			prop_node.add_child(case)
+			var clasp := MeshInstance3D.new()
+			var clasp_mesh := BoxMesh.new()
+			clasp_mesh.size = Vector3(0.10, 0.02, 0.014)
+			clasp.mesh = clasp_mesh
+			var clasp_material := StandardMaterial3D.new()
+			clasp_material.albedo_color = Color(0.72, 0.58, 0.28)
+			clasp_material.metallic = 0.7
+			clasp_material.roughness = 0.32
+			clasp.material_override = clasp_material
+			clasp.position.y = 0.01
+			prop_node.add_child(clasp)
+		"coffee_cup":
+			prop_node.position = Vector3(0.0, 0.01, 0.02)
+			var cup := MeshInstance3D.new()
+			var cup_mesh := CylinderMesh.new()
+			cup_mesh.top_radius = 0.038
+			cup_mesh.bottom_radius = 0.031
+			cup_mesh.height = 0.095
+			cup.mesh = cup_mesh
+			var cup_material := StandardMaterial3D.new()
+			cup_material.albedo_color = Color(0.92, 0.90, 0.84)
+			cup_material.roughness = 0.72
+			cup.material_override = cup_material
+			cup.position.y = 0.02
+			prop_node.add_child(cup)
+			var lid := MeshInstance3D.new()
+			var lid_mesh := CylinderMesh.new()
+			lid_mesh.top_radius = 0.041
+			lid_mesh.bottom_radius = 0.041
+			lid_mesh.height = 0.012
+			lid.mesh = lid_mesh
+			var lid_material := StandardMaterial3D.new()
+			lid_material.albedo_color = Color(0.25, 0.17, 0.12)
+			lid_material.roughness = 0.8
+			lid.material_override = lid_material
+			lid.position.y = 0.074
+			prop_node.add_child(lid)
+		_:
+			prop_node.free()
+			return null
+	prop_node.visible = false
+	binder.add_child(prop_node)
+	return prop_node
 
 
 ## Read helpers for the acceptance suite.
@@ -1709,6 +1898,31 @@ func prop_visible(prop: String) -> bool:
 	return false
 
 
+func carry_prop() -> String:
+	return _carry_prop
+
+
+func is_street_vendor() -> bool:
+	return _vendor_duty
+
+
+func vendor_stall() -> Dictionary:
+	return _vendor_stall
+
+
+## The direction the walker faces on the horizontal plane. Tests use it to
+## prove cart vendors and window shoppers look at the right thing.
+func facing() -> Vector3:
+	var forward := -global_transform.basis.z
+	forward.y = 0.0
+	return forward.normalized()
+
+
+## Test and screenshot seam: hold a carried prop on the foreground LOD.
+func debug_carry(prop: String) -> void:
+	_carry_prop = prop
+
+
 ## Test and screenshot seam: commit straight to a secondary idle activity.
 func debug_activity(kind: int, bench: Dictionary = {}) -> void:
 	_lod_debug_hold = true
@@ -1721,6 +1935,8 @@ func debug_activity(kind: int, bench: Dictionary = {}) -> void:
 ## different block, and the heading bias keeps the crowd flowing across the
 ## city instead of orbiting one kerb.
 func _choose_destination() -> void:
+	if _vendor_duty:
+		return
 	if graph == null or graph.node_count() < 2:
 		return
 	if current_node < 0:
@@ -1859,6 +2075,10 @@ func _begin_trip(
 	_trip_activity = int(errand.get("activity", PedestrianActivity.Kind.NONE))
 	_trip_bench = errand.get("bench", {})
 	_trip_idle = float(errand.get("duration", 0.0))
+	_trip_yaw = float(errand.get("yaw", NAN))
+	_carry_prop = String(errand.get("carry", ""))
+	if kind != Trip.ERRAND:
+		_carry_prop = _default_carry(destination)
 	var end := graph.point(destination)
 	var heading := end - graph.point(current_node)
 	heading.y = 0.0
@@ -1880,6 +2100,22 @@ func _clear_trip() -> void:
 	_trip_activity = PedestrianActivity.Kind.NONE
 	_trip_bench = {}
 	_trip_idle = 0.0
+	_trip_yaw = NAN
+
+
+## Commuters carry the tools of their day: a briefcase for office clothes, a
+## toolbox for the worker variant. The roll is stable per walker and
+## destination and draws no RNG, so routes and pauses stay reproducible.
+func _default_carry(destination: int) -> String:
+	var roll := absi(_rng.seed + destination * 131) % 100
+	match _walker_variant_index:
+		0:
+			if roll < 16:
+				return "briefcase"
+		2:
+			if roll < 45:
+				return "toolbox"
+	return ""
 
 
 func _compute_avoidance(desired: Vector3, delta: float) -> Vector3:
@@ -2112,6 +2348,7 @@ func debug_reset_at(target: Vector3) -> void:
 	hit_count = 0
 	defeats = 0
 	state = State.WALK
+	_carry_prop = ""
 	path.clear()
 	path_index = 0
 	current_node = -1
