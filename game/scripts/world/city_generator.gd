@@ -200,6 +200,14 @@ var _traffic_director: TrafficDirector = null
 ## for idle sitting and doorway thresholds for rain shelter. Pedestrians query
 ## these arrays instead of walking the streamed scene tree.
 var activity_benches: Array[Dictionary] = []
+## Café chairs also read as seat anchors, but are kept separately so tests and
+## captures can find a table without scanning every bench.
+var activity_cafe_seats: Array[Dictionary] = []
+## Vendor stalls planned across the city: {position, service, facing, anchor}.
+var commerce_vendor_stalls: Array[Dictionary] = []
+## Café and cart anchors for captures and tooling: {kind, anchor, outward,
+## tangent, seat/table or cart}.
+var commerce_sites: Array[Dictionary] = []
 var shelter_points: Array[Vector3] = []
 ## Every place a pedestrian trip can end: bench seats, shop doorways, park
 ## paths, and plaza paving. The crowd picks errands from this list so walkers
@@ -582,6 +590,9 @@ func _build_block_specs() -> void:
 ## enterable doorway. Both derive from the existing plans without new RNG.
 func _build_activity_points() -> void:
 	activity_benches.clear()
+	activity_cafe_seats.clear()
+	commerce_vendor_stalls.clear()
+	commerce_sites.clear()
 	activity_errands.clear()
 	for block in _blocks:
 		for key in ["benches", "street_benches"]:
@@ -604,6 +615,66 @@ func _build_activity_points() -> void:
 					"min_stay": 8.0,
 					"max_stay": 20.0,
 				})
+	for block in _blocks:
+		var commerce: Dictionary = block.get("commerce", {})
+		for raw_set in commerce.get("cafe_sets", []):
+			var cafe_set := raw_set as Dictionary
+			var first_seat := Vector3.ZERO
+			for raw_chair in cafe_set.get("chairs", []):
+				var chair: Transform3D = raw_chair
+				var facing := chair.basis.z
+				var seat := chair.origin + Vector3(0.0, 0.34, 0.0)
+				if first_seat == Vector3.ZERO:
+					first_seat = seat
+				var cafe_entry := {
+					"seat": seat,
+					"yaw": atan2(-facing.x, -facing.z),
+					"origin": chair.origin,
+					"cafe": true,
+				}
+				activity_benches.append(cafe_entry)
+				activity_cafe_seats.append(cafe_entry)
+				activity_errands.append({
+					"kind": "cafe",
+					"label": "cafe",
+					"point": seat,
+					"activity": PedestrianActivity.Kind.SIT,
+					"bench": cafe_entry,
+					"min_stay": 10.0,
+					"max_stay": 24.0,
+				})
+			commerce_sites.append({
+				"kind": "cafe",
+				"anchor": cafe_set["anchor"],
+				"outward": cafe_set["outward"],
+				"tangent": cafe_set["tangent"],
+				"seat": first_seat,
+			})
+		for raw_set in commerce.get("vendor_sets", []):
+			var vendor_set := raw_set as Dictionary
+			var service: Dictionary = vendor_set.get("service", {})
+			if service.is_empty():
+				continue
+			commerce_vendor_stalls.append({
+				"anchor": vendor_set["anchor"],
+				"position": service["position"],
+				"service": service,
+			})
+			commerce_sites.append({
+				"kind": "vendor",
+				"anchor": vendor_set["anchor"],
+				"outward": vendor_set["outward"],
+				"tangent": vendor_set["tangent"],
+				"service": service,
+			})
+			activity_errands.append({
+				"kind": "vendor",
+				"label": "vendor",
+				"point": service["position"],
+				"activity": PedestrianActivity.Kind.LOOK,
+				"min_stay": 2.5,
+				"max_stay": 6.0,
+			})
 	shelter_points.clear()
 	for raw in enterable_buildings:
 		var entry := raw as Dictionary
@@ -740,10 +811,14 @@ func _plan_block(i: int, j: int) -> Dictionary:
 	var street_benches: Array[Transform3D] = []
 	var planters: Array[Transform3D] = []
 	var fountains: Array[Dictionary] = []
+	var commerce := {}
 
 	if kind == "buildings":
 		buildings = _plan_buildings(center, i, j, district, block_rng)
 		street_benches = _plan_street_benches(center, i, j)
+		commerce = _plan_street_commerce(
+			buildings, center, district, street_benches
+		)
 	elif kind == "park":
 		var park := _plan_park(center, block_rng)
 		grass_rects = park["grass_rects"]
@@ -782,6 +857,7 @@ func _plan_block(i: int, j: int) -> Dictionary:
 		"street_benches": street_benches,
 		"planters": planters,
 		"fountains": fountains,
+		"commerce": commerce,
 		"furniture": _plan_street_furniture(center, block_rng),
 	}
 
@@ -1095,6 +1171,11 @@ func _attach_interior(
 		archetype = "lobby"
 	elif district == District.DOWNTOWN:
 		archetype = "office"
+	# Shops get a proper recessed entry alcove; offices and lobbies a shallower
+	# one. The cell builds the reveals and soffit from this depth.
+	var door_recess := 0.55
+	if archetype == "shop":
+		door_recess = 0.90
 	var accent: Color = AWNING_COLORS[rng.randi_range(0, AWNING_COLORS.size() - 1)]
 	var interior_seed := rng.randi()
 	var layout := "market"
@@ -1139,6 +1220,7 @@ func _attach_interior(
 		"door_center": Vector3(front.x, base.y, front.z),
 		"door_width": door_width,
 		"door_height": door_height,
+		"door_recess": door_recess,
 		"band_height": band_height,
 		"room_width": room_width,
 		"room_depth": room_depth,
@@ -1157,6 +1239,7 @@ func _attach_interior(
 		"door": interior["door_center"],
 		"door_width": door_width,
 		"door_height": door_height,
+		"door_recess": door_recess,
 		"outward": outward,
 		"tangent": interior["tangent"],
 		"archetype": archetype,
@@ -1434,6 +1517,136 @@ func _plan_street_benches(center: Vector3, i: int, j: int) -> Array[Transform3D]
 				yaw = PI
 		result.append(_bench(center + Vector3(offset.x, 0.14, offset.z), yaw))
 	return result
+
+
+## Café sets and vendor carts on the sidewalk in front of shop frontages.
+## Placement uses a hash of the building footprint and frontage, never
+## block_rng, so adding commerce cannot reshuffle buildings or street props.
+func _plan_street_commerce(
+	buildings: Array[Dictionary],
+	center: Vector3,
+	district: int,
+	street_benches: Array[Transform3D]
+) -> Dictionary:
+	var cafe_sets: Array[Dictionary] = []
+	var vendor_sets: Array[Dictionary] = []
+	var cafe_limit := 2
+	var vendor_limit := 0
+	if district == District.COMMERCIAL:
+		vendor_limit = 2
+	elif district == District.DOWNTOWN:
+		vendor_limit = 1
+	# Vendor carts stay on commercial frontage; cafés can appear wherever a
+	# shop unit was carved out, including residential corner blocks.
+	for raw in buildings:
+		if cafe_sets.size() >= cafe_limit and vendor_sets.size() >= vendor_limit:
+			break
+		var building := raw as Dictionary
+		var interior: Dictionary = building.get("enterable", {})
+		if interior.is_empty():
+			continue
+		var layout := String(interior.get("layout", ""))
+		var base: Vector3 = building["center"]
+		var seed_value := absi(hash(Vector3i(
+			roundi(base.x * 10.0), roundi(base.z * 10.0), 1471
+		)))
+		var outward: Vector3 = interior["outward"]
+		var tangent: Vector3 = interior["tangent"]
+		var door: Vector3 = interior["door_center"]
+		var front_offset := Vector2(
+			door.x - center.x, door.z - center.z
+		).dot(Vector2(outward.x, outward.z))
+		var available := (BLOCK_SIZE * 0.5 - 1.3) - front_offset
+		var side := -1.0 if (seed_value & 1) == 0 else 1.0
+		if layout == "cafe" and cafe_sets.size() < cafe_limit and available >= 2.0:
+			var out_dist := clampf(available - 1.10, 1.35, 2.10)
+			var tables: Array[Transform3D] = []
+			var chairs: Array[Transform3D] = []
+			var umbrellas: Array[Transform3D] = []
+			var accent: Color = interior["accent"]
+			var table_yaw := atan2(outward.x, outward.z)
+			for table_side in [-1.0, 1.0]:
+				var table_center: Vector3 = door + tangent * table_side * 2.05
+				table_center += outward * out_dist
+				table_center.y = 0.14
+				if _commerce_conflicts(table_center, street_benches, 2.1):
+					continue
+				tables.append(Transform3D(Basis(Vector3.UP, table_yaw), table_center))
+				for chair_side in [-1.0, 1.0]:
+					var facing: Vector3 = -tangent * chair_side
+					var chair_center: Vector3 = (
+						table_center + tangent * chair_side * 0.68
+					)
+					chairs.append(Transform3D(
+						Basis(Vector3.UP, atan2(facing.x, facing.z)),
+						chair_center
+					))
+				if table_side < 0.0 or (seed_value & 4) != 0:
+					umbrellas.append(Transform3D(
+						Basis(Vector3.UP, table_yaw), table_center
+					))
+			if not tables.is_empty():
+				cafe_sets.append({
+					"anchor": door,
+					"outward": outward,
+					"tangent": tangent,
+					"tables": tables,
+					"chairs": chairs,
+					"umbrellas": umbrellas,
+					"umbrella_color": accent,
+				})
+		elif (
+			layout in ["market", "boutique"]
+			and vendor_sets.size() < vendor_limit
+			and available >= 2.5
+			and (seed_value & 7) < 5
+		):
+			var out_dist := clampf(available - 1.55, 1.25, 2.0)
+			var cart_center := door + tangent * side * 3.15
+			cart_center += outward * out_dist
+			cart_center.y = 0.14
+			if _commerce_conflicts(cart_center, street_benches, 2.3):
+				continue
+			var cart_basis := Basis(Vector3.UP, atan2(outward.x, outward.z))
+			var cart := Transform3D(cart_basis, cart_center)
+			var canopy := Transform3D(
+				cart_basis, cart_center + Vector3(0.0, 2.30, 0.0)
+			)
+			var service_position := cart_center + outward * 0.78
+			service_position.y = 0.32
+			var accent: Color = interior["accent"]
+			vendor_sets.append({
+				"anchor": cart_center,
+				"outward": outward,
+				"tangent": tangent,
+				"cart": cart,
+				"canopy": canopy,
+				"canopy_color": accent,
+				"service": {
+					"position": service_position,
+					"facing": -outward,
+					"kind": "vendor",
+					"price": 3,
+					"label": "street snack",
+				},
+			})
+	return {"cafe_sets": cafe_sets, "vendor_sets": vendor_sets}
+
+
+## Keeps new commerce from landing on an existing street bench. The bench
+## planner runs first, so this is a deterministic overlap test, not retry RNG.
+func _commerce_conflicts(
+	point: Vector3,
+	street_benches: Array[Transform3D],
+	radius: float
+) -> bool:
+	var limit := radius * radius
+	for bench in street_benches:
+		var dx := bench.origin.x - point.x
+		var dz := bench.origin.z - point.z
+		if dx * dx + dz * dz < limit:
+			return true
+	return false
 
 
 func _plan_park(center: Vector3, block_rng: RandomNumberGenerator) -> Dictionary:
@@ -1820,6 +2033,35 @@ func plan_cell(coord: Vector2i) -> CityCellPlan:
 			var street_bench: Transform3D = bench
 			if plan.rect.has_point(Vector2(street_bench.origin.x, street_bench.origin.z)):
 				plan.street_benches.append(street_bench)
+		var commerce: Dictionary = block.get("commerce", {})
+		for raw_set in commerce.get("cafe_sets", []):
+			var cafe_set := raw_set as Dictionary
+			var cafe_anchor: Vector3 = cafe_set["anchor"]
+			if not plan.rect.has_point(Vector2(cafe_anchor.x, cafe_anchor.z)):
+				continue
+			for table in cafe_set.get("tables", []):
+				plan.cafe_tables.append(table as Transform3D)
+			for chair in cafe_set.get("chairs", []):
+				plan.cafe_chairs.append(chair as Transform3D)
+			var umbrella_color: Color = cafe_set.get(
+				"umbrella_color", Color(0.9, 0.9, 0.9)
+			)
+			for umbrella in cafe_set.get("umbrellas", []):
+				plan.cafe_umbrellas.append(umbrella as Transform3D)
+				plan.cafe_umbrella_colors.append(umbrella_color)
+		for raw_set in commerce.get("vendor_sets", []):
+			var vendor_set := raw_set as Dictionary
+			var vendor_anchor: Vector3 = vendor_set["anchor"]
+			if not plan.rect.has_point(Vector2(vendor_anchor.x, vendor_anchor.z)):
+				continue
+			plan.vendor_carts.append(vendor_set["cart"] as Transform3D)
+			plan.vendor_canopies.append(vendor_set["canopy"] as Transform3D)
+			plan.vendor_canopy_colors.append(
+				vendor_set["canopy_color"] as Color
+			)
+			var service: Dictionary = vendor_set.get("service", {})
+			if not service.is_empty():
+				plan.vendor_services.append(service)
 		for planter in block["planters"]:
 			var planter_transform: Transform3D = planter
 			if plan.rect.has_point(Vector2(planter_transform.origin.x, planter_transform.origin.z)):

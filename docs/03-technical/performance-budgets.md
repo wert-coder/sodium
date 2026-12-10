@@ -1,7 +1,7 @@
 # Performance Budgets
 
 **Status:** Active
-**Last updated:** 2026-12-08
+**Last updated:** 2026-12-10
 
 ## Target hardware
 
@@ -228,6 +228,16 @@ voices. Streaming re-ran with the lazy FX and passed every node and memory ceili
 7.39/7.81 ms, cell build p95/max 7.51/8.39 ms, planning max 33.81 ms, 9,743 → 10,280 nodes
 (peak 11,059), 468.9 → 474.4 MB (peak 479.2 MB), zero visible misses. Only the strict 7 ms local
 p95 overran on this battery/Low Power host; CI keeps its 17 ms shared-runner allowance.
+
+R10-5 street commerce costs only the cells that receive it. A café frontage adds up to three
+batched MultiMeshes (wood, metal, umbrellas) and a vendor cart up to six (wood, metal, wheels,
+canopies, umbrellas, produce), all visual-only with no collision nodes; a cell with neither pays
+nothing. The deeper shop entry folds its side returns, soffit, and alcove floor into the existing
+building and interior batches, so the recess adds no per-cell node. Placement is computed from
+the building footprint and frontage on the planning worker, never from block RNG. The 60 s
+streaming sweep stayed well inside the strict gate: frame p95/max 3.66/3.67 ms, build p95/max
+3.44/3.47 ms, planning max 22.97 ms, zero visible misses, 9,366→9,757 nodes (peak 10,191), and
+484.1→489.1 MB (peak 491.8 MB), roughly 60 peak nodes and 4 MB above the stamina-removal run.
 
 The 31 × 31 city has not yet had a full 1080p frame-time pass. The old 14-agent baseline above is
 kept only as history; re-run `--perf` before treating any FPS number as current.

@@ -52,6 +52,7 @@ func _ready() -> void:
 	await _check_weather_schedule()
 	await _check_pedestrian_activities()
 	await _check_pedestrian_trips()
+	await _check_street_commerce()
 	await _check_puddles()
 	await _check_view_modes()
 	await _check_crouch()
@@ -900,8 +901,9 @@ func _check_pedestrian_trips() -> void:
 	)
 	_check(
 		kinds.has("bench") and kinds.has("shop")
-		and kinds.has("park") and kinds.has("plaza"),
-		"errands cover benches, shop doors, parks, and plazas"
+		and kinds.has("park") and kinds.has("plaza")
+		and kinds.has("cafe") and kinds.has("vendor"),
+		"errands cover benches, shop doors, parks, plazas, cafés, and vendors"
 	)
 
 	var walker := get_tree().get_first_node_in_group("pedestrians") as Pedestrian
@@ -950,6 +952,133 @@ func _check_pedestrian_trips() -> void:
 	_check(labels.size() >= 2, "trip labels name the errand or commute")
 	_check(errands > 0, "the planner sends some walkers on real errands")
 	walker.rescue_to_sidewalk(start)
+
+
+## R10-5: café furniture and vendor carts must land on real shop frontages,
+## expose a working street-snack counter, and keep the new recessed doorways.
+func _check_street_commerce() -> void:
+	var city := main.get("city") as CityGenerator
+	_check(city != null, "the city is available for the commerce probe")
+	if city == null:
+		return
+	_check(
+		city.activity_cafe_seats.size() >= 4,
+		"café frontages plan chairs for the crowd"
+	)
+	_check(
+		city.commerce_vendor_stalls.size() >= 1,
+		"commercial blocks plan vendor carts"
+	)
+	var seats_clear := true
+	for raw in city.activity_cafe_seats:
+		var seat: Vector3 = (raw as Dictionary)["seat"]
+		if city.is_inside_building(seat, 0.0):
+			seats_clear = false
+	_check(seats_clear, "every café seat sits outside the building mass")
+
+	var cafe_plan_ok := false
+	if not city.activity_cafe_seats.is_empty():
+		var cafe_seat: Vector3 = (
+			(city.activity_cafe_seats[0] as Dictionary)["seat"]
+		)
+		var cafe_plan := city.plan_cell(city.cell_coord_at(cafe_seat))
+		cafe_plan_ok = (
+			not cafe_plan.cafe_tables.is_empty()
+			and not cafe_plan.cafe_chairs.is_empty()
+		)
+	_check(cafe_plan_ok, "the café set clips into its streamed cell plan")
+
+	var shop_count := 0
+	var shallow_shop := 0
+	var all_recessed := true
+	for raw in city.enterable_buildings:
+		var entry := raw as Dictionary
+		var recess := float(entry.get("door_recess", 0.0))
+		if recess < 0.5:
+			all_recessed = false
+		if String(entry.get("archetype", "")) == "shop":
+			shop_count += 1
+			if recess < 0.85:
+				shallow_shop += 1
+	_check(shop_count > 0, "the city plans enterable shopfronts")
+	_check(
+		all_recessed,
+		"every enterable doorway has a real recessed threshold"
+	)
+	_check(
+		shallow_shop == 0,
+		"shop doorways use the deep entry alcove"
+	)
+
+	var vendor_service: Dictionary = {}
+	var vendor_cell: CityCell = null
+	for node in get_tree().get_nodes_in_group("city_cells"):
+		var cell := node as CityCell
+		for raw in cell.interactable_services:
+			var service := raw as Dictionary
+			if (
+				vendor_service.is_empty()
+				and String(service.get("kind", "")) == "vendor"
+			):
+				vendor_service = service
+				vendor_cell = cell
+	_check(not vendor_service.is_empty(), "a loaded vendor cart exposes a service")
+	_check(
+		not vendor_service.is_empty()
+		and String(vendor_service.get("label", "")) == "street snack",
+		"the vendor service names a street snack"
+	)
+	_check(
+		not vendor_service.is_empty()
+		and int(vendor_service.get("price", 0)) == 3,
+		"the street snack costs $3"
+	)
+	if vendor_cell != null:
+		_check(
+			vendor_cell.get_node_or_null("CommerceWood") != null,
+			"the vendor cell carries batched cart furniture"
+		)
+		_check(
+			vendor_cell.get_node_or_null("CommerceCanopies") != null,
+			"the vendor cell carries its canopy batch"
+		)
+		var produce_node := (
+			vendor_cell.get_node_or_null("CommerceProduce") as MultiMeshInstance3D
+		)
+		_check(
+			produce_node != null
+			and produce_node.multimesh != null
+			and produce_node.multimesh.instance_count >= 6,
+			"the vendor cart batches its produce fruit"
+		)
+
+	var interactor := main.get("street_interactor") as StreetInteractor
+	if not vendor_service.is_empty() and interactor != null:
+		var service_position: Vector3 = vendor_service["position"]
+		_check(
+			not city.is_inside_building(service_position, 0.0),
+			"the vendor counter faces the open sidewalk"
+		)
+		player.teleport_to(Vector3(service_position.x, 0.2, service_position.z))
+		GameState.set_money(100)
+		player.health = 50.0
+		player.hud.set_health(player.health)
+		await _wait_physics(12)
+		_check(
+			interactor.current_kind() == "service",
+			"the vendor cart claims the interaction prompt"
+		)
+		var before_health := player.health
+		_check(interactor.interact_with_nearest(), "the street snack purchase runs")
+		_check(GameState.money == 97, "the street snack costs $3")
+		_check(player.health > before_health + 2.0, "the street snack restores health")
+		player.health = PlayerController.MAX_HEALTH
+		player.hud.set_health(player.health)
+		GameState.set_money(100)
+		interactor.interact_with_nearest()
+		_check(GameState.money == 100, "a full player is not charged for a snack")
+		player.health = PlayerController.MAX_HEALTH
+		player.hud.set_health(player.health)
 
 
 ## R9-2: puddles are deterministic per cell and only draw when the road is wet.

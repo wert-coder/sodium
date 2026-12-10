@@ -128,6 +128,7 @@ func build(plan: CityCellPlan) -> void:
 	if not plan.curbs.is_empty():
 		_create_curbs(plan.curbs)
 	_create_street_furniture(plan)
+	_create_street_commerce(plan)
 	_create_streetlights(plan.streetlights)
 	for band in plan.neon:
 		_create_neon(band)
@@ -366,6 +367,7 @@ func _create_enterable_ground_floor(
 	var ceil_h: float = interior["interior_height"]
 	var door_w: float = interior["door_width"]
 	var door_h: float = interior["door_height"]
+	var door_recess: float = float(interior.get("door_recess", 0.55))
 	var archetype: String = interior["archetype"]
 	var layout: String = interior.get("layout", "market")
 	var accent: Color = interior["accent"]
@@ -409,6 +411,22 @@ func _create_enterable_ground_floor(
 				infill_w, 0.55, door_h, band_material, 0.0
 			)
 
+	# A real entry alcove: side returns run from the facade to a set-back door
+	# plane, and a soffit closes the recess above head height. This gives every
+	# shop a readable threshold instead of a door painted on a flat wall.
+	if door_recess > 0.05:
+		for side: float in [-1.0, 1.0]:
+			_add_ground_mass(
+				body, base, basis, side * (door_w * 0.5 + 0.11),
+				front_v - door_recess * 0.5, 0.22, door_recess,
+				door_h, band_material, 0.0
+			)
+		_add_ground_mass(
+			body, base, basis, 0.0, front_v - door_recess * 0.5,
+			door_w + 0.44, door_recess, band_h - door_h,
+			band_material, door_h
+		)
+
 	# Plaster liners, a floor and a ceiling make the cut faces read as a room
 	# instead of the inside of a box. Everything below is batched per cell.
 	var floor_array := (
@@ -418,6 +436,11 @@ func _create_enterable_ground_floor(
 		base, basis, 0.0, front_v - room_d * 0.5, 0.015,
 		Vector3(room_w - 0.08, 0.03, room_d - 0.04)
 	))
+	if door_recess > 0.05:
+		floor_array.append(_interior_box(
+			base, basis, 0.0, front_v - door_recess * 0.5, 0.015,
+			Vector3(door_w, 0.03, door_recess)
+		))
 	for side: float in [-1.0, 1.0]:
 		_int_plaster.append(_interior_box(
 			base, basis, side * (room_w * 0.5 - 0.03),
@@ -461,23 +484,25 @@ func _create_enterable_ground_floor(
 			ceil_h - 0.115, Vector3(room_w, 0.035, 0.05)
 		))
 
-	# Dark reveal, threshold and a leaf propped open into the room.
+	# Dark reveal, threshold and a leaf propped open into the room. The reveal
+	# sits on the set-back door plane at the rear of the alcove.
+	var door_v := front_v - door_recess
 	for side: float in [-1.0, 1.0]:
 		_int_metal.append(_interior_box(
-			base, basis, side * (door_w * 0.5 + 0.05), front_v - 0.18,
+			base, basis, side * (door_w * 0.5 + 0.05), door_v + 0.02,
 			door_h * 0.5, Vector3(0.10, door_h, 0.14)
 		))
 	_int_metal.append(_interior_box(
-		base, basis, 0.0, front_v - 0.18, door_h + 0.05,
+		base, basis, 0.0, door_v + 0.02, door_h + 0.05,
 		Vector3(door_w + 0.2, 0.10, 0.14)
 	))
 	_int_metal.append(_interior_box(
-		base, basis, 0.0, front_v - 0.16, 0.025,
+		base, basis, 0.0, door_v - 0.02, 0.025,
 		Vector3(door_w, 0.05, 0.38)
 	))
 	var hinge_side := 1.0 if rng.randf() < 0.5 else -1.0
 	var hinge_u := hinge_side * (door_w * 0.5 - 0.03)
-	var hinge := base + basis * Vector3(hinge_u, door_h * 0.5, front_v - 0.16)
+	var hinge := base + basis * Vector3(hinge_u, door_h * 0.5, door_v + 0.02)
 	var closed_dir := tangent * -hinge_side
 	var leaf_basis := (
 		Basis(Vector3.UP, -hinge_side * 1.72)
@@ -493,7 +518,7 @@ func _create_enterable_ground_floor(
 		hinge + leaf_basis * Vector3(leaf_size.x * 0.82, 0.02, 0.06)
 	))
 	_add_accent(
-		base, basis, 0.0, front_v - 0.62, 0.035,
+		base, basis, 0.0, door_v - 0.50, 0.035,
 		Vector3(1.2, 0.02, 0.7), Color(0.12, 0.12, 0.13)
 	)
 
@@ -2944,6 +2969,183 @@ func _create_street_furniture(plan: CityCellPlan) -> void:
 	_create_bollards(plan.bollards)
 	_create_manholes(plan.manholes)
 	_create_drains(plan.drains)
+
+
+## Sidewalk commerce is batched into a handful of meshes per cell. Café
+## furniture shares the interior wood/metal palette, while awnings, umbrellas,
+## and produce use one vertex-coloured batch so their tints cost no extra draw.
+func _create_street_commerce(plan: CityCellPlan) -> void:
+	if (
+		plan.cafe_tables.is_empty()
+		and plan.cafe_chairs.is_empty()
+		and plan.vendor_carts.is_empty()
+	):
+		return
+	for service in plan.vendor_services:
+		interactable_services.append(service)
+
+	var wood: Array[Transform3D] = []
+	var metal: Array[Transform3D] = []
+	var wheels: Array[Transform3D] = []
+	for table in plan.cafe_tables:
+		wood.append(table * _scaled_offset(
+			Vector3(0.74, 0.06, 0.74), Vector3(0.0, 0.74, 0.0)
+		))
+		metal.append(table * _scaled_offset(
+			Vector3(0.07, 0.70, 0.07), Vector3(0.0, 0.35, 0.0)
+		))
+		metal.append(table * _scaled_offset(
+			Vector3(0.42, 0.04, 0.42), Vector3(0.0, 0.03, 0.0)
+		))
+	for chair in plan.cafe_chairs:
+		wood.append(chair * _scaled_offset(
+			Vector3(0.42, 0.055, 0.42), Vector3(0.0, 0.46, 0.0)
+		))
+		wood.append(chair * _scaled_offset(
+			Vector3(0.42, 0.46, 0.05), Vector3(0.0, 0.70, -0.185)
+		))
+		for leg_x in [-0.17, 0.17]:
+			for leg_z in [-0.17, 0.17]:
+				metal.append(chair * _scaled_offset(
+					Vector3(0.035, 0.44, 0.035),
+					Vector3(leg_x, 0.22, leg_z)
+				))
+
+	var umbrellas: Array[Transform3D] = []
+	var umbrella_colors: Array[Color] = []
+	for index in plan.cafe_umbrellas.size():
+		var umbrella := plan.cafe_umbrellas[index]
+		metal.append(Transform3D(
+			Basis.IDENTITY.scaled(Vector3(0.05, 2.18, 0.05)),
+			umbrella.origin + Vector3(0.0, 1.09, 0.0)
+		))
+		umbrellas.append(Transform3D(
+			umbrella.basis, umbrella.origin + Vector3(0.0, 2.02, 0.0)
+		))
+		umbrella_colors.append(plan.cafe_umbrella_colors[index])
+
+	var canopies: Array[Transform3D] = []
+	var canopy_colors: Array[Color] = []
+	var produce: Array[Transform3D] = []
+	var produce_colors: Array[Color] = []
+	for cart in plan.vendor_carts:
+		var cart_seed := absi(hash(Vector3i(
+			roundi(cart.origin.x * 10.0), roundi(cart.origin.z * 10.0), 311
+		)))
+		wood.append(cart * _scaled_offset(
+			Vector3(1.72, 0.78, 0.84), Vector3(0.0, 0.63, 0.0)
+		))
+		wood.append(cart * _scaled_offset(
+			Vector3(1.88, 0.08, 0.98), Vector3(0.0, 1.06, 0.0)
+		))
+		for wheel_side in [-0.62, 0.62]:
+			wheels.append(cart * Transform3D(
+				Basis(Vector3.BACK, PI * 0.5),
+				Vector3(wheel_side, 0.34, 0.0)
+			))
+		for pole_x in [-0.84, 0.84]:
+			for pole_z in [-0.42, 0.42]:
+				metal.append(cart * _scaled_offset(
+					Vector3(0.035, 1.24, 0.035),
+					Vector3(pole_x, 1.68, pole_z)
+				))
+		var crate_side := -0.34 if (cart_seed & 1) == 0 else 0.34
+		var crate_one_center := Vector3(crate_side, 1.23, 0.10)
+		var crate_two_center := Vector3(-crate_side, 1.21, -0.22)
+		var crate_one := cart * _scaled_offset(
+			Vector3(0.46, 0.26, 0.36), crate_one_center
+		)
+		var crate_two := cart * _scaled_offset(
+			Vector3(0.40, 0.22, 0.34), crate_two_center
+		)
+		wood.append(crate_one)
+		wood.append(crate_two)
+		var fruit_palette := [
+			Color("#D9772E"), Color("#A63D2A"),
+			Color("#7E9A3B"), Color("#E0B23E"),
+		]
+		for row in 2:
+			for column in 3:
+				var local := crate_one_center + Vector3(
+					-0.13 + column * 0.13, 0.17, -0.08 + row * 0.14
+				)
+				produce.append(cart * Transform3D(Basis.IDENTITY, local))
+				produce_colors.append(
+					fruit_palette[(cart_seed + row * 3 + column) % fruit_palette.size()]
+				)
+
+	for index in plan.vendor_canopies.size():
+		canopies.append(
+			plan.vendor_canopies[index] * _scaled_offset(
+				Vector3(1.98, 0.10, 1.12), Vector3.ZERO
+			)
+		)
+		canopy_colors.append(plan.vendor_canopy_colors[index])
+
+	_add_multimesh(
+		wood, BoxMesh.new(), _materials["bench_wood"], "CommerceWood", false
+	)
+	_add_multimesh(
+		metal, BoxMesh.new(), _materials["metal"], "CommerceMetal", false
+	)
+	if not wheels.is_empty():
+		var wheel_mesh := CylinderMesh.new()
+		wheel_mesh.height = 0.12
+		wheel_mesh.top_radius = 0.34
+		wheel_mesh.bottom_radius = 0.34
+		wheel_mesh.radial_segments = 10
+		_add_multimesh(
+			wheels, wheel_mesh, _materials["metal"], "CommerceWheels", false
+		)
+	_add_colored_multimesh(
+		canopies, canopy_colors, BoxMesh.new(), "CommerceCanopies"
+	)
+	if not umbrellas.is_empty():
+		var umbrella_mesh := CylinderMesh.new()
+		umbrella_mesh.height = 0.38
+		umbrella_mesh.top_radius = 0.04
+		umbrella_mesh.bottom_radius = 1.08
+		umbrella_mesh.radial_segments = 12
+		umbrella_mesh.rings = 1
+		_add_colored_multimesh(
+			umbrellas, umbrella_colors, umbrella_mesh, "CommerceUmbrellas"
+		)
+	if not produce.is_empty():
+		var fruit_mesh := SphereMesh.new()
+		fruit_mesh.radius = 0.065
+		fruit_mesh.height = 0.13
+		fruit_mesh.radial_segments = 8
+		fruit_mesh.rings = 4
+		_add_colored_multimesh(
+			produce, produce_colors, fruit_mesh, "CommerceProduce"
+		)
+
+
+## Vertex-coloured batch for commerce fabric and produce. The shared accent
+## material reads instance colours, so umbrellas, cart awnings, and fruit keep
+## their own palettes without one material or draw call per tint.
+func _add_colored_multimesh(
+	transforms: Array[Transform3D],
+	colors: Array[Color],
+	mesh: Mesh,
+	node_name: String
+) -> void:
+	if transforms.is_empty():
+		return
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	multimesh.mesh = mesh
+	multimesh.instance_count = transforms.size()
+	for index in transforms.size():
+		multimesh.set_instance_transform(index, transforms[index])
+		multimesh.set_instance_color(index, colors[index])
+	var instance := MultiMeshInstance3D.new()
+	instance.name = node_name
+	instance.multimesh = multimesh
+	instance.material_override = _interior_material("accent")
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instance)
 
 
 func _create_hydrants(transforms: Array[Transform3D]) -> void:

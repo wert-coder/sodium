@@ -10,6 +10,15 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Changed
 
+- Street commerce and shop thresholds (R10-5): shops now set their door leaf, reveal, and mat
+  0.90 m behind the facade (offices and lobbies 0.55 m) inside a real alcove with side returns,
+  a soffit, and its own floor tile. Commercial frontages plan up to two café sets (wood tables,
+  paired chairs, umbrellas) and up to two vendor carts (canopy, crates, fruit) in commercial
+  districts, or one cart downtown; placement is hashed from the building footprint and frontage
+  so block RNG, buildings, windows, and street props never reshuffle. Café chairs join the
+  pedestrian sit anchors and café/vendor errands, and each cart exposes a `street snack` health
+  service for $3. World suite grew 448→468 with café-seat, plan-clipping, recess-depth,
+  vendor-service, and produce-batch checks; added `street_commerce` and `street_vendor` captures.
 - Driving feel and on-foot pace (R10-7): the sedan's street ceiling rose 22→28 m/s with a
   390 Nm torque curve, a 5,200 rpm shift point, stronger low-end pull, and lower aero/rolling
   drag. Dry grip rose 1.10→1.30 g, steering lock 0.56→0.62 rad with a 2.6→4.2 input ramp and a
@@ -47,6 +56,9 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Fixed
 
+- Cart produce placement (R10-5): the fruit transforms inherited the crate's non-uniform scale
+  and sat inside the box; cart-space offsets now put the six fruit instances on top of the crate,
+  where they read as produce at street distance.
 - Shopfront wrapping and awning stand-off (R10-5): glazing, awnings, and sign boxes now appear
   only on the street-facing elevation instead of every side of a building, and awnings sit
   against the wall instead of floating 29 cm out. Shop glass no longer renders as flat beige

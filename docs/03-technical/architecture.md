@@ -1,7 +1,7 @@
 # Architecture
 
 **Status:** Active
-**Last updated:** 2026-12-08
+**Last updated:** 2026-12-10
 
 This is the map of the codebase: what exists, who owns what, and which direction dependencies may
 flow. Keep it current when modules move.
@@ -184,7 +184,7 @@ from the gameplay dependency map above.
 | `car.gd` | Parked paint, `cars` registration, built-on-entry `DrivenRig`, four suspension rays, wheel steer/spin, body heave/pitch/roll, dent patches, light dimming, skid FX | Spawn itself; manage traffic; move the collision shape with the cosmetic body |
 | `skid_fx.gd` | World-space tyre-mark ring buffer and capped billboard smoke pool | Own vehicle state or audio |
 | `city_generator.gd` | 31 × 31 immutable block specs, districts, global ground/paint, ambient spawns, cell planning API | Hold gameplay state or build cells directly |
-| `city_cell_plan.gd` | Pure per-cell data (slabs, buildings, windows, storefronts, curbs, lights, neon, park and street benches) | Create nodes or resources |
+| `city_cell_plan.gd` | Pure per-cell data (slabs, buildings, windows, storefronts, curbs, lights, neon, park/street benches, café furniture, vendor carts and services) | Create nodes or resources |
 | `city_cell.gd` | One cell's static geometry and collision | Own gameplay actors or global systems |
 | `city_streamer.gd` | Load/unload policy, worker planning, frame budget, streaming stats | Modify cells, actors, or mission state |
 | `safehouse.gd` | Entry trigger, `player_entered` signal, and autosave request | Own save data, write files, heat, or healing |
@@ -284,9 +284,9 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
 - Cars are owned by the city generator. The player only holds a reference while driving.
 - Mission markers are owned by `MissionManager`, one per step, and freed when a mission restarts.
   Markers hide while a mission is failed or complete.
-- `CityStreamer` owns static cells. Cells contain sidewalks, buildings, curbs, streetlights, and
-  neon only; cars, traffic, pedestrians, signals, police officers, and markers are global and
-  survive cell unload/reload.
+- `CityStreamer` owns static cells. Cells contain sidewalks, buildings, curbs, streetlights,
+  neon, café furniture, and vendor carts only; cars, traffic, pedestrians, signals, police
+  officers, and markers are global and survive cell unload/reload.
 - HUD is a `CanvasLayer` owned by `main` and persists for the session; the minimap is its child.
 - `PoliceDirector` and its six `PoliceOfficer` children are global like traffic. They are created
   after the city and player, never streamed, and cleared/reused only through director calls.

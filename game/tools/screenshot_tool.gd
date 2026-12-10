@@ -21,6 +21,7 @@ extends Node
 ##   Godot --path game -- --screenshot=traffic
 ##   Godot --path game -- --screenshot=pedestrians
 ##   Godot --path game -- --screenshot=pedestrian_activity
+##   Godot --path game -- --screenshot=street_commerce|street_vendor
 ##   Godot --path game -- --screenshot=gamepad
 ##   Godot --path game -- --screenshot=punch
 ##   Godot --path game -- --screenshot=shoot
@@ -894,6 +895,132 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 					camera_rig.set_look_pitch(-0.12)
 				else:
 					push_warning("[Screenshot] No bench found")
+		"street_commerce":
+			# A café frontage from across the sidewalk: doorway, two tables,
+			# chairs, and umbrellas in one frame, with two walkers seated so
+			# the seating reads as in use during the daytime lull.
+			var cafe_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if cafe_clock != null:
+				cafe_clock.set_hour(12.4, true)
+				cafe_clock.set_weather("clear", true)
+				cafe_clock.time_scale = 0.0
+			var cafe_city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var cafe_site: Dictionary = {}
+			var cafe_best := INF
+			if cafe_city != null:
+				for raw_site in cafe_city.commerce_sites:
+					var candidate := raw_site as Dictionary
+					if String(candidate.get("kind", "")) != "cafe":
+						continue
+					var cafe_anchor: Vector3 = candidate["anchor"]
+					var cafe_distance := cafe_anchor.distance_squared_to(
+						player.global_position
+					)
+					if cafe_distance < cafe_best:
+						cafe_best = cafe_distance
+						cafe_site = candidate
+			if cafe_site.is_empty():
+				push_warning("[Screenshot] No café commerce site found")
+				return
+			var cafe_anchor: Vector3 = cafe_site["anchor"]
+			var cafe_outward: Vector3 = (cafe_site["outward"] as Vector3).normalized()
+			var cafe_tangent: Vector3 = (cafe_site["tangent"] as Vector3).normalized()
+			var cafe_spot := cafe_anchor + cafe_outward * 5.4 + cafe_tangent * 2.0
+			player.global_position = Vector3(cafe_spot.x, 0.2, cafe_spot.z)
+			var cafe_target := (
+				cafe_anchor + cafe_outward * 1.2 - cafe_tangent * 0.4
+			)
+			if camera_rig != null:
+				camera_rig.rotation.y = atan2(
+					-(cafe_target.x - cafe_spot.x), -(cafe_target.z - cafe_spot.z)
+				)
+				camera_rig.set_look_pitch(-0.09)
+			var cafe_controller := player as PlayerController
+			if cafe_controller != null:
+				cafe_controller.firearm.set_armed(false)
+				cafe_controller.camera_rig.set_explicit_view(true)
+			var cafe_visual := player.get_node_or_null("Visual") as Node3D
+			if cafe_visual != null:
+				cafe_visual.visible = false
+			player.set_physics_process(false)
+			var cafe_seats: Array[Dictionary] = []
+			if cafe_city != null:
+				for raw_seat in cafe_city.activity_cafe_seats:
+					var entry := raw_seat as Dictionary
+					var seat: Vector3 = entry["seat"]
+					if seat.distance_to(cafe_anchor) < 5.0:
+						cafe_seats.append(entry)
+			var cafe_walkers := get_tree().get_nodes_in_group("pedestrians")
+			for index in mini(cafe_seats.size(), 2):
+				if index >= cafe_walkers.size():
+					break
+				var sitter := cafe_walkers[index] as Pedestrian
+				var seat: Vector3 = cafe_seats[index]["seat"]
+				sitter.debug_reset_at(Vector3(seat.x, 0.12, seat.z))
+				sitter.debug_activity(PedestrianActivity.Kind.SIT, cafe_seats[index])
+		"street_vendor":
+			# A snack cart on the kerb: canopy, produce, and the contextual
+			# purchase prompt, with the player standing at the counter.
+			var vendor_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if vendor_clock != null:
+				vendor_clock.set_hour(12.8, true)
+				vendor_clock.set_weather("clear", true)
+				vendor_clock.time_scale = 0.0
+			var vendor_city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var vendor_site: Dictionary = {}
+			var vendor_best := INF
+			if vendor_city != null:
+				for raw_site in vendor_city.commerce_sites:
+					var candidate := raw_site as Dictionary
+					if String(candidate.get("kind", "")) != "vendor":
+						continue
+					var vendor_anchor: Vector3 = candidate["anchor"]
+					var vendor_distance := vendor_anchor.distance_squared_to(
+						player.global_position
+					)
+					if vendor_distance < vendor_best:
+						vendor_best = vendor_distance
+						vendor_site = candidate
+			if vendor_site.is_empty():
+				push_warning("[Screenshot] No vendor commerce site found")
+				return
+			var vendor_anchor: Vector3 = vendor_site["anchor"]
+			var vendor_outward: Vector3 = (
+				vendor_site["outward"] as Vector3
+			).normalized()
+			var vendor_tangent: Vector3 = (
+				vendor_site["tangent"] as Vector3
+			).normalized()
+			var vendor_service: Vector3 = (
+				vendor_site["service"] as Dictionary
+			)["position"]
+			var vendor_spot := (
+				vendor_anchor + vendor_outward * 2.3 - vendor_tangent * 1.1
+			)
+			player.global_position = Vector3(vendor_spot.x, 0.2, vendor_spot.z)
+			var vendor_face := vendor_anchor + Vector3(0.0, 0.9, 0.0) - vendor_spot
+			if camera_rig != null:
+				camera_rig.rotation.y = atan2(-vendor_face.x, -vendor_face.z)
+				camera_rig.set_look_pitch(-0.1)
+			var vendor_controller := player as PlayerController
+			if vendor_controller != null:
+				vendor_controller.firearm.set_armed(false)
+				vendor_controller.camera_rig.set_explicit_view(true)
+			var vendor_visual := player.get_node_or_null("Visual") as Node3D
+			if vendor_visual != null:
+				vendor_visual.visible = false
+			# A customer waiting at the counter sells the commerce idea better
+			# than an empty cart.
+			var vendor_walkers := get_tree().get_nodes_in_group("pedestrians")
+			if not vendor_walkers.is_empty():
+				var customer := vendor_walkers[0] as Pedestrian
+				var customer_spot := vendor_service + vendor_tangent * 0.85
+				customer_spot -= vendor_outward * 0.35
+				customer.debug_reset_at(
+					Vector3(customer_spot.x, 0.12, customer_spot.z)
+				)
+				customer.rotation.y = atan2(-vendor_outward.x, -vendor_outward.z)
+				customer.debug_activity(PedestrianActivity.Kind.TALK)
 		"failed":
 			player.global_position = Vector3(18.0, 0.2, 20.5)
 			if camera_rig:

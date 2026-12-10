@@ -67,6 +67,18 @@ var planters: Array[Transform3D] = []
 ## Fountains: {center: Vector3, radius: float}.
 var fountains: Array[Dictionary] = []
 
+## Street commerce. Café tables, chairs, umbrellas, and vendor carts are
+## planned against real shop frontages, then batched per cell. Vendor services
+## carry the same prompt contract as an interior counter.
+var cafe_tables: Array[Transform3D] = []
+var cafe_chairs: Array[Transform3D] = []
+var cafe_umbrellas: Array[Transform3D] = []
+var cafe_umbrella_colors: Array[Color] = []
+var vendor_carts: Array[Transform3D] = []
+var vendor_canopies: Array[Transform3D] = []
+var vendor_canopy_colors: Array[Color] = []
+var vendor_services: Array[Dictionary] = []
+
 ## Street furniture and road hardware. All are visual-only: they sit inside
 ## the sidewalk/road collision already, and stay small enough that walkers and
 ## cars pass around them without special-case physics.
