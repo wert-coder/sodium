@@ -8,6 +8,11 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ## [Unreleased]
 
+### Fixed
+
+- Batched streetlight glow no longer logs a missing-`fixture_batch` metadata error for practicals
+  that own their mesh instead of a cell fixture batch.
+
 ### Changed
 
 - Performance and streaming (R8-3): the streamed city now welds props through C++

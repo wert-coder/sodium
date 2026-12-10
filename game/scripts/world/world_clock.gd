@@ -496,10 +496,17 @@ func _apply_flicker() -> void:
 ## Batched practical heads carry their emission in per-instance custom data.
 ## Lamps that still own a standalone mesh simply have no fixture_batch meta.
 func _set_fixture_glow(light: OmniLight3D, glow: float) -> void:
-	var batch := light.get_meta("fixture_batch", null) as MultiMesh
+	# Most practicals use their own mesh instead of a cell fixture batch.
+	# Godot 4.7 logs a missing-meta error when the caller passes a null
+	# default, so check for the key before reading it.
+	if not light.has_meta("fixture_batch"):
+		return
+	var batch := light.get_meta("fixture_batch") as MultiMesh
 	if batch == null:
 		return
-	var index := int(light.get_meta("fixture_instance", -1))
+	if not light.has_meta("fixture_instance"):
+		return
+	var index := int(light.get_meta("fixture_instance"))
 	if index < 0 or index >= batch.instance_count:
 		return
 	var state := batch.get_instance_custom_data(index)
