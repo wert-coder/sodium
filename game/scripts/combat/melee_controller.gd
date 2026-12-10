@@ -17,18 +17,14 @@ extends Node
 
 signal swing_started(combo_index: int)
 signal hit_landed(target: Node3D, damage: float, hit_point: Vector3)
-signal stamina_changed(value: float, maximum: float)
 signal target_health_changed(target_name: String, current: float, maximum: float)
-signal guard_broken
 signal grabbed(target: Node3D)
 signal thrown(target: Node3D)
 signal attack_refused(reason: String)
 
-enum Phase { IDLE, WINDUP, ACTIVE, RECOVERY, STAGGER }
+enum Phase { IDLE, WINDUP, ACTIVE, RECOVERY }
 
-const MAX_STAMINA := 100.0
 const COMBO_COUNT := 3
-const ATTACK_COST := [12.0, 12.0, 18.0]
 const ATTACK_DAMAGE := [12.0, 12.0, 18.0]
 const ATTACK_WINDUP := [0.10, 0.10, 0.16]
 const ATTACK_ACTIVE := [0.07, 0.07, 0.10]
@@ -38,19 +34,11 @@ const ATTACK_RANGE := 2.0
 const ATTACK_HALF_ANGLE := 0.96
 const VERTICAL_REACH := 1.8
 const COMBO_WINDOW := 0.55
-const GRAB_COST := 14.0
 const GRAB_RANGE := 2.2
 const GRAB_HALF_ANGLE := 0.62
-const THROW_COST := 10.0
 const THROW_SPEED := 11.0
 const THROW_LIFT := 3.2
-const BLOCK_DRAIN := 5.0
-const BLOCK_HIT_COST := 18.0
 const BLOCK_DAMAGE_SCALE := 0.15
-const STAGGER_TIME := 0.6
-const STAMINA_REGEN_DELAY := 0.9
-const STAMINA_REGEN_RATE := 32.0
-const STAMINA_EMIT_INTERVAL := 0.1
 const REFUSAL_COOLDOWN := 0.8
 const MOVEMENT_ATTACK_SCALE := 0.35
 const MOVEMENT_BLOCK_SCALE := 0.42
@@ -64,7 +52,6 @@ var camera_rig: Node3D = null
 var visual: Node3D = null
 var firearm: Node = null
 
-var stamina := MAX_STAMINA
 var phase := Phase.IDLE
 var combo_index := -1
 var swings_started := 0
@@ -72,7 +59,6 @@ var hits_landed := 0
 var grabs_started := 0
 var throws_made := 0
 var blocks_started := 0
-var guard_breaks := 0
 var last_strike_usec := 0
 
 var _phase_time := 0.0
@@ -81,9 +67,6 @@ var _buffered_attack := false
 var _hit_targets: Dictionary = {}
 var _holding: Node3D = null
 var _blocking := false
-var _regen_delay := 0.0
-var _stamina_emit_time := 0.0
-var _stamina_last_emitted := MAX_STAMINA
 var _refusal_time := 0.0
 var _fx_serial := 0
 
@@ -113,7 +96,6 @@ func _physics_process(delta: float) -> void:
 		return
 	_refusal_time = maxf(0.0, _refusal_time - delta)
 	_combo_time = maxf(0.0, _combo_time - delta)
-	_tick_stamina(delta)
 
 	if _is_player_driving():
 		if phase != Phase.IDLE or _holding != null or _blocking:
@@ -122,10 +104,6 @@ func _physics_process(delta: float) -> void:
 
 	if _holding != null and not is_instance_valid(_holding):
 		_holding = null
-
-	if phase == Phase.STAGGER:
-		_tick_stagger(delta)
-		return
 
 	if phase == Phase.IDLE:
 		_update_block(delta)
@@ -146,12 +124,6 @@ func _ranged_armed() -> bool:
 	if firearm == null:
 		return false
 	return firearm.has_method("is_armed") and bool(firearm.call("is_armed"))
-
-
-func _tick_stagger(delta: float) -> void:
-	_phase_time = maxf(0.0, _phase_time - delta)
-	if _phase_time <= 0.0:
-		phase = Phase.IDLE
 
 
 func _tick_attack(delta: float) -> void:
@@ -179,7 +151,7 @@ func _tick_attack(delta: float) -> void:
 			_combo_time = COMBO_WINDOW
 
 
-func _update_block(delta: float) -> void:
+func _update_block(_delta: float) -> void:
 	if _holding != null or phase != Phase.IDLE or _ranged_armed():
 		_blocking = false
 		return
@@ -192,13 +164,7 @@ func _update_block(delta: float) -> void:
 	if not _blocking:
 		return
 
-	stamina = maxf(0.0, stamina - BLOCK_DRAIN * delta)
-	_drain_stamina_emit(delta)
 	_face_camera()
-	if stamina <= 0.0:
-		_blocking = false
-		_emit_stamina(true)
-		_enter_stagger()
 
 
 func _update_holding() -> void:
@@ -220,8 +186,6 @@ func try_attack() -> bool:
 		return false
 	if _holding != null:
 		return throw_held()
-	if phase == Phase.STAGGER:
-		return false
 	if phase != Phase.IDLE:
 		if phase == Phase.WINDUP or phase == Phase.ACTIVE or phase == Phase.RECOVERY:
 			_buffered_attack = true
@@ -246,13 +210,7 @@ func try_grab() -> bool:
 	if target == null:
 		_refuse("nothing")
 		return false
-	if stamina < GRAB_COST:
-		_refuse("stamina")
-		return false
 
-	stamina -= GRAB_COST
-	_regen_delay = STAMINA_REGEN_DELAY
-	_emit_stamina()
 	_holding = target
 	_blocking = false
 	grabs_started += 1
@@ -268,15 +226,9 @@ func throw_held() -> bool:
 	if _holding == null or not is_instance_valid(_holding):
 		_holding = null
 		return false
-	if stamina < THROW_COST:
-		_refuse("stamina")
-		return false
 
 	var target := _holding
 	_holding = null
-	stamina -= THROW_COST
-	_regen_delay = STAMINA_REGEN_DELAY
-	_emit_stamina()
 	var velocity := _forward() * THROW_SPEED + Vector3.UP * THROW_LIFT
 	target.call("release_from_grab", velocity)
 	throws_made += 1
@@ -297,8 +249,7 @@ func drop_held() -> void:
 
 
 ## Called by damage sources. Returns true when the hit was blocked.
-## A block is only valid toward the attacker and while stamina remains; a
-## depleted guard breaks and lets the full hit through.
+## A block is only valid toward the attacker; a held guard is unlimited.
 func try_block_hit(source_position: Vector3) -> bool:
 	if not _blocking or player == null:
 		return false
@@ -308,17 +259,6 @@ func try_block_hit(source_position: Vector3) -> bool:
 		var facing := _forward()
 		if facing.dot(offset.normalized()) < 0.15:
 			return false
-	if stamina <= 0.0:
-		return false
-
-	stamina = maxf(0.0, stamina - BLOCK_HIT_COST)
-	_regen_delay = STAMINA_REGEN_DELAY
-	_emit_stamina()
-	if stamina <= 0.0:
-		_blocking = false
-		_emit_stamina(true)
-		_enter_stagger()
-		return false
 	return true
 
 
@@ -333,17 +273,7 @@ func cancel_action() -> void:
 	_hit_targets.clear()
 
 
-## Restores stamina and clears all transient combat state.
-## External stamina cost (sprinting). Shares the normal recovery delay so the
-## player cannot sprint and punch on two separate budgets.
-func drain_stamina(amount: float, delta := 0.0) -> void:
-	if amount <= 0.0:
-		return
-	stamina = maxf(0.0, stamina - amount)
-	_regen_delay = maxf(_regen_delay, STAMINA_REGEN_DELAY)
-	_drain_stamina_emit(delta if delta > 0.0 else 0.016)
-
-
+## Clears all transient combat state, dropping anything held.
 func reset_state() -> void:
 	if _holding != null:
 		drop_held()
@@ -354,9 +284,6 @@ func reset_state() -> void:
 	_buffered_attack = false
 	_blocking = false
 	_hit_targets.clear()
-	stamina = MAX_STAMINA
-	_regen_delay = 0.0
-	_emit_stamina(true)
 
 
 func is_attacking() -> bool:
@@ -382,10 +309,6 @@ func is_blocking() -> bool:
 	return _blocking
 
 
-func is_staggered() -> bool:
-	return phase == Phase.STAGGER
-
-
 func is_holding() -> bool:
 	return _holding != null and is_instance_valid(_holding)
 
@@ -399,12 +322,10 @@ func locks_facing() -> bool:
 
 
 func blocks_jump() -> bool:
-	return is_attacking() or _blocking or _holding != null or is_staggered()
+	return is_attacking() or _blocking or _holding != null
 
 
 func movement_scale() -> float:
-	if is_staggered():
-		return 0.0
 	if is_attacking():
 		return MOVEMENT_ATTACK_SCALE
 	if _blocking:
@@ -415,14 +336,6 @@ func movement_scale() -> float:
 
 
 func _begin_swing(index: int) -> bool:
-	var cost: float = ATTACK_COST[index]
-	if stamina < cost:
-		_refuse("stamina")
-		return false
-
-	stamina -= cost
-	_regen_delay = STAMINA_REGEN_DELAY
-	_emit_stamina()
 	combo_index = index
 	_combo_time = COMBO_WINDOW
 	_phase_time = float(ATTACK_WINDUP[index])
@@ -548,35 +461,6 @@ func _face_camera() -> void:
 	visual.rotation.y = atan2(-forward.x, -forward.z)
 
 
-func _tick_stamina(delta: float) -> void:
-	if _blocking or is_attacking() or _holding != null or is_staggered():
-		return
-	if _regen_delay > 0.0:
-		_regen_delay = maxf(0.0, _regen_delay - delta)
-		return
-	if stamina >= MAX_STAMINA:
-		return
-	stamina = minf(MAX_STAMINA, stamina + STAMINA_REGEN_RATE * delta)
-	_drain_stamina_emit(delta)
-
-
-func _drain_stamina_emit(delta: float) -> void:
-	_stamina_emit_time -= delta
-	if _stamina_emit_time > 0.0:
-		return
-	_stamina_emit_time = STAMINA_EMIT_INTERVAL
-	if absf(stamina - _stamina_last_emitted) >= 0.5:
-		_emit_stamina()
-
-
-func _emit_stamina(force := false) -> void:
-	if not force and absf(stamina - _stamina_last_emitted) < 0.01:
-		return
-	_stamina_last_emitted = stamina
-	_stamina_emit_time = STAMINA_EMIT_INTERVAL
-	stamina_changed.emit(stamina, MAX_STAMINA)
-
-
 func _emit_target_health(target: Node3D) -> void:
 	if not target.has_method("melee_health") or not target.has_method("melee_max_health"):
 		return
@@ -588,15 +472,6 @@ func _emit_target_health(target: Node3D) -> void:
 		float(target.call("melee_health")),
 		float(target.call("melee_max_health"))
 	)
-
-
-func _enter_stagger() -> void:
-	phase = Phase.STAGGER
-	_phase_time = STAGGER_TIME
-	_buffered_attack = false
-	guard_breaks += 1
-	Sfx.play("error", -8.0, 0.85)
-	guard_broken.emit()
 
 
 func _refuse(reason: String) -> void:
@@ -640,19 +515,3 @@ func _spawn_impact(position: Vector3, heavy: bool) -> void:
 	tween.tween_property(root, "scale", target_scale, 0.18)
 	tween.tween_property(material, "albedo_color:a", 0.0, 0.18)
 	tween.chain().tween_callback(root.queue_free)
-
-
-## Restores stamina from a consumable or rest and notifies the HUD once.
-func add_stamina(amount: float) -> void:
-	if amount <= 0.0:
-		return
-	stamina = clampf(stamina + amount, 0.0, MAX_STAMINA)
-	_regen_delay = 0.0
-	_emit_stamina(true)
-
-
-## Test and screenshot helper: overrides stamina and notifies the HUD.
-func debug_set_stamina(value: float) -> void:
-	stamina = clampf(value, 0.0, MAX_STAMINA)
-	_regen_delay = 0.0
-	_emit_stamina(true)

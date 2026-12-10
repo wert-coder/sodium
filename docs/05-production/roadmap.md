@@ -97,7 +97,7 @@ running out of things to do.
 
 ### 0.3 — Combat and consequences (2–3 weeks)
 
-- ✅ Melee: punch, block, grab, throw; stamina
+- ✅ Melee: punch, block, grab, throw
 - ✅ World reactions: visible hand animation, carjackable traffic with an ejected driver, and
   every pedestrian as a melee target
 - ✅ Firearms: pistol aim, fire, reload, hit reactions, and the body/headshot damage model

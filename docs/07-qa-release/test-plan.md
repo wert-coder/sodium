@@ -45,7 +45,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    with exit clearance, the doorway threshold camera tuck,
    NPC secondary idles (deterministic look/talk/phone/smoke/lean/sit selection, street-bench and
    rain-shelter lookups, seated offset and blend, foreground hand props, and shelter routing),
-   view-mode, crouch, sprint-stamina, bleeding/bandage, save round-trip, street-furniture
+   view-mode, crouch, running pace, bleeding/bandage, save round-trip, street-furniture
    interaction (including planned broken and flickering streetlights that stay dark), job/
    notification log, enterable ground-floor rooms (open doorway, room volume, batched dressing,
    practical lighting, solid furniture, walkable floor, and distinct shop/office/lobby floor
@@ -78,7 +78,7 @@ Run from the editor with F5.
 
 - [ ] Main scene loads within 5 seconds; no red errors in Output.
 - [ ] Player spawns on the road, visible, facing the city.
-- [ ] WASD moves camera-relative; sprint drains stamina, crouch (`C`) changes height and speed, and jump works.
+- [ ] WASD moves camera-relative; Shift runs at full speed without a resource gate, crouch (`C`) changes height and speed, and jump works.
 - [ ] `V` toggles first/third person; drawing the pistol with no explicit choice enters first person,
       and an explicit third-person choice survives drawing and holstering.
 - [ ] The top-centre clock advances, the phase label changes, and weather fronts bring rain, fog,
@@ -131,8 +131,8 @@ Run from the editor with F5.
       drivable, and the ejected driver can be punched.
 - [ ] Punch, grab, and throw an ordinary sidewalk pedestrian; they react, flee, and recover after
       being knocked out.
-- [ ] Hold block and watch stamina drain; grab with `G`, walk, and throw with `LMB`; the dummy lands
-      and takes impact damage.
+- [ ] Hold block and take a hit; the guard absorbs 85% and stays up. Grab with `G`, walk, and throw
+      with `LMB`; the dummy lands and takes impact damage.
 - [ ] Spam attack and block, and pause mid-swing; after resuming the player returns to idle.
 - [ ] `F5` shows "Game saved to slot N"; `F9` restores position, cash, and mission state from the selected slot.
 - [ ] Walk to the yellow ammo counter west of the safehouse, press `E`, and confirm $80 leaves the wallet and 24 rounds enter the reserve.
@@ -205,7 +205,7 @@ Run from the editor with F5.
 | ID | Steps | Expected |
 | --- | --- | --- |
 | HUD1 | Play on foot at 1080p | Money, district/heat, clock/weather/view, vitals, minimap, objective, prompt, and hint stay inside the safe area and do not overlap |
-| HUD2 | Take damage, sprint to exhaustion, and get a leg wound | Health and stamina bars drop smoothly; the red damage vignette flashes once; the condition strip reports BLEEDING, LIMPING, or EXHAUSTED in the right colour |
+| HUD2 | Take damage, run, and get a leg wound | The health bar drops smoothly; the red damage vignette flashes once; the condition strip reports BLEEDING or LIMPING in the right colour |
 | HUD3 | Enter a car and drive | The body strip above the speed readout reads `BODY 100%`; throttle, brake, steer, handbrake, and exit prompts replace the on-foot verbs |
 | HUD4 | Hit the front-left at speed, then watch the strip | The strip drops to the new percentage, names `LEFT`/`FRONT`, and pulses red while an amber edge flash marks the hit; an undamaged car shows no zone |
 | HUD5 | Pull up the map, job desk, and pause menu at 1080p | Panels fit the screen, text is legible from controller distance, and only one full-screen panel is open at a time |
@@ -339,8 +339,8 @@ The training dummy stands on the east sidewalk of the south road at `(7, 36)`.
 | ME2 | Press `LMB` three times at a steady rhythm | 12 + 12 + 18 damage; second punch leads with the left arm; third hit is visibly heavier |
 | ME3 | Press `LMB` while outside 2 m, then while facing away | Swing and arm animation play, but the target takes no damage |
 | ME4 | Spam `LMB` during the swing | Exactly one hit per swing; one buffered click chains the next combo hit; no double hits |
-| ME5 | Hold `RMB` and walk | Both fists raise, movement slows, stamina drains at 5/s; releasing restores normal movement |
-| ME6 | Block until stamina reaches zero | Guard breaks, stamina bar flashes red, "Guard broken" toast, and the player staggers for 0.6 s |
+| ME5 | Hold `RMB` and walk | Both fists raise, movement slows, and releasing restores normal movement |
+| ME6 | Block several hits in a row | The guard keeps absorbing each front hit while chip damage lands; no stagger or lockout |
 | ME7 | Review blocked-hit handling in `melee_test.tscn` | 20 damage becomes 3 (85% absorbed) from the front, full damage from behind; automated until an attacking enemy exists |
 | ME8 | Stand near the dummy and press `G` | Dummy is grabbed at chest height; the player reaches forward; walking carries it; the grab action again drops it |
 | ME9 | While holding the dummy, press `LMB` | Dummy is thrown forward, lands, takes 8 impact damage, and slides to a stop |

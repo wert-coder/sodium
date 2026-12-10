@@ -169,7 +169,7 @@ from the gameplay dependency map above.
 | `vehicle_damage.gd` | Pure impact-zone classification, damage curve, per-zone accumulation, severity, and patch sizing | Own nodes, vehicle state, or audio |
 | `player.gd` | Movement, camera input, enter/exit door glide, doorway camera tuck, health, death hold, safehouse respawn | Know about missions or money |
 | `punch_animator.gd` | Procedural shoulder/fist poses driven by melee phases | Own combat state or input |
-| `melee_controller.gd` | Stamina, combo/block/grab/throw state, hit arc, strike query | Own target health or UI |
+| `melee_controller.gd` | Combo/block/grab/throw state, hit arc, strike query | Own target health or UI |
 | `firearm_controller.gd` | Weapon selection, aim/fire/reload, ammo, hitscan, gun visual and shot FX | Own target health or UI |
 | `cover_query.gd` | Ring sampling, floor/body clearance, sight-line classification, scoring, dedupe | Move actors or own AI state |
 | `cover_agent.gd` | Alert timeout, seek/cover/pinned/return state machine, crouch, re-checks | Shoot, pathfind, or own cover geometry |

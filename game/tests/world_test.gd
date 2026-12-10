@@ -1043,16 +1043,15 @@ func _check_sprint_pace() -> void:
 	Input.action_press("move_forward")
 	Input.action_press("sprint")
 	await _wait_physics(75)
-	var sprint_stamina := player.melee.stamina
 	var sprint_speed := Vector2(player.velocity.x, player.velocity.z).length()
 	print("[WORLD] sprint speed %.2f at %s" % [sprint_speed, player.global_position])
 	Input.action_release("sprint")
 	Input.action_release("move_forward")
-	_check(sprint_stamina >= 99.9, "running is free of stamina drain")
 	_check(sprint_speed > PlayerController.WALK_SPEED, "sprint is faster than a walk")
-	_check(hud.stamina_bar.value >= 99.0, "the combat stamina bar stays full while running")
+	_check(not ("stamina_bar" in hud), "the HUD no longer carries a stamina bar")
 	await _wait_physics(120)
-	_check(player.melee.stamina >= 99.9, "stamina is still available after a run")
+	_check(player.melee.try_attack(), "a punch is available after a run")
+	player.melee.reset_state()
 
 	# The walk modifier is a real third pace, not a label: holding it after a
 	# sprint settles the body back to a controlled step.
@@ -2288,24 +2287,17 @@ func _check_interior_services() -> void:
 		GameState.set_money(100)
 		player.health = 50.0
 		player.hud.set_health(player.health)
-		player.melee.debug_set_stamina(10.0)
 		await _wait_physics(12)
 		_check(
 			interactor.current_kind() == "service",
 			"the café counter claims the interaction prompt"
 		)
-		var before_stamina := player.melee.stamina
 		var before_health := player.health
 		_check(interactor.interact_with_nearest(), "the coffee purchase runs")
 		_check(GameState.money == 94, "coffee costs $6")
-		_check(
-			player.melee.stamina > before_stamina + 20.0,
-			"coffee restores stamina"
-		)
 		_check(player.health > before_health + 3.0, "coffee restores health")
 		player.health = PlayerController.MAX_HEALTH
 		player.hud.set_health(player.health)
-		player.melee.debug_set_stamina(MeleeController.MAX_STAMINA)
 		GameState.set_money(100)
 		interactor.interact_with_nearest()
 		_check(GameState.money == 100, "a full player is not charged for coffee")

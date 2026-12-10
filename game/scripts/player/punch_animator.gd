@@ -16,8 +16,6 @@ const BLOCK_L := Vector3(1.34, 0.42, -0.46)
 const BLOCK_R := Vector3(1.34, -0.42, 0.46)
 const HOLD_L := Vector3(1.28, 0.18, -0.22)
 const HOLD_R := Vector3(1.28, -0.18, 0.22)
-const STAGGER_L := Vector3(-0.22, 0.0, -0.52)
-const STAGGER_R := Vector3(-0.22, 0.0, 0.52)
 const PUNCH_DRAW := Vector3(-0.48, -0.10, 0.08)
 const PUNCH_HEAVY_DRAW := Vector3(-0.72, -0.12, 0.12)
 const PUNCH_ACTIVE := Vector3(1.62, -0.04, 0.06)
@@ -91,9 +89,6 @@ func _process(delta: float) -> void:
 			left_target.x += kick * 0.12
 			right_target.x += kick * 0.30
 			right_target.z += kick * 0.10
-	elif melee.is_staggered():
-		left_target = STAGGER_L
-		right_target = STAGGER_R
 	elif melee.is_holding():
 		left_target = HOLD_L
 		right_target = HOLD_R

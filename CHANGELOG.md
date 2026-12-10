@@ -26,9 +26,12 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   layout, windows, and props do not move. Residential window density rose 0.45→0.55. Masonry
   frontages carry batched downpipes and meter boxes, awnings gained hanging valances, and the
   daytime window shader keeps shop glazing dark with only a hashed minority of lit displays.
-- Running is no longer stamina-gated (R4-12 tweak): Shift sprint and full-deflection analogue run
-  are free, while stamina now pays only for punches, blocks, grabs, and bleeding. The exhausted
-  movement lock and its HUD state were removed, so a chase never strands the player at a walk.
+- Stamina is gone (R4-12): the ST bar, punch/block/grab/throw costs, coffee/snack stamina
+  restoration, bleeding drain, winded/exhausted condition states, and the guard-break stagger were
+  removed. Running, punching, blocking, grabs, and throws are always available, and a held block
+  absorbs 85% of front damage indefinitely. Coffee and snacks now restore health only. The melee
+  suite was rewritten around unlimited blocking, and the HUD, world, and smoke suites assert the
+  stamina bar no longer exists.
 - HUD prompt and objective overrides are now keyed by the owning node. Overlapping services and
   side jobs show the newest text and restore the previous owner's text instead of clearing the
   label, and the courier, chop-shop, and shakedown boards refuse to run at the same time.

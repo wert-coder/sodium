@@ -26,7 +26,6 @@ const COYOTE_TIME := 0.12
 const JUMP_BUFFER_TIME := 0.12
 const GROUND_DECELERATION := 26.0
 const BLEED_HEALTH_RATE := 0.55
-const BLEED_STAMINA_RATE := 2.2
 const BLEED_FLOOR := 5.0
 const BANDAGE_HEAL := 8.0
 const MAX_BANDAGES := 2
@@ -121,15 +120,10 @@ func attach_hud(hud_ref: HUD) -> void:
 	if hud == null:
 		return
 	hud.set_health(health)
-	hud.set_stamina(melee.stamina, MeleeController.MAX_STAMINA)
-	if not melee.stamina_changed.is_connected(hud.set_stamina):
-		melee.stamina_changed.connect(hud.set_stamina)
 	if not melee.hit_landed.is_connected(_on_melee_hit_landed):
 		melee.hit_landed.connect(_on_melee_hit_landed)
 	if not melee.target_health_changed.is_connected(hud.show_target):
 		melee.target_health_changed.connect(hud.show_target)
-	if not melee.guard_broken.is_connected(_on_guard_broken):
-		melee.guard_broken.connect(_on_guard_broken)
 	if not melee.attack_refused.is_connected(_on_attack_refused):
 		melee.attack_refused.connect(_on_attack_refused)
 	if not melee.grabbed.is_connected(_on_grabbed):
@@ -188,18 +182,8 @@ func _on_firearm_hit_landed(
 		Sfx.play("hitmarker", -11.0, 1.0)
 
 
-func _on_guard_broken() -> void:
-	if hud:
-		hud.flash_stamina()
-	GameState.show_toast("Guard broken")
-
-
 func _on_attack_refused(reason: String) -> void:
-	if reason == "stamina":
-		if hud:
-			hud.flash_stamina()
-		GameState.show_toast("Out of stamina")
-	elif reason == "nothing":
+	if reason == "nothing":
 		GameState.show_toast("Nothing to grab")
 
 
@@ -296,7 +280,6 @@ func _physics_process(delta: float) -> void:
 	var combat_scale := melee.movement_scale() if melee != null else 1.0
 	if firearm != null:
 		combat_scale = minf(combat_scale, firearm.movement_scale())
-	var staggered := melee != null and melee.is_staggered()
 	var can_jump := melee == null or not melee.blocks_jump()
 	if firearm != null and firearm.blocks_jump():
 		can_jump = false
@@ -328,13 +311,12 @@ func _physics_process(delta: float) -> void:
 	if direction.length_squared() > 0.001:
 		direction = direction.normalized()
 
-	# Running is not stamina-gated. Stamina is the fight resource: punches,
-	# blocks, grabs, and bleeding spend it, and it recovers once the player
-	# disengages. A chase should never strand the player at a walk.
+	# Running is never gated by combat state; a chase should never strand the
+	# player at a walk. Punching, blocking, and grabs still slow the body.
 	var wants_sprint := Input.is_action_pressed("sprint") and direction.length_squared() > 0.001
 	var wants_walk := Input.is_action_pressed("walk")
 	var sprinting := (
-		wants_sprint and not crouched and not staggered
+		wants_sprint and not crouched
 		and not wants_walk
 	)
 	var target_speed := WALK_SPEED
@@ -347,8 +329,6 @@ func _physics_process(delta: float) -> void:
 	target_speed *= combat_scale
 	target_speed *= _injury_speed_scale()
 	target_speed *= analog_scale
-	if staggered:
-		target_speed = 0.0
 	var target := direction * target_speed
 	var accel := ACCELERATION
 	if not is_on_floor():
@@ -377,7 +357,7 @@ func _physics_process(delta: float) -> void:
 			camera_rig.rotation.y,
 			TURN_RATE * delta
 		)
-	elif direction.length_squared() > 0.01 and not facing_locked and not staggered:
+	elif direction.length_squared() > 0.01 and not facing_locked:
 		var target_yaw := atan2(-direction.x, -direction.z)
 		visual.rotation.y = lerp_angle(visual.rotation.y, target_yaw, TURN_RATE * delta)
 
@@ -840,8 +820,7 @@ func get_facing_yaw() -> float:
 
 
 ## Melee damage entry point. A held block toward the attacker absorbs most of
-## the hit and spends stamina; a depleted guard breaks and staggers the player.
-## Returns the health actually removed so tests can verify the block rule.
+## the hit. Returns the health actually removed so tests can verify the rule.
 func take_melee_hit(damage: float, source_position: Vector3, impulse := Vector3.ZERO) -> float:
 	if in_vehicle or dead:
 		return 0.0
@@ -1174,7 +1153,7 @@ func stand_up() -> void:
 	_refresh_condition()
 
 
-## Stamina-aware quality-of-life action: one bandage stops bleeding, clears the
+## Field quality-of-life action: one bandage stops bleeding, clears the
 ## recorded wounds, and returns a small amount of health. Kept off the medkit
 ## economy so it can never replace the safehouse or a hospital.
 func use_bandage() -> bool:
@@ -1206,8 +1185,6 @@ func _tick_bleeding(delta: float) -> void:
 		health = maxf(BLEED_FLOOR, health - BLEED_HEALTH_RATE * bleeding * delta)
 		if hud:
 			hud.set_health(health)
-	if melee != null:
-		melee.drain_stamina(BLEED_STAMINA_RATE * bleeding * delta)
 
 
 func _record_wound(damage: float, source_position: Vector3, kind: String) -> void:
@@ -1273,8 +1250,6 @@ func _refresh_condition() -> void:
 		parts.append("LIMPING")
 	if arm_wounded:
 		parts.append("ARM WOUND")
-	if melee != null and melee.stamina < 25.0:
-		parts.append("WINDED")
 	if seated:
 		parts.append("SEATED")
 	elif crouched:

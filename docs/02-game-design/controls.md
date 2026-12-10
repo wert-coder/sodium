@@ -17,16 +17,16 @@
 | --- | --- | --- | --- |
 | Move | `W` `A` `S` `D` | Left stick | Camera-relative |
 | Look | Mouse | Right stick | Captured cursor |
-| Sprint / stamina | `Shift` (hold) | `RT` / `R2` (hold) | 7.6 m/s vs 4.2 m/s; drains the shared stamina pool |
+| Sprint | `Shift` (hold) | `RT` / `R2` (hold) | 8.6 m/s vs 5.0 m/s; never gated by a resource |
 | Jump | `Space` | `A` / Cross | 4.8 m/s launch; disabled while crouched |
-| Crouch | `C` | L3 | 2.3 m/s, lower camera, quieter footsteps, no jump |
+| Crouch | `C` | L3 | 2.8 m/s, lower camera, quieter footsteps, no jump |
 | Toggle view | `V` | R3 | Explicit first/third person; weapon auto-switch respects the choice |
 | Jobs & log | `J` | Pause menu → Jobs & Log | Read-only contract desk with category filters, live distances, and notification history |
 | Bandage | `H` | D-pad Up | Stops bleeding and clears recordable wounds; two carried |
 | Enter / exit vehicle | `F` | `Y` / Triangle | Within 4.5 m of a car |
 | Interact | `E` | `X` / Square | Mission markers, benches, bins, hydrants, and streetlight switches |
 | Punch / throw | `LMB` | `RB` / `R1` | Three-hit combo; throws a held target; fists only |
-| Block | `RMB` (hold) | `LB` / `L1` (hold) | Front damage reduced by 85%; drains stamina; fists only |
+| Block | `RMB` (hold) | `LB` / `L1` (hold) | Front damage reduced by 85%; unlimited while held; fists only |
 | Grab / drop | `G` | D-pad Down | Light targets within 2.2 m and in front |
 | Draw pistol / equip fists | `2` / `1` | D-pad Right / Left | Drawing blends into first person; holstering returns to the chase camera, unless the player has explicitly chosen a view with `V` |
 | Fire | `LMB` | `RB` / `R1` | Semi-automatic; one round per press, 0.16 s minimum interval |
@@ -67,15 +67,15 @@ sidewalk east of the south road at `(7, 36)`.
 | Action | Keyboard / mouse | Gamepad | Notes |
 | --- | --- | --- | --- |
 | Punch | `LMB` | `RB` / `R1` | Starts a three-hit combo: 12, 12, 18 damage |
-| Block | `RMB` (hold) | `LB` / `L1` (hold) | Absorbs 85% of front damage; drains stamina while held |
+| Block | `RMB` (hold) | `LB` / `L1` (hold) | Absorbs 85% of front damage while held; chip damage still lands |
 | Grab / drop | `G` | D-pad Down | Grabs a light target within 2.2 m and in front; press again to drop |
 | Throw | `LMB` while holding | `RB` / `R1` while holding | Launches the held target; it deals impact damage when it lands |
 
-- Attacks spend stamina (12/12/18). Stamina regenerates after a short delay.
 - A valid hit registers once per swing and requires the target to be within 2.0 m and inside a
   facing cone. Whiffs still play the full swing.
-- Guard breaks when stamina reaches zero: the player staggers for 0.6 s and takes the full hit.
-- The HUD shows a stamina bar under the health bar and a target strip after a landed hit.
+- A held guard never breaks: blocking absorbs 85% of front damage until released, while chip
+  damage still applies.
+- The HUD shows a target strip after a landed hit.
 - The target contract is a duck-typed `melee_targets` group. Every sidewalk pedestrian and every
   driver ejected from a carjacked traffic car implements it, so all of them can be punched,
   grabbed, thrown, and knocked out.
@@ -249,7 +249,7 @@ holstering, driving, death, and teleport restore the chase camera.
 - [ ] Punch a sidewalk pedestrian and an ejected traffic driver; both react, flee, and recover.
 - [ ] Carjack a moving traffic car with `F`/`Y`; the driver leaves and the car handles like a
       parked car after entry.
-- [ ] Hold block and take a hit from the dummy's direction; chip damage and stamina drain are visible.
+- [ ] Hold block and take a hit from the dummy's direction; chip damage lands and the guard stays up.
 - [ ] Grab the dummy with `G`/D-pad Down, walk, then throw it; it lands and deals impact damage.
 - [ ] Spam attack and block while pausing mid-swing; the player returns to idle with no stuck state.
 - [ ] Complete First Job with only an Xbox or DualSense controller (manual, pending hardware pass).

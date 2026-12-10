@@ -272,15 +272,14 @@ the issue tracker, pull requests, CI, and release assets.
 - Third-person character controller with mouse-look and right-stick camera, an articulated walk
   cycle with arm swing, bob, lean, jump tuck, landing dip, coyote time, jump buffering, three
   on-foot paces (Alt walk, default jog, Shift run) with sprint FOV blending, and an analogue stick
-  that scales pace with deflection; running is never stamina-gated, so chases stay at full speed,
-  while stamina remains the melee resource for punches, blocks, grabs, and bleeding; drawing the
-  pistol blends into a first-person view with a procedural viewmodel, and holstering or driving
-  returns cleanly to the chase camera
+  that scales pace with deflection; running is never gated by a resource, so chases stay at full
+  speed; drawing the pistol blends into a first-person view with a procedural viewmodel, and
+  holstering or driving returns cleanly to the chase camera
 - Full controller parity for movement, camera, sprint, jump, interaction, vehicles, pause, and map,
   with deadzones and glyphs that switch between keyboard, Xbox, and PlayStation labels
 - Melee combat: a three-hit punch combo with a procedural shoulder/arm rig that visibly winds up,
-  extends, and alternates hands; held block with stamina and guard breaks; grab/drop and throws;
-  HUD stamina and target-health feedback; a training dummy at `(7, 36)` and every pedestrian on
+  extends, and alternates hands; a held block that absorbs 85% of front damage; grab/drop and
+  throws; target-health feedback; a training dummy at `(7, 36)` and every pedestrian on
   the street are valid targets
 - Firearms: a 12-round pistol with reserve ammo and hitscan shots; drawing it enters first person,
   held aim zooms and tightens spread, locks facing, and slows movement; 0.16 s between shots; 26
@@ -385,7 +384,7 @@ the issue tracker, pull requests, CI, and release assets.
 - One complete mission, **First Job** (pickup → delivery → cash reward), a repeatable courier run,
   a repeatable car theft at the chop shop, a repeatable shakedown at the collection board, and a
   second test definition
-- HUD with money, health, stamina, objective, prompts, target health, and speed
+- HUD with money, health, objective, prompts, target health, and speed
 - North-up minimap with objective, courier-drop, theft-target, and shakedown-debtor markers,
   drivable cars, safehouse, and a rotating player arrow
 - Full-screen map with drag-pan, wheel-zoom, shared icons, and pause coordination (`M`)

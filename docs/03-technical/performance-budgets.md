@@ -235,14 +235,13 @@ kept only as history; re-run `--perf` before treating any FPS number as current.
 E3-1 melee adds one target and a four-state controller. The strike query is the only per-swing
 work: a group walk plus one short world ray per candidate. The acceptance probe measured
 **0.024–0.044 ms** per strike over five runs, against a 2 ms test guard. Idle combat costs one
-stamina tick and one `Input.is_action_pressed` per physics frame; it allocates nothing. The
+`Input.is_action_pressed` per physics frame; it allocates nothing. The
 training dummy is one `CharacterBody3D` and does not affect streaming cells. Firearms add per-frame
 aim state and per-shot ray/FX work; see the E3-2 measurement below.
 
 E3-1 melee measured through `res://tests/melee_test.tscn`: worst strike-query cost **0.024–0.044
 ms** across repeated headless runs (target 2 ms). The query walks one group with one target, so it
-scales with the number of damageable NPCs rather than scene size. The controller adds a 100-point
-stamina update and no per-frame allocation; the training dummy is a single `CharacterBody3D`.
+scales with the number of damageable NPCs rather than scene size. The controller adds no per-frame allocation; the training dummy is a single `CharacterBody3D`.
 
 E3-2 firearms measured through `res://tests/firearm_test.tscn`: worst hitscan ray query **0.55 ms**
 over a full acceptance run against a 3 ms test guard, after one warm-up query in a fresh

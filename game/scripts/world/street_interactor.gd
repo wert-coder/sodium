@@ -15,9 +15,7 @@ const SERVICE_RANGE := 2.3
 const VEHICLE_RANGE := 4.5
 const LAMP_PROMPT_BIAS := 0.8
 const SCAN_INTERVAL := 0.12
-const COFFEE_STAMINA := 30.0
 const COFFEE_HEALTH := 5.0
-const SNACK_STAMINA := 18.0
 const SNACK_HEALTH := 3.0
 
 const BIN_FLAVOR := [
@@ -262,7 +260,7 @@ func _sit_on(transform: Transform3D) -> void:
 	stand.y = transform.origin.y
 	if player.sit_at(seat, facing, stand):
 		Sfx.play("ui_confirm", -11.0)
-		GameState.show_toast("Resting — stamina recovering")
+		GameState.show_toast("Resting — catching your breath")
 		_kind = "seat"
 		_target = {}
 		_set_prompt("{interact} — Stand up")
@@ -279,9 +277,9 @@ func _inspect(kind: String, transform: Transform3D) -> void:
 	GameState.show_toast(line)
 
 
-## Interior counters share one interaction path. Coffee and snacks restore
-## stamina and a little health; the front desk opens the contract log; a
-## residential mailbox returns a deterministic line of flavour.
+## Interior counters share one interaction path. Coffee and snacks restore a
+## little health; the front desk opens the contract log; a residential mailbox
+## returns a deterministic line of flavour.
 func _use_service(entry: Dictionary) -> void:
 	var service_kind := String(entry.get("kind", ""))
 	if service_kind == "work":
@@ -301,26 +299,21 @@ func _use_service(entry: Dictionary) -> void:
 		return
 	var price := int(entry.get("price", 0))
 	var label := String(entry.get("label", "snack"))
-	var stamina_gain := COFFEE_STAMINA if service_kind == "coffee" else SNACK_STAMINA
 	var health_gain := COFFEE_HEALTH if service_kind == "coffee" else SNACK_HEALTH
-	if (
-		player.health >= PlayerController.MAX_HEALTH - 0.5
-		and player.melee.stamina >= MeleeController.MAX_STAMINA - 0.5
-	):
-		_deny_service("Already at full health and stamina")
+	if player.health >= PlayerController.MAX_HEALTH - 0.5:
+		_deny_service("Already at full health")
 		return
 	if GameState.money < price:
 		_deny_service("Need $%d for %s" % [price, label])
 		return
 	GameState.set_money(GameState.money - price)
-	player.melee.add_stamina(stamina_gain)
 	player.health = minf(PlayerController.MAX_HEALTH, player.health + health_gain)
 	if player.hud != null:
 		player.hud.set_health(player.health)
 	Sfx.play("cash", -6.0, 0.96)
 	GameState.show_toast(
-		"%s — +%d stamina, +%d health ($%d)"
-		% [label.capitalize(), int(stamina_gain), int(health_gain), price]
+		"%s — +%d health ($%d)"
+		% [label.capitalize(), int(health_gain), price]
 	)
 
 

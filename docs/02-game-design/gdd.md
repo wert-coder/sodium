@@ -111,10 +111,9 @@ knockout pitches the body to the ground before the safehouse respawn stands it b
 - Health regenerates only outside combat after a delay (full game).
 - Slice: benches are the first safe recovery: sitting stops sprinting and fighting, and once
   bleeding is bandaged a seat restores 3 health per second. Standing up or taking a hit ends it.
-- Slice: 100 max health; traffic impacts damage and can knock the player out. Melee stamina is a
-  separate 100-point pool spent by punches (12/12/18), grabs (14), and throws (10); blocking drains
-  5/s and costs 18 per absorbed hit. At zero stamina a guard breaks and the player staggers for
-  0.6 s.
+- Slice: 100 max health; traffic impacts damage and can knock the player out. Melee uses a
+  three-hit punch combo (12/12/18 damage), grabs, and throws with no resource pool; a held block
+  absorbs 85% of front damage while chip damage still lands.
 - Melee damage is front-loaded through a 2.0 m, 110°-wide arc. A training dummy east of the south
   road at `(7, 36)` has 60 health and resets after 6 s. Every pedestrian is also a target with 30
   health, flee and grab/throw reactions, knockout, and a 12 s recovery. Punches pose a procedural

@@ -12,9 +12,7 @@ var weapon_panel: Control
 var weapon_label: Label
 var ammo_label: Label
 var health_bar: ProgressBar
-var stamina_bar: ProgressBar
 var health_value_label: Label
-var stamina_value_label: Label
 var vitals_panel: PanelContainer
 var clock_panel: PanelContainer
 var clock_label: Label
@@ -52,13 +50,11 @@ var _prompt_raw := ""
 var _prompt_overrides: Dictionary = {}
 var _target_timer := 0.0
 var _hit_flash := 0.0
-var _stamina_flash := 0.0
 var _damage_flash := 0.0
 var _damage_flash_color := Color(0.72, 0.06, 0.06)
 var _vehicle_condition := 100.0
 var _vehicle_zone := ""
 var _vehicle_flash := 0.0
-var _stamina_fill: StyleBoxFlat
 var _health_fill: StyleBoxFlat
 var _crosshair_color := Color(1, 1, 1, 0.55)
 var _police_district := 0
@@ -74,7 +70,7 @@ var _aiming := false
 var _reloading := false
 var _firearm_spread := -1.0
 
-const STAMINA_COLOR := Color("#F5C451")
+const ACCENT_COLOR := Color("#F5C451")
 const DANGER_COLOR := Color("#E5484D")
 const POLICE_COLORS := [
 	Color("#6FE3C1"),
@@ -84,7 +80,6 @@ const POLICE_COLORS := [
 ]
 const TARGET_HIDE_SECONDS := 3.0
 const HIT_FLASH_SECONDS := 0.12
-const STAMINA_FLASH_SECONDS := 0.35
 const DAMAGE_FLASH_SECONDS := 0.3
 
 
@@ -97,7 +92,6 @@ func _ready() -> void:
 	GameState.toast.connect(toast)
 	_on_money_changed(GameState.money)
 	set_health(100.0)
-	set_stamina(100.0, 100.0)
 	set_speed(0.0)
 	_apply_text()
 	_refresh_hint()
@@ -267,7 +261,7 @@ func _build_ui() -> void:
 	target_name_label.size = Vector2(440, 24)
 	target_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	target_name_label.add_theme_font_size_override("font_size", 16)
-	target_name_label.add_theme_color_override("font_color", STAMINA_COLOR)
+	target_name_label.add_theme_color_override("font_color", ACCENT_COLOR)
 	target_panel.add_child(target_name_label)
 
 	target_bar = ProgressBar.new()
@@ -560,10 +554,6 @@ func _process(delta: float) -> void:
 		_hit_flash -= delta
 		if _hit_flash <= 0.0:
 			_sync_crosshair()
-	if _stamina_flash > 0.0:
-		_stamina_flash -= delta
-		if _stamina_flash <= 0.0 and _stamina_fill:
-			_stamina_fill.bg_color = STAMINA_COLOR
 	if _damage_flash > 0.0:
 		_damage_flash = maxf(0.0, _damage_flash - delta)
 		if damage_overlay:
@@ -669,39 +659,6 @@ func _build_vitals(root: Control) -> void:
 	health_value_label.add_theme_color_override("font_color", Color("#D8E2E8"))
 	health_row.add_child(health_value_label)
 
-	var stamina_row := HBoxContainer.new()
-	stamina_row.add_theme_constant_override("separation", 8)
-	box.add_child(stamina_row)
-
-	var stamina_tag := _vitals_tag("ST", STAMINA_COLOR)
-	stamina_row.add_child(stamina_tag)
-
-	stamina_bar = ProgressBar.new()
-	stamina_bar.show_percentage = false
-	stamina_bar.max_value = 100.0
-	stamina_bar.value = 100.0
-	stamina_bar.custom_minimum_size = Vector2(0.0, 7.0)
-	stamina_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stamina_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	stamina_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var stamina_background := StyleBoxFlat.new()
-	stamina_background.bg_color = Color(0.04, 0.055, 0.070, 0.95)
-	stamina_background.set_corner_radius_all(3)
-	stamina_bar.add_theme_stylebox_override("background", stamina_background)
-	_stamina_fill = StyleBoxFlat.new()
-	_stamina_fill.bg_color = STAMINA_COLOR
-	_stamina_fill.set_corner_radius_all(3)
-	stamina_bar.add_theme_stylebox_override("fill", _stamina_fill)
-	stamina_row.add_child(stamina_bar)
-
-	stamina_value_label = Label.new()
-	stamina_value_label.text = "100"
-	stamina_value_label.custom_minimum_size = Vector2(38.0, 0.0)
-	stamina_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	stamina_value_label.add_theme_font_size_override("font_size", 11)
-	stamina_value_label.add_theme_color_override("font_color", Color("#D8E2E8"))
-	stamina_row.add_child(stamina_value_label)
-
 
 func _vitals_tag(text: String, color: Color) -> Label:
 	var tag := Label.new()
@@ -744,22 +701,6 @@ class VitalsIcon extends Control:
 			]), color)
 
 
-func set_stamina(value: float, maximum := 100.0) -> void:
-	if stamina_bar == null:
-		return
-	stamina_bar.max_value = maximum
-	stamina_bar.value = clampf(value, 0.0, maximum)
-	var ratio := value / maxf(maximum, 1.0)
-	if stamina_value_label != null:
-		stamina_value_label.text = "%d" % roundi(ratio * 100.0)
-		stamina_value_label.add_theme_color_override(
-			"font_color",
-			Color("#F0B95A") if ratio < 0.3 else Color("#D8E2E8")
-		)
-	if _stamina_fill != null and _stamina_flash <= 0.0:
-		_stamina_fill.bg_color = Color("#F08A3C") if ratio < 0.3 else STAMINA_COLOR
-
-
 ## Switches the police readout to the district the player is standing in.
 func set_police_district(district: int) -> void:
 	_police_district = clampi(district, 0, 3)
@@ -793,13 +734,6 @@ func _refresh_police() -> void:
 		_police_style.border_color = Color(color.r, color.g, color.b, 0.55)
 
 
-## Briefly turns the stamina bar red when an action is refused or a guard breaks.
-func flash_stamina() -> void:
-	_stamina_flash = STAMINA_FLASH_SECONDS
-	if _stamina_fill:
-		_stamina_fill.bg_color = DANGER_COLOR
-
-
 ## Red screen edge when police fire lands on the player.
 func flash_damage() -> void:
 	_damage_flash = DAMAGE_FLASH_SECONDS
@@ -821,7 +755,7 @@ func show_target(target_name: String, current: float, maximum: float) -> void:
 
 func flash_hit() -> void:
 	_hit_flash = HIT_FLASH_SECONDS
-	_tint_crosshair(STAMINA_COLOR)
+	_tint_crosshair(ACCENT_COLOR)
 	_show_hitmarker(false)
 
 

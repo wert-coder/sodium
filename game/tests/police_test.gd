@@ -874,6 +874,7 @@ func _check_main_wiring() -> void:
 	stolen.queue_free()
 
 	var before := main_police.crimes_reported
+	var dispatched_before := main_police.dispatched_count
 	main_player.firearm.shot_fired.emit(false, false)
 	await _wait_physics(2)
 	_check(main_police.crimes_reported == before + 1, "main wires gunshots into the director")
@@ -882,7 +883,14 @@ func _check_main_wiring() -> void:
 		"main reports the gunshot in downtown"
 	)
 	_check(main_hud.police_label.text.contains("INVESTIGATING"), "main HUD shows the investigation tier")
-	_check(main_police.active_investigations() >= 2, "main dispatches two investigators after a shot")
+	_check(
+		main_police.dispatched_count == dispatched_before + 2,
+		"main dispatches two investigators after a shot"
+	)
+	_check(
+		main_police.active_investigations() >= 1,
+		"a dispatched officer enters an investigation state"
+	)
 
 	var pedestrian: Node3D = null
 	for node in get_tree().get_nodes_in_group("pedestrians"):

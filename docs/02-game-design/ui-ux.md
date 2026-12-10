@@ -25,8 +25,7 @@
 │  ┌──────────┐                 [ E ] Pick up package          │
 │  │ MINIMAP  │                                72 km/h         │
 │  └──────────┘                                                │
-│ HEALTH ██████████                                            │
-│ STAMINA ████████    W A S D move · Shift sprint · M map     │
+│ HEALTH ██████████    W A S D move · Shift sprint · M map     │
 └──────────────────────────────────────────────────────────────┘
 ```
 
@@ -41,14 +40,13 @@ three seconds after each landed hit.
 | Top-left, below cash | Police district/tier line, 0–100 heat bar, numeric heat | Top-left |
 | Top-right | Objective panel with title, instruction, distance | Top-right |
 | Bottom-left | Health bar with label | Bottom-left |
-| Bottom-left, below health | Stamina bar with label; flashes red when refused or guard-broken | Bottom-left |
 | Bottom-left, above health | Minimap, 200 × 200 px | Bottom-left, 24 px inset |
 | Bottom-centre | Interaction prompt | Centre-bottom |
 | Above the controls hint | Target name and health strip after a melee hit | Centre-bottom |
 | Bottom-right | Vehicle speed (visible only while driving) | Bottom-right |
 | Top-centre | Toast notifications (fade in/out) | Top-centre |
 | Full screen | Knockout shade, title, medical bill, and safehouse line; display-only | Full screen |
-| Bottom edge | Controls hint, small and dim, below the health and stamina bars | Bottom-centre |
+| Bottom edge | Controls hint, small and dim, below the health bar | Bottom-centre |
 
 The slice HUD is built in code so it can be iterated quickly. Production will move to scenes and
 a shared theme resource.
@@ -67,8 +65,7 @@ a shared theme resource.
   refusal plays the error cue and names the cause ("Need $80 for 24 rounds", "Drive a vehicle into
   the garage"). The garage prompt shows the current condition and quote.
 - **Melee:** the crosshair flashes gold on a landed hit; the target strip names the target and
-  shows its health for 3 s; a refused action or guard break flashes the stamina bar red and shows
-  a short toast ("Out of stamina", "Guard broken", "Nothing to grab").
+  shows its health for 3 s; a refused grab shows a short "Nothing to grab" toast.
 - **Police:** the top-left panel names the current district and tier and fills a heat bar; tier
   colour moves teal → amber → orange → red. A searching officer shows a world-space label. The
   safehouse clear appears as a toast.

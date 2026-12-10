@@ -1223,7 +1223,8 @@ func _check_melee_smoke(scene: Node) -> void:
 	var melee := player.melee
 	_check(melee != null, "melee controller is attached to the player")
 	var hud := scene.get_node_or_null("HUD") as HUD
-	_check(hud != null and hud.stamina_bar != null, "HUD has a stamina bar")
+	_check(hud != null and hud.health_bar != null, "HUD has a health bar")
+	_check(hud == null or not ("stamina_bar" in hud), "the HUD no longer carries a stamina bar")
 	var setup := get_node_or_null("/root/InputSetup")
 	_check(setup != null, "input setup exposes melee bindings")
 	if setup != null:
@@ -1252,7 +1253,7 @@ func _check_melee_smoke(scene: Node) -> void:
 	_check(dummy.health == 48.0, "smoke punch damages the training dummy")
 	_check(dummy.hit_count == 1, "smoke punch registers exactly once")
 	_check(hud != null and hud.target_panel.visible, "smoke punch shows the target strip")
-	_check(hud != null and hud.stamina_bar.value < 100.0, "smoke punch spends stamina")
+	_check(melee.try_attack(), "a second smoke punch is never stamina-refused")
 
 	dummy.reset_dummy()
 	melee.reset_state()

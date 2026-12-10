@@ -551,21 +551,20 @@ empty dictionary when no step is active. Both maps render from that single API.
 
 ### 8.11 Melee combat
 
-- `MeleeController` is a child of the player. It owns stamina, the combo window, the
+- `MeleeController` is a child of the player. It owns the combo window, the
   wind-up/active/recovery phase machine, grab/held state, and VFX/sound calls. See
   [melee.md](melee.md).
-- Three-hit combo: 12/12/18 damage and stamina cost, 0.10/0.10/0.16 s wind-up,
+- Three-hit combo: 12/12/18 damage, 0.10/0.10/0.16 s wind-up,
   0.07/0.07/0.10 s active, 0.16/0.16/0.30 s recovery, and a 0.55 s chain window. Pressing attack
   during recovery buffers the next hit; the third hit is the finisher.
 - A swing strikes at most once per target. Acceptance is a 2.0 m radius, 1.8 m vertical reach, and
   a 55°-half-angle arc around camera-forward; the hit query runs once at the start of the active
   window and records the strike microsecond cost.
-- Blocking is a held state: 5 stamina/s drain, 18 stamina per absorbed hit, and 85% damage
-  reduction against attacks inside the front arc. Zero stamina triggers a guard break, a 0.6 s
-  stagger, and full damage.
-- Grab needs a `melee_targets` node within 2.2 m and a 0.62 rad half-angle; it costs 14 stamina and
-  disables the target's collision. Attack while holding throws at 11 m/s plus 3.2 m/s lift for
-  10 stamina; landing applies 8 impact damage. Grab again drops the target.
+- Blocking is a held state with an 85% damage reduction against attacks inside the front arc.
+  A held guard never breaks; chip damage still applies until the player releases block.
+- Grab needs a `melee_targets` node within 2.2 m and a 0.62 rad half-angle and disables the
+  target's collision. Attack while holding throws at 11 m/s plus 3.2 m/s lift; landing applies
+  8 impact damage. Grab again drops the target.
 - Movement is scaled to 35% while attacking, 42% while blocking, and 55% while holding a target.
 - Targets are duck-typed, not a base class: `take_melee_hit`, `melee_health`,
   `melee_max_health`, `melee_display_name`, `melee_target_radius`, `is_grabbable`, `begin_grab`,
@@ -573,15 +572,14 @@ empty dictionary when no step is active. Both maps render from that single API.
   stagger, and a 6 s reset. Every `Pedestrian` also implements it with 30 health, a 4.5 s flee,
   grab/throw support, a 12 s knockout recovery, and the same `Civilian` HUD name.
 - `PunchAnimator` poses the two shoulder pivots from `is_attacking()`, `is_blocking()`,
-  `is_holding()`, `is_staggered()`, `combo_index`, and `phase_progress()`. The active arm
+  `is_holding()`, `combo_index`, and `phase_progress()`. The active arm
   stretches during the real active window, and combo hits alternate right/left/right.
 - Ambient `TrafficCar` shares the `Vehicle` driving loop with parked `Car`. Entering one releases
   the AI path and intersection reservation, disables the forward sensor, swaps the body to the
   drivable layer/group, ejects a fleeing `Pedestrian` driver, and lets the player drive away.
-- Stamina regenerates at 32/s after 0.9 s without spending. Signals drive the HUD stamina bar,
-  target strip, hit flash, guard-break toast, and refusal feedback.
+- Signals drive the HUD target strip, hit flash, and refusal feedback.
 - The controller ignores attack input while driving, pauses cleanly with the tree, and returns to
-  `IDLE` after stagger, throw, or a completed combo.
+  `IDLE` after a throw or a completed combo.
 
 ### 8.12 Firearms
 
@@ -727,8 +725,8 @@ buildings and vehicles, and walk through pedestrians.
   groups and hands control to the shared driving loop.
 - **Mission → HUD:** direct method calls (`hud.set_objective`), because the mission owns the HUD
   reference.
-- **Melee → HUD/player:** signals (`stamina_changed`, `hit_landed`, `target_health_changed`,
-  `guard_broken`, `attack_refused`). `player.gd` forwards them to the HUD and toasts; the melee
+- **Melee → HUD/player:** signals (`hit_landed`, `target_health_changed`, `attack_refused`).
+  `player.gd` forwards them to the HUD and toasts; the melee
   state machine never reads the HUD.
 - **Melee → target:** `MeleeController` finds `melee_targets` once per swing, calls
   `take_melee_hit`, and emits `hit_landed` / `target_health_changed` for the HUD and audio. The
@@ -759,7 +757,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 | Suite | Scene | Covers |
 | --- | --- | --- |
 | Smoke | `tests/smoke_test.tscn` | Boot, world, traffic, missions, save, melee/firearm/police wiring, economy wiring |
-| Melee | `tests/melee_test.tscn` | Combo, block, grab/throw, stamina, target reactions, audio |
+| Melee | `tests/melee_test.tscn` | Combo, block, grab/throw, target reactions, audio |
 | Firearm | `tests/firearm_test.tscn` | Bindings, equip/aim, fire rate, damage, headshots, reload, reactions, walls, vehicle lockout |
 | Death | `tests/death_test.tscn` | Lethal/non-lethal damage, death hold, bill cap/floor, safehouse respawn, invulnerability, mission retry, save snapshot |
 | Cover | `tests/cover_test.tscn` | Low/high classification, sight lines, scoring, agent states, drill wiring |
@@ -812,12 +810,12 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   finish, immediate state handoff, walk-out clearance, and pavement landing), the doorway threshold
   camera tuck, NPC secondary activities (deterministic look/talk/phone/smoke/lean/sit selection,
   rain priority, street-bench and doorway queries, seated offset/blend, foreground phone prop, and
-  shelter routing), view-mode and crouch switching, sprint stamina, bleeding/bandaging,
+  shelter routing), view-mode and crouch switching, running pace, bleeding/bandaging,
   street-furniture interaction, enterable ground-floor and upper-floor rooms, interior services
   and mission anchors, the scale/texel contract, and the save round-trip.
-- The dedicated melee acceptance scene adds 144 checks: bindings and collision guards, hit arc and
+- The dedicated melee acceptance scene adds 141 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
-  guard break and stagger recovery, grab/hold/throw/landing damage, dummy defeat and reset, input
+  unlimited guard absorption and chip damage, grab/hold/throw/landing damage, dummy defeat and reset, input
   spam, pause mid-swing, driving lockout, hand-animation pose/extension/alternation, pedestrian
   punch/grab/knockout/recovery, traffic theft and driver ejection, audio registration, and a 2 ms
   strike-query budget.

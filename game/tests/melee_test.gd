@@ -2,7 +2,7 @@ extends Node
 ## Melee acceptance probe for E3-1.
 ##
 ## Exercises punch combo timing, range and facing rules, single-hit
-## registration, block and guard break, grab and throw, defeat/reset, input
+## registration, block, grab and throw, defeat/reset, input
 ## spam, pause mid-swing, hand animation, civilian targets, and carjacking. Run:
 ##   Godot --headless --path game res://tests/melee_test.tscn
 ## Exits non-zero on failure so CI can gate on it.
@@ -62,7 +62,7 @@ func _ready() -> void:
 	_check_arc_rule()
 	await _check_punch_and_combo()
 	await _check_range_and_facing()
-	await _check_block_and_guard_break()
+	await _check_block()
 	await _check_grab_and_throw()
 	await _check_defeat_and_reset()
 	await _check_spam_and_pause()
@@ -116,7 +116,7 @@ func _check_arc_rule() -> void:
 
 
 func _check_punch_and_combo() -> void:
-	await _reset_duel(100.0)
+	await _reset_duel()
 	var start_health := dummy.health
 	var start_hits := player.melee.hits_landed
 	_check(player.melee.try_attack(), "punch starts on the first input")
@@ -127,9 +127,9 @@ func _check_punch_and_combo() -> void:
 	_check(player.melee.hits_landed == start_hits + 1, "hit counter increments once")
 	_check(hud.target_panel.visible, "HUD shows the target health strip")
 	_check(hud.target_name_label.text == "Training Dummy", "HUD names the target")
-	_check(hud.stamina_bar.value < 100.0, "punch spends stamina")
+	_check(not ("stamina_bar" in hud), "the HUD no longer carries a stamina bar")
 
-	await _reset_duel(100.0)
+	await _reset_duel()
 	_check(player.melee.try_attack(), "combo hit 1 starts")
 	await _wait_physics(SWING_FRAMES)
 	_check(player.melee.try_attack(), "combo hit 2 starts")
@@ -141,7 +141,7 @@ func _check_punch_and_combo() -> void:
 	_check(player.melee.combo_index == 2, "third hit is the finisher")
 	_check(dummy.health == 18.0, "combo deals 12 + 12 + 18 damage")
 
-	await _reset_duel(100.0)
+	await _reset_duel()
 	_check(player.melee.try_attack(), "buffered combo starts")
 	await _wait_physics(12)
 	_check(player.melee.try_attack(), "second input buffers during recovery")
@@ -152,7 +152,7 @@ func _check_punch_and_combo() -> void:
 
 
 func _check_range_and_facing() -> void:
-	await _reset_duel(100.0)
+	await _reset_duel()
 	player.teleport_to(dummy.global_position + Vector3(0, 0.25, 4.0))
 	player.camera_rig.rotation.y = 0.0
 	player.visual.rotation.y = 0.0
@@ -162,7 +162,7 @@ func _check_range_and_facing() -> void:
 	await _wait_physics(SWING_FRAMES)
 	_check(dummy.health == 60.0 and player.melee.hits_landed == hits, "out-of-range punch misses")
 
-	await _reset_duel(100.0)
+	await _reset_duel()
 	player.teleport_to(dummy.global_position + Vector3(0, 0.25, -1.6))
 	player.camera_rig.rotation.y = 0.0
 	player.visual.rotation.y = 0.0
@@ -173,24 +173,27 @@ func _check_range_and_facing() -> void:
 	_check(dummy.health == 60.0 and player.melee.hits_landed == hits, "away-facing punch misses")
 
 
-func _check_block_and_guard_break() -> void:
-	await _reset_duel(100.0)
+func _check_block() -> void:
+	await _reset_duel()
 	var front := player.global_position + Vector3(0, 0, -1.5)
 	Input.action_press("block")
 	await _wait_physics(2)
 	_check(player.melee.is_blocking(), "holding block enters the guard state")
 	_check(player.melee.movement_scale() < 1.0, "blocking slows movement")
-	var stamina_before := player.melee.stamina
 	var damage := player.take_melee_hit(20.0, front, Vector3.ZERO)
 	_check(damage == 3.0, "front block absorbs 85% of a melee hit")
 	_check(player.health == 97.0, "blocked hit removes only chip damage")
-	_check(player.melee.stamina < stamina_before, "blocking a hit spends stamina")
-	_check(not player.melee.is_staggered(), "a healthy guard does not stagger")
+	# A held guard has no pool to exhaust: repeated hits chip health but never
+	# break the stance or lock the player out of moving.
+	for i in 3:
+		damage = player.take_melee_hit(20.0, front, Vector3.ZERO)
+		_check(damage == 3.0, "a held guard keeps absorbing hits")
+	_check(player.melee.is_blocking(), "a held guard never breaks")
+	_check(player.health == 88.0, "chip damage still accumulates through a guard")
 	Input.action_release("block")
 	await _wait_physics(2)
 
-	await _reset_duel(100.0)
-	front = player.global_position + Vector3(0, 0, -1.5)
+	await _reset_duel()
 	var back := player.global_position + Vector3(0, 0, 1.5)
 	Input.action_press("block")
 	await _wait_physics(2)
@@ -200,25 +203,9 @@ func _check_block_and_guard_break() -> void:
 	Input.action_release("block")
 	await _wait_physics(2)
 
-	await _reset_duel(100.0)
-	front = player.global_position + Vector3(0, 0, -1.5)
-	player.melee.debug_set_stamina(5.0)
-	Input.action_press("block")
-	await _wait_physics(2)
-	var breaks_before := player.melee.guard_breaks
-	damage = player.take_melee_hit(20.0, front, Vector3.ZERO)
-	_check(damage == 20.0, "guard break lets the full hit through")
-	_check(player.melee.is_staggered(), "guard break staggers the player")
-	_check(player.melee.guard_breaks == breaks_before + 1, "guard break counter increments")
-	Input.action_release("block")
-	await _wait_physics(45)
-	_check(not player.melee.is_staggered(), "stagger recovers automatically")
-	_check(player.melee.phase == MeleeController.Phase.IDLE, "player is idle after stagger")
-
 
 func _check_grab_and_throw() -> void:
-	await _reset_duel(100.0)
-	var stamina_before := player.melee.stamina
+	await _reset_duel()
 	_check(player.melee.try_grab(), "grab picks up a light target in front")
 	_check(player.melee.is_holding(), "controller reports a held target")
 	_check(dummy.is_grabbed(), "dummy reports being grabbed")
@@ -232,21 +219,20 @@ func _check_grab_and_throw() -> void:
 	_check(not player.melee.is_holding(), "throw clears the held target")
 	_check(dummy.is_thrown(), "thrown target enters the airborne state")
 	_check(player.melee.throws_made == 1, "throw counter increments")
-	_check(player.melee.stamina < stamina_before - 20.0, "grab and throw spend stamina")
 	await _wait_physics(80)
 	_track_strike_time()
 	_check(not dummy.is_thrown(), "thrown dummy eventually lands")
 	_check(dummy.global_position.distance_to(dummy._home_position) > 2.0, "throw moves the dummy")
 	_check(dummy.health < 60.0, "landing a throw applies impact damage")
 
-	await _reset_duel(100.0)
+	await _reset_duel()
 	_check(player.melee.try_grab(), "second grab succeeds")
 	_check(player.melee.try_grab(), "grab again drops the held target")
 	_check(not player.melee.is_holding() and not dummy.is_grabbed(), "drop clears the grabbed state")
 
 
 func _check_defeat_and_reset() -> void:
-	await _reset_duel(100.0)
+	await _reset_duel()
 	var attempts := 0
 	while not dummy.is_defeated() and attempts < 8:
 		attempts += 1
@@ -270,7 +256,7 @@ func _check_defeat_and_reset() -> void:
 
 
 func _check_spam_and_pause() -> void:
-	await _reset_duel(100.0)
+	await _reset_duel()
 	for index in 15:
 		player.melee.try_attack()
 	await _wait_physics(120)
@@ -280,7 +266,7 @@ func _check_spam_and_pause() -> void:
 	await _wait_physics(SWING_FRAMES)
 	_check(player.melee.phase == MeleeController.Phase.IDLE, "clean attack after spam returns to idle")
 
-	await _reset_duel(100.0)
+	await _reset_duel()
 	player.melee.try_attack()
 	await _wait_physics(3)
 	var phase_before := player.melee.phase
@@ -292,13 +278,13 @@ func _check_spam_and_pause() -> void:
 	await _wait_physics(60)
 	_check(phase_before == phase_paused, "pause freezes the swing window")
 	_check(player.melee.phase == MeleeController.Phase.IDLE, "swing completes after unpause")
-	_check(not player.melee.is_staggered(), "pause does not strand the player")
+	_check(not player.melee.is_blocking(), "pause does not leave the guard raised")
 
 
 ## The rig is procedural, so prove the shoulder pivots and arm stretch actually
 ## track the melee phases instead of only checking the state machine.
 func _check_punch_animation() -> void:
-	await _reset_duel(100.0)
+	await _reset_duel()
 	var rest_right := animator.right_rotation()
 	_check(player.melee.try_attack(), "animation punch starts")
 	await _wait_physics(4)
@@ -316,7 +302,7 @@ func _check_punch_animation() -> void:
 		"fist returns to rest after the punch"
 	)
 
-	await _reset_duel(100.0)
+	await _reset_duel()
 	_check(player.melee.try_attack(), "first combo punch starts for alternation")
 	await _wait_physics(SWING_FRAMES)
 	_check(player.melee.try_attack(), "second combo punch starts for alternation")
@@ -328,7 +314,7 @@ func _check_punch_animation() -> void:
 	)
 	await _wait_physics(SWING_FRAMES)
 
-	await _reset_duel(100.0)
+	await _reset_duel()
 	Input.action_press("block")
 	await _wait_physics(10)
 	_check(animator.left_rotation().x > 1.0, "block raises the left fist")
@@ -525,7 +511,7 @@ func _park_civilians() -> void:
 		index += 1
 
 
-func _reset_duel(stamina: float) -> void:
+func _reset_duel() -> void:
 	dummy.reset_dummy()
 	player.restore_health()
 	player.health = 100.0
@@ -533,10 +519,8 @@ func _reset_duel(stamina: float) -> void:
 	player.camera_rig.rotation.y = 0.0
 	player.visual.rotation.y = 0.0
 	player.melee.reset_state()
-	player.melee.debug_set_stamina(stamina)
 	if hud:
 		hud.set_health(100.0)
-		hud.set_stamina(stamina, MeleeController.MAX_STAMINA)
 	await _wait_physics(3)
 
 

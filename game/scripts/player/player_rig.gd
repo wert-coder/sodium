@@ -253,8 +253,6 @@ func _is_aiming() -> bool:
 
 
 func _is_hit() -> bool:
-	if melee != null and melee.is_staggered():
-		return true
 	return float(player.get("_knockback_time")) > 0.0
 
 
@@ -530,9 +528,8 @@ func _apply_combat_arms(delta: float) -> void:
 	var attacking := melee != null and melee.is_attacking()
 	var blocking := melee != null and melee.is_blocking()
 	var holding := melee != null and melee.is_holding()
-	var staggered := melee != null and melee.is_staggered()
 	var armed := player.firearm != null and player.firearm.is_armed()
-	var combat := attacking or blocking or holding or staggered or armed
+	var combat := attacking or blocking or holding or armed
 	_arm_blend = move_toward(
 		_arm_blend,
 		1.0 if combat else 0.0,
@@ -549,7 +546,7 @@ func _apply_combat_arms(delta: float) -> void:
 		delta * 8.0
 	)
 	if _arm_blend > 0.001:
-		_pose_combat(attacking, blocking, holding, staggered, armed, delta)
+		_pose_combat(attacking, blocking, holding, armed, delta)
 	elif _tilt != null and absf(_tilt.position.y) > 0.0005:
 		_tilt.position.y = move_toward(_tilt.position.y, 0.0, delta * 1.4)
 
@@ -558,7 +555,6 @@ func _pose_combat(
 	attacking: bool,
 	blocking: bool,
 	holding: bool,
-	staggered: bool,
 	armed: bool,
 	delta: float
 ) -> void:
@@ -582,13 +578,6 @@ func _pose_combat(
 		chest_y = 0.06
 		var recoil := float(player.firearm.call("recoil_amount"))
 		right_upper.x += recoil * 0.26
-	elif staggered:
-		left_upper = Vector3(-0.22, 0.0, 0.46)
-		left_fore = 0.28
-		right_upper = Vector3(0.06, 0.0, 0.54)
-		right_fore = 0.32
-		chest_y = 0.10
-		lean = -0.08
 	elif holding:
 		left_upper = Vector3(1.02, 0.0, -0.44)
 		right_upper = Vector3(1.02, 0.0, -0.44)
