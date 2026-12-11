@@ -37,6 +37,7 @@ extends Node
 ##   Godot --path game -- --screenshot=downtown
 ##   Godot --path game -- --screenshot=skyline
 ##   Godot --path game -- --screenshot=park
+##   Godot --path game -- --screenshot=industrial
 ##   Godot --path game -- --screenshot=furniture
 ##   Godot --path game -- --screenshot=first_person
 ##   Godot --path game -- --screenshot=crouch
@@ -375,6 +376,15 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			spawn_camera.global_position = Vector3(2.7, 1.72, 24.4)
 			spawn_camera.look_at(Vector3(0.0, 1.05, 30.0), Vector3.UP)
 			spawn_camera.current = true
+		"spawn_live":
+			# The unmodified opening view: spawn position and chase camera as
+			# the player first sees them. Used to review camera height, arm
+			# length, and framing without a detached hero camera.
+			var live_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if live_clock != null:
+				live_clock.set_hour(15.4, true)
+				live_clock.set_weather("clear", true)
+				live_clock.time_scale = 0.0
 		"pickup":
 			# The First Job starts inside the focus reception. Stand across
 			# the office doorway so the lit room and glowing objective read
@@ -1961,6 +1971,93 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			if camera_rig:
 				camera_rig.rotation.y = 0.0
 				camera_rig.set_look_pitch(0.06)
+		"industrial":
+			# A working yard in the outer ring. Prefer a lot with a silo, then
+			# frame the sawtooth roof, loading canopy, and frontage from the
+			# street corner with a detached camera.
+			var industrial_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if industrial_clock != null:
+				industrial_clock.set_hour(15.4, true)
+				industrial_clock.set_weather("clear", true)
+				industrial_clock.time_scale = 0.0
+			var city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var target: Dictionary = {}
+			var target_outward := Vector3.ZERO
+			var target_silo := Vector3.ZERO
+			var best_score := INF
+			if city != null:
+				for i in CityGenerator.GRID_SIZE:
+					for j in CityGenerator.GRID_SIZE:
+						if city.district_at(i, j) != CityGenerator.District.INDUSTRIAL:
+							continue
+						var block_center := city.block_center(i, j)
+						var block_distance := Vector2(
+							block_center.x, block_center.z
+						).length()
+						if block_distance > 820.0:
+							continue
+						for raw_spec in city.block_buildings(i, j):
+							var spec := raw_spec as Dictionary
+							var kit: Array = spec.get("industrial", [])
+							var teeth := 0
+							var silo_position := Vector3.ZERO
+							for raw_prop in kit:
+								var prop := raw_prop as Dictionary
+								match String(prop.get("kind", "")):
+									"sawtooth":
+										teeth += 1
+									"silo":
+										silo_position = prop["position"]
+							if teeth == 0:
+								continue
+							var score := block_distance - (
+								90.0 if silo_position != Vector3.ZERO else 0.0
+							)
+							if score >= best_score:
+								continue
+							best_score = score
+							target = spec
+							target_outward = spec["outward"]
+							target_silo = silo_position
+			if target.is_empty():
+				push_warning("[Screenshot] No industrial yard found")
+				return
+			var size: Vector3 = target["size"]
+			var target_face: Vector3 = target["center"]
+			target_face += target_outward * (
+				size.x * 0.5 if absf(target_outward.x) > 0.5 else size.z * 0.5
+			)
+			var tangent := Vector3(
+				target_outward.z, 0.0, -target_outward.x
+			)
+			var yard_side := 1.0
+			if target_silo != Vector3.ZERO:
+				yard_side = signf((target_silo - target_face).dot(tangent))
+				if yard_side == 0.0:
+					yard_side = 1.0
+			var industrial_camera := Camera3D.new()
+			industrial_camera.name = "IndustrialCamera"
+			industrial_camera.fov = 68.0
+			player.get_parent().add_child(industrial_camera)
+			# Stand on the far curb at a three-quarter angle so the facade,
+			# loading canopy, sawtooth silhouette, and side-yard silo all read
+			# from street level. Keep enough distance to avoid a wall-only frame.
+			industrial_camera.global_position = (
+				target_face + target_outward * 18.0
+				+ tangent * 22.0 * yard_side + Vector3.UP * 3.6
+			)
+			industrial_camera.look_at(
+				target_face + tangent * 3.0 * yard_side
+				+ Vector3.UP * 4.2,
+				Vector3.UP
+			)
+			industrial_camera.current = true
+			# Put the player on the near sidewalk for scale, clear of the lens
+			# and on the opposite side of the yard from the silo.
+			player.global_position = (
+				target_face + target_outward * 2.6
+				- tangent * 3.0 * yard_side + Vector3.UP * 0.2
+			)
 		"masonry":
 			# Face-on look at a sunlit brick frontage, framed with a detached
 			# camera so street furniture and the chase arm cannot hide the

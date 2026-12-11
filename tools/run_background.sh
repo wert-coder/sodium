@@ -3,6 +3,9 @@
 #
 # macOS only. `open -g` starts the app in the background, `-n` forces a fresh
 # instance, and `-W` waits for it to exit so scripts can run sequentially.
+# `--debug-isolated` also makes the window non-focusable, passes mouse events
+# through, and disables the game's input so a capture can never take the
+# user's keystrokes or cursor.
 #
 # Usage:
 #   ./tools/run_background.sh --path "$PWD/game" --resolution 1280x720 -- --screenshot=spawn
@@ -17,4 +20,21 @@ if [[ ! -d "$GODOT_APP" ]]; then
 	exit 1
 fi
 
-open -g -W -n -a "$GODOT_APP" --args "$@"
+# Godot activates itself when it creates its window even under `open -g`.
+# Remember who had focus, then put them back in front once the window exists.
+FRONT_ASN="$(lsappinfo front 2>/dev/null || true)"
+FRONT_BUNDLE=""
+if [[ -n "$FRONT_ASN" ]]; then
+	FRONT_BUNDLE="$(
+		lsappinfo info -only bundleid "$FRONT_ASN" 2>/dev/null \
+			| sed -n 's/.*="\(.*\)"/\1/p' | head -n 1 || true
+	)"
+fi
+
+open -g -W -n -a "$GODOT_APP" --args "$@" --debug-isolated &
+OPEN_PID=$!
+sleep 1
+if [[ -n "$FRONT_BUNDLE" && "$FRONT_BUNDLE" != *godot* ]]; then
+	open -b "$FRONT_BUNDLE" >/dev/null 2>&1 || true
+fi
+wait "$OPEN_PID"

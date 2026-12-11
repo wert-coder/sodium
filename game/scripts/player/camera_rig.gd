@@ -33,11 +33,16 @@ const DRIVE_FOV_BOOST := 10.0
 const DRIVE_ARM_STRETCH := 1.6
 const IMPACT_SHAKE_DECAY := 2.1
 const IMPACT_SHAKE_MAX := 0.85
+## A slight over-the-shoulder offset and a flatter pitch keep the body in the
+## lower-left third instead of dead centre, so the street ahead stays readable
+## and the character no longer blocks the crosshair while aiming.
+const SHOULDER_OFFSET := 0.58
+const BASE_PITCH := -0.16
 
 @onready var spring_arm: SpringArm3D = $SpringArm3D
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
 
-var pitch := -0.22
+var pitch := BASE_PITCH
 var _recoil_pitch := 0.0
 var _recoil_yaw := 0.0
 var _base_fov := 70.0
@@ -127,7 +132,8 @@ func _update_view(delta: float) -> void:
 	)
 	var shake := _impact_shake
 	camera.position = Vector3(
-		sin(_shake_phase * 1.9) * 0.045 * shake,
+		SHOULDER_OFFSET * (1.0 - _view_blend)
+		+ sin(_shake_phase * 1.9) * 0.045 * shake,
 		FP_EYE_OFFSET * _view_blend - _landing_offset
 		+ sin(_shake_phase * 2.3) * 0.035 * shake,
 		0.0

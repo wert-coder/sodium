@@ -74,6 +74,12 @@ var _flat_batches: Dictionary = {}
 ## one colour-per-instance MultiMesh; the remaining non-box kit welds into one
 ## vertex-coloured mesh, keeping a cell's furniture to two draws.
 var _prop_entries: Array = []
+## Industrial yards weld sawtooth roofs, silos, truck doors, and crates into
+## one shadow-casting mesh per cell. The kit is rare enough that the extra
+## draw never appears in the downtown spawn view, but it gives the outer ring
+## a working silhouette instead of a plain shed.
+var _industrial_entries: Array = []
+var _industrial_meshes: Dictionary = {}
 ## Unit-box props go to one colour-per-instance MultiMesh. Welding hundreds
 ## of identical boxes through SurfaceTool cost several milliseconds per attach;
 ## instancing keeps the draw count at one while moving only the box transforms.
@@ -149,6 +155,7 @@ func build(plan: CityCellPlan) -> void:
 	_create_awnings(plan.awnings)
 	_create_shop_signs(plan.shop_signs)
 	_create_facade_service(plan.buildings)
+	_create_industrial(plan.buildings, building_body)
 	_create_windows_merged(plan)
 
 	if not plan.curbs.is_empty():
@@ -169,6 +176,7 @@ func build(plan: CityCellPlan) -> void:
 	_flush_fountain_water()
 	_flush_lamp_fixtures()
 	_flush_prop_batch()
+	_flush_industrial_kit()
 	_flush_concrete_batches()
 	_flush_roof_batches()
 
@@ -2476,6 +2484,99 @@ func _roof_batch_material() -> StandardMaterial3D:
 	material.vertex_color_use_as_albedo = true
 	_building_materials["roof_batch"] = material
 	return material
+
+
+## Industrial lots carry their own kit: sawtooth roof teeth, silos, and truck
+## doors. They arrive as pure data on the building spec and weld into one
+## shadowed mesh, so a working yard costs one draw on top of the shell.
+func _create_industrial(buildings: Array, body: StaticBody3D) -> void:
+	for raw_building in buildings:
+		var spec := raw_building as Dictionary
+		var kit: Array = spec.get("industrial", [])
+		for raw_prop in kit:
+			var prop := raw_prop as Dictionary
+			var position: Vector3 = prop["position"]
+			var size: Vector3 = prop.get("size", Vector3.ONE)
+			var color: Color = prop.get("color", Color(0.5, 0.5, 0.5))
+			# The shared vertex-colour shader treats alpha as emissive strength.
+			color.a = 0.0
+			var yaw := float(prop.get("yaw", 0.0))
+			var basis := Basis(Vector3.UP, yaw) * Basis.IDENTITY.scaled(size)
+			var transform := Transform3D(
+				basis, position + Vector3.UP * size.y * 0.5
+			)
+			var kind := String(prop.get("kind", "box"))
+			_industrial_entries.append({
+				"mesh": _industrial_mesh(kind),
+				"transform": transform,
+				"color": color,
+			})
+			if kind == "silo":
+				var collision := CollisionShape3D.new()
+				collision.name = "SiloCollision"
+				var shape := CylinderShape3D.new()
+				shape.radius = size.x * 0.5
+				shape.height = size.y + 0.1
+				collision.shape = shape
+				collision.position = position + Vector3.UP * size.y * 0.5
+				body.add_child(collision)
+
+
+func _industrial_mesh(kind: String) -> Mesh:
+	if _industrial_meshes.has(kind):
+		return _industrial_meshes[kind] as Mesh
+	var mesh: Mesh
+	match kind:
+		"sawtooth":
+			var prism := PrismMesh.new()
+			prism.size = Vector3.ONE
+			prism.left_to_right = 1.0
+			mesh = prism
+		"silo":
+			var silo := CylinderMesh.new()
+			silo.top_radius = 0.5
+			silo.bottom_radius = 0.5
+			silo.height = 1.0
+			silo.radial_segments = 12
+			silo.rings = 1
+			mesh = silo
+		"silo_band":
+			var band := CylinderMesh.new()
+			band.top_radius = 0.5
+			band.bottom_radius = 0.5
+			band.height = 1.0
+			band.radial_segments = 12
+			band.rings = 1
+			mesh = band
+		"silo_cap":
+			var cap := CylinderMesh.new()
+			cap.top_radius = 0.08
+			cap.bottom_radius = 0.5
+			cap.height = 1.0
+			cap.radial_segments = 12
+			cap.rings = 1
+			mesh = cap
+		_:
+			var box := BoxMesh.new()
+			box.size = Vector3.ONE
+			mesh = box
+	_industrial_meshes[kind] = mesh
+	return mesh
+
+
+func _flush_industrial_kit() -> void:
+	if _industrial_entries.is_empty():
+		return
+	var mesh := MeshBatchScript.build(_industrial_entries, true)
+	_industrial_entries.clear()
+	if mesh.get_surface_count() == 0:
+		return
+	var instance := MeshInstance3D.new()
+	instance.name = "IndustrialKit"
+	instance.mesh = mesh
+	instance.material_override = MeshBatchScript.vertex_color_material()
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(instance)
 
 
 func _create_roof(spec: Dictionary) -> void:

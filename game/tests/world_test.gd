@@ -54,6 +54,7 @@ func _ready() -> void:
 	await _check_pedestrian_trips()
 	await _check_street_commerce()
 	await _check_street_activity()
+	_check_industrial_identity()
 	await _check_puddles()
 	await _check_view_modes()
 	await _check_crouch()
@@ -1083,6 +1084,85 @@ func _check_street_activity() -> void:
 		"a commuter carries a briefcase while walking"
 	)
 	walker.debug_carry("")
+
+
+## R2-10: the outer ring reads as a working industrial district. Sawtooth
+## roofs, truck doors, and silos come from hash-derived block data, so the
+## city RNG sequence and the existing layout stay untouched.
+func _check_industrial_identity() -> void:
+	var city := main.get("city") as CityGenerator
+	_check(city != null, "the city is available for the industrial probe")
+	if city == null:
+		return
+	var industrial_blocks := 0
+	var yards := 0
+	var sawteeth := 0
+	var silos := 0
+	var bays := 0
+	var canopies := 0
+	var posts := 0
+	var fascias := 0
+	var signs := 0
+	var sawtooth_roofs_clear := true
+	var sawtooth_yard := false
+	for i in CityGenerator.GRID_SIZE:
+		for j in CityGenerator.GRID_SIZE:
+			if city.district_at(i, j) != CityGenerator.District.INDUSTRIAL:
+				continue
+			industrial_blocks += 1
+			for raw in city.block_buildings(i, j):
+				var spec := raw as Dictionary
+				var kit: Array = spec.get("industrial", [])
+				if kit.is_empty():
+					continue
+				yards += 1
+				var teeth := 0
+				for raw_prop in kit:
+					var prop := raw_prop as Dictionary
+					match String(prop.get("kind", "")):
+						"sawtooth":
+							teeth += 1
+							sawteeth += 1
+						"silo":
+							silos += 1
+						"door":
+							bays += 1
+						"canopy":
+							canopies += 1
+						"post":
+							posts += 1
+						"fascia":
+							fascias += 1
+						"sign":
+							signs += 1
+				if teeth > 0:
+					sawtooth_yard = true
+					var roof: Array = spec.get("roof", [])
+					if not roof.is_empty():
+						sawtooth_roofs_clear = false
+	print(
+		"[Industrial] blocks=%d yards=%d sawteeth=%d silos=%d doors=%d"
+		% [industrial_blocks, yards, sawteeth, silos, bays]
+	)
+	_check(
+		industrial_blocks >= 40,
+		"the city keeps a broad industrial outer ring"
+	)
+	_check(yards >= 30, "industrial lots plan a working yard kit")
+	_check(sawteeth >= 30, "sawtooth roofs break up the industrial skyline")
+	_check(silos >= 1, "shipyard silos rise above the sheds")
+	_check(bays >= 30, "loading bays face the industrial street")
+	_check(canopies >= bays, "every loading bay gets a weather canopy")
+	_check(posts >= bays * 2, "loading canopies stand on posts")
+	_check(
+		fascias >= yards,
+		"every industrial lot gets a pale eaves fascia"
+	)
+	_check(signs >= bays, "loading bays carry painted frontage signs")
+	_check(
+		sawtooth_roofs_clear and sawtooth_yard,
+		"sawtooth roofs replace generic rooftop clutter"
+	)
 
 
 ## R10-5: café furniture and vendor carts must land on real shop frontages,

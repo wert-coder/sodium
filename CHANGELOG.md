@@ -15,6 +15,30 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Changed
 
+- Industrial district identity (R2-10): the outer ring now reads as a working industrial
+  district instead of rows of blank sheds. Hash-derived yard kits cover 338 industrial blocks and
+  388 lots with 1,261 sawtooth roof teeth, 133 side-yard silos with banding and cone caps, and 585
+  loading doors under steel canopies on yellow posts, each with a painted bay sign. A pale eaves
+  fascia outlines the roofline, crates dress the apron, and sawtooth roofs replace generic rooftop
+  clutter so tanks and vents cannot poke through the teeth. Worked industrial wall colours moved
+  from near-black to weathered galvanised and concrete tones. The layout is hashed from the
+  footprint, so block RNG, buildings, windows, and street props do not move; each cell welds its
+  yard into one shadowed `IndustrialKit` mesh. World suite grew 488→499 with district, yard,
+  silhouette, silo, bay, canopy, fascia, signage, and roof-clutter checks, and a new `industrial`
+  capture frames a sawtooth yard and silo from the street.
+- Frame-time and input isolation (R8-3): ambient traffic now scans its forward sensor and
+  pedestrian box at 10 Hz/8.3 Hz with a per-car phase offset, the rear probe runs only while
+  reversing, and the red-light queue reuses the cached blocker instead of raycasting again. The
+  crowd keeps 32 foreground walkers inside a 115 m simulation radius. The 3D buffer is capped at
+  1920×1080 pixels, so a 1920×1080 HiDPI window no longer renders 2880×1620, while UI stays at
+  native size. A world-only 1280×720 probe averaged 10.38 ms (96 fps) after the change; full-game
+  runs on this host remain limited by VMware, swap, and Low Power Mode, so the strict 7 ms
+  streaming gate remains an AC-power measurement. Debug launches with `--debug-isolated` cannot
+  take focus or input, pass mouse events through, and the launcher restores the previously
+  frontmost app.
+- Chase-camera framing (R10-7): a 0.58 m over-the-shoulder offset and a flatter −0.16 base pitch
+  put the player in the lower-left third instead of dead centre, so the street ahead and the
+  crosshair stay clear. The 5.5 m third-person arm is unchanged.
 - Performance and streaming (R8-3): the streamed city now welds props through C++
   `SurfaceTool.append_from` instead of a per-vertex GDScript loop, the planning worker packs the
   full 16-float window instance buffer, and unit-box street furniture draws as one

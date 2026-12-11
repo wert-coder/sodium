@@ -53,6 +53,12 @@ const RESERVE_DISTANCE := 20.0
 const TURN_SPEED_DISTANCE := 17.0
 const STOP_DISTANCE := APPROACH_DISTANCE
 const SIGNAL_COMMIT_DISTANCE := 13.0
+## Sensor and pedestrian scans at 10 Hz instead of every physics tick. A car
+## covers at most 1.4 m in 0.1 s at cruising speed, so the cached gap is still
+## current; this removes two raycasts and a pedestrian shape query per car per
+## frame, which dominated the 48-car ambient traffic budget.
+const SENSOR_SCAN_INTERVAL := 0.1
+const PEDESTRIAN_SCAN_INTERVAL := 0.12
 ## Local detour: swing one lane inward (toward the centre line) or outward
 ## around a stopped car or small obstruction, then rejoin the lane.
 const DETOUR_SHIFT := 2.6
@@ -124,6 +130,11 @@ var _reverse_time := 0.0
 var _player_hit_cooldown := 0.0
 var _walk_shape: BoxShape3D = null
 var _walk_query: PhysicsShapeQueryParameters3D = null
+var _scan_timer := 0.0
+var _pedestrian_timer := 0.0
+var _blocker: Object = null
+var _blocker_gap := INF
+var _pedestrian_gap := INF
 
 
 func setup(
@@ -147,6 +158,9 @@ func _ready() -> void:
 	collision_mask = 15
 	add_to_group("traffic")
 	_rng.seed = hash(Vector2i(int(position.x * 10.0), int(position.z * 10.0))) ^ int(cruise_speed * 1000.0)
+	# Stagger the throttled scans so 48 cars never share the same tick.
+	_scan_timer = _rng.randf() * SENSOR_SCAN_INTERVAL
+	_pedestrian_timer = _rng.randf() * PEDESTRIAN_SCAN_INTERVAL
 	look_at(global_position + direction, Vector3.UP)
 	_build_visual()
 	_build_sensor()
@@ -344,7 +358,9 @@ func _build_sensor() -> void:
 	# excluded so cars do not pre-brake for someone standing in the lane.
 	_sensor.collision_mask = 13
 	_sensor.exclude_parent = true
-	_sensor.enabled = true
+	# Queried by force_raycast_update() on the 10 Hz scan timer instead of
+	# every physics tick; an always-on raycast costs one query per car per frame.
+	_sensor.enabled = false
 	add_child(_sensor)
 
 	# Short backward probe used before a stuck car backs up to make room for a
@@ -355,7 +371,7 @@ func _build_sensor() -> void:
 	_rear_sensor.target_position = Vector3(0, 0, 4.5)
 	_rear_sensor.collision_mask = 13
 	_rear_sensor.exclude_parent = true
-	_rear_sensor.enabled = true
+	_rear_sensor.enabled = false
 	add_child(_rear_sensor)
 
 
@@ -368,6 +384,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_tick_driver_lod()
 	_tick_schedule()
+	_tick_scans(delta)
 	_player_hit_cooldown = maxf(0.0, _player_hit_cooldown - delta)
 	if _path.is_empty():
 		_plan_next_leg()
@@ -379,12 +396,9 @@ func _physics_process(delta: float) -> void:
 	var hold_for_light := _must_stop_for_signal(along, current_signal_state)
 	_update_reservation(along, hold_for_light)
 
-	var blocker: Object = null
-	var blocker_gap := INF
-	if _sensor != null and _sensor.is_colliding():
-		blocker = _sensor.get_collider()
-		blocker_gap = global_position.distance_to(_sensor.get_collision_point())
-	var pedestrian_gap := _pedestrian_gap_ahead()
+	var blocker := _blocker
+	var blocker_gap := _blocker_gap
+	var pedestrian_gap := _pedestrian_gap
 	_update_detour(delta, along, hold_for_light, blocker, blocker_gap)
 
 	var target_speed := cruise_speed
@@ -471,6 +485,33 @@ func _physics_process(delta: float) -> void:
 	_handle_player_impact()
 	if _wrap_at_bounds():
 		_plan_next_leg()
+
+
+## Refresh the two throttled scans. The forward raycast and the pedestrian box
+## query are the expensive parts of the traffic loop, so they run at ~10 Hz
+## with a per-car phase offset instead of once per physics tick.
+func _tick_scans(delta: float) -> void:
+	_scan_timer -= delta
+	if _scan_timer <= 0.0:
+		_scan_timer = SENSOR_SCAN_INTERVAL
+		_blocker = null
+		_blocker_gap = INF
+		if _sensor != null:
+			_sensor.force_raycast_update()
+			if _sensor.is_colliding():
+				_blocker = _sensor.get_collider()
+				_blocker_gap = global_position.distance_to(_sensor.get_collision_point())
+	_pedestrian_timer -= delta
+	if _pedestrian_timer <= 0.0:
+		_pedestrian_timer = PEDESTRIAN_SCAN_INTERVAL
+		_pedestrian_gap = _pedestrian_gap_ahead()
+
+
+## True while the cached forward scan sees another traffic car. Used by the
+## queue check so a following car recognises a red-light queue without
+## forcing a fresh raycast on every recursion.
+func sees_traffic_car() -> bool:
+	return _blocker is TrafficCar
 
 
 ## Ambient traffic follows the same timetable as the crowd: rush hour speeds
@@ -700,12 +741,10 @@ func _pick_destination() -> void:
 func is_holding_for_signal(depth := 0) -> bool:
 	if _waiting or _was_signal_stopped:
 		return true
-	if depth >= 12 or _sensor == null or not _sensor.is_colliding():
+	if depth >= 12 or not sees_traffic_car():
 		return false
-	var other := _sensor.get_collider()
-	if other is TrafficCar:
-		return (other as TrafficCar).is_holding_for_signal(depth + 1)
-	return false
+	var other := _blocker as TrafficCar
+	return other.is_holding_for_signal(depth + 1)
 
 
 func is_detouring() -> bool:
@@ -779,7 +818,11 @@ func _is_queue_blocker(blocker: Object) -> bool:
 func _try_reverse() -> void:
 	if _detour_cooldown > 0.0 or _blocked_for < 1.0:
 		return
-	if _rear_sensor == null or _rear_sensor.is_colliding():
+	if _rear_sensor == null:
+		_detour_cooldown = DETOUR_RETRY_TIME
+		return
+	_rear_sensor.force_raycast_update()
+	if _rear_sensor.is_colliding():
 		_detour_cooldown = DETOUR_RETRY_TIME
 		return
 	_blocked_for = 0.0

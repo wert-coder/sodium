@@ -25,9 +25,15 @@ var _no_shadow := false
 var _rain := false
 var _rain_nofx := false
 var _rain_nopuddle := false
+var _no_ped := false
+var _no_cars := false
+var _no_ssao := false
+var _no_glow := false
 var _frames := 0
 var _last_usec := 0
 var _samples: Array[float] = []
+var _cpu_samples: Array[float] = []
+var _physics_samples: Array[float] = []
 var _clock: WorldClock = null
 
 
@@ -52,6 +58,18 @@ func _ready() -> void:
 			_active = true
 			_rain = true
 			_rain_nopuddle = true
+		elif argument == "--perf-noped":
+			_active = true
+			_no_ped = true
+		elif argument == "--perf-nocars":
+			_active = true
+			_no_cars = true
+		elif argument == "--perf-nossao":
+			_active = true
+			_no_ssao = true
+		elif argument == "--perf-noglow":
+			_active = true
+			_no_glow = true
 	if not _active:
 		set_process(false)
 		return
@@ -80,15 +98,47 @@ func _process(_delta: float) -> void:
 				var puddles := node as Node3D
 				if puddles != null:
 					puddles.visible = false
+	if _frames == 1 and (_no_ssao or _no_glow):
+		var world := get_tree().root.find_child("WorldEnvironment", true, false) as WorldEnvironment
+		if world != null and world.environment != null:
+			if _no_ssao:
+				world.environment.ssao_enabled = false
+			if _no_glow:
+				world.environment.glow_enabled = false
+	if _frames == 1 and _no_ped:
+		var city := get_tree().get_first_node_in_group("city")
+		if city != null:
+			city.set_process(false)
+		for node in get_tree().get_nodes_in_group("pedestrians"):
+			if node is Pedestrian:
+				var walker := node as Pedestrian
+				walker.set_population_active(false)
+				walker.set_population_visible(false)
+	if _frames == 1 and _no_cars:
+		for group in ["cars", "traffic"]:
+			for node in get_tree().get_nodes_in_group(group):
+				var car := node as Node3D
+				if car != null:
+					car.process_mode = Node.PROCESS_MODE_DISABLED
+					car.visible = false
 
 	var now := Time.get_ticks_usec()
 	if _last_usec > 0:
 		_samples.append(float(now - _last_usec) / 1000.0)
+		if _frames >= WARMUP_FRAMES:
+			_cpu_samples.append(
+				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+			)
+			_physics_samples.append(
+				Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+			)
 	_last_usec = now
 	_frames += 1
 
 	if _frames == WARMUP_FRAMES:
 		_samples.clear()
+		_cpu_samples.clear()
+		_physics_samples.clear()
 		if _open_map:
 			var map := get_tree().get_first_node_in_group("map_screen")
 			if map != null and map.has_method("open"):
@@ -104,6 +154,25 @@ func _process(_delta: float) -> void:
 	var average := total / count
 	var p95 := _samples[int((count - 1) * 0.95)]
 	var worst := _samples[count - 1]
+	var cpu_p95 := _percentile(_cpu_samples, 0.95)
+	var physics_p95 := _percentile(_physics_samples, 0.95)
+	var cpu_avg := _average(_cpu_samples)
+	var physics_avg := _average(_physics_samples)
+	var pedestrians := get_tree().get_nodes_in_group("pedestrians").size()
+	var active_pedestrians := 0
+	for node in get_tree().get_nodes_in_group("pedestrians"):
+		if node is Pedestrian and (node as Pedestrian).is_population_active():
+			active_pedestrians += 1
+	var cars := get_tree().get_nodes_in_group("cars").size()
+	var traffic := get_tree().get_nodes_in_group("traffic").size()
+	var police := get_tree().get_nodes_in_group("police").size()
+	var city_lights := get_tree().get_nodes_in_group("city_lights").size()
+	var lit_lights := 0
+	for node in get_tree().get_nodes_in_group("city_lights"):
+		var light := node as Light3D
+		if light != null and light.visible and light.light_energy > 0.01:
+			lit_lights += 1
+	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	var draw_calls := int(RenderingServer.get_rendering_info(
 		RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME
 	))
@@ -117,7 +186,7 @@ func _process(_delta: float) -> void:
 	var window_size := DisplayServer.window_get_size()
 	var texture_size := get_viewport().get_texture().get_size()
 	var line := (
-		"[PERF] mode=%s frames=%d avg=%.2fms p95=%.2fms max=%.2fms fps=%.1f draws=%d objects=%d tris=%d res=%dx%d win=%dx%d tex=%dx%d scale=%.2f msaa=%d"
+		"[PERF] mode=%s frames=%d avg=%.2fms p95=%.2fms max=%.2fms fps=%.1f cpu95=%.2fms cpuavg=%.2fms phys95=%.2fms physavg=%.2fms nodes=%d peds=%d peds_on=%d cars=%d traffic=%d police=%d lights=%d lit=%d draws=%d objects=%d tris=%d res=%dx%d win=%dx%d tex=%dx%d scale=%.2f msaa=%d"
 		% [
 			"rain" if _rain else "map" if _open_map else "gameplay",
 			count,
@@ -125,6 +194,18 @@ func _process(_delta: float) -> void:
 			p95,
 			worst,
 			1000.0 / maxf(average, 0.001),
+			cpu_p95,
+			cpu_avg,
+			physics_p95,
+			physics_avg,
+			nodes,
+			pedestrians,
+			active_pedestrians,
+			cars,
+			traffic,
+			police,
+			city_lights,
+			lit_lights,
 			draw_calls,
 			objects,
 			triangles,
@@ -146,5 +227,22 @@ func _process(_delta: float) -> void:
 	if file != null:
 		file.store_line(line)
 	get_tree().quit()
+
+
+func _percentile(samples: Array[float], ratio: float) -> float:
+	if samples.is_empty():
+		return 0.0
+	var sorted := samples.duplicate()
+	sorted.sort()
+	return sorted[int((sorted.size() - 1) * ratio)]
+
+
+func _average(samples: Array[float]) -> float:
+	if samples.is_empty():
+		return 0.0
+	var total := 0.0
+	for sample in samples:
+		total += sample
+	return total / samples.size()
 
 

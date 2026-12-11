@@ -37,6 +37,12 @@ const COURIER_BOARD_POSITION := Vector3(8.0, 0.13, 48.0)
 const CHOP_SHOP_POSITION := Vector3(18.5, 0.13, 60.0)
 const SHAKEDOWN_BOARD_POSITION := Vector3(-18.5, 0.13, 60.0)
 
+## Keep the 3D render buffer at or below true 1080p. A HiDPI window can
+## otherwise render 2880×1620 for a 1920×1080 window (2.25x the pixels) and
+## halve the frame rate for no visible gain. UI/canvas stays at native size.
+const MAX_3D_PIXELS := 1920.0 * 1080.0
+const MIN_3D_SCALE := 0.5
+
 var police: PoliceDirector = null
 var hud: HUD = null
 var player: PlayerController = null
@@ -49,6 +55,32 @@ var theft_job: TheftJob = null
 var intimidation_job: IntimidationJob = null
 var job_log: JobLog = null
 var street_interactor: StreetInteractor = null
+var _render_cap_size := Vector2.ZERO
+
+
+## Debug captures and perf probes must never steal the user's keyboard or
+## mouse. Launched with `--debug-isolated`, the window cannot take focus, mouse
+## events pass through to the app underneath, and the scene tree stops
+## listening for input entirely. Normal play (tools/run_game.sh) is untouched.
+func _enter_tree() -> void:
+	if "--debug-isolated" not in OS.get_cmdline_user_args():
+		return
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+	DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_MOUSE_PASSTHROUGH, true)
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	get_tree().root.gui_disable_input = true
+	get_tree().root.set_process_input(false)
+	get_tree().root.set_process_unhandled_input(false)
+	# Tuck the debug window into the bottom-right corner so it cannot cover
+	# the app the user is actually working in.
+	var screen := DisplayServer.window_get_current_screen()
+	var usable := DisplayServer.screen_get_usable_rect(screen)
+	var window_size := DisplayServer.window_get_size()
+	DisplayServer.window_set_position(Vector2i(
+		maxi(usable.position.x, usable.position.x + usable.size.x - window_size.x - 24),
+		maxi(usable.position.y, usable.position.y + usable.size.y - window_size.y - 24)
+	))
+	print("[Main] Debug input isolated")
 
 
 func _ready() -> void:
@@ -225,6 +257,23 @@ func _ready() -> void:
 	_prune_decor_shadows()
 	GameState.show_toast("Welcome to Nightfall City")
 	print("[Main] Sodium ready")
+
+
+## Holds the 3D buffer at 1080p even when the window is larger (a maximized
+## HiDPI window otherwise multiplies the pixel cost). Re-applies on resize.
+func _process(_delta: float) -> void:
+	var texture := get_viewport().get_texture()
+	if texture == null:
+		return
+	var render_size := texture.get_size()
+	if render_size.x <= 0 or render_size == _render_cap_size:
+		return
+	_render_cap_size = render_size
+	var pixels := float(render_size.x * render_size.y)
+	var scale := clampf(
+		sqrt(MAX_3D_PIXELS / maxf(pixels, 1.0)), MIN_3D_SCALE, 1.0
+	)
+	get_viewport().scaling_3d_scale = scale
 
 
 ## Small dressing around the spawn plaza (door panels, dummy limbs, boards,

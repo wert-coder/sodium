@@ -39,12 +39,14 @@ const STREET_VENDOR_SPACING := 58.0
 ## the local working set drops, hidden walkers are recycled onto sidewalks
 ## around the player, so every district stays busy without paying for 160
 ## actors at once.
-const PEDESTRIAN_SIM_RADIUS := 135.0
+const PEDESTRIAN_SIM_RADIUS := 115.0
 const PEDESTRIAN_SLEEP_RADIUS := 165.0
 const PEDESTRIAN_VISIBLE_RADIUS := 220.0
-const PEDESTRIAN_NEAR_TARGET := 48
-const PEDESTRIAN_RELOCATE_MIN := 105.0
-const PEDESTRIAN_RELOCATE_MAX := 135.0
+## Thirty-two simulated walkers keep the 24-walker foreground contract while
+## cutting the crowd CPU budget by a third versus the old 48-walker working set.
+const PEDESTRIAN_NEAR_TARGET := 32
+const PEDESTRIAN_RELOCATE_MIN := 90.0
+const PEDESTRIAN_RELOCATE_MAX := 112.0
 const PEDESTRIAN_RELOCATE_BATCH := 6
 const PEDESTRIAN_LOD_INTERVAL := 0.5
 ## Twenty-four walkers start on the centre block and its neighbours so the
@@ -139,11 +141,11 @@ const RESIDENTIAL_COLORS := [
 	Color("#71604C"),
 ]
 const INDUSTRIAL_COLORS := [
-	Color("#4A4A48"),
-	Color("#5A5248"),
-	Color("#3E4448"),
-	Color("#6A5A48"),
-	Color("#52504A"),
+	Color("#7A7E7C"),
+	Color("#8A7658"),
+	Color("#606A70"),
+	Color("#94886F"),
+	Color("#5E6462"),
 ]
 const NEON_COLORS := [Color("#45E0D0"), Color("#FF4FA3"), Color("#FFB25E"), Color("#7C9CFF")]
 const TRAFFIC_COLORS := [
@@ -1173,6 +1175,10 @@ func _plan_buildings(
 		# Stored so cell planning can keep glazing, awnings, and signs on the
 		# street face instead of wrapping every elevation.
 		building["outward"] = outward
+		if district == District.INDUSTRIAL:
+			_plan_industrial_kit(
+				building, outward, center, layouts.size() == 1
+			)
 		var enterable_chance := 0.34
 		if district == District.DOWNTOWN:
 			enterable_chance = 0.22
@@ -1212,6 +1218,214 @@ func _outward_direction(
 	if rng.randf() < 0.5:
 		return Vector3(signf(offset.x), 0.0, 0.0)
 	return Vector3(0.0, 0.0, signf(offset.y))
+
+
+## Industrial lots need more than a blank shed wall. Sawtooth roofs, silos, and
+## truck doors are hashed from the footprint rather than drawn from the block
+## RNG, so the existing city layout and building sequence stay identical.
+func _plan_industrial_kit(
+	building: Dictionary,
+	outward: Vector3,
+	block_center: Vector3,
+	single_lot: bool
+) -> void:
+	var base: Vector3 = building["center"]
+	var size: Vector3 = building["size"]
+	var height := size.y
+	var along_x := absf(outward.x) > 0.5
+	var span := size.z if along_x else size.x
+	var run := size.x if along_x else size.z
+	var tangent := Vector3(outward.z, 0.0, -outward.x)
+	var top := base + Vector3(0.0, height, 0.0)
+	var seed_value := absi(hash(Vector3i(
+		roundi(base.x * 10.0), roundi(base.z * 10.0), 6131
+	)))
+	var kit: Array[Dictionary] = []
+
+	var sawtooth := (seed_value % 100) < 62 and height >= 7.5 and span >= 11.0
+	if sawtooth:
+		var count := clampi(int(round(span / 5.2)), 2, 6)
+		var tooth_width := span / float(count)
+		var tooth_height := clampf(run * 0.09, 1.2, 2.6)
+		var yaw := atan2(outward.x, outward.z)
+		# A sawtooth roof replaces the generic roof clutter: boxes would poke
+		# through the teeth and hide the industrial silhouette.
+		var roof_props := building["roof"] as Array[Dictionary]
+		roof_props.clear()
+		for index in count:
+			var offset := -span * 0.5 + tooth_width * (index + 0.5)
+			kit.append({
+				"kind": "sawtooth",
+				"position": top + tangent * offset + Vector3.UP * 0.02,
+				"size": Vector3(tooth_width, tooth_height, run),
+				"yaw": yaw,
+				"color": Color("#5F676C").lightened(0.02 * float(index % 2)),
+			})
+			# A clerestory strip on each tooth's vertical face reads as the
+			# glazed north light of a real sawtooth shed. It is opaque in the
+			# welded vertex-colour batch, so it never costs a transparent pass.
+			kit.append({
+				"kind": "box",
+				"position": (
+					top
+					+ tangent * (offset + tooth_width * 0.5 - 0.09)
+					+ Vector3.UP * (tooth_height * 0.12)
+				),
+				"size": Vector3(0.1, tooth_height * 0.68, run * 0.90),
+				"yaw": yaw,
+				"color": Color("#5D707C"),
+			})
+
+	if (seed_value >> 4) % 100 < 82:
+		var bay_count := 1 if span < 24.0 else 2
+		var door_width := minf(5.6, span * (0.34 if bay_count == 1 else 0.25))
+		var door_height := clampf(height * 0.42, 3.2, 4.2)
+		for index in bay_count:
+			var offset := 0.0
+			if bay_count == 1:
+				offset = span * 0.16 * (1.0 if (seed_value & 1) == 0 else -1.0)
+			else:
+				offset = (-0.23 + 0.46 * index) * span
+			var door_center := base
+			door_center += outward * (run * 0.5 + 0.08)
+			door_center += tangent * offset
+			door_center.y = base.y
+			var door_size := Vector3(door_width, door_height, 0.16)
+			var canopy_size := Vector3(door_width + 1.4, 0.24, 2.1)
+			if along_x:
+				door_size = Vector3(0.16, door_height, door_width)
+				canopy_size = Vector3(2.1, 0.24, door_width + 1.4)
+			kit.append(_industrial_box(
+				door_center, door_size, Color("#262B30"), "door"
+			))
+
+			var canopy_center := base
+			canopy_center += outward * (run * 0.5 + 1.05)
+			canopy_center += tangent * offset
+			canopy_center.y = base.y + door_height + 0.35
+			kit.append(_industrial_box(
+				canopy_center, canopy_size, Color("#3A4147"), "canopy"
+			))
+
+			var sign_center := base
+			sign_center += outward * (run * 0.5 + 0.16)
+			sign_center += tangent * offset
+			sign_center.y = base.y + door_height + 0.62
+			var sign_size := Vector3(door_width * 0.78, 0.75, 0.12)
+			if along_x:
+				sign_size = Vector3(0.12, 0.75, door_width * 0.78)
+			kit.append({
+				"kind": "sign",
+				"position": sign_center,
+				"size": sign_size,
+				"color": Color("#B08A3E"),
+			})
+
+			for side in [-1.0, 1.0]:
+				var post_center := base
+				post_center += outward * (run * 0.5 + 1.92)
+				post_center += tangent * (
+					offset + side * (door_width * 0.5 + 0.32)
+				)
+				post_center.y = base.y
+				kit.append(_industrial_box(
+					post_center,
+					Vector3(0.15, door_height + 0.22, 0.15),
+					Color("#C79A32"),
+					"post"
+				))
+
+			var crate_side := (
+				-1.0 if ((seed_value >> (index + 5)) & 1) == 0 else 1.0
+			)
+			var crate_center := base
+			crate_center += outward * (run * 0.5 + 0.95)
+			crate_center += tangent * (
+				offset + crate_side * (door_width * 0.5 + 0.95)
+			)
+			crate_center.y = base.y
+			kit.append(_industrial_box(
+				crate_center, Vector3(0.9, 0.75, 0.9),
+				Color("#6B5238"), "crate"
+			))
+			kit.append(_industrial_box(
+				crate_center + Vector3(0.0, 0.73, 0.0),
+				Vector3(0.65, 0.55, 0.7), Color("#7C6040"), "crate"
+			))
+
+	if single_lot and (seed_value >> 9) % 100 < 46:
+		# Keep the silo clear of the 18.5 m walker ring, so the side yard reads
+		# as industrial without dropping a solid cylinder across a sidewalk.
+		var radius := clampf((18.0 - span * 0.5 - 0.45) * 0.5, 0.9, 1.8)
+		var side := 1.0 if ((seed_value >> 11) & 1) == 0 else -1.0
+		var silo_center := base
+		# Silos stand in the side yard, where they read from the street as a
+		# vertical counterpoint to the low shed instead of hiding behind it.
+		silo_center += tangent * side * (span * 0.5 + radius + 0.45)
+		silo_center -= outward * (run * 0.18)
+		silo_center.y = base.y
+		var fits := (
+			absf(silo_center.x - block_center.x) + radius <= 18.2
+			and absf(silo_center.z - block_center.z) + radius <= 18.2
+		)
+		if fits:
+			var silo_height := clampf(height + 3.2, 11.5, 19.0)
+			var diameter := radius * 2.0
+			kit.append({
+				"kind": "silo",
+				"position": silo_center,
+				"size": Vector3(diameter, silo_height, diameter),
+				"color": Color("#3E4648"),
+			})
+			kit.append({
+				"kind": "silo_cap",
+				"position": silo_center + Vector3.UP * silo_height,
+				"size": Vector3(diameter, radius * 0.95, diameter),
+				"color": Color("#2C3335"),
+			})
+			for band_fraction in [0.30, 0.55, 0.78]:
+				kit.append({
+					"kind": "silo_band",
+					"position": silo_center + Vector3.UP * (
+						silo_height * band_fraction
+					),
+					"size": Vector3(
+						diameter * 1.04, 0.16, diameter * 1.04
+					),
+					"color": Color("#313A3C"),
+				})
+
+	# A pale eaves fascia draws the shed's roofline against the dark wall and
+	# echoes the galvanised roof, so the block reads as a warehouse from the
+	# street even when the facade itself is in shade.
+	var fascia_position := base
+	fascia_position += outward * (run * 0.5 + 0.11)
+	fascia_position.y = base.y + height - 0.46
+	var fascia_size := Vector3(span, 0.45, 0.22)
+	if along_x:
+		fascia_size = Vector3(0.22, 0.45, span)
+	kit.append({
+		"kind": "fascia",
+		"position": fascia_position,
+		"size": fascia_size,
+		"color": Color("#D6D4C8"),
+	})
+
+	building["industrial"] = kit
+
+
+func _industrial_box(
+	position: Vector3,
+	size: Vector3,
+	color: Color,
+	kind := "box"
+) -> Dictionary:
+	return {
+		"kind": kind,
+		"position": position,
+		"size": size,
+		"color": color,
+	}
 
 
 ## Carves a street-level room out of the building's ground floor. The block

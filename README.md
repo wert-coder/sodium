@@ -44,16 +44,16 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (532 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, directional damage and skid audio, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
+# Headless integration test (533 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, directional damage and skid audio, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# World acceptance (433 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, directional panel damage and repair, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors, street furniture, and the save round-trip)
+# World acceptance (499 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, directional panel damage and repair, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors, street furniture, and the save round-trip)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
 
-# Economy acceptance (567 checks: ammo packs and reserve cap, repair quotes, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, safehouse rest, prompt precedence, ammo save/load)
+# Economy acceptance (586 checks: ammo packs and reserve cap, repair quotes, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, safehouse rest, prompt precedence, ammo save/load)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/economy_test.tscn
 
-# Melee acceptance (144 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking, input spam, pause, driving lockout)
+# Melee acceptance (141 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking, input spam, pause, driving lockout)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/melee_test.tscn
 
 # Firearm acceptance (195 checks: bindings, first-person viewmodel, equip/aim, sight alignment, spread bloom, faster fire rate, body/headshot damage, reload, police loot, aimed-pistol panic, reactions, walls, vehicle lockout, police targets, recoil, casings, positional impacts, hitmarker)
@@ -65,7 +65,7 @@ The first launch imports assets and may take a few seconds.
 # Cover acceptance (48 checks: low/high classification, sight lines, scoring, agent states, drill wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/cover_test.tscn
 
-# Police acceptance (200 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, three liveries and duty kit, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, siren lifecycle, lockdown roadblock, capped knockback, HUD, main wiring)
+# Police acceptance (210 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, three liveries and duty kit, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, siren lifecycle, lockdown roadblock, capped knockback, HUD, main wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/police_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries
@@ -85,7 +85,7 @@ The first launch imports assets and may take a few seconds.
 /Applications/Godot.app/Contents/MacOS/Godot --path game -- --screenshot=pickup
 /Applications/Godot.app/Contents/MacOS/Godot --path game -- --screenshot=shoot
 
-# macOS: keep a windowed run out of the foreground
+# macOS: keep a windowed run out of the foreground, block its input, and restore focus
 ./tools/run_background.sh --path "$PWD/game" --resolution 1280x720 -- --screenshot=pickup
 
 # Record the scripted demo through Movie Maker (AVI; encode to MP4 separately)
@@ -186,6 +186,10 @@ for deadzones, sensitivity, and the full binding table.
 | --- |
 | ![Sunlit weathered brick frontage with real masonry relief, staggered windows, downpipes, a meter box, and dark shop glazing under awnings](docs/media/screenshot-masonry.png) |
 
+| Industrial yard |
+| --- |
+| ![Sawtooth warehouse roof, pale eaves fascia, truck canopies on yellow posts, crates, and a banded silo in the industrial outer ring](docs/media/screenshot-industrial.png) |
+
 | Park | Full city map |
 | --- | --- |
 | ![Park with grass, crossed paths, trees, benches, and planters surrounded by buildings](docs/media/screenshot-park.png) | ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
@@ -273,8 +277,9 @@ the issue tracker, pull requests, CI, and release assets.
   cycle with arm swing, bob, lean, jump tuck, landing dip, coyote time, jump buffering, three
   on-foot paces (Alt walk, default jog, Shift run) with sprint FOV blending, and an analogue stick
   that scales pace with deflection; running is never gated by a resource, so chases stay at full
-  speed; drawing the pistol blends into a first-person view with a procedural viewmodel, and
-  holstering or driving returns cleanly to the chase camera
+  speed; the chase camera sits slightly over the right shoulder so the player reads in the
+  lower-left third and the street ahead stays clear; drawing the pistol blends into a first-person
+  view with a procedural viewmodel, and holstering or driving returns cleanly to the chase camera
 - Full controller parity for movement, camera, sprint, jump, interaction, vehicles, pause, and map,
   with deadzones and glyphs that switch between keyboard, Xbox, and PlayStation labels
 - Melee combat: a three-hit punch combo with a procedural shoulder/arm rig that visibly winds up,
