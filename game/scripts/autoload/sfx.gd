@@ -35,6 +35,7 @@ const SOUND_PATHS := {
 	"skid_loop": preload("res://assets/audio/skid_loop.wav"),
 	"tyre_roll_loop": preload("res://assets/audio/tyre_roll_loop.wav"),
 	"car_crash": preload("res://assets/audio/car_crash.wav"),
+	"explosion": preload("res://assets/audio/explosion.wav"),
 	"rain_loop": preload("res://assets/audio/rain_loop.wav"),
 	"thunder": preload("res://assets/audio/thunder.wav"),
 	"city_day_loop": preload("res://assets/audio/city_day_loop.wav"),

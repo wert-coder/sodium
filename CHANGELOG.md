@@ -10,11 +10,27 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Fixed
 
+- Police and street props now behave as physical objects. Officers take firearm, melee, and
+  vehicle hits; cruisers absorb gunfire and melee, explode after enough damage, hurt nearby
+  actors, leave a short-lived wreck, and otherwise drive away instead of vanishing; hijacking a
+  cruiser puts its driver on the pavement in pursuit; and batched poles, trees, benches,
+  hydrants, bins, bollards, planters, café furniture, umbrellas, and vendor carts carry
+  colliders so the player and traffic stop at them.
 - Batched streetlight glow no longer logs a missing-`fixture_batch` metadata error for practicals
   that own their mesh instead of a cell fixture batch.
 
 ### Changed
 
+- Police response realism: dispatch now answers once per district per 8 s radio window, only on
+  a tier increase or a crime more than 45 m from the last call, so a burst of gunfire no longer
+  summons a fresh wave per shot. Pursuit cars enter from 64–86 m, automatic officer revival
+  waits for a patrol node at least 55 m from the player, and ambient traffic keeps about ten
+  cars inside 170 m by recycling only cars already outside that ring.
+- Camera and UI readability: third-person look now reaches 63° upward instead of 23° so the sky
+  and upper storeys are visible, the shoulder camera recentres sooner, and the HUD plus pause
+  menu were rebuilt with larger wallet, police, objective, vitals, weapon, and speed cards, a
+  wrapped control pill, and a 1080 px pause panel with a live keyboard/controller controls
+  reference.
 - Industrial district identity (R2-10): the outer ring now reads as a working industrial
   district instead of rows of blank sheds. Hash-derived yard kits cover 338 industrial blocks and
   388 lots with 1,261 sawtooth roof teeth, 133 side-yard silos with banding and cone caps, and 585

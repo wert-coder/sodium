@@ -112,55 +112,92 @@ func _build_ui() -> void:
 	damage_overlay.color = Color(0.72, 0.06, 0.06, 0.0)
 	root.add_child(damage_overlay)
 
-	var title := Label.new()
-	title.text = "SODIUM"
-	title.position = Vector2(24, 18)
-	title.add_theme_font_size_override("font_size", 14)
-	title.add_theme_color_override("font_color", Color("#9AA3B2"))
-	root.add_child(title)
+	# Wallet card: the number is the one thing the player checks at a glance,
+	# so it gets the largest type on screen and its own quiet label.
+	var wallet_panel := PanelContainer.new()
+	wallet_panel.name = "WalletPanel"
+	wallet_panel.position = Vector2(24, 18)
+	wallet_panel.size = Vector2(300, 74)
+	wallet_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var wallet_style := StyleBoxFlat.new()
+	wallet_style.bg_color = Color(0.028, 0.038, 0.052, 0.86)
+	wallet_style.border_color = Color(0.96, 0.77, 0.32, 0.35)
+	wallet_style.set_border_width_all(1)
+	wallet_style.set_border_width(SIDE_LEFT, 3)
+	wallet_style.set_corner_radius_all(9)
+	wallet_style.set_content_margin_all(10)
+	wallet_panel.add_theme_stylebox_override("panel", wallet_style)
+	root.add_child(wallet_panel)
+
+	var wallet_box := VBoxContainer.new()
+	wallet_box.add_theme_constant_override("separation", 0)
+	wallet_panel.add_child(wallet_box)
+
+	var tag_row := HBoxContainer.new()
+	tag_row.add_theme_constant_override("separation", 6)
+	wallet_box.add_child(tag_row)
+
+	var wallet_tag := Label.new()
+	wallet_tag.text = "SODIUM"
+	wallet_tag.add_theme_font_size_override("font_size", 10)
+	wallet_tag.add_theme_color_override("font_color", Color("#8B9AA7"))
+	tag_row.add_child(wallet_tag)
+
+	var wallet_rule := ColorRect.new()
+	wallet_rule.custom_minimum_size = Vector2(1.0, 10.0)
+	wallet_rule.color = Color(0.55, 0.62, 0.70, 0.35)
+	wallet_rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tag_row.add_child(wallet_rule)
+
+	var cash_tag := Label.new()
+	cash_tag.text = "CASH"
+	cash_tag.add_theme_font_size_override("font_size", 10)
+	cash_tag.add_theme_color_override("font_color", Color("#8B9AA7"))
+	tag_row.add_child(cash_tag)
 
 	money_label = Label.new()
-	money_label.position = Vector2(24, 36)
-	money_label.add_theme_font_size_override("font_size", 30)
+	money_label.text = "$0"
+	money_label.add_theme_font_size_override("font_size", 34)
 	money_label.add_theme_color_override("font_color", Color("#F5C451"))
-	root.add_child(money_label)
+	wallet_box.add_child(money_label)
 
 	police_panel = PanelContainer.new()
 	police_panel.name = "PolicePanel"
-	police_panel.position = Vector2(24, 84)
-	police_panel.size = Vector2(280, 80)
+	police_panel.position = Vector2(24, 104)
+	police_panel.size = Vector2(300, 96)
 	police_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_police_style = StyleBoxFlat.new()
-	_police_style.bg_color = Color(0.035, 0.045, 0.065, 0.82)
+	_police_style.bg_color = Color(0.028, 0.038, 0.052, 0.86)
 	_police_style.border_color = Color(0.27, 0.85, 0.75, 0.45)
 	_police_style.set_border_width_all(1)
-	_police_style.set_corner_radius_all(6)
-	_police_style.set_content_margin_all(10)
+	_police_style.set_border_width(SIDE_LEFT, 3)
+	_police_style.set_corner_radius_all(9)
+	_police_style.set_content_margin_all(11)
 	police_panel.add_theme_stylebox_override("panel", _police_style)
 	root.add_child(police_panel)
 
 	var police_box := VBoxContainer.new()
-	police_box.add_theme_constant_override("separation", 2)
+	police_box.add_theme_constant_override("separation", 5)
 	police_panel.add_child(police_box)
 
 	police_label = Label.new()
 	police_label.text = "DOWNTOWN · CALM"
-	police_label.add_theme_font_size_override("font_size", 14)
+	police_label.add_theme_font_size_override("font_size", 16)
 	police_label.add_theme_color_override("font_color", Color("#6FE3C1"))
 	police_box.add_child(police_label)
 
 	police_bar = ProgressBar.new()
-	police_bar.custom_minimum_size = Vector2(244, 8)
+	police_bar.custom_minimum_size = Vector2(0.0, 9.0)
 	police_bar.show_percentage = false
 	police_bar.max_value = 100.0
 	police_bar.value = 0.0
 	var police_background := StyleBoxFlat.new()
-	police_background.bg_color = Color(0.08, 0.09, 0.12, 0.9)
-	police_background.set_corner_radius_all(3)
+	police_background.bg_color = Color(0.06, 0.075, 0.10, 0.95)
+	police_background.set_corner_radius_all(4)
 	police_bar.add_theme_stylebox_override("background", police_background)
 	_police_fill = StyleBoxFlat.new()
 	_police_fill.bg_color = Color("#6FE3C1")
-	_police_fill.set_corner_radius_all(3)
+	_police_fill.set_corner_radius_all(4)
 	police_bar.add_theme_stylebox_override("fill", _police_fill)
 	police_box.add_child(police_bar)
 
@@ -176,12 +213,13 @@ func _build_ui() -> void:
 	objective_panel.offset_left = -364.0
 	objective_panel.offset_right = -24.0
 	objective_panel.offset_top = 20.0
-	objective_panel.offset_bottom = 124.0
+	objective_panel.offset_bottom = 142.0
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.035, 0.045, 0.065, 0.82)
+	panel_style.bg_color = Color(0.028, 0.038, 0.052, 0.86)
 	panel_style.border_color = Color(0.27, 0.85, 0.75, 0.55)
 	panel_style.set_border_width_all(1)
-	panel_style.set_corner_radius_all(6)
+	panel_style.set_border_width(SIDE_LEFT, 3)
+	panel_style.set_corner_radius_all(9)
 	panel_style.set_content_margin_all(14)
 	objective_panel.add_theme_stylebox_override("panel", panel_style)
 	root.add_child(objective_panel)
@@ -213,14 +251,14 @@ func _build_ui() -> void:
 	clock_label = Label.new()
 	clock_label.text = "21:30"
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	clock_label.add_theme_font_size_override("font_size", 22)
+	clock_label.add_theme_font_size_override("font_size", 24)
 	clock_label.add_theme_color_override("font_color", Color("#E8EDF4"))
 	clock_box.add_child(clock_label)
 
 	weather_label = Label.new()
 	weather_label.text = "CLEAR"
 	weather_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	weather_label.add_theme_font_size_override("font_size", 10)
+	weather_label.add_theme_font_size_override("font_size", 11)
 	weather_label.add_theme_color_override("font_color", Color("#F2C879"))
 	clock_box.add_child(weather_label)
 
@@ -228,17 +266,27 @@ func _build_ui() -> void:
 	view_label.name = "ViewLabel"
 	view_label.text = "THIRD PERSON"
 	view_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	view_label.add_theme_font_size_override("font_size", 9)
-	view_label.add_theme_color_override("font_color", Color("#77879A"))
+	view_label.add_theme_font_size_override("font_size", 10)
+	view_label.add_theme_color_override("font_color", Color("#8B9AA7"))
 	clock_box.add_child(view_label)
+
+	var objective_box := VBoxContainer.new()
+	objective_box.add_theme_constant_override("separation", 4)
+	objective_panel.add_child(objective_box)
+
+	var objective_tag := Label.new()
+	objective_tag.text = "OBJECTIVE"
+	objective_tag.add_theme_font_size_override("font_size", 10)
+	objective_tag.add_theme_color_override("font_color", Color("#6FE3C1"))
+	objective_box.add_child(objective_tag)
 
 	objective_label = Label.new()
 	objective_label.text = "First Job"
 	_objective_raw = "First Job"
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	objective_label.add_theme_font_size_override("font_size", 18)
+	objective_label.add_theme_font_size_override("font_size", 19)
 	objective_label.add_theme_color_override("font_color", Color("#F2F0EA"))
-	objective_panel.add_child(objective_label)
+	objective_box.add_child(objective_label)
 
 	_build_vitals(root)
 
@@ -250,8 +298,8 @@ func _build_ui() -> void:
 	target_panel.anchor_bottom = 1.0
 	target_panel.offset_left = -220.0
 	target_panel.offset_right = 220.0
-	target_panel.offset_top = -198.0
-	target_panel.offset_bottom = -150.0
+	target_panel.offset_top = -232.0
+	target_panel.offset_bottom = -184.0
 	target_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	target_panel.visible = false
 	root.add_child(target_panel)
@@ -260,23 +308,23 @@ func _build_ui() -> void:
 	target_name_label.position = Vector2(0, 0)
 	target_name_label.size = Vector2(440, 24)
 	target_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	target_name_label.add_theme_font_size_override("font_size", 16)
+	target_name_label.add_theme_font_size_override("font_size", 18)
 	target_name_label.add_theme_color_override("font_color", ACCENT_COLOR)
 	target_panel.add_child(target_name_label)
 
 	target_bar = ProgressBar.new()
 	target_bar.position = Vector2(60, 30)
-	target_bar.size = Vector2(320, 10)
+	target_bar.size = Vector2(320, 12)
 	target_bar.show_percentage = false
 	target_bar.max_value = 100.0
 	target_bar.value = 100.0
 	var target_background := StyleBoxFlat.new()
-	target_background.bg_color = Color(0.08, 0.09, 0.12, 0.9)
-	target_background.set_corner_radius_all(3)
+	target_background.bg_color = Color(0.06, 0.075, 0.10, 0.95)
+	target_background.set_corner_radius_all(4)
 	target_bar.add_theme_stylebox_override("background", target_background)
 	var target_fill := StyleBoxFlat.new()
 	target_fill.bg_color = DANGER_COLOR
-	target_fill.set_corner_radius_all(3)
+	target_fill.set_corner_radius_all(4)
 	target_bar.add_theme_stylebox_override("fill", target_fill)
 	target_panel.add_child(target_bar)
 
@@ -299,19 +347,34 @@ func _build_ui() -> void:
 		"WASD move · Shift run · Alt walk · Space jump/handbrake · F vehicle · E interact · R retry · "
 		+ "M map · F5/F9 save/load"
 	)
-	hint_label.anchor_left = 0.5
-	hint_label.anchor_right = 0.5
-	hint_label.anchor_top = 1.0
-	hint_label.anchor_bottom = 1.0
-	hint_label.offset_left = -420.0
-	hint_label.offset_right = 420.0
-	hint_label.offset_top = -30.0
-	hint_label.offset_bottom = -4.0
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hint_label.add_theme_font_size_override("font_size", 12)
-	hint_label.add_theme_color_override("font_color", Color(0.6, 0.64, 0.70, 0.75))
-	root.add_child(hint_label)
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint_label.add_theme_font_size_override("font_size", 13)
+	hint_label.add_theme_color_override("font_color", Color(0.74, 0.80, 0.86, 0.92))
+
+	# The control legend is reference text, not a headline. A dim pill keeps it
+	# off the world while still staying legible at 1080p.
+	var hint_panel := PanelContainer.new()
+	hint_panel.name = "HintPanel"
+	hint_panel.anchor_left = 0.5
+	hint_panel.anchor_right = 0.5
+	hint_panel.anchor_top = 1.0
+	hint_panel.anchor_bottom = 1.0
+	hint_panel.offset_left = -400.0
+	hint_panel.offset_right = 400.0
+	hint_panel.offset_top = -62.0
+	hint_panel.offset_bottom = -10.0
+	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hint_style := StyleBoxFlat.new()
+	hint_style.bg_color = Color(0.020, 0.028, 0.038, 0.72)
+	hint_style.border_color = Color(0.35, 0.44, 0.52, 0.22)
+	hint_style.set_border_width_all(1)
+	hint_style.set_corner_radius_all(7)
+	hint_style.set_content_margin_all(6)
+	hint_panel.add_theme_stylebox_override("panel", hint_style)
+	hint_panel.add_child(hint_label)
+	root.add_child(hint_panel)
 
 	speed_label = Label.new()
 	speed_label.anchor_left = 1.0
@@ -320,10 +383,10 @@ func _build_ui() -> void:
 	speed_label.anchor_bottom = 1.0
 	speed_label.offset_left = -220.0
 	speed_label.offset_right = -24.0
-	speed_label.offset_top = -80.0
-	speed_label.offset_bottom = -44.0
+	speed_label.offset_top = -56.0
+	speed_label.offset_bottom = -20.0
 	speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	speed_label.add_theme_font_size_override("font_size", 22)
+	speed_label.add_theme_font_size_override("font_size", 26)
 	speed_label.add_theme_color_override("font_color", Color("#7CC7FF"))
 	root.add_child(speed_label)
 
@@ -335,8 +398,8 @@ func _build_ui() -> void:
 	vehicle_condition_label.anchor_bottom = 1.0
 	vehicle_condition_label.offset_left = -300.0
 	vehicle_condition_label.offset_right = -24.0
-	vehicle_condition_label.offset_top = -106.0
-	vehicle_condition_label.offset_bottom = -82.0
+	vehicle_condition_label.offset_top = -84.0
+	vehicle_condition_label.offset_bottom = -58.0
 	vehicle_condition_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	vehicle_condition_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	vehicle_condition_label.add_theme_font_size_override("font_size", 14)
@@ -349,17 +412,18 @@ func _build_ui() -> void:
 	weapon_panel.anchor_right = 1.0
 	weapon_panel.anchor_top = 1.0
 	weapon_panel.anchor_bottom = 1.0
-	weapon_panel.offset_left = -244.0
+	weapon_panel.offset_left = -252.0
 	weapon_panel.offset_right = -24.0
-	weapon_panel.offset_top = -140.0
-	weapon_panel.offset_bottom = -88.0
+	weapon_panel.offset_top = -162.0
+	weapon_panel.offset_bottom = -100.0
 	weapon_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var weapon_style := StyleBoxFlat.new()
-	weapon_style.bg_color = Color(0.035, 0.045, 0.065, 0.82)
+	weapon_style.bg_color = Color(0.028, 0.038, 0.052, 0.86)
 	weapon_style.border_color = Color(0.27, 0.85, 0.75, 0.45)
 	weapon_style.set_border_width_all(1)
-	weapon_style.set_corner_radius_all(6)
-	weapon_style.set_content_margin_all(8)
+	weapon_style.set_border_width(SIDE_LEFT, 3)
+	weapon_style.set_corner_radius_all(9)
+	weapon_style.set_content_margin_all(10)
 	weapon_panel.add_theme_stylebox_override("panel", weapon_style)
 	weapon_panel.visible = false
 	root.add_child(weapon_panel)
@@ -370,14 +434,14 @@ func _build_ui() -> void:
 
 	weapon_label = Label.new()
 	weapon_label.text = "PISTOL"
-	weapon_label.add_theme_font_size_override("font_size", 12)
+	weapon_label.add_theme_font_size_override("font_size", 13)
 	weapon_label.add_theme_color_override("font_color", Color("#9AA3B2"))
 	weapon_box.add_child(weapon_label)
 
 	ammo_label = Label.new()
 	ammo_label.text = "12 / 48"
 	ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	ammo_label.add_theme_font_size_override("font_size", 22)
+	ammo_label.add_theme_font_size_override("font_size", 26)
 	ammo_label.add_theme_color_override("font_color", Color("#F2F0EA"))
 	weapon_box.add_child(ammo_label)
 
@@ -577,12 +641,12 @@ func _build_vitals(root: Control) -> void:
 	vitals_panel.anchor_top = 1.0
 	vitals_panel.anchor_bottom = 1.0
 	vitals_panel.offset_left = 24.0
-	vitals_panel.offset_right = 414.0
-	vitals_panel.offset_top = -128.0
-	vitals_panel.offset_bottom = -30.0
+	vitals_panel.offset_right = 344.0
+	vitals_panel.offset_top = -166.0
+	vitals_panel.offset_bottom = -68.0
 	vitals_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.028, 0.040, 0.054, 0.82)
+	panel_style.bg_color = Color(0.028, 0.038, 0.052, 0.86)
 	panel_style.border_color = Color(0.27, 0.85, 0.75, 0.26)
 	panel_style.set_border_width_all(1)
 	panel_style.set_border_width(SIDE_LEFT, 3)
@@ -594,7 +658,7 @@ func _build_vitals(root: Control) -> void:
 	root.add_child(vitals_panel)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 8)
 	vitals_panel.add_child(box)
 
 	var header := HBoxContainer.new()
@@ -604,14 +668,14 @@ func _build_vitals(root: Control) -> void:
 	var icon := VitalsIcon.new()
 	icon.kind = "health"
 	icon.color = DANGER_COLOR
-	icon.custom_minimum_size = Vector2(13.0, 13.0)
+	icon.custom_minimum_size = Vector2(14.0, 14.0)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(icon)
 
 	var title := Label.new()
 	title.text = "VITALS"
-	title.add_theme_font_size_override("font_size", 10)
-	title.add_theme_color_override("font_color", Color("#7E909D"))
+	title.add_theme_font_size_override("font_size", 11)
+	title.add_theme_color_override("font_color", Color("#8B9CA8"))
 	header.add_child(title)
 
 	var spacer := Control.new()
@@ -637,25 +701,25 @@ func _build_vitals(root: Control) -> void:
 	health_bar.show_percentage = false
 	health_bar.max_value = 100.0
 	health_bar.value = 100.0
-	health_bar.custom_minimum_size = Vector2(0.0, 10.0)
+	health_bar.custom_minimum_size = Vector2(0.0, 12.0)
 	health_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	health_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	health_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var health_background := StyleBoxFlat.new()
 	health_background.bg_color = Color(0.04, 0.055, 0.070, 0.95)
-	health_background.set_corner_radius_all(4)
+	health_background.set_corner_radius_all(5)
 	health_bar.add_theme_stylebox_override("background", health_background)
 	_health_fill = StyleBoxFlat.new()
 	_health_fill.bg_color = DANGER_COLOR
-	_health_fill.set_corner_radius_all(4)
+	_health_fill.set_corner_radius_all(5)
 	health_bar.add_theme_stylebox_override("fill", _health_fill)
 	health_row.add_child(health_bar)
 
 	health_value_label = Label.new()
 	health_value_label.text = "100"
-	health_value_label.custom_minimum_size = Vector2(38.0, 0.0)
+	health_value_label.custom_minimum_size = Vector2(42.0, 0.0)
 	health_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	health_value_label.add_theme_font_size_override("font_size", 11)
+	health_value_label.add_theme_font_size_override("font_size", 14)
 	health_value_label.add_theme_color_override("font_color", Color("#D8E2E8"))
 	health_row.add_child(health_value_label)
 
@@ -663,9 +727,9 @@ func _build_vitals(root: Control) -> void:
 func _vitals_tag(text: String, color: Color) -> Label:
 	var tag := Label.new()
 	tag.text = text
-	tag.custom_minimum_size = Vector2(18.0, 0.0)
+	tag.custom_minimum_size = Vector2(20.0, 0.0)
 	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tag.add_theme_font_size_override("font_size", 9)
+	tag.add_theme_font_size_override("font_size", 10)
 	tag.add_theme_color_override("font_color", Color(color.r, color.g, color.b, 0.82))
 	return tag
 

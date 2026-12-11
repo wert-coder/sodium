@@ -28,6 +28,14 @@ const PITCH := BLOCK_SIZE + ROAD_WIDTH
 const CENTER_INDEX := 15
 const SEED := 20261114
 const TRAFFIC_COUNT := 48
+## Ambient traffic is recycled like the crowd: a small working set stays around
+## the player instead of spreading 48 cars over a 900 m grid where the street
+## reads empty. Relocation happens well outside the visible ring.
+const TRAFFIC_NEAR_TARGET := 10
+const TRAFFIC_NEAR_RADIUS := 170.0
+const TRAFFIC_RECYCLE_DISTANCE := 220.0
+const TRAFFIC_RECYCLE_BATCH := 2
+const TRAFFIC_LOD_INTERVAL := 2.0
 const PEDESTRIAN_COUNT := 160
 ## A handful of carts near the centre keep a vendor behind the counter. They
 ## are drawn from the same 160-walker pool, so a staffed stall costs no extra
@@ -186,10 +194,13 @@ var map_plazas: Array[Dictionary] = []
 var map_paths: Array[Dictionary] = []
 var map_water: Array[Dictionary] = []
 var pedestrians: Array[Pedestrian] = []
+var traffic_cars: Array[TrafficCar] = []
 var crowd_relocations := 0
+var traffic_relocations := 0
 var _crowd_active := 0
 var _crowd_visible := 0
 var _crowd_timer := 0.0
+var _traffic_timer := 0.0
 var _crowd_visible_radius := PEDESTRIAN_VISIBLE_RADIUS
 var _world_clock: WorldClock = null
 var _player_ref: Node3D = null
@@ -293,6 +304,7 @@ func start_streaming(player_ref: Node3D) -> CityStreamer:
 	streamer.load_initial()
 	_player_ref = player_ref
 	refresh_crowd()
+	refresh_traffic(true)
 	return streamer
 
 
@@ -305,10 +317,13 @@ func _process(delta: float) -> void:
 		if _player_ref == null:
 			return
 	_crowd_timer -= delta
-	if _crowd_timer > 0.0:
-		return
-	_crowd_timer = PEDESTRIAN_LOD_INTERVAL
-	refresh_crowd()
+	_traffic_timer -= delta
+	if _crowd_timer <= 0.0:
+		_crowd_timer = PEDESTRIAN_LOD_INTERVAL
+		refresh_crowd()
+	if _traffic_timer <= 0.0:
+		_traffic_timer = TRAFFIC_LOD_INTERVAL
+		refresh_traffic()
 
 
 ## Public test and debug hook: apply the simulation/visibility rings now.
@@ -368,6 +383,50 @@ func refresh_crowd() -> void:
 
 	_crowd_active = active
 	_crowd_visible = visible
+
+
+## Keep a handful of cars in the player's district. The base spawn distributes
+## 48 vehicles over the whole grid, which is realistic in aggregate but leaves
+## any single street nearly empty. Recycling only touches cars far outside the
+## visible ring and re-plans their route from the new lane.
+func refresh_traffic(bootstrap := false) -> void:
+	if _player_ref == null or not is_instance_valid(_player_ref):
+		_player_ref = get_tree().get_first_node_in_group("player") as Node3D
+		if _player_ref == null:
+			return
+	var center := _player_ref.global_position
+	var near := 0
+	for car in traffic_cars:
+		if not is_instance_valid(car) or car.is_queued_for_deletion():
+			continue
+		if car.driver:
+			continue
+		if car.global_position.distance_to(center) <= TRAFFIC_NEAR_RADIUS:
+			near += 1
+	var needed := TRAFFIC_NEAR_TARGET - near
+	if needed <= 0:
+		return
+	var batch := needed if bootstrap else TRAFFIC_RECYCLE_BATCH
+	# Recycling exists to refill the near ring. Bootstrap may pull in any car
+	# outside the ring; steady state only touches cars past the recycle line,
+	# so a visible car never pops out. Moved cars land back inside the ring.
+	var candidate_min := (
+		TRAFFIC_NEAR_RADIUS if bootstrap else TRAFFIC_RECYCLE_DISTANCE
+	)
+	var landing_min := 70.0 if bootstrap else 110.0
+	var landing_max := TRAFFIC_NEAR_RADIUS - 15.0
+	var moved := 0
+	for car in traffic_cars:
+		if needed <= 0 or moved >= batch:
+			break
+		if not is_instance_valid(car) or not car.can_recycle():
+			continue
+		if car.global_position.distance_to(center) < candidate_min:
+			continue
+		if car.recycle_to(center, rng, landing_min, landing_max):
+			needed -= 1
+			moved += 1
+	traffic_relocations += moved
 
 
 func _relocate_pedestrian(pedestrian: Pedestrian, center: Vector3) -> bool:
@@ -3023,6 +3082,7 @@ func _spawn_traffic() -> void:
 			CITY_EXTENT + 12.0
 		)
 		add_child(car)
+		traffic_cars.append(car)
 
 
 func _spawn_pedestrians() -> void:

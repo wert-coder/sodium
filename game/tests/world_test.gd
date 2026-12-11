@@ -48,6 +48,7 @@ func _ready() -> void:
 	await _check_weather()
 	await _check_ambience()
 	await _check_weather_handling()
+	_check_traffic_ring()
 	await _check_vehicle_dynamics()
 	await _check_weather_schedule()
 	await _check_pedestrian_activities()
@@ -75,6 +76,34 @@ func _ready() -> void:
 	await _check_scale_metrics()
 	await _check_save_round_trip()
 	_finish()
+
+
+## Ambient traffic is streamed like the crowd, so the player's district always
+## has a near ring instead of 48 cars spread over the whole grid.
+func _check_traffic_ring() -> void:
+	var city := main.get("city") as CityGenerator
+	_check(city != null, "the city is available for the traffic probe")
+	if city == null:
+		return
+	_check(
+		city.traffic_cars.size() == CityGenerator.TRAFFIC_COUNT,
+		"the city spawns its full traffic fleet"
+	)
+	city.refresh_traffic(true)
+	var near := 0
+	for car in city.traffic_cars:
+		if not is_instance_valid(car) or car.driver:
+			continue
+		if (
+			car.global_position.distance_to(player.global_position)
+			<= CityGenerator.TRAFFIC_NEAR_RADIUS
+		):
+			near += 1
+	_check(
+		near >= CityGenerator.TRAFFIC_NEAR_TARGET - 2,
+		"traffic keeps a near ring around the player"
+	)
+	_check(city.traffic_relocations > 0, "traffic recycles cars into the near ring")
 
 
 func _check_clock() -> void:
@@ -1982,6 +2011,24 @@ func _check_street_furniture() -> void:
 	if benches.is_empty() or lamp.is_empty():
 		return
 
+	# Batched street furniture used to be visual-only. A point inside the pole
+	# and inside the bench must resolve to the cell's shared collision proxy.
+	var lamp_base: Vector3 = lamp.get("base", Vector3.ZERO)
+	var prop_points: Array[Vector3] = [
+		lamp_base + Vector3.UP,
+		bench.origin + Vector3.UP * 0.4,
+	]
+	for point in prop_points:
+		var point_query := PhysicsPointQueryParameters3D.new()
+		point_query.position = point
+		point_query.collision_mask = 1
+		var solid := false
+		for hit in player.get_world_3d().direct_space_state.intersect_point(point_query, 8):
+			var collider := hit.get("collider") as Node
+			if collider != null and collider.name == "PropColliders":
+				solid = true
+		_check(solid, "street furniture carries a solid collision proxy")
+
 	# Bench: sit, rest, and stand.
 	player.teleport_to(bench.origin + Vector3(0.0, 0.2, 0.0))
 	await _wait_physics(4)
@@ -2000,8 +2047,10 @@ func _check_street_furniture() -> void:
 	_check(player.global_position.y >= bench.origin.y - 0.05, "standing returns to the pavement")
 
 	# Streetlight: toggle the real light and the fixture emission together.
+	# Stand beside the pole rather than inside it: the pole now carries a real
+	# collider, so the old dead-centre teleport would be pushed off the base.
 	var base: Vector3 = lamp.get("base", Vector3.ZERO)
-	player.teleport_to(base + Vector3(0.0, 0.2, 0.0))
+	player.teleport_to(base + Vector3(0.8, 0.2, 0.0))
 	await _wait_physics(4)
 	var light := lamp.get("light") as OmniLight3D
 	var material := lamp.get("material") as StandardMaterial3D

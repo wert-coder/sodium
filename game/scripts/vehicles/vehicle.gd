@@ -36,7 +36,10 @@ const STEP_HEIGHT := 0.20
 const STEP_MIN_SPEED := 1.5
 const STEP_COOLDOWN := 0.22
 const STEP_SPEED_LOSS := 0.86
-const PEDESTRIAN_LAYER := 16
+## Civilians are layer 16; police officers are layer 128. Both use the same
+## knockdown contract, so a bumper probe must see both or an officer reads as
+## un-hittable by traffic.
+const PEDESTRIAN_LAYER := 16 | 128
 const PEDESTRIAN_HIT_COOLDOWN_MS := 1400
 ## The slice tracks body condition so the garage has something to sell. Full
 ## vehicle damage (smoke, engine failure, persistence) belongs to E4-8.

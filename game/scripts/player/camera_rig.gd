@@ -5,7 +5,10 @@ extends Node3D
 ## Sensitivity, invert-Y, and FOV come from the CameraSettings autoload.
 
 const MIN_PITCH := -1.2
-const MAX_PITCH := 0.4
+## Third person used to stop at 23 degrees of upward look, which made the sky
+## and the upper storeys unreachable. The spring arm shortens against the
+## street, so 63 degrees still frames the city instead of diving through it.
+const MAX_PITCH := 1.10
 const FP_MIN_PITCH := -1.35
 const FP_MAX_PITCH := 1.35
 const FOOT_DISTANCE := 5.5

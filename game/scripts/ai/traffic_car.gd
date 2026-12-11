@@ -567,6 +567,87 @@ func _become_player_car() -> void:
 	_eject_driver()
 
 
+## True when the director may move this car to another lane far from the
+## player. Police cruisers opt out: a pursuit or a roadblock is a scene, not
+## background traffic, and a carjack hands the body to the player.
+func can_recycle() -> bool:
+	if driver or carjacked or _abandoned:
+		return false
+	if is_in_group("police_cruisers"):
+		return false
+	if get("roadblock_mode") == true or get("pursuing") == true:
+		return false
+	if get("retiring") == true or get("destroyed") == true:
+		return false
+	return true
+
+
+## Moves an off-screen car onto a fresh lane between min_distance and
+## max_distance from the player, aimed down a legal travel direction. The
+## destination is re-planned from the new point, so the car keeps its own route
+## instead of teleporting onto a fixed rail.
+func recycle_to(
+	center: Vector3,
+	rng: RandomNumberGenerator,
+	min_distance: float,
+	max_distance: float
+) -> bool:
+	if road_centers.is_empty():
+		return false
+	for _attempt in 14:
+		var road: float = road_centers[rng.randi_range(0, road_centers.size() - 1)]
+		var along := clampf(
+			rng.randfn(0.0, bounds * 0.38),
+			-bounds + 28.0,
+			bounds - 28.0
+		)
+		var horizontal := rng.randf() < 0.5
+		var sign_value := 1.0 if rng.randf() < 0.5 else -1.0
+		var point := Vector3.ZERO
+		var lane_direction := Vector3.ZERO
+		if horizontal:
+			point = Vector3(along, 0.05, road + LANE_OFFSET * sign_value)
+			lane_direction = Vector3(sign_value, 0.0, 0.0)
+		else:
+			point = Vector3(road - LANE_OFFSET * sign_value, 0.05, along)
+			lane_direction = Vector3(0.0, 0.0, sign_value)
+		var distance := point.distance_to(center)
+		if distance < min_distance or distance > max_distance:
+			continue
+		if absf(point.x) > bounds - 20.0 or absf(point.z) > bounds - 20.0:
+			continue
+		var camera := get_viewport().get_camera_3d()
+		if camera != null and camera.is_position_in_frustum(point + Vector3.UP * 1.0):
+			continue
+		if not _lane_point_free(point):
+			continue
+
+		global_position = point
+		direction = lane_direction
+		rotation.y = atan2(-lane_direction.x, -lane_direction.z)
+		speed = 6.0
+		velocity = Vector3.ZERO
+		_path.clear()
+		_release_reservation()
+		_cancel_detour()
+		_waiting = false
+		_pick_destination()
+		_plan_next_leg()
+		return true
+	return false
+
+
+func _lane_point_free(point: Vector3) -> bool:
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.4, 1.5, 5.2)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.collision_mask = 1 | 4 | 8
+	query.transform = Transform3D(Basis.IDENTITY, point + Vector3.UP * 0.9)
+	query.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
 ## True once, on the first entry, so the HUD can announce the carjacking without
 ## repeating the toast every time the player re-enters the stolen car.
 func consume_carjack_notice() -> bool:
@@ -1106,7 +1187,7 @@ func _pedestrian_gap_ahead() -> float:
 		_walk_shape.size = Vector3(2.0, 1.5, 9.0)
 		_walk_query = PhysicsShapeQueryParameters3D.new()
 		_walk_query.shape = _walk_shape
-		_walk_query.collision_mask = 16
+		_walk_query.collision_mask = 16 | 128
 		_walk_query.exclude = [get_rid()]
 	var forward := direction if direction.length_squared() > 0.01 else -global_transform.basis.z
 	forward = forward.normalized()

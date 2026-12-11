@@ -37,7 +37,9 @@ func _ready() -> void:
 	await _check_heat_reporting()
 	await _check_decay()
 	await _check_dispatch()
+	await _check_response_gating()
 	await _check_cruisers()
+	await _check_cruiser_damage()
 	await _check_officer_states()
 	await _check_combat()
 	await _check_pursuit()
@@ -296,6 +298,106 @@ func _check_dispatch() -> void:
 	_check(director.engaged_officers() >= 2, "wanted officers pursue instead of searching")
 	director.clear_heat()
 	await _wait_physics(1)
+
+
+func _check_response_gating() -> void:
+	director.set_process(false)
+	director.clear_heat()
+	director.dispatched_count = 0
+	var scene := city.block_center(17, 17)
+	director.report_gunshot(scene)
+	_check(director.dispatched_count == 2, "a burst of gunfire opens one response")
+	# One radio window per district: a second burst at the same scene must not
+	# summon another wave, even after the window reopens.
+	director._process(PoliceDirector.RESPONSE_COOLDOWN + 0.1)
+	director.report_gunshot(scene)
+	_check(director.dispatched_count == 2, "the same firefight does not re-dispatch")
+	# A crime elsewhere in the district is a new call and refreshes the response.
+	# Block (17, 15) is two blocks from the centre, so it is still downtown, and
+	# it is far enough away to count as a different scene.
+	var elsewhere := city.block_center(17, 15)
+	var district := city.district_at_world(scene)
+	_check(
+		city.district_at_world(elsewhere) == district,
+		"the second scene stays in the same district"
+	)
+	# Five heat keeps the district at the same alert tier; only the new location
+	# can justify another call.
+	director.report_crime(elsewhere, 5.0)
+	_check(
+		director.dispatched_count == 4,
+		"a crime elsewhere in the district sends a fresh response"
+	)
+	director.clear_heat()
+	director.set_process(true)
+	await _wait_physics(2)
+
+
+func _check_cruiser_damage() -> void:
+	director.set_process(false)
+	director.clear_heat()
+	await _wait_physics(2)
+	director.report_crime(actor.global_position, PoliceDirector.WANTED_THRESHOLD)
+	await _wait_physics(3)
+	if director.cruisers.is_empty():
+		_check(false, "a cruiser is available for the damage probe")
+		director.set_process(true)
+		return
+
+	var wreck := director.cruisers[0]
+	var health_before := wreck._vehicle_health
+	wreck.take_firearm_hit(40.0, Vector3.FORWARD, wreck.global_position + Vector3.UP)
+	_check(wreck._vehicle_health < health_before, "cruisers take firearm damage")
+	_check(not wreck.destroyed, "one burst does not wreck a cruiser")
+	wreck.take_firearm_hit(1000.0, Vector3.FORWARD, wreck.global_position + Vector3.UP)
+	_check(wreck.destroyed, "enough damage explodes a cruiser")
+	_check(not wreck.is_in_group("police_cruisers"), "a wreck leaves the police fleet")
+	_check(not wreck.is_in_group("traffic"), "a wreck stops acting as traffic")
+	await _wait_physics(2)
+	_check(is_instance_valid(wreck), "the burnt shell stays as a temporary wreck")
+	director._prune_cruisers()
+	_check(not director.cruisers.has(wreck), "the director drops a destroyed cruiser")
+	director.clear_heat()
+
+	# A fresh cruiser: hijacking it must put its driver on the pavement.
+	await _wait_physics(2)
+	director.report_crime(actor.global_position, PoliceDirector.WANTED_THRESHOLD)
+	await _wait_physics(3)
+	if director.cruisers.is_empty():
+		_check(false, "a second cruiser is available for the carjack probe")
+		director.set_process(true)
+		return
+
+	var stolen := director.cruisers[0]
+	var officers_before := director.officers.size()
+	# A carjack only happens at arm's length, so put the cruiser beside the
+	# player before taking the wheel; otherwise a car spawned 64-86 m away
+	# would dismount an officer outside its chase leash.
+	stolen.global_position = actor.global_position + Vector3(2.4, 0.1, 0.0)
+	await _wait_physics(1)
+	stolen.set_driver(true)
+	await _wait_physics(2)
+	_check(
+		director.officers.size() == officers_before + 1,
+		"hijacking a cruiser dismounts its driver"
+	)
+	var dismount: PoliceOfficer = null
+	if director.officers.size() > officers_before:
+		dismount = director.officers[director.officers.size() - 1]
+	_check(dismount != null and dismount.is_engaged(), "the dismounted officer joins the pursuit")
+	_check(
+		dismount != null
+		and dismount.global_position.distance_to(stolen.global_position) < 4.0,
+		"the dismounted officer steps out at the cruiser door"
+	)
+	stolen.set_driver(false)
+	director.clear_heat()
+	# The car was teleported beside the player for the hijack. Free it so its
+	# body cannot sit in the line of fire of the later pursuit probe.
+	if is_instance_valid(stolen):
+		stolen.queue_free()
+	director.set_process(true)
+	await _wait_physics(2)
 
 
 func _check_cruisers() -> void:
@@ -646,7 +748,13 @@ func _check_pursuit() -> void:
 		"the drawn pistol points down the officer's sight line"
 	)
 	_check(officer.shots_fired == shots_before, "officers aim before the first shot")
-	await _wait_physics(30)
+	# Traffic can pass between a chasing officer and the target; a real officer
+	# waits for the lane to clear instead of firing through a car. Give the
+	# probe a few seconds to find that gap.
+	var shots_waited := 0
+	while officer.shots_fired <= shots_before and shots_waited < 60:
+		await _wait_physics(3)
+		shots_waited += 1
 	_check(
 		officer.global_position.distance_to(target.global_position) < start_distance,
 		"a chasing officer closes the distance"
@@ -662,7 +770,11 @@ func _check_pursuit() -> void:
 	officer.pursue(target, 1)
 	officer.engagement_tier = 1
 	var health_before := target.health
-	await _wait_physics(10)
+	var swings_before := officer.baton_swings
+	var swings_waited := 0
+	while officer.baton_swings <= swings_before and swings_waited < 30:
+		await _wait_physics(3)
+		swings_waited += 1
 	_check(officer.baton_swings >= 1, "an alert officer swings a baton at close range")
 	_check(officer.baton_hits >= 1, "a baton swing connects")
 	_check(target.health < health_before, "a baton hit removes target health")

@@ -27,6 +27,10 @@ const OFFICER_ASSAULT_HEAT := 30.0
 const OFFICER_DOWN_HEAT := 60.0
 const DECAY_DELAY := 8.0
 const DECAY_RATE := 3.0
+## One radio response per district per window. Heat still rises and falls with
+## every crime, but a burst of gunfire cannot summon a fresh wave each shot:
+## responding officers keep their assignment until the tier actually climbs.
+const RESPONSE_COOLDOWN := 8.0
 const ALERT_THRESHOLD := 20.0
 const WANTED_THRESHOLD := 50.0
 const LOCKDOWN_THRESHOLD := 80.0
@@ -45,7 +49,7 @@ const RESPONDER_COUNTS := [0, 2, 3, 6]
 ## lockdown.
 const CRUISER_COUNTS := [0, 0, 1, 3]
 const CRUISER_LANE_OFFSET := 3.0
-const CRUISER_SPAWN_DISTANCES := [48.0, 66.0]
+const CRUISER_SPAWN_DISTANCES := [64.0, 86.0]
 const CRUISER_SPAWN_SEPARATION := 18.0
 const CRUISER_MAX_RANGE := 260.0
 const CRUISER_REFRESH := 0.5
@@ -69,6 +73,13 @@ var crimes_reported := 0
 var dispatched_count := 0
 
 var _cooldown: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _response_cooldown: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var _last_dispatched_tier: Array[int] = [0, 0, 0, 0]
+## Where the last response was sent. Re-reporting the same firefight does not
+## open a new radio call; a crime in another part of the district can.
+var _last_dispatch_position: Array[Vector3] = [
+	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO
+]
 var _district_timer := 0.0
 var _perception_timer := 0.0
 var _cruiser_timer := 0.0
@@ -92,6 +103,7 @@ func _process(delta: float) -> void:
 	if city == null or player == null:
 		return
 	for district in heat.size():
+		_response_cooldown[district] = maxf(0.0, _response_cooldown[district] - delta)
 		if _cooldown[district] > 0.0:
 			_cooldown[district] = maxf(0.0, _cooldown[district] - delta)
 			continue
@@ -100,6 +112,12 @@ func _process(delta: float) -> void:
 		var previous := heat[district]
 		heat[district] = maxf(0.0, heat[district] - DECAY_RATE * delta)
 		if not is_equal_approx(previous, heat[district]):
+			_last_dispatched_tier[district] = mini(
+				_last_dispatched_tier[district],
+				tier_for(district)
+			)
+			if heat[district] <= 0.0:
+				_last_dispatch_position[district] = Vector3.ZERO
 			heat_changed.emit(district, heat[district], tier_for(district))
 
 	_district_timer = maxf(0.0, _district_timer - delta)
@@ -144,6 +162,9 @@ func clear_heat() -> void:
 	for district in heat.size():
 		heat[district] = 0.0
 		_cooldown[district] = 0.0
+		_response_cooldown[district] = 0.0
+		_last_dispatched_tier[district] = 0
+		_last_dispatch_position[district] = Vector3.ZERO
 		heat_changed.emit(district, 0.0, 0)
 	for officer in officers:
 		officer.recall()
@@ -216,7 +237,21 @@ func _report(world_position: Vector3, amount: float) -> void:
 	heat[district] = minf(MAX_HEAT, heat[district] + amount)
 	_cooldown[district] = DECAY_DELAY
 	heat_changed.emit(district, heat[district], tier_for(district))
-	_dispatch(district, world_position)
+	# Respond once, not once per shot. A burst of gunfire raises heat, but the
+	# same officers stay on the call until the district actually escalates, the
+	# radio window reopens for a crime elsewhere, or the incident goes quiet.
+	var tier := tier_for(district)
+	var moved := (
+		_last_dispatch_position[district] == Vector3.ZERO
+		or _last_dispatch_position[district].distance_to(world_position) > 45.0
+	)
+	if tier > _last_dispatched_tier[district] or (
+		tier > 0 and _response_cooldown[district] <= 0.0 and moved
+	):
+		_last_dispatched_tier[district] = tier
+		_response_cooldown[district] = RESPONSE_COOLDOWN
+		_last_dispatch_position[district] = world_position
+		_dispatch(district, world_position)
 
 
 func _dispatch(district: int, world_position: Vector3) -> void:
@@ -337,7 +372,7 @@ func _spawn_cruiser(district: int, roadblock: bool) -> PoliceCruiser:
 	return cruiser
 
 
-## A lane point 48-66 m from the player, aimed back toward them. Pursuit cars
+## A lane point 64-86 m from the player, aimed back toward them. Pursuit cars
 ## prefer entering from behind; a roadblock prefers the direction the player is
 ## facing. Every candidate is tested against world and vehicle geometry.
 func _cruiser_spot(roadblock: bool) -> Dictionary:
@@ -432,7 +467,8 @@ func _remove_roadblocks() -> void:
 	for index in range(cruisers.size() - 1, -1, -1):
 		var cruiser := cruisers[index]
 		if is_instance_valid(cruiser) and cruiser.roadblock_mode and not cruiser.driver:
-			_retire_cruiser(index)
+			cruisers.remove_at(index)
+			cruiser.depart()
 
 
 func _farthest_cruiser_index() -> int:
@@ -452,16 +488,25 @@ func _farthest_cruiser_index() -> int:
 func _retire_cruiser(index: int) -> void:
 	var cruiser := cruisers[index]
 	cruisers.remove_at(index)
-	if is_instance_valid(cruiser) and not cruiser.driver:
+	if not is_instance_valid(cruiser) or cruiser.driver:
+		return
+	# A car the player can see must not blink out. Let it drive away unless it
+	# is already far beyond the pursuit range or has been destroyed.
+	var distance := INF
+	if player != null and is_instance_valid(player):
+		distance = cruiser.global_position.distance_to(player.global_position)
+	if cruiser.destroyed or distance > CRUISER_MAX_RANGE * 0.6:
 		cruiser.queue_free()
+	else:
+		cruiser.depart()
 
 
 func _clear_cruisers() -> void:
 	for cruiser in cruisers:
 		# A carjacked cruiser belongs to the player; clearing heat must not
-		# delete the car out from under them.
+		# delete the car out from under them. Anything else drives off.
 		if is_instance_valid(cruiser) and not cruiser.driver:
-			cruiser.queue_free()
+			cruiser.depart()
 	cruisers.clear()
 
 
@@ -472,6 +517,8 @@ func _prune_cruisers() -> void:
 			not is_instance_valid(cruiser)
 			or cruiser.is_queued_for_deletion()
 			or cruiser.driver
+			or cruiser.retiring
+			or cruiser.destroyed
 		):
 			cruisers.remove_at(index)
 
@@ -565,6 +612,37 @@ func _spawn_officer(index: int) -> void:
 	officer.downed.connect(_on_officer_downed.bind(officer))
 	add_child(officer)
 	officers.append(officer)
+
+
+## Dismounts a patrol officer at a car door. Used when the player carjacks a
+## cruiser: the officer steps out and gives chase instead of vanishing with the
+## car. The new officer joins the same roster so heat, perception, and the down
+## signal keep working for it.
+func spawn_dismount(at: Vector3, target_ref: Node3D = null) -> PoliceOfficer:
+	if city == null:
+		return null
+	var node := city.sidewalk_graph.nearest_node(at)
+	if node < 0:
+		return null
+	var officer: PoliceOfficer = PoliceOfficerScript.new()
+	officer.name = "OfficerDismount%d" % (officers.size() + 1)
+	officer.setup(
+		city.sidewalk_graph,
+		node,
+		_patrol_nodes(at),
+		city.district_at_world(at),
+		OFFICER_SEED + (officers.size() + 1) * 7919,
+		player
+	)
+	officer.set_livery(PoliceOfficer.Livery.PATROL)
+	officer.downed.connect(_on_officer_downed.bind(officer))
+	add_child(officer)
+	officer.global_position = at
+	officers.append(officer)
+	var target := target_ref if target_ref != null else player
+	if target != null:
+		officer.pursue(target, 2)
+	return officer
 
 
 func _patrol_nodes(origin: Vector3) -> Array[int]:

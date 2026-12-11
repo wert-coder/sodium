@@ -15,7 +15,7 @@ signal engaged
 signal shot_fired
 signal downed
 
-enum State { PATROL, INVESTIGATE, SEARCH, CHASE, STAGGER, DOWN, RETURN }
+enum State { PATROL, INVESTIGATE, SEARCH, CHASE, STAGGER, DOWN, RETURN, GRABBED }
 
 ## Uniform variants. Patrol is the common navy duty kit, traffic wears the
 ## hi-vis vest, and the sergeant wears the white shirt with gold rank trim.
@@ -59,6 +59,10 @@ const CHASE_DIRECT_RANGE := 10.0
 const CHASE_REPATH := 0.8
 const LOST_SIGHT_SECONDS := 5.0
 const DOWN_SECONDS := 25.0
+## An officer who wakes up inside the player's view reads as a spawn, not a
+## rescue. Automatic revival waits for a patrol node outside this ring; a
+## scripted revive() (tests, debug tools) still happens immediately.
+const REVIVE_MIN_DISTANCE := 55.0
 const HIT_FLASH_TIME := 0.18
 const MUZZLE_TIME := 0.06
 ## Procedural run/hit body lean. Imported crowd and the player use the same
@@ -245,6 +249,9 @@ func _physics_process(delta: float) -> void:
 	if state == State.STAGGER:
 		_tick_stagger(delta)
 		return
+	if state == State.GRABBED:
+		velocity = Vector3.ZERO
+		return
 	if state == State.SEARCH:
 		_tick_search(delta)
 		return
@@ -396,7 +403,7 @@ func take_firearm_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> b
 
 ## Melee target contract. Baton officers can also be punched and grabbed.
 func take_melee_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> bool:
-	if state == State.DOWN:
+	if state == State.DOWN or state == State.GRABBED:
 		return false
 	health = maxf(0.0, health - damage)
 	_flash = 1.0
@@ -410,6 +417,58 @@ func take_melee_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> boo
 	_stagger_timer = 0.35
 	state = State.STAGGER
 	return true
+
+
+## Vehicle target contract. A cruiser or a stolen car can knock an officer
+## down the same way it knocks down a civilian; the body is heavy enough that
+## a bumper hit hurts more than a baton.
+func take_vehicle_hit(damage: float, impulse: Vector3, _hit_point: Vector3) -> bool:
+	if state == State.DOWN or state == State.GRABBED:
+		return false
+	health = maxf(0.0, health - damage)
+	_flash = 1.0
+	velocity = Vector3(impulse.x, 0.0, impulse.z)
+	_update_health_bar()
+	_aim_timer = 0.0
+	if health <= 0.0:
+		_down(impulse)
+		return true
+	_react_to_attacker()
+	_stagger_timer = 1.1
+	state = State.STAGGER
+	return true
+
+
+func is_grabbable() -> bool:
+	return state != State.GRABBED and state != State.DOWN and health > 0.0
+
+
+func begin_grab(_holder: Node3D) -> void:
+	state = State.GRABBED
+	velocity = Vector3.ZERO
+	collision_mask = 0
+	path.clear()
+	_chase_path.clear()
+	_fall.reset()
+	_status_label.visible = false
+	if _pistol != null:
+		_pistol.visible = false
+	if _baton != null:
+		_baton.visible = false
+	if _visual != null:
+		_visual.quaternion = Quaternion.IDENTITY
+		_visual.position.y = 0.0
+
+
+func release_from_grab(release_velocity: Vector3) -> void:
+	if state == State.DOWN:
+		return
+	collision_mask = SOLID_MASK
+	velocity = release_velocity
+	_stagger_timer = 0.9 if release_velocity.length() > 0.5 else 0.4
+	state = State.STAGGER
+	if target_node != null and is_instance_valid(target_node):
+		_show_weapons()
 
 
 func firearm_head_height() -> float:
@@ -767,7 +826,33 @@ func _tick_down(delta: float) -> void:
 	if _down_timer <= FallReaction.RISE_SECONDS:
 		_fall.recover()
 	if _down_timer <= 0.0:
+		var node := _revive_node()
+		if node < 0:
+			# The player is standing over the body. Stay down a little longer
+			# instead of standing up in their face.
+			_down_timer = 4.0
+			return
 		revive()
+		if node != home_node and graph != null:
+			current_node = node
+			global_position = graph.point(node)
+			_choose_patrol_path()
+
+
+func _revive_node() -> int:
+	if graph == null or player_ref == null or not is_instance_valid(player_ref):
+		return home_node
+	var player_position := player_ref.global_position
+	if graph.point(home_node).distance_to(player_position) >= REVIVE_MIN_DISTANCE:
+		return home_node
+	var best := -1
+	var best_distance := REVIVE_MIN_DISTANCE
+	for node in patrol_nodes:
+		var distance := graph.point(node).distance_to(player_position)
+		if distance > best_distance:
+			best_distance = distance
+			best = node
+	return best
 
 
 func _has_line_of_sight(target: Node3D) -> bool:

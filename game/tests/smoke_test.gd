@@ -1482,6 +1482,15 @@ func _check_camera_settings() -> void:
 	rig.apply_look(Vector2(0.0, 100.0))
 	_check(rig.pitch > pitch_before, "invert Y reverses pitch")
 
+	# Third person must be able to frame the sky and the upper storeys.
+	CameraSettings.set_invert_y(false)
+	rig.pitch = 0.0
+	rig.apply_look(Vector2(0.0, -10000.0))
+	_check(
+		absf(rig.pitch - CameraRig.MAX_PITCH) < 0.01 and CameraRig.MAX_PITCH >= 1.0,
+		"third-person look reaches a skyward angle and clamps there"
+	)
+
 	rig.rotation.y = 0.0
 	rig.pitch = -0.22
 	rig.spring_arm.rotation.x = rig.pitch

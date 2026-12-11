@@ -25,6 +25,7 @@ var quit_button: Button
 var status_label: Label
 var hint_label: Label
 var _value_labels: Dictionary = {}
+var _controls_rows: Array[Dictionary] = []
 var _syncing := false
 
 
@@ -118,46 +119,46 @@ func _build_ui() -> void:
 	root.add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(900.0, 0.0)
+	panel.custom_minimum_size = Vector2(1080.0, 0.0)
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.026, 0.036, 0.048, 0.985)
+	panel_style.bg_color = Color(0.022, 0.031, 0.042, 0.985)
 	panel_style.border_color = Color(0.27, 0.85, 0.75, 0.42)
 	panel_style.set_border_width_all(1)
 	panel_style.set_border_width(SIDE_LEFT, 3)
-	panel_style.set_corner_radius_all(14)
+	panel_style.set_corner_radius_all(16)
 	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.58)
-	panel_style.shadow_size = 22
-	panel_style.set_content_margin_all(24)
+	panel_style.shadow_size = 24
+	panel_style.set_content_margin_all(28)
 	panel.add_theme_stylebox_override("panel", panel_style)
 	center.add_child(panel)
 
 	var layout := HBoxContainer.new()
-	layout.add_theme_constant_override("separation", 24)
+	layout.add_theme_constant_override("separation", 26)
 	panel.add_child(layout)
 
 	# ---- Session rail -----------------------------------------------------
 	var rail := VBoxContainer.new()
-	rail.custom_minimum_size = Vector2(218.0, 0.0)
-	rail.add_theme_constant_override("separation", 8)
+	rail.custom_minimum_size = Vector2(248.0, 0.0)
+	rail.add_theme_constant_override("separation", 9)
 	layout.add_child(rail)
 
 	var eyebrow := Label.new()
 	eyebrow.text = "SODIUM // SESSION"
-	eyebrow.add_theme_font_size_override("font_size", 10)
+	eyebrow.add_theme_font_size_override("font_size", 11)
 	eyebrow.add_theme_color_override("font_color", Color("#45E0D0"))
 	rail.add_child(eyebrow)
 
 	var title := Label.new()
 	title.text = "PAUSED"
-	title.add_theme_font_size_override("font_size", 38)
+	title.add_theme_font_size_override("font_size", 46)
 	title.add_theme_color_override("font_color", Color("#F2F0EA"))
 	rail.add_child(title)
 
 	var subtitle := Label.new()
 	subtitle.text = "The city keeps its lights on."
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	subtitle.add_theme_font_size_override("font_size", 11)
-	subtitle.add_theme_color_override("font_color", Color("#8B9AA7"))
+	subtitle.add_theme_font_size_override("font_size", 13)
+	subtitle.add_theme_color_override("font_color", Color("#93A2AE"))
 	rail.add_child(subtitle)
 
 	var rail_rule := ColorRect.new()
@@ -165,19 +166,19 @@ func _build_ui() -> void:
 	rail_rule.color = Color(0.27, 0.85, 0.75, 0.20)
 	rail.add_child(rail_rule)
 
-	resume_button = _make_menu_button("RESUME", "primary", 46.0)
+	resume_button = _make_menu_button("RESUME", "primary", 50.0)
 	resume_button.pressed.connect(close)
 	rail.add_child(resume_button)
 
-	map_button = _make_menu_button("OPEN CITY MAP", "secondary", 38.0)
+	map_button = _make_menu_button("OPEN CITY MAP", "secondary", 42.0)
 	map_button.pressed.connect(_on_map_pressed)
 	rail.add_child(map_button)
 
-	jobs_button = _make_menu_button("JOBS & LOG", "secondary", 38.0)
+	jobs_button = _make_menu_button("JOBS & LOG", "secondary", 42.0)
 	jobs_button.pressed.connect(_on_jobs_pressed)
 	rail.add_child(jobs_button)
 
-	quit_button = _make_menu_button("QUIT TO DESKTOP", "danger", 38.0)
+	quit_button = _make_menu_button("QUIT TO DESKTOP", "danger", 42.0)
 	quit_button.pressed.connect(_on_quit_pressed)
 	rail.add_child(quit_button)
 
@@ -188,15 +189,15 @@ func _build_ui() -> void:
 	hint_label = Label.new()
 	hint_label.text = "Esc to resume. Settings save automatically."
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint_label.add_theme_font_size_override("font_size", 10)
-	hint_label.add_theme_color_override("font_color", Color("#6F7E8B"))
+	hint_label.add_theme_font_size_override("font_size", 11)
+	hint_label.add_theme_color_override("font_color", Color("#7A8996"))
 	rail.add_child(hint_label)
 	_refresh_hint()
 
 	# ---- Settings and saves ----------------------------------------------
 	var content := VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation", 10)
+	content.add_theme_constant_override("separation", 12)
 	layout.add_child(content)
 
 	var content_header := HBoxContainer.new()
@@ -205,7 +206,7 @@ func _build_ui() -> void:
 
 	var settings_title := Label.new()
 	settings_title.text = "SETTINGS & SAVES"
-	settings_title.add_theme_font_size_override("font_size", 12)
+	settings_title.add_theme_font_size_override("font_size", 14)
 	settings_title.add_theme_color_override("font_color", Color("#45E0D0"))
 	content_header.add_child(settings_title)
 
@@ -215,8 +216,8 @@ func _build_ui() -> void:
 
 	var auto_label := Label.new()
 	auto_label.text = "APPLIED LIVE"
-	auto_label.add_theme_font_size_override("font_size", 9)
-	auto_label.add_theme_color_override("font_color", Color("#64737F"))
+	auto_label.add_theme_font_size_override("font_size", 10)
+	auto_label.add_theme_color_override("font_color", Color("#71808C"))
 	content_header.add_child(auto_label)
 
 	var settings_row := HBoxContainer.new()
@@ -325,36 +326,102 @@ func _build_ui() -> void:
 	status_label.add_theme_color_override("font_color", Color("#45E0D0"))
 	content.add_child(status_label)
 
+	# ---- Controls reference ---------------------------------------------
+	var controls := VBoxContainer.new()
+	controls.custom_minimum_size = Vector2(238.0, 0.0)
+	controls.add_theme_constant_override("separation", 10)
+	layout.add_child(controls)
+
+	var controls_title := Label.new()
+	controls_title.text = "CONTROLS"
+	controls_title.add_theme_font_size_override("font_size", 14)
+	controls_title.add_theme_color_override("font_color", Color("#45E0D0"))
+	controls.add_child(controls_title)
+
+	var foot_card := _section_card(controls, "ON FOOT")
+	_add_control_line(foot_card, "Move", "move")
+	_add_control_line(foot_card, "Run", "sprint")
+	_add_control_line(foot_card, "Attack", "attack")
+	_add_control_line(foot_card, "Block / aim", "block")
+	_add_control_line(foot_card, "Grab", "grab")
+	_add_control_line(foot_card, "Reload", "reload")
+	_add_control_line(foot_card, "Interact", "interact")
+	_add_control_line(foot_card, "Vehicle", "enter_vehicle")
+
+	var drive_card := _section_card(controls, "DRIVING")
+	_add_control_line(drive_card, "Throttle", "accelerate")
+	_add_control_line(drive_card, "Brake", "brake_reverse")
+	_add_control_line(drive_card, "Steer", "move")
+	_add_control_line(drive_card, "Handbrake", "handbrake")
+	_add_control_line(drive_card, "Exit", "enter_vehicle")
+
+	var system_card := _section_card(controls, "SYSTEM")
+	_add_control_line(system_card, "Map", "toggle_map")
+	_add_control_line(system_card, "Resume", "release_mouse")
+	_refresh_controls()
+
 
 func _section_card(parent: Container, heading_text: String) -> VBoxContainer:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.040, 0.056, 0.070, 0.92)
+	style.bg_color = Color(0.038, 0.052, 0.066, 0.94)
 	style.border_color = Color(0.16, 0.25, 0.30, 0.90)
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(12)
+	style.set_corner_radius_all(9)
+	style.set_content_margin_all(13)
 	card.add_theme_stylebox_override("panel", style)
 	parent.add_child(card)
 
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 8)
 	card.add_child(box)
 
 	var heading := Label.new()
 	heading.text = heading_text
-	heading.add_theme_font_size_override("font_size", 10)
+	heading.add_theme_font_size_override("font_size", 11)
 	heading.add_theme_color_override("font_color", Color("#45E0D0"))
 	box.add_child(heading)
 	return box
+
+
+## One reference row in the pause menu's controls card. The key text follows
+## the active device, so the menu swaps from WASD to stick labels when a pad
+## is picked up.
+func _add_control_line(box: VBoxContainer, label_text: String, action: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	box.add_child(row)
+
+	var name_label := Label.new()
+	name_label.text = label_text
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.add_theme_font_size_override("font_size", 12)
+	name_label.add_theme_color_override("font_color", Color("#A6B3BE"))
+	row.add_child(name_label)
+
+	var key_label := Label.new()
+	key_label.text = InputGlyphs.glyph(action)
+	key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	key_label.add_theme_font_size_override("font_size", 12)
+	key_label.add_theme_color_override("font_color", Color("#F2F0EA"))
+	row.add_child(key_label)
+	_controls_rows.append({"label": key_label, "action": action})
+
+
+func _refresh_controls() -> void:
+	for row in _controls_rows:
+		var label := row.get("label") as Label
+		var action := str(row.get("action", ""))
+		if label != null and not action.is_empty():
+			label.text = InputGlyphs.glyph(action)
 
 
 func _make_menu_button(text: String, kind: String, height: float) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size = Vector2(0.0, height)
-	button.add_theme_font_size_override("font_size", 12 if kind == "primary" else 11)
+	button.add_theme_font_size_override("font_size", 15 if kind == "primary" else 13)
 	button.add_theme_color_override("font_color", Color("#EAF3F1"))
 	button.add_theme_color_override("font_hover_color", Color.WHITE)
 	button.add_theme_color_override("font_pressed_color", Color("#C8D8D5"))
@@ -562,6 +629,7 @@ func _on_camera_setting_changed(_key: String, _value: Variant) -> void:
 
 func _on_device_changed(_device: String) -> void:
 	_refresh_hint()
+	_refresh_controls()
 
 
 func _refresh_hint() -> void:

@@ -104,6 +104,14 @@ var _paint_colors: Array[Color] = []
 ## Fountain water and crown share a material but different primitives; they
 ## queue as merge entries so a plaza pays one water draw, not one per piece.
 var _fountain_water_entries: Array = []
+## Street furniture is batched into MultiMeshes for drawing, so it used to be
+## visual-only. One shared static body carries cheap primitive colliders for
+## trunks, poles, hydrants, bins, bollards, benches, and planters; shapes are
+## cached per size, so hundreds of props add physics proxies without extra
+## draw calls or per-prop bodies.
+var _prop_body: StaticBody3D = null
+var _prop_box_shapes: Dictionary = {}
+var _prop_cylinder_shapes: Dictionary = {}
 
 
 func setup(
@@ -2864,6 +2872,11 @@ func _create_streetlights(specs: Array[Dictionary]) -> void:
 		var position: Vector3 = spec["position"]
 		poles.append(Transform3D(Basis.IDENTITY, position + Vector3(0, 2.75, 0)))
 		arms.append(Transform3D(Basis.IDENTITY, position + Vector3(0.62, 5.38, 0)))
+		_add_prop_cylinder(
+			Transform3D(Basis.IDENTITY, position + Vector3(0, 2.75, 0)),
+			0.13,
+			5.5
+		)
 		if bool(spec.get("practical", true)):
 			_create_streetlight_fixture(spec)
 			continue
@@ -3088,6 +3101,13 @@ func _create_trees(transforms: Array[Transform3D]) -> void:
 	trunk_mesh.height = 2.6
 	trunk_mesh.radial_segments = 6
 	_batch_prop(trunks, trunk_mesh, _materials["trunk"])
+	for transform in transforms:
+		var scale := transform.basis.get_scale().x
+		_add_prop_cylinder(
+			Transform3D(Basis.IDENTITY, transform.origin + Vector3(0, 1.3 * scale, 0)),
+			0.34 * scale,
+			2.6 * scale
+		)
 
 	# Broadleaf canopies are a cluster of overlapping lobes rather than one
 	# perfect sphere. Nine uneven clumps keep the silhouette from reading as a
@@ -3178,6 +3198,10 @@ func _create_benches(transforms: Array[Transform3D]) -> void:
 		backs.append(transform * _scaled_offset(Vector3(1.8, 0.5, 0.1), Vector3(0, 0.58, -0.2)))
 		legs.append(transform * _scaled_offset(Vector3(0.1, 0.28, 0.45), Vector3(-0.7, 0.14, 0)))
 		legs.append(transform * _scaled_offset(Vector3(0.1, 0.28, 0.45), Vector3(0.7, 0.14, 0)))
+		_add_prop_box(
+			transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.36, -0.06)),
+			Vector3(1.9, 0.72, 0.66)
+		)
 	_batch_prop(seats, BoxMesh.new(), _materials["bench_wood"])
 	_batch_prop(backs, BoxMesh.new(), _materials["bench_wood"])
 	_batch_prop(legs, BoxMesh.new(), _materials["metal"])
@@ -3196,6 +3220,11 @@ func _create_path_lights(benches: Array[Transform3D]) -> void:
 		var bench := benches[index]
 		var position := bench.origin + bench.basis.z * 1.35 + Vector3(0, 0.14, 0)
 		poles.append(Transform3D(Basis.IDENTITY, position + Vector3(0, 1.5, 0)))
+		_add_prop_cylinder(
+			Transform3D(Basis.IDENTITY, position + Vector3(0, 1.5, 0)),
+			0.09,
+			3.0
+		)
 
 		var head := MeshInstance3D.new()
 		var head_mesh := SphereMesh.new()
@@ -3285,6 +3314,10 @@ func _create_street_commerce(plan: CityCellPlan) -> void:
 		metal.append(table * _scaled_offset(
 			Vector3(0.42, 0.04, 0.42), Vector3(0.0, 0.03, 0.0)
 		))
+		_add_prop_box(
+			Transform3D(Basis.IDENTITY, table.origin + Vector3(0, 0.39, 0)),
+			Vector3(0.76, 0.78, 0.76)
+		)
 	for chair in plan.cafe_chairs:
 		wood.append(chair * _scaled_offset(
 			Vector3(0.42, 0.055, 0.42), Vector3(0.0, 0.46, 0.0)
@@ -3298,6 +3331,10 @@ func _create_street_commerce(plan: CityCellPlan) -> void:
 					Vector3(0.035, 0.44, 0.035),
 					Vector3(leg_x, 0.22, leg_z)
 				))
+		_add_prop_box(
+			chair * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.47, 0.0)),
+			Vector3(0.46, 0.94, 0.46)
+		)
 
 	var umbrellas: Array[Transform3D] = []
 	var umbrella_colors: Array[Color] = []
@@ -3307,6 +3344,11 @@ func _create_street_commerce(plan: CityCellPlan) -> void:
 			Basis.IDENTITY.scaled(Vector3(0.05, 2.18, 0.05)),
 			umbrella.origin + Vector3(0.0, 1.09, 0.0)
 		))
+		_add_prop_cylinder(
+			Transform3D(Basis.IDENTITY, umbrella.origin + Vector3(0, 1.1, 0)),
+			0.08,
+			2.2
+		)
 		umbrellas.append(Transform3D(
 			umbrella.basis, umbrella.origin + Vector3(0.0, 2.02, 0.0)
 		))
@@ -3323,6 +3365,10 @@ func _create_street_commerce(plan: CityCellPlan) -> void:
 		wood.append(cart * _scaled_offset(
 			Vector3(1.72, 0.78, 0.84), Vector3(0.0, 0.63, 0.0)
 		))
+		_add_prop_box(
+			cart * Transform3D(Basis.IDENTITY, Vector3(0.0, 0.72, 0.0)),
+			Vector3(1.9, 1.44, 1.0)
+		)
 		wood.append(cart * _scaled_offset(
 			Vector3(1.88, 0.08, 0.98), Vector3(0.0, 1.06, 0.0)
 		))
@@ -3446,6 +3492,11 @@ func _create_hydrants(transforms: Array[Transform3D]) -> void:
 		barrels.append(transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.38, 0)))
 		domes.append(transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.67, 0)))
 		bonnets.append(transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.74, 0)))
+		_add_prop_cylinder(
+			Transform3D(Basis.IDENTITY, transform.origin + Vector3(0, 0.41, 0)),
+			0.22,
+			0.82
+		)
 		for side in [-1.0, 1.0]:
 			nozzles.append(transform * Transform3D(
 				Basis(Vector3.BACK, PI * 0.5),
@@ -3503,6 +3554,10 @@ func _create_bins(transforms: Array[Transform3D]) -> void:
 		bodies.append(transform * _scaled_offset(Vector3(0.56, 0.92, 0.52), Vector3(0, 0.5, 0)))
 		lids.append(transform * _scaled_offset(Vector3(0.6, 0.07, 0.56), Vector3(0, 0.99, 0)))
 		bands.append(transform * _scaled_offset(Vector3(0.58, 0.07, 0.54), Vector3(0, 0.26, 0)))
+		_add_prop_box(
+			Transform3D(Basis.IDENTITY, transform.origin + Vector3(0, 0.51, 0)),
+			Vector3(0.62, 1.03, 0.58)
+		)
 	_batch_prop(bodies, BoxMesh.new(), _materials["bin"])
 	_batch_prop(lids, BoxMesh.new(), _materials["metal"])
 	_batch_prop(bands, BoxMesh.new(), _materials["metal"])
@@ -3518,6 +3573,11 @@ func _create_bollards(transforms: Array[Transform3D]) -> void:
 		posts.append(transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.43, 0)))
 		caps.append(transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.86, 0)))
 		rings.append(transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.66, 0)))
+		_add_prop_cylinder(
+			Transform3D(Basis.IDENTITY, transform.origin + Vector3(0, 0.475, 0)),
+			0.12,
+			0.95
+		)
 
 	var post_mesh := CylinderMesh.new()
 	post_mesh.top_radius = 0.08
@@ -3590,6 +3650,10 @@ func _create_planters(transforms: Array[Transform3D]) -> void:
 	for transform in transforms:
 		boxes.append(transform * _scaled_offset(Vector3(1.4, 0.5, 1.4), Vector3(0, 0.25, 0)))
 		foliage.append(transform * _scaled_offset(Vector3(1.1, 0.5, 1.1), Vector3(0, 0.75, 0)))
+		_add_prop_box(
+			Transform3D(Basis.IDENTITY, transform.origin + Vector3(0, 0.5, 0)),
+			Vector3(1.4, 1.0, 1.4)
+		)
 	_batch_prop(boxes, BoxMesh.new(), _materials["planter"])
 	_batch_prop(foliage, BoxMesh.new(), _materials["foliage"])
 
@@ -3657,6 +3721,50 @@ func _flush_fountain_water() -> void:
 	instance.material_override = _materials["water"]
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
+
+
+## Shared static body for street-prop collision. Keeping one body per cell means
+## the physics server registers a single object and the draw batches stay
+## untouched.
+func _prop_body_node() -> StaticBody3D:
+	if _prop_body == null:
+		_prop_body = StaticBody3D.new()
+		_prop_body.name = "PropColliders"
+		_prop_body.collision_layer = 1
+		_prop_body.collision_mask = 0
+		add_child(_prop_body)
+	return _prop_body
+
+
+func _add_prop_box(transform: Transform3D, size: Vector3) -> void:
+	var shape := _prop_box_shapes.get(size) as BoxShape3D
+	if shape == null:
+		shape = BoxShape3D.new()
+		shape.size = size
+		_prop_box_shapes[size] = shape
+	_add_prop_shape(transform, shape)
+
+
+func _add_prop_cylinder(
+	transform: Transform3D,
+	radius: float,
+	height: float
+) -> void:
+	var key := Vector2(radius, height)
+	var shape := _prop_cylinder_shapes.get(key) as CylinderShape3D
+	if shape == null:
+		shape = CylinderShape3D.new()
+		shape.radius = radius
+		shape.height = height
+		_prop_cylinder_shapes[key] = shape
+	_add_prop_shape(transform, shape)
+
+
+func _add_prop_shape(transform: Transform3D, shape: Shape3D) -> void:
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	collider.transform = transform
+	_prop_body_node().add_child(collider)
 
 
 ## Adds plain props to the cell's shared welded mesh. The material's albedo
