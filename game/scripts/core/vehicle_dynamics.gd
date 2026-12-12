@@ -28,10 +28,10 @@ const FRONT_CORNERING := 8.2
 const REAR_CORNERING := 9.4
 ## The sedan runs a grippy street tyre. The old 0.98 g ceiling made a 14 m
 ## city intersection impossible above walking pace and read as understeer.
-## 1.40 g plus a small front grip bias gives the keyboard a clear turn-in
+## 1.55 g plus a small front grip bias gives the keyboard a clear turn-in
 ## without turning every corner into a powerslide; the slip model still breaks
 ## the rear loose under a handbrake or in rain.
-const DRY_MU := 1.40
+const DRY_MU := 1.55
 ## A mild stagger keeps the front axle biting as the rear approaches its limit,
 ## so a full-lock city turn rotates instead of washing wide. The rear still has
 ## enough grip to stay planted at speed, and the handbrake deliberately
@@ -124,10 +124,10 @@ static func axle_loads(longitudinal_accel_value: float) -> Vector2:
 
 
 ## Lateral load transfer reduces total axle grip as the body rolls onto the
-## outside wheel. The factor stays above 0.75 so a hard corner still bites.
+## outside wheel. The factor stays above 0.80 so a hard corner still bites.
 static func lateral_grip_factor(lateral_accel_value: float, mu: float) -> float:
 	var limit := maxf(mu * G, 0.1)
-	return clampf(1.0 - 0.22 * absf(lateral_accel_value) / limit, 0.75, 1.0)
+	return clampf(1.0 - 0.16 * absf(lateral_accel_value) / limit, 0.80, 1.0)
 
 
 static func compression_for(
@@ -295,7 +295,14 @@ func step(
 
 	var drag := speed_sign * (ROLLING_RESISTANCE + AERO_DRAG * forward_speed * forward_speed)
 	var total_long := front_long + rear_long - drag
-	var total_lat := front_left + rear_left
+	# A steered tyre's lateral force is perpendicular to the wheel, not the
+	# body. At full lock that tilts a large part of the cornering force into
+	# the direction of travel, so a held-throttle corner scrubs speed instead
+	# of carrying it through the bend. Without this term the car maintained
+	# 50 km/h through a 90-degree turn and ran wide no matter how much drive
+	# the cap removed.
+	total_long -= front_left * sin(steer_angle)
+	var total_lat := front_left * cos(steer_angle) + rear_left
 	longitudinal_accel = total_long / MASS
 	lateral_accel = total_lat / MASS
 

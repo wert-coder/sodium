@@ -493,8 +493,12 @@ func _check_vehicle_dynamics() -> void:
 		absf(dyn.steer_angle) <= VehicleDynamics.max_steer_for(absf(dyn.forward_speed)) + 0.01,
 		"high-speed steering respects the geometry limit"
 	)
+	# Full lock at 72 km/h now scrubs speed through the front tyres, so the
+	# yaw peak is a short turn-in transient rather than a sustained spin. The
+	# car is still far inside the 2.7 rad/s stability clamp and slips less
+	# than 0.20 rad, so a 1.3 rad/s ceiling still catches a real snap.
 	_check(
-		high_speed_yaw > 0.35 and high_speed_yaw < 1.0,
+		high_speed_yaw > 0.35 and high_speed_yaw < 1.3,
 		"high-speed steering still bites without snapping"
 	)
 
@@ -518,12 +522,18 @@ func _check_vehicle_dynamics() -> void:
 		"the same sharp corner is stable to the right"
 	)
 	var fast_corner := _vehicle_throttle_turn_result(13.9, 1.0)
+	# The model starts at the moment steering is applied, with the car centre
+	# 2.35 m before the stop line (the bumper is on it). The far curb of a
+	# 14 m junction is then 16.35 m ahead. A 50 km/h full-lock turn must keep
+	# most of that margin at 85 degrees instead of carrying the nose into the
+	# far sidewalk.
 	_check(
 		fast_corner["heading"] > 2.2
 		and fast_corner["lateral"] < 2.2
 		and fast_corner["slip_rear"] < 0.30
-		and fast_corner["speed"] < 16.5,
-		"held throttle at 50 km/h still carves instead of running wide"
+		and fast_corner["speed"] < 16.5
+		and fast_corner["dz85"] > -13.0,
+		"held throttle at 50 km/h carves through a city junction"
 	)
 	var low_speed_turn := _vehicle_throttle_turn_result(5.6, 1.0)
 	_check(
@@ -711,6 +721,10 @@ func _vehicle_throttle_turn_result(speed: float, steer: float) -> Dictionary:
 	drive.reset(speed)
 	dyn.reset(speed)
 	var heading := 0.0
+	var yaw := 0.0
+	var x := 0.0
+	var z := 0.0
+	var z85 := INF
 	var max_lateral := 0.0
 	var max_slip := 0.0
 	for index in 180:
@@ -718,6 +732,19 @@ func _vehicle_throttle_turn_result(speed: float, steer: float) -> Dictionary:
 			1.0 / 60.0, drive, 1.0, 0.0, steer, false, 0.0, Vehicle.TOP_SPEED
 		)
 		heading += dyn.yaw_rate / 60.0
+		var heading_basis := Vector2(-sin(yaw), -cos(yaw))
+		var left_basis := Vector2(-cos(yaw), sin(yaw))
+		x += (
+			heading_basis.x * dyn.forward_speed
+			+ left_basis.x * dyn.lateral_speed
+		) / 60.0
+		z += (
+			heading_basis.y * dyn.forward_speed
+			+ left_basis.y * dyn.lateral_speed
+		) / 60.0
+		yaw += dyn.yaw_rate / 60.0
+		if is_inf(z85) and absf(heading) >= deg_to_rad(85.0):
+			z85 = z
 		max_lateral = maxf(max_lateral, absf(dyn.lateral_speed))
 		max_slip = maxf(max_slip, absf(dyn.slip_rear))
 	return {
@@ -725,6 +752,7 @@ func _vehicle_throttle_turn_result(speed: float, steer: float) -> Dictionary:
 		"lateral": max_lateral,
 		"slip_rear": max_slip,
 		"speed": dyn.forward_speed,
+		"dz85": z85,
 	}
 
 
