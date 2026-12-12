@@ -10,6 +10,11 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Fixed
 
+- Full-lock cornering no longer washes wide. Dry grip rose to 1.40 g with a mild front
+  grip bias, and full lock now reserves more rear grip by capping drive to 20% instead of
+  58%. A held-throttle 30 km/h corner turns about 2.8 rad in three seconds instead of 2.1,
+  finishes under 18 m/s, and stays below 0.25 rad rear slip; 50 and 72 km/h turn-in improves
+  without breaking the high-speed stability or handbrake-slide checks.
 - Police and street props now behave as physical objects. Officers take firearm, melee, and
   vehicle hits; cruisers absorb gunfire and melee, explode after enough damage, hurt nearby
   actors, leave a persistent burnt shell, and otherwise drive away instead of vanishing; hijacking

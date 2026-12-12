@@ -500,17 +500,22 @@ func _check_vehicle_dynamics() -> void:
 
 	var throttle_turn := _vehicle_throttle_turn_result(8.3, 1.0)
 	var throttle_turn_right := _vehicle_throttle_turn_result(8.3, -1.0)
+	# A keyboard player holds throttle through a junction. The car must rotate
+	# through most of a right angle instead of accelerating wide, while keeping
+	# the rear inside a readable slip angle.
 	_check(
-		throttle_turn["heading"] > 0.6
-		and throttle_turn["lateral"] < 2.5
-		and throttle_turn["slip_rear"] < 0.30,
-		"held throttle at 30 km/h carves a stable left corner"
+		throttle_turn["heading"] > 2.4
+		and throttle_turn["lateral"] < 2.2
+		and throttle_turn["slip_rear"] < 0.30
+		and throttle_turn["speed"] < 18.0,
+		"held throttle at 30 km/h turns sharply without washing wide"
 	)
 	_check(
-		throttle_turn_right["heading"] < -0.6
-		and throttle_turn_right["lateral"] < 2.5
-		and throttle_turn_right["slip_rear"] < 0.30,
-		"the same corner is stable to the right"
+		throttle_turn_right["heading"] < -2.4
+		and throttle_turn_right["lateral"] < 2.2
+		and throttle_turn_right["slip_rear"] < 0.30
+		and throttle_turn_right["speed"] < 18.0,
+		"the same sharp corner is stable to the right"
 	)
 	var low_speed_turn := _vehicle_throttle_turn_result(5.6, 1.0)
 	_check(
@@ -711,6 +716,7 @@ func _vehicle_throttle_turn_result(speed: float, steer: float) -> Dictionary:
 		"heading": heading,
 		"lateral": max_lateral,
 		"slip_rear": max_slip,
+		"speed": dyn.forward_speed,
 	}
 
 

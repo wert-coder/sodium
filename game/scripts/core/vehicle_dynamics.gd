@@ -26,12 +26,18 @@ const STEER_RATE := 5.0
 const STEER_RETURN_RATE := 6.5
 const FRONT_CORNERING := 8.2
 const REAR_CORNERING := 9.4
-## The sedan runs a performance street tyre. The old 0.98 g ceiling made a
-## 14 m city intersection impossible above walking pace and read as
-## understeer; 1.30 g keeps the car planted and gives the keyboard a clear
-## turn-in, while the slip model still breaks the rear loose under a handbrake
-## or in rain.
-const DRY_MU := 1.30
+## The sedan runs a grippy street tyre. The old 0.98 g ceiling made a 14 m
+## city intersection impossible above walking pace and read as understeer.
+## 1.40 g plus a small front grip bias gives the keyboard a clear turn-in
+## without turning every corner into a powerslide; the slip model still breaks
+## the rear loose under a handbrake or in rain.
+const DRY_MU := 1.40
+## A mild stagger keeps the front axle biting as the rear approaches its limit,
+## so a full-lock city turn rotates instead of washing wide. The rear still has
+## enough grip to stay planted at speed, and the handbrake deliberately
+## overrides the balance.
+const FRONT_GRIP_BIAS := 1.10
+const REAR_GRIP_BIAS := 0.97
 const WET_MU := 0.95
 const WET_BRAKE_FLOOR := 0.78
 const HANDBRAKE_REAR_MU := 0.55
@@ -46,7 +52,9 @@ const LOW_SPEED_BLEND := 11.0
 const LOW_SPEED_BLEND_STRENGTH := 0.72
 ## At full lock, cap drive to this share of the rear tyres' friction circle so
 ## first gear cannot spend the whole circle and leave nothing for cornering.
-const STEER_DRIVE_FLOOR := 0.58
+## The cap is deliberately low: keyboard throttle is binary, and a held-throttle
+## city turn should tighten instead of accelerating wide.
+const STEER_DRIVE_FLOOR := 0.20
 ## Keyboard steering can hold full lock through a corner; once the rear axle
 ## is well past its peak slip angle, stability control damps the yaw instead
 ## of letting the car spin. The handbrake bypasses it deliberately.
@@ -208,8 +216,8 @@ func step(
 		engine_brake = drivetrain.engine_brake_force()
 
 	var grip := lateral_grip_factor(lateral_accel, mu)
-	var front_cap := mu * front_load * grip
-	var rear_cap := mu * rear_load * grip
+	var front_cap := mu * front_load * grip * FRONT_GRIP_BIAS
+	var rear_cap := mu * rear_load * grip * REAR_GRIP_BIAS
 	if handbrake:
 		rear_cap *= HANDBRAKE_REAR_MU
 	# Keyboard steering asks for full lock, and first/second gear can saturate
