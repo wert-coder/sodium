@@ -42,6 +42,11 @@ const SENSOR_LENGTH := 9.0
 ## the carjack path: the player is always inside the range when they can reach
 ## the door.
 const DRIVER_VISIBLE_RANGE := 60.0
+## A car's cast shadow and emissive lamp plates are sub-pixel well before the
+## 220 m visibility ring, but each one costs a draw (and the shadow a full
+## second pass over the body). Keep them at street distance only.
+const BODY_SHADOW_RANGE := 85.0
+const LAMP_VISIBLE_RANGE := 130.0
 const CRUISE_ACCELERATION := 7.0
 const BRAKE_DECELERATION := 26.0
 const STEER_ACCELERATION := 24.0
@@ -103,7 +108,10 @@ var _abandoned := false
 var _sensor: RayCast3D
 var _rear_sensor: RayCast3D
 var _visual_root: Node3D = null
+var _body_batch: MeshInstance3D = null
+var _body_shadow := true
 var _lamp_cluster: Node3D = null
+var _lamps_visible := true
 var _taillight_material: StandardMaterial3D
 var _driver_visual: Node3D = null
 var _driver_near := true
@@ -185,7 +193,7 @@ func _build_visual() -> void:
 		# materials that the importer duplicated per node. Weld them into one
 		# mesh so a visible car costs two draws (lit pass and shadow) instead of
 		# five. Wheels now join the shadow pass, invisible at traffic distance.
-		MeshBatch.merge_textured(sedan, "TrafficBodyBatch")
+		_body_batch = MeshBatch.merge_textured(sedan, "TrafficBodyBatch")
 
 	_lamp_cluster = Node3D.new()
 	_lamp_cluster.name = "LampCluster"
@@ -331,22 +339,30 @@ func _add_driver_visual(parent: Node3D) -> void:
 	MeshBatch.merge_vertex_colored(_driver_visual, "DriverBatch")
 
 
-## Distance LOD for the driver bust. The node stays in the tree so the carjack
-## ejection can still hide it, but distant cars skip the extra draw call.
-func _tick_driver_lod() -> void:
-	if _driver_visual == null:
-		return
+## Distance LOD for the driver bust, cast shadow, and lamp plates. The nodes
+## stay in the tree so the carjack ejection can still hide the driver without
+## rebuilding the visual; only the visibility state flips.
+func _tick_visual_lod() -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
-	var near := (
-		camera.global_position.distance_squared_to(global_position)
-		< DRIVER_VISIBLE_RANGE * DRIVER_VISIBLE_RANGE
-	)
-	if near == _driver_near:
-		return
-	_driver_near = near
-	_driver_visual.visible = near
+	var distance_sq := camera.global_position.distance_squared_to(global_position)
+	var near := distance_sq < DRIVER_VISIBLE_RANGE * DRIVER_VISIBLE_RANGE
+	if _driver_visual != null and near != _driver_near:
+		_driver_near = near
+		_driver_visual.visible = near
+	var shadow_on := distance_sq < BODY_SHADOW_RANGE * BODY_SHADOW_RANGE
+	if _body_batch != null and shadow_on != _body_shadow:
+		_body_shadow = shadow_on
+		_body_batch.cast_shadow = (
+			GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if shadow_on
+			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		)
+	var lamps_on := distance_sq < LAMP_VISIBLE_RANGE * LAMP_VISIBLE_RANGE
+	if _lamp_cluster != null and lamps_on != _lamps_visible:
+		_lamps_visible = lamps_on
+		_lamp_cluster.visible = lamps_on
 
 
 func _build_sensor() -> void:
@@ -382,7 +398,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if _abandoned:
 		return
-	_tick_driver_lod()
+	_tick_visual_lod()
 	_tick_schedule()
 	_tick_scans(delta)
 	_player_hit_cooldown = maxf(0.0, _player_hit_cooldown - delta)
@@ -562,6 +578,14 @@ func _become_player_car() -> void:
 		_rear_sensor.enabled = false
 	if _driver_visual != null:
 		_driver_visual.visible = false
+	# Taking the wheel moves the car inside every LOD range; restore the full
+	# visual now because the driving branch skips the LOD tick.
+	if _body_batch != null and not _body_shadow:
+		_body_shadow = true
+		_body_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if _lamp_cluster != null and not _lamps_visible:
+		_lamps_visible = true
+		_lamp_cluster.visible = true
 	# Keep a little momentum, but make the first seconds controllable.
 	speed = clampf(speed, 0.0, 6.0)
 	_eject_driver()

@@ -27,6 +27,7 @@ var _rain_nofx := false
 var _rain_nopuddle := false
 var _no_ped := false
 var _no_cars := false
+var _no_hud := false
 var _no_ssao := false
 var _no_glow := false
 var _frames := 0
@@ -64,6 +65,9 @@ func _ready() -> void:
 		elif argument == "--perf-nocars":
 			_active = true
 			_no_cars = true
+		elif argument == "--perf-nohud":
+			_active = true
+			_no_hud = true
 		elif argument == "--perf-nossao":
 			_active = true
 			_no_ssao = true
@@ -105,6 +109,10 @@ func _process(_delta: float) -> void:
 				world.environment.ssao_enabled = false
 			if _no_glow:
 				world.environment.glow_enabled = false
+	if _frames == 1 and _no_hud:
+		var hud := get_tree().get_first_node_in_group("hud") as CanvasLayer
+		if hud != null:
+			hud.visible = false
 	if _frames == 1 and _no_ped:
 		var city := get_tree().get_first_node_in_group("city")
 		if city != null:

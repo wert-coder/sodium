@@ -97,7 +97,7 @@ static func draw_city(
 			if view_rect.size.x > 0.0 and not view_rect.intersects(rect):
 				continue
 			canvas.draw_rect(rect, BLOCK_FILL)
-			if pixels_per_meter > 0.9:
+			if pixels_per_meter > 1.3:
 				canvas.draw_rect(rect, BLOCK_EDGE, false, 1.0)
 
 	if city != null and pixels_per_meter > 1.25:
@@ -153,7 +153,10 @@ static func draw_buildings(
 ) -> void:
 	if city == null or pixels_per_meter < 0.55:
 		return
-	var outline := pixels_per_meter > 1.1
+	# The 200 px minimap sits just above 1.1 px/m, where per-building outlines
+	# stop reading as detail and start costing one unbatched draw each. Keep
+	# them for the full map's closer zoom levels instead.
+	var outline := pixels_per_meter > 1.3
 	for entry in city.map_buildings:
 		var rect: Rect2 = entry["rect"]
 		var screen := _world_rect_to_screen(rect, center, origin, pixels_per_meter)
