@@ -10,15 +10,16 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Fixed
 
-- Full-lock cornering no longer washes wide. Dry grip rose to 1.55 g with a mild front
-  grip bias and a softer load-transfer penalty, and holding full steering input now keeps drive
-  capped at 20% of rear grip instead of loosening the cap as the speed-sensitive lock shrinks.
-  The front tyre's cornering force is also projected onto the steered wheel, so a held-throttle
-  turn scrubs speed instead of carrying it wide. A held-throttle 30 km/h corner turns about
-  4.2 rad in three seconds and settles near 24 km/h; a 50 km/h corner turns about 3.7 rad,
-  settles near 23 km/h, and clears the far curb of a 14 m junction with room to spare when
-  turned in at the stop line. Rear slip peaks near 0.29 rad, and the high-speed stability and
-  handbrake-slide checks still pass.
+- Full-lock cornering no longer washes wide. Dry grip rose to 1.65 g with a mild front
+  grip bias, a softer load-transfer penalty, and a little more rear slip before ESC fully
+  damps it, and holding full steering input now keeps drive capped at 20% of rear grip instead
+  of loosening the cap as the speed-sensitive lock shrinks. The front tyre's cornering force is
+  also projected onto the steered wheel, so a held-throttle turn scrubs speed instead of
+  carrying it wide. A held-throttle 30 km/h corner turns about 4.3 rad in three seconds and
+  settles near 25 km/h; a 50 km/h corner turns about 4.0 rad, settles near 24 km/h, and clears
+  the far curb of a 14 m junction when turned in at the stop line. A 60 km/h full-lock junction
+  now stays on the roadway where it previously hit the far corner. Rear slip peaks near
+  0.31 rad, and the high-speed stability and handbrake-slide checks still pass.
 - Streetlight poles, hydrants, bins, and bollards moved onto the curbside strip, clear of the
   sidewalk walking line. Officers no longer spawn, revive, or pause inside a corner pole, and a
   regression check keeps planned furniture at least a body radius away from every graph node.

@@ -346,7 +346,7 @@ the issue tracker, pull requests, CI, and release assets.
 - Raycast vehicle chassis for the driven sedan: four suspension rays track the road under each
   wheel, the body heaves and rolls with terrain and weight transfer, and a pure five-speed
   drivetrain feeds a bicycle tyre model with front/rear slip, a friction circle, wet grip, and a
-  rear-only handbrake. A 390 Nm engine pulls the sedan to a 28 m/s street ceiling, 1.30 g dry grip
+  rear-only handbrake. A 390 Nm engine pulls the sedan to a 28 m/s street ceiling, 1.65 g dry grip
   turns a city corner at speed, and a 20 cm step-up lets the body mount 12 cm curbs instead of
   stopping dead at them. Reverse steering is solved in each wheel frame, so backing up turns the
   nose the correct way, and the chase camera adds a speed-scaled FOV stretch and a longer arm,

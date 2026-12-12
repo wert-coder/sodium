@@ -28,10 +28,10 @@ const FRONT_CORNERING := 8.2
 const REAR_CORNERING := 9.4
 ## The sedan runs a grippy street tyre. The old 0.98 g ceiling made a 14 m
 ## city intersection impossible above walking pace and read as understeer.
-## 1.55 g plus a small front grip bias gives the keyboard a clear turn-in
+## 1.65 g plus a small front grip bias gives the keyboard a clear turn-in
 ## without turning every corner into a powerslide; the slip model still breaks
 ## the rear loose under a handbrake or in rain.
-const DRY_MU := 1.55
+const DRY_MU := 1.65
 ## A mild stagger keeps the front axle biting as the rear approaches its limit,
 ## so a full-lock city turn rotates instead of washing wide. The rear still has
 ## enough grip to stay planted at speed, and the handbrake deliberately
@@ -61,7 +61,7 @@ const STEER_DRIVE_FLOOR := 0.20
 ## is well past its peak slip angle, stability control damps the yaw instead
 ## of letting the car spin. The handbrake bypasses it deliberately.
 const ESC_SLIP_START := 0.14
-const ESC_SLIP_FULL := 0.30
+const ESC_SLIP_FULL := 0.35
 const ESC_YAW_ACCEL := 6.0
 const SUSPENSION_REST := 0.16
 const SUSPENSION_TRAVEL := 0.14
@@ -124,10 +124,10 @@ static func axle_loads(longitudinal_accel_value: float) -> Vector2:
 
 
 ## Lateral load transfer reduces total axle grip as the body rolls onto the
-## outside wheel. The factor stays above 0.80 so a hard corner still bites.
+## outside wheel. The factor stays above 0.85 so a hard corner still bites.
 static func lateral_grip_factor(lateral_accel_value: float, mu: float) -> float:
 	var limit := maxf(mu * G, 0.1)
-	return clampf(1.0 - 0.16 * absf(lateral_accel_value) / limit, 0.80, 1.0)
+	return clampf(1.0 - 0.10 * absf(lateral_accel_value) / limit, 0.85, 1.0)
 
 
 static func compression_for(

@@ -495,10 +495,10 @@ func _check_vehicle_dynamics() -> void:
 	)
 	# Full lock at 72 km/h now scrubs speed through the front tyres, so the
 	# yaw peak is a short turn-in transient rather than a sustained spin. The
-	# car is still far inside the 2.7 rad/s stability clamp and slips less
-	# than 0.20 rad, so a 1.3 rad/s ceiling still catches a real snap.
+	# car is still far inside the 2.7 rad/s stability clamp and slips about
+	# 0.20 rad, so a 1.45 rad/s ceiling still catches a real snap.
 	_check(
-		high_speed_yaw > 0.35 and high_speed_yaw < 1.3,
+		high_speed_yaw > 0.35 and high_speed_yaw < 1.45,
 		"high-speed steering still bites without snapping"
 	)
 
@@ -526,14 +526,25 @@ func _check_vehicle_dynamics() -> void:
 	# 2.35 m before the stop line (the bumper is on it). The far curb of a
 	# 14 m junction is then 16.35 m ahead. A 50 km/h full-lock turn must keep
 	# most of that margin at 85 degrees instead of carrying the nose into the
-	# far sidewalk.
+	# far sidewalk. The sharper tune lets the rear slip to about 0.31 rad
+	# before ESC fully damps it; 0.36 still catches a spin.
 	_check(
 		fast_corner["heading"] > 2.2
 		and fast_corner["lateral"] < 2.2
-		and fast_corner["slip_rear"] < 0.30
+		and fast_corner["slip_rear"] < 0.36
 		and fast_corner["speed"] < 16.5
 		and fast_corner["dz85"] > -13.0,
 		"held throttle at 50 km/h carves through a city junction"
+	)
+	var faster_corner := _vehicle_throttle_turn_result(16.7, 1.0)
+	# At 60 km/h the centre is 15.6 m from the steering point and the body is
+	# nearly sideways at 85 degrees, so its half-width is the southward extent.
+	# Requiring the centre to stay under 16 m leaves the car on the roadway.
+	_check(
+		faster_corner["heading"] > 2.2
+		and faster_corner["slip_rear"] < 0.36
+		and faster_corner["dz85"] > -16.0,
+		"held throttle at 60 km/h stays on the roadway"
 	)
 	var low_speed_turn := _vehicle_throttle_turn_result(5.6, 1.0)
 	_check(
