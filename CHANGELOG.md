@@ -18,6 +18,10 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   colliders so the player and traffic stop at them.
 - Batched streetlight glow no longer logs a missing-`fixture_batch` metadata error for practicals
   that own their mesh instead of a cell fixture batch.
+- Notification cards now cap their width between the left cards and the objective card, so a
+  toast no longer slides under the objective text in a 720p window. Cruiser explosions blend
+  their flash additively and hold the smoke until the flash peaks, so the blast reads as a
+  fireball instead of a grey bubble.
 
 ### Changed
 
