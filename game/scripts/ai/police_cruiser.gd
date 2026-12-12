@@ -272,10 +272,13 @@ func _spawn_explosion_fx() -> void:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = Color(1.0, 0.62, 0.18, 0.95)
+	# Additive blending keeps the flash reading as light instead of a bubble
+	# with a hard silhouette against the sky.
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.albedo_color = Color(1.0, 0.62, 0.18, 0.65)
 	material.emission_enabled = true
 	material.emission = Color("#FF8A2A")
-	material.emission_energy_multiplier = 8.0
+	material.emission_energy_multiplier = 4.0
 	sphere.material = material
 	flash.mesh = sphere
 	flash.global_position = global_position + Vector3.UP * 0.9
@@ -334,18 +337,26 @@ func _spawn_explosion_fx() -> void:
 	smoke.gravity = Vector3(0.0, 0.6, 0.0)
 	smoke.scale_amount_min = 1.0
 	smoke.scale_amount_max = 2.6
+	smoke.emitting = false
 	var puff := SphereMesh.new()
 	puff.radius = 0.5
 	puff.height = 1.0
 	var smoke_material := StandardMaterial3D.new()
 	smoke_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	smoke_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smoke_material.albedo_color = Color(0.10, 0.10, 0.11, 0.55)
+	smoke_material.albedo_color = Color(0.10, 0.10, 0.11, 0.42)
 	puff.material = smoke_material
 	smoke.mesh = puff
 	smoke.global_position = global_position + Vector3.UP * 1.2
 	_add_fx(smoke)
 	if tree != null:
+		# Hold the smoke until the flash peaks; otherwise the dark puffs sit in
+		# front of the fireball and turn the first frames into a grey bubble.
+		tree.create_timer(0.22).timeout.connect(
+			func() -> void:
+				if is_instance_valid(smoke):
+					smoke.emitting = true
+		)
 		tree.create_timer(6.0).timeout.connect(smoke.queue_free)
 
 

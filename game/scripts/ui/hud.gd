@@ -90,6 +90,7 @@ func _ready() -> void:
 	InputGlyphs.device_changed.connect(_on_device_changed)
 	GameState.money_changed.connect(_on_money_changed)
 	GameState.toast.connect(toast)
+	get_viewport().size_changed.connect(_fit_toast_width)
 	_on_money_changed(GameState.money)
 	set_health(100.0)
 	set_speed(0.0)
@@ -471,6 +472,7 @@ func _build_ui() -> void:
 	_toast_panel.add_theme_stylebox_override("panel", _toast_style)
 	_toast_panel.modulate.a = 0.0
 	root.add_child(_toast_panel)
+	_fit_toast_width()
 
 	var toast_box := VBoxContainer.new()
 	toast_box.add_theme_constant_override("separation", 1)
@@ -1228,6 +1230,18 @@ func hide_death() -> void:
 	_death_tween = create_tween()
 	_death_tween.tween_property(death_overlay, "modulate:a", 0.0, 0.35)
 	_death_tween.tween_callback(func() -> void: death_overlay.visible = false)
+
+
+## The side cards are fixed-width, so a full-width toast would slide under the
+## objective card on 720p and other short windows. Keep it centred between the
+## money/heat stack and the objective card, capped at its designed 680 px.
+func _fit_toast_width() -> void:
+	if _toast_panel == null:
+		return
+	var width := get_viewport().get_visible_rect().size.x
+	var half := clampf(width * 0.5 - 388.0, 200.0, 340.0)
+	_toast_panel.offset_left = -half
+	_toast_panel.offset_right = half
 
 
 func toast(message: String) -> void:
