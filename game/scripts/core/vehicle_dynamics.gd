@@ -50,10 +50,12 @@ const MAX_YAW_RATE := 2.7
 const REVERSE_TOP_SPEED := 7.0
 const LOW_SPEED_BLEND := 11.0
 const LOW_SPEED_BLEND_STRENGTH := 0.72
-## At full lock, cap drive to this share of the rear tyres' friction circle so
-## first gear cannot spend the whole circle and leave nothing for cornering.
-## The cap is deliberately low: keyboard throttle is binary, and a held-throttle
-## city turn should tighten instead of accelerating wide.
+## At full steering input, cap drive to this share of the rear tyres' friction
+## circle so first gear cannot spend the whole circle and leave nothing for
+## cornering. The cap is deliberately low: keyboard throttle is binary, and a
+## held-throttle city turn should tighten instead of accelerating wide. It keys
+## off the input rather than the speed-reduced steer angle, otherwise the car
+## accelerates through the corner, shrinks its own lock, and washes wide again.
 const STEER_DRIVE_FLOOR := 0.20
 ## Keyboard steering can hold full lock through a corner; once the rear axle
 ## is well past its peak slip angle, stability control damps the yaw instead
@@ -225,7 +227,7 @@ func step(
 	# held throttle carves the corner instead of turning every turn into a
 	# powerslide; the handbrake still asks for the slide deliberately.
 	if not handbrake:
-		var steer_ratio := clampf(absf(steer_angle) / MAX_STEER, 0.0, 1.0)
+		var steer_ratio := clampf(absf(steer_input), 0.0, 1.0)
 		var drive_cap := rear_cap * lerpf(1.0, STEER_DRIVE_FLOOR, steer_ratio)
 		drive = clampf(drive, -drive_cap, drive_cap)
 

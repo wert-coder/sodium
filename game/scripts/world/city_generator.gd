@@ -1002,8 +1002,10 @@ func _plan_street_furniture(
 	center: Vector3,
 	block_rng: RandomNumberGenerator
 ) -> Dictionary:
-	# Curb line at +/-20 m, sidewalk 1.3 m deep, gutter just outside the curb.
-	var edge := BLOCK_SIZE * 0.5 - 1.3
+	# Curb line at +/-20 m. Hydrants, bins, and bollards stay on the curbside
+	# 0.7 m strip, well clear of the sidewalk walking line at +/-18.5 m, so a
+	# patrolling officer cannot wedge against them or stand inside one.
+	var edge := BLOCK_SIZE * 0.5 - 0.7
 	var gutter := BLOCK_SIZE * 0.5 + 0.3
 
 	var hydrants: Array[Transform3D] = []
@@ -2105,13 +2107,15 @@ func _plan_streetlights(center: Vector3, block_rng: RandomNumberGenerator) -> Ar
 	# One pole at each block corner. Every street edge then has a practical
 	# close enough to lay a readable pool on the curb, while the diagonal
 	# arrangement keeps intersections from stacking four lights in one spot.
+	# Poles sit on the curbside strip, 0.8 m outside the sidewalk walking line,
+	# so a patrolling officer never spawns or pauses inside one.
 	var lights: Array[Dictionary] = []
 	for index in 4:
 		var corner: Vector3 = [
-			Vector3(-18.5, 0.0, 18.5),
-			Vector3(18.5, 0.0, -18.5),
-			Vector3(18.5, 0.0, 18.5),
-			Vector3(-18.5, 0.0, -18.5),
+			Vector3(-19.3, 0.0, 19.3),
+			Vector3(19.3, 0.0, -19.3),
+			Vector3(19.3, 0.0, 19.3),
+			Vector3(-19.3, 0.0, -19.3),
 		][index]
 		var position: Vector3 = center + corner
 		# One roll keeps the block RNG sequence stable: 3.5% broken, 8%

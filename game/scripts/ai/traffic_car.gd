@@ -413,6 +413,11 @@ func _physics_process(delta: float) -> void:
 	_update_reservation(along, hold_for_light)
 
 	var blocker := _blocker
+	if blocker != null and not is_instance_valid(blocker):
+		# A scan target can be freed earlier in the same physics frame, usually
+		# a traffic car retired by the streamer or a wreck cleanup. Do not feed
+		# a dangling reference into the typed detour helper.
+		blocker = null
 	var blocker_gap := _blocker_gap
 	var pedestrian_gap := _pedestrian_gap
 	_update_detour(delta, along, hold_for_light, blocker, blocker_gap)

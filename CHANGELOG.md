@@ -11,10 +11,14 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 ### Fixed
 
 - Full-lock cornering no longer washes wide. Dry grip rose to 1.40 g with a mild front
-  grip bias, and full lock now reserves more rear grip by capping drive to 20% instead of
-  58%. A held-throttle 30 km/h corner turns about 2.8 rad in three seconds instead of 2.1,
-  finishes under 18 m/s, and stays below 0.25 rad rear slip; 50 and 72 km/h turn-in improves
-  without breaking the high-speed stability or handbrake-slide checks.
+  grip bias, and holding full steering input now keeps drive capped at 20% of rear grip
+  instead of loosening the cap as the speed-sensitive lock shrinks. A held-throttle 30 km/h
+  corner turns about 3.7 rad in three seconds instead of 2.1 and stays near 10 m/s, while a
+  50 km/h corner turns 2.4 rad instead of 1.9 without accelerating through the bend; both keep
+  rear slip below 0.25 rad and preserve the high-speed stability and handbrake-slide checks.
+- Streetlight poles, hydrants, bins, and bollards moved onto the curbside strip, clear of the
+  sidewalk walking line. Officers no longer spawn, revive, or pause inside a corner pole, and a
+  regression check keeps planned furniture at least a body radius away from every graph node.
 - Police and street props now behave as physical objects. Officers take firearm, melee, and
   vehicle hits; cruisers absorb gunfire and melee, explode after enough damage, hurt nearby
   actors, leave a persistent burnt shell, and otherwise drive away instead of vanishing; hijacking
@@ -42,7 +46,8 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   a tier increase or a crime more than 45 m from the last call, so a burst of gunfire no longer
   summons a fresh wave per shot. The first report also opens a distance-scaled radio call
   (3.5–9 s, shorter for wanted and lockdown) instead of moving officers on the same frame, so a
-  patrol must cross the block before it appears. Pursuit cars enter from 64–86 m, automatic
+  patrol must cross the block before it appears. Pursuit cars enter from 110–170 m behind the
+  player or behind cover, with a 2.5 s gap between fleet entries, automatic
   officer revival waits for a patrol node at least 55 m from the player, and ambient traffic keeps
   about ten cars inside 170 m by recycling only cars already outside that ring.
 - Camera and UI readability: third-person look now reaches 63° upward instead of 23° so the sky

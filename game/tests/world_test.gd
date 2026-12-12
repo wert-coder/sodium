@@ -504,18 +504,26 @@ func _check_vehicle_dynamics() -> void:
 	# through most of a right angle instead of accelerating wide, while keeping
 	# the rear inside a readable slip angle.
 	_check(
-		throttle_turn["heading"] > 2.4
+		throttle_turn["heading"] > 3.2
 		and throttle_turn["lateral"] < 2.2
 		and throttle_turn["slip_rear"] < 0.30
-		and throttle_turn["speed"] < 18.0,
+		and throttle_turn["speed"] < 12.0,
 		"held throttle at 30 km/h turns sharply without washing wide"
 	)
 	_check(
-		throttle_turn_right["heading"] < -2.4
+		throttle_turn_right["heading"] < -3.2
 		and throttle_turn_right["lateral"] < 2.2
 		and throttle_turn_right["slip_rear"] < 0.30
-		and throttle_turn_right["speed"] < 18.0,
+		and throttle_turn_right["speed"] < 12.0,
 		"the same sharp corner is stable to the right"
+	)
+	var fast_corner := _vehicle_throttle_turn_result(13.9, 1.0)
+	_check(
+		fast_corner["heading"] > 2.2
+		and fast_corner["lateral"] < 2.2
+		and fast_corner["slip_rear"] < 0.30
+		and fast_corner["speed"] < 16.5,
+		"held throttle at 50 km/h still carves instead of running wide"
 	)
 	var low_speed_turn := _vehicle_throttle_turn_result(5.6, 1.0)
 	_check(
@@ -2026,10 +2034,12 @@ func _check_street_furniture() -> void:
 	_check(interactor != null, "main scene owns the street interactor")
 	if interactor == null:
 		return
+	var city := main.get("city") as CityGenerator
 	var bench := Transform3D()
 	var lamp: Dictionary = {}
 	var benches: Array[Transform3D] = []
 	var other_furniture: Array[Transform3D] = []
+	var lamp_bases: Array[Vector3] = []
 	# A streetlight on the active mission marker is not a valid isolation
 	# probe: the mission deliberately owns the interact button there.
 	var mission_step: Dictionary = {}
@@ -2059,6 +2069,7 @@ func _check_street_furniture() -> void:
 		if cell == null:
 			continue
 		for entry in cell.interactable_lamps:
+			lamp_bases.append(entry.get("base", Vector3.ZERO))
 			var light := entry.get("light") as OmniLight3D
 			if light == null or not is_instance_valid(light):
 				continue
@@ -2085,6 +2096,22 @@ func _check_street_furniture() -> void:
 			if distance < best_lamp:
 				best_lamp = distance
 				lamp = entry
+	# Officers walk the sidewalk graph and pause on its corner nodes. A prop
+	# closer than a body plus its collision radius reads as standing inside the
+	# pole, so the planned furniture must stay on the curbside strip.
+	var walking_line_clear := true
+	if city != null and city.sidewalk_graph != null:
+		var graph := city.sidewalk_graph
+		for furniture in other_furniture:
+			var node := graph.nearest_node(furniture.origin)
+			if node >= 0 and graph.point(node).distance_to(furniture.origin) < 0.65:
+				walking_line_clear = false
+		for base in lamp_bases:
+			var node := graph.nearest_node(base)
+			if node >= 0 and graph.point(node).distance_to(base) < 0.65:
+				walking_line_clear = false
+	_check(walking_line_clear, "street furniture stays off the sidewalk walking line")
+
 	_check(not benches.is_empty(), "streamed cells expose benches")
 	_check(not lamp.is_empty(), "streamed cells expose streetlights")
 	if benches.is_empty() or lamp.is_empty():

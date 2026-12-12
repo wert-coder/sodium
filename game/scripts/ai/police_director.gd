@@ -56,8 +56,14 @@ const RESPONDER_COUNTS := [0, 2, 3, 6]
 ## lockdown.
 const CRUISER_COUNTS := [0, 0, 1, 3]
 const CRUISER_LANE_OFFSET := 3.0
-const CRUISER_SPAWN_DISTANCES := [64.0, 86.0]
+## Spawn far enough away that the siren arrives before the car does. The old
+## 64-86 m entry put a cruiser on the player in about four seconds and read as
+## a car materialising at the end of the street.
+const CRUISER_SPAWN_DISTANCES := [110.0, 140.0, 170.0]
 const CRUISER_SPAWN_SEPARATION := 18.0
+## Higher tiers field several cars. A short gap between entries lets the player
+## hear each siren arrive instead of watching the whole fleet pop in together.
+const CRUISER_ENTRY_SPACING := 2.5
 const CRUISER_MAX_RANGE := 260.0
 const CRUISER_REFRESH := 0.5
 ## Six officers cover the centre plus the east, west, and north approaches.
@@ -90,6 +96,7 @@ var _last_dispatch_position: Array[Vector3] = [
 var _district_timer := 0.0
 var _perception_timer := 0.0
 var _cruiser_timer := 0.0
+var _cruiser_spawn_delay := 0.0
 var _last_crime_msec := 0
 var _cruiser_serial := 0
 ## Officer id -> {officer, position, tier, delay}. A queued call is visible in
@@ -144,6 +151,7 @@ func _process(delta: float) -> void:
 		_update_perception()
 
 	_cruiser_timer = maxf(0.0, _cruiser_timer - delta)
+	_cruiser_spawn_delay = maxf(0.0, _cruiser_spawn_delay - delta)
 	if _cruiser_timer <= 0.0:
 		_cruiser_timer = CRUISER_REFRESH
 		_refresh_cruisers()
@@ -182,6 +190,7 @@ func clear_heat() -> void:
 	for officer in officers:
 		officer.recall()
 	_clear_cruisers()
+	_cruiser_spawn_delay = 0.0
 	_last_crime_msec = 0
 	heat_cleared.emit()
 
@@ -327,6 +336,17 @@ func advance_pending_responses(seconds: float) -> void:
 		remaining -= step
 
 
+## Advances the cruiser entry clock and fleet refresh while the director's own
+## `_process` is paused. Used by acceptance probes for staggered entries.
+func advance_cruiser_spawns(seconds: float) -> void:
+	var remaining := maxf(seconds, 0.0)
+	while remaining > 0.0:
+		var step := minf(remaining, 0.1)
+		_cruiser_spawn_delay = maxf(0.0, _cruiser_spawn_delay - step)
+		_refresh_cruisers()
+		remaining -= step
+
+
 func pending_response_count() -> int:
 	return _pending_responses.size()
 
@@ -398,6 +418,9 @@ func _sync_cruisers(district: int, tier: int) -> void:
 			break
 		_retire_cruiser(farthest)
 	if tier < 2:
+		# The next wanted call must be able to answer immediately; the spacing
+		# only applies to additional cars inside the same response.
+		_cruiser_spawn_delay = 0.0
 		return
 	while cruisers.size() < target:
 		var want_roadblock := tier >= 3 and not _has_roadblock()
@@ -409,6 +432,8 @@ func _sync_cruisers(district: int, tier: int) -> void:
 
 
 func _spawn_cruiser(district: int, roadblock: bool) -> PoliceCruiser:
+	if _cruiser_spawn_delay > 0.0:
+		return null
 	var spot := _cruiser_spot(roadblock)
 	if spot.is_empty():
 		return null
@@ -438,6 +463,7 @@ func _spawn_cruiser(district: int, roadblock: bool) -> PoliceCruiser:
 		)
 	add_child(cruiser)
 	cruisers.append(cruiser)
+	_cruiser_spawn_delay = CRUISER_ENTRY_SPACING
 	if roadblock:
 		roadblock_deployed.emit(district, cruiser)
 	else:
@@ -445,9 +471,10 @@ func _spawn_cruiser(district: int, roadblock: bool) -> PoliceCruiser:
 	return cruiser
 
 
-## A lane point 64-86 m from the player, aimed back toward them. Pursuit cars
-## prefer entering from behind; a roadblock prefers the direction the player is
-## facing. Every candidate is tested against world and vehicle geometry.
+## A lane point 110-170 m from the player, aimed back toward them. Pursuit cars
+## enter from behind or from a street the player cannot see; a roadblock may
+## enter ahead because it is stationary. Every candidate is tested against
+## world and vehicle geometry.
 func _cruiser_spot(roadblock: bool) -> Dictionary:
 	var origin := player.global_position
 	var forward := -player.global_transform.basis.z
@@ -455,6 +482,14 @@ func _cruiser_spot(roadblock: bool) -> Dictionary:
 	if forward.length_squared() < 0.001:
 		forward = Vector3(0.0, 0.0, -1.0)
 	forward = forward.normalized()
+	# Orbit cameras can look over the player's shoulder. Use the camera heading
+	# when one exists so a car never appears inside the current view.
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		var camera_forward := -camera.global_transform.basis.z
+		camera_forward.y = 0.0
+		if camera_forward.length_squared() > 0.001:
+			forward = camera_forward.normalized()
 	var best: Dictionary = {}
 	var best_score := INF
 	for axis in 2:
@@ -492,12 +527,16 @@ func _cruiser_spot(roadblock: bool) -> Dictionary:
 				if not _cruiser_spot_free(point):
 					continue
 				var ahead := (point - origin).dot(forward)
-				var score := absf(distance - 55.0)
+				# A pursuit car may only appear ahead when a building or prop
+				# hides the entry. Otherwise it enters from behind.
+				if not roadblock and ahead > 8.0 and not _cruiser_spot_hidden(point):
+					continue
+				var score := absf(distance - 130.0)
 				if roadblock:
 					if ahead < 8.0:
 						score += 50.0
 				elif ahead > 8.0:
-					score += 35.0
+					score += 120.0
 				for existing in cruisers:
 					if (
 						is_instance_valid(existing)
@@ -519,6 +558,19 @@ func _cruiser_spot_free(point: Vector3) -> bool:
 	params.collision_mask = 1 | 4 | 8 | 32 | 128
 	params.transform = Transform3D(Basis.IDENTITY, point + Vector3.UP * 0.95)
 	return get_world_3d().direct_space_state.intersect_shape(params, 1).is_empty()
+
+
+## True when static world geometry blocks the line from the player's view to a
+## candidate lane point, so an ahead-of-the-player entry stays out of sight.
+func _cruiser_spot_hidden(point: Vector3) -> bool:
+	var camera := get_viewport().get_camera_3d()
+	var from := player.global_position + Vector3.UP * 1.4
+	if camera != null:
+		from = camera.global_position
+	var query := PhysicsRayQueryParameters3D.create(
+		from, point + Vector3.UP * 0.8, 1
+	)
+	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
 func _nearest_road_center(value: float) -> float:

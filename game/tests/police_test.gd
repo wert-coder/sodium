@@ -402,7 +402,7 @@ func _check_cruiser_damage() -> void:
 	var stolen := director.cruisers[0]
 	var officers_before := director.officers.size()
 	# A carjack only happens at arm's length, so put the cruiser beside the
-	# player before taking the wheel; otherwise a car spawned 64-86 m away
+	# player before taking the wheel; otherwise a car spawned over 100 m away
 	# would dismount an officer outside its chase leash.
 	stolen.global_position = actor.global_position + Vector3(2.4, 0.1, 0.0)
 	await _wait_physics(1)
@@ -451,8 +451,8 @@ func _check_cruisers() -> void:
 	_check(cruiser.is_in_group("police_cruisers"), "cruisers join the police cruiser group")
 	_check(not cruiser.is_in_group("traffic"), "cruisers leave the civilian traffic group")
 	_check(
-		cruiser.global_position.distance_to(actor.global_position) >= 30.0,
-		"a cruiser spawns outside the immediate fight"
+		cruiser.global_position.distance_to(actor.global_position) >= 100.0,
+		"a cruiser enters from a distant street instead of the next block"
 	)
 	_check(_near_road(cruiser.global_position), "a cruiser spawns on a marked lane")
 	_check(cruiser.cruise_speed == PoliceCruiser.PURSUIT_SPEED, "cruisers run faster than traffic")
@@ -474,9 +474,9 @@ func _check_cruisers() -> void:
 			"the cruiser light bar is lit"
 		)
 
-	# Targeting is only real if the car actually closes in. The probe starts
-	# 48-66 m out; give it enough time to navigate one or two intersections and
-	# yield to a panicking walker crossing the lane.
+	# Targeting is only real if the car actually closes in. The probe enters
+	# 110-170 m out; give it time to navigate several intersections and yield
+	# to a panicking walker crossing the lane.
 	var gap_before := cruiser.global_position.distance_to(actor.global_position)
 	await _wait_physics(780)
 	var gap_after := cruiser.global_position.distance_to(actor.global_position)
@@ -486,6 +486,12 @@ func _check_cruisers() -> void:
 	)
 	_check(gap_after < 16.0, "a pursuit cruiser pulls up instead of circling")
 	_check(cruiser.pursuit_holds >= 1, "a close cruiser sets up a hold")
+	# Holding is a short state reached when the nose is already on the player;
+	# poll a second so a car that is still braking into the hold is not failed.
+	for index in 60:
+		if cruiser.holding:
+			break
+		await _wait_physics(1)
 	_check(cruiser.holding, "a reachable cruiser holds the player")
 	var to_actor := actor.global_position - cruiser.global_position
 	to_actor.y = 0.0
@@ -496,7 +502,13 @@ func _check_cruisers() -> void:
 		)
 
 	director.report_crime(actor.global_position, PoliceDirector.LOCKDOWN_THRESHOLD)
-	await _wait_physics(3)
+	await _wait_physics(2)
+	_check(
+		director.cruisers.size() < 3,
+		"lockdown staggers its fleet instead of popping it in at once"
+	)
+	director.advance_cruiser_spawns(7.0)
+	await _wait_physics(2)
 	_check(director.cruisers.size() == 3, "lockdown fields two pursuits and one roadblock")
 	var pursuits := 0
 	var roadblocks := 0
