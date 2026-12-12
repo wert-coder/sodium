@@ -31,7 +31,6 @@ var holding := false
 ## back into the lane, switches the light bar off, and drives away as ordinary
 ## traffic, freeing itself only once it is well out of sight.
 var retiring := false
-var destroyed := false
 
 var _light_red: StandardMaterial3D = null
 var _light_blue: StandardMaterial3D = null
@@ -156,216 +155,49 @@ func is_retiring() -> bool:
 
 
 ## The body absorbs small-arms fire. Seven body shots or four headshots wreck a
-## cruiser; a wreck burns, hurts everyone standing next to it, then clears.
-func take_firearm_hit(damage: float, _impulse: Vector3, hit_point: Vector3) -> bool:
+## cruiser; the shared blast path turns it into a persistent burning shell.
+func take_firearm_hit(damage: float, impulse: Vector3, hit_point: Vector3) -> bool:
 	if destroyed:
 		return false
-	_vehicle_health = maxf(0.0, _vehicle_health - damage * 0.55)
-	_spawn_damage_sparks(hit_point)
+	_vehicle_health = maxf(
+		0.0, _vehicle_health - damage * Vehicle.FIREARM_DAMAGE_SCALE
+	)
+	var applied := super.take_firearm_hit(damage, impulse, hit_point)
 	if _vehicle_health <= 0.0:
-		_explode()
-	return true
+		explode()
+	return applied
 
 
-func take_melee_hit(damage: float, _impulse: Vector3, hit_point: Vector3) -> bool:
+func take_melee_hit(damage: float, impulse: Vector3, hit_point: Vector3) -> bool:
 	if destroyed:
 		return false
-	_vehicle_health = maxf(0.0, _vehicle_health - damage * 0.30)
-	_spawn_damage_sparks(hit_point)
+	_vehicle_health = maxf(
+		0.0, _vehicle_health - damage * Vehicle.MELEE_DAMAGE_SCALE
+	)
+	var applied := super.take_melee_hit(damage, impulse, hit_point)
 	if _vehicle_health <= 0.0:
-		_explode()
-	return true
+		explode()
+	return applied
 
 
-func _on_impact_damage(zone: String, damage: float, local_point: Vector3) -> void:
-	super._on_impact_damage(zone, damage, local_point)
-	if condition <= 0.0 and not destroyed:
-		_explode()
-
-
-func _spawn_damage_sparks(point: Vector3) -> void:
-	var burst := CPUParticles3D.new()
-	burst.one_shot = true
-	burst.amount = 10
-	burst.lifetime = 0.35
-	burst.explosiveness = 1.0
-	burst.direction = Vector3.UP
-	burst.spread = 70.0
-	burst.initial_velocity_min = 2.5
-	burst.initial_velocity_max = 6.0
-	burst.gravity = Vector3(0.0, -9.8, 0.0)
-	var spark := SphereMesh.new()
-	spark.radius = 0.025
-	spark.height = 0.05
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("#FFC46B")
-	material.emission_enabled = true
-	material.emission = Color("#FF9A3C")
-	material.emission_energy_multiplier = 5.0
-	spark.material = material
-	burst.mesh = spark
-	burst.global_position = point
-	_add_fx(burst)
-	var tree := get_tree()
-	if tree != null:
-		tree.create_timer(0.7).timeout.connect(burst.queue_free)
-
-
-func _explode() -> void:
-	if destroyed:
-		return
-	destroyed = true
+func _on_wrecked() -> void:
+	super._on_wrecked()
 	pursuing = false
 	roadblock_mode = false
 	siren_on = false
 	holding = false
 	Sfx.stop_siren(self)
-	remove_from_group("police_cruisers")
-	remove_from_group("traffic")
-	set_physics_process(false)
-	speed = 0.0
-	velocity = Vector3.ZERO
-	_apply_explosion_damage()
-	_spawn_explosion_fx()
-	Sfx.play_at("explosion", global_position + Vector3.UP, -1.5, 1.0, 120.0, 30.0)
-	# The burnt shell stays solid long enough to read as a wreck, then clears
-	# itself without leaving a permanent obstacle in the lane.
-	var tree := get_tree()
-	if tree != null:
-		tree.create_timer(9.0).timeout.connect(queue_free)
+	if _light_red != null:
+		_light_red.emission_energy_multiplier = 0.0
+	if _light_blue != null:
+		_light_blue.emission_energy_multiplier = 0.0
+	if _beacon != null:
+		_beacon.visible = false
 
 
-func _apply_explosion_damage() -> void:
-	var world := get_world_3d()
-	if world == null:
-		return
-	var shape := SphereShape3D.new()
-	shape.radius = 7.0
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = shape
-	query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP)
-	query.collision_mask = 2 | 8 | 16 | 128
-	query.collide_with_areas = false
-	query.exclude = [get_rid()]
-	var seen: Dictionary = {}
-	for hit in world.direct_space_state.intersect_shape(query, 24):
-		var body := hit.get("collider") as Node3D
-		if body == null or seen.has(body.get_instance_id()):
-			continue
-		seen[body.get_instance_id()] = true
-		var offset := body.global_position - global_position
-		offset.y = 0.0
-		if offset.length_squared() < 0.01:
-			offset = Vector3.FORWARD
-		var impulse := offset.normalized() * 7.0
-		if body.has_method("take_vehicle_hit"):
-			body.call("take_vehicle_hit", 80.0, impulse, body.global_position)
-		elif body.has_method("take_firearm_hit"):
-			body.call("take_firearm_hit", 65.0, impulse, body.global_position + Vector3.UP)
-
-
-func _spawn_explosion_fx() -> void:
-	var flash := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.8
-	sphere.height = 1.6
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	# Additive blending keeps the flash reading as light instead of a bubble
-	# with a hard silhouette against the sky.
-	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	material.albedo_color = Color(1.0, 0.62, 0.18, 0.65)
-	material.emission_enabled = true
-	material.emission = Color("#FF8A2A")
-	material.emission_energy_multiplier = 4.0
-	sphere.material = material
-	flash.mesh = sphere
-	flash.global_position = global_position + Vector3.UP * 0.9
-	_add_fx(flash)
-	var tween := flash.create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(flash, "scale", Vector3.ONE * 5.5, 0.42)
-	tween.tween_property(material, "albedo_color:a", 0.0, 0.5)
-	tween.chain().tween_callback(flash.queue_free)
-
-	var light := OmniLight3D.new()
-	light.light_color = Color("#FF9A3C")
-	light.light_energy = 9.0
-	light.omni_range = 18.0
-	light.shadow_enabled = false
-	light.global_position = global_position + Vector3.UP * 1.2
-	_add_fx(light)
-	var light_tween := light.create_tween()
-	light_tween.tween_property(light, "light_energy", 0.0, 0.6)
-	light_tween.tween_callback(light.queue_free)
-
-	var fire := CPUParticles3D.new()
-	fire.one_shot = true
-	fire.amount = 44
-	fire.lifetime = 1.15
-	fire.explosiveness = 0.92
-	fire.direction = Vector3.UP
-	fire.spread = 65.0
-	fire.initial_velocity_min = 4.0
-	fire.initial_velocity_max = 13.0
-	fire.gravity = Vector3(0.0, -3.0, 0.0)
-	var ember := SphereMesh.new()
-	ember.radius = 0.09
-	ember.height = 0.18
-	var ember_material := StandardMaterial3D.new()
-	ember_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ember_material.albedo_color = Color("#FFB057")
-	ember_material.emission_enabled = true
-	ember_material.emission = Color("#FF6A1E")
-	ember_material.emission_energy_multiplier = 6.0
-	ember.material = ember_material
-	fire.mesh = ember
-	fire.global_position = global_position + Vector3.UP * 0.8
-	_add_fx(fire)
-	var tree := get_tree()
-	if tree != null:
-		tree.create_timer(1.6).timeout.connect(fire.queue_free)
-
-	var smoke := CPUParticles3D.new()
-	smoke.amount = 28
-	smoke.lifetime = 3.2
-	smoke.direction = Vector3.UP
-	smoke.spread = 24.0
-	smoke.initial_velocity_min = 1.2
-	smoke.initial_velocity_max = 3.4
-	smoke.gravity = Vector3(0.0, 0.6, 0.0)
-	smoke.scale_amount_min = 1.0
-	smoke.scale_amount_max = 2.6
-	smoke.emitting = false
-	var puff := SphereMesh.new()
-	puff.radius = 0.5
-	puff.height = 1.0
-	var smoke_material := StandardMaterial3D.new()
-	smoke_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	smoke_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	smoke_material.albedo_color = Color(0.10, 0.10, 0.11, 0.42)
-	puff.material = smoke_material
-	smoke.mesh = puff
-	smoke.global_position = global_position + Vector3.UP * 1.2
-	_add_fx(smoke)
-	if tree != null:
-		# Hold the smoke until the flash peaks; otherwise the dark puffs sit in
-		# front of the fireball and turn the first frames into a grey bubble.
-		tree.create_timer(0.22).timeout.connect(
-			func() -> void:
-				if is_instance_valid(smoke):
-					smoke.emitting = true
-		)
-		tree.create_timer(6.0).timeout.connect(smoke.queue_free)
-
-
-func _add_fx(node: Node3D) -> void:
-	var host := get_parent()
-	if host == null:
-		host = get_tree().current_scene
-	if host != null:
-		host.add_child(node)
+## Kept for older probes that called the private name directly.
+func _explode() -> void:
+	explode()
 
 
 static func yaw_for(value: Vector3) -> float:

@@ -44,16 +44,16 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (533 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, directional damage and skid audio, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
+# Headless integration test (534 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, directional damage and skid audio, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# World acceptance (499 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, directional panel damage and repair, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors, street furniture, and the save round-trip)
+# World acceptance (533 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors, street furniture, and the save round-trip)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
 
 # Economy acceptance (586 checks: ammo packs and reserve cap, repair quotes, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, safehouse rest, prompt precedence, ammo save/load)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/economy_test.tscn
 
-# Melee acceptance (141 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking, input spam, pause, driving lockout)
+# Melee acceptance (143 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking with a visible driver exit, input spam, pause, driving lockout)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/melee_test.tscn
 
 # Firearm acceptance (195 checks: bindings, first-person viewmodel, equip/aim, sight alignment, spread bloom, faster fire rate, body/headshot damage, reload, police loot, aimed-pistol panic, reactions, walls, vehicle lockout, police targets, recoil, casings, positional impacts, hitmarker)
@@ -65,7 +65,7 @@ The first launch imports assets and may take a few seconds.
 # Cover acceptance (48 checks: low/high classification, sight lines, scoring, agent states, drill wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/cover_test.tscn
 
-# Police acceptance (210 checks: per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, three liveries and duty kit, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, siren lifecycle, lockdown roadblock, capped knockback, HUD, main wiring)
+# Police acceptance (233 checks: per-district heat, thresholds, decay, delayed radio dispatch, patrol/investigate/search/chase, three liveries and duty kit, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, siren lifecycle, lockdown roadblock, persistent cruiser wrecks, capped knockback, HUD, main wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/police_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries
@@ -130,7 +130,7 @@ commands and rules.
 | Sprint | `Shift` (hold) | `RT` / `R2` (hold) |
 | Jump | `Space` | `A` / Cross |
 | Crouch | `C` | L3 |
-| Toggle first / third person | `V` | R3 |
+| Cycle camera | `V` | R3 |
 | Jobs & log | `J` | Pause menu → Jobs & Log | Categorised contracts and notification history |
 | Bandage a wound | `H` | D-pad Up |
 | Enter / exit vehicle | `F` | `Y` / Triangle |

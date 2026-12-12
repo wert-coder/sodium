@@ -150,6 +150,13 @@ var avoidance_offset := Vector3.ZERO
 var health := MAX_HEALTH
 var hit_count := 0
 var defeats := 0
+## A carjacked driver slides from the seat to the door before the flee state
+## takes over, so the exit reads as a person stepping out instead of a body
+## teleporting onto the road.
+var _emerge_time := 0.0
+var _emerge_duration := 0.0
+var _emerge_from := Vector3.ZERO
+var _emerge_to := Vector3.ZERO
 
 var _rng := RandomNumberGenerator.new()
 var _schedule_clock: WorldClock = null
@@ -839,6 +846,16 @@ func _local_knockdown(impulse: Vector3) -> Vector3:
 
 func _physics_process(delta: float) -> void:
 	_tick_flash(delta)
+	if _emerge_time > 0.0:
+		_emerge_time = maxf(0.0, _emerge_time - delta)
+		var progress := 1.0 - _emerge_time / maxf(_emerge_duration, 0.001)
+		global_position = _emerge_from.lerp(
+			_emerge_to, smoothstep(0.0, 1.0, progress)
+		)
+		velocity = Vector3.ZERO
+		_animate_visual(delta)
+		_tick_realistic_walker(delta)
+		return
 	_tick_schedule(delta)
 	_tick_realistic_activity(delta)
 	_animate_visual(delta)
@@ -980,6 +997,22 @@ func panic_from(threat: Vector3, duration := FLEE_TIME) -> void:
 	_carry_prop = ""
 	collision_mask = SOLID_MASK
 	_set_panic_mark(true)
+
+
+## Moves the body from the seat line to the door over a short beat. Physics
+## motion pauses while this plays so the exit reads as a deliberate step out.
+func emerge_from_car(seat_position: Vector3, door_position: Vector3, duration := 0.28) -> void:
+	_emerge_from = seat_position
+	_emerge_to = door_position
+	_emerge_duration = maxf(duration, 0.05)
+	_emerge_time = _emerge_duration
+	global_position = seat_position
+	velocity = Vector3.ZERO
+
+
+## True while the body is still sliding from the seat to the door.
+func is_emerging() -> bool:
+	return _emerge_time > 0.0
 
 
 ## A city-wide reaction hook: only walkers inside the radius are affected.

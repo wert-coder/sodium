@@ -44,6 +44,20 @@ const PEDESTRIAN_HIT_COOLDOWN_MS := 1400
 ## The slice tracks body condition so the garage has something to sell. Full
 ## vehicle damage (smoke, engine failure, persistence) belongs to E4-8.
 const MAX_CONDITION := 100.0
+## Small-arms and melee damage are scaled so a civilian car takes about as many
+## hits as a cruiser: seven body shots or a long fist fight.
+const FIREARM_DAMAGE_SCALE := 0.55
+const MELEE_DAMAGE_SCALE := 0.30
+## Shared blast used by every wreck. The radius covers the adjacent lane; the
+## falloff keeps a bystander at the edge hurt but not instantly killed.
+const BLAST_RADIUS := 8.5
+const BLAST_DAMAGE_CENTER := 95.0
+const BLAST_DAMAGE_EDGE := 18.0
+const BLAST_IMPULSE_CENTER := 14.0
+const BLAST_IMPULSE_EDGE := 5.0
+const WRECK_FIRE_SECONDS := 14.0
+const WRECK_SMOKE_SECONDS := 32.0
+const WRECK_FX_LIMIT := 8
 ## Skid feedback starts when the rear axle actually slides, not merely when the
 ## tyres carry a cornering slip angle. The handbrake and a hard launch add a
 ## deliberate chirp on top of the slip-driven level.
@@ -58,10 +72,15 @@ const SKID_LAUNCH_LEVEL := 0.22
 ## controller listens for this to kick the chase camera; tests use it to prove
 ## the correct body zone was hit.
 signal impact_registered(strength: float, zone: String)
+## Emitted once when the body becomes a persistent wreck.
+signal wrecked
 
 var driver := false
 var speed := 0.0
 var condition := MAX_CONDITION
+## A destroyed body is a persistent burnt shell: it leaves traffic and police
+## groups, stops simulating, stays solid, and never blinks out on a timer.
+var destroyed := false
 ## Per-panel damage in 0..100. Kept separate from condition so a front-end
 ## wreck can dim the headlights and a rear hit can crumple the boot without
 ## averaging the two together.
@@ -88,6 +107,7 @@ var _crash_cooldown := 0.0
 var _pre_move_velocity := Vector3.ZERO
 var _ped_shape: BoxShape3D = null
 var _ped_query: PhysicsShapeQueryParameters3D = null
+static var _wreck_material: StandardMaterial3D = null
 
 
 static func grip_for(wetness: float) -> float:
@@ -109,6 +129,8 @@ static func top_speed_for(wetness: float) -> float:
 ## Called by the player controller after it has moved the camera into the car.
 ## Traffic overrides this to leave the AI graph and eject its driver.
 func set_driver(value: bool) -> void:
+	if value and destroyed:
+		return
 	if driver == value:
 		return
 	driver = value
@@ -128,7 +150,7 @@ func set_driver(value: bool) -> void:
 
 func _physics_process(delta: float) -> void:
 	_tick_weather(delta)
-	if not driver:
+	if not driver or destroyed:
 		return
 	_drive(delta)
 
@@ -436,11 +458,444 @@ func _spawn_crash_fx(point: Vector3, strength: float) -> void:
 ## The default front zone keeps older callers and fixtures working while the
 ## live crash checks pass the real impact point through [method apply_impact_damage].
 func apply_crash_damage(impact_speed: float, zone := "front") -> float:
+	var before := condition
 	var damage := VehicleDamage.damage_for(impact_speed)
 	condition = maxf(0.0, condition - damage)
 	if zone_damage.has(zone):
 		zone_damage[zone] = VehicleDamage.accumulate(float(zone_damage[zone]), damage)
+	_check_wreck(before)
 	return damage
+
+
+## Direct condition damage used by bullets, fists, and blasts. The impact point
+## picks the damaged panel so a shot through the boot still dims the rear lamps.
+func apply_hit_damage(damage: float, local_point: Vector3) -> float:
+	if destroyed or damage <= 0.0:
+		return 0.0
+	var before := condition
+	var zone := VehicleDamage.zone_for(local_point)
+	condition = maxf(0.0, condition - damage)
+	if zone_damage.has(zone):
+		zone_damage[zone] = VehicleDamage.accumulate(float(zone_damage[zone]), damage)
+	_on_impact_damage(zone, damage, local_point)
+	_check_wreck(before)
+	return damage
+
+
+## Every vehicle takes small-arms fire. Seven body shots wreck a civilian car,
+## matching the cruiser contract that already existed.
+func take_firearm_hit(damage: float, _impulse: Vector3, hit_point: Vector3) -> bool:
+	if destroyed:
+		return false
+	_spawn_damage_sparks(hit_point)
+	apply_hit_damage(damage * FIREARM_DAMAGE_SCALE, to_local(hit_point))
+	return true
+
+
+func take_melee_hit(damage: float, _impulse: Vector3, hit_point: Vector3) -> bool:
+	if destroyed:
+		return false
+	_spawn_damage_sparks(hit_point)
+	apply_hit_damage(damage * MELEE_DAMAGE_SCALE, to_local(hit_point))
+	return true
+
+
+## Blast damage from another wreck. Kept separate from crash damage so the
+## falloff can pass a real damage figure instead of pretending a speed.
+func take_blast(
+	damage: float,
+	impulse: Vector3,
+	source_position: Vector3
+) -> void:
+	if destroyed or damage <= 0.0:
+		return
+	apply_hit_damage(damage, to_local(source_position))
+	if not destroyed:
+		velocity += impulse * 0.35
+		speed = maxf(0.0, speed - damage * 0.25)
+
+
+func _check_wreck(before: float) -> void:
+	if before > 0.0 and condition <= 0.0 and not destroyed:
+		explode()
+
+
+## Turns the vehicle into a persistent burnt shell. Callers can reach this via
+## crash damage, gunfire, melee, or another vehicle's blast.
+func explode() -> void:
+	if destroyed:
+		return
+	destroyed = true
+	if driver:
+		set_driver(false)
+	speed = 0.0
+	velocity = Vector3.ZERO
+	drivetrain.reset()
+	dynamics.reset()
+	skid_intensity = 0.0
+	remove_from_group("cars")
+	remove_from_group("traffic")
+	remove_from_group("police_cruisers")
+	set_physics_process(false)
+	collision_layer = 4
+	collision_mask = 0
+	_apply_wreck_visual()
+	_spawn_explosion_fx()
+	_apply_explosion_damage()
+	_on_wrecked()
+	Sfx.play_at(
+		"explosion", global_position + Vector3.UP, -1.5, 1.0, 120.0, 30.0
+	)
+	wrecked.emit()
+
+
+## Visual hook for subclasses that need to stop lamps, sirens, or skid FX.
+func _on_wrecked() -> void:
+	pass
+
+
+func _apply_wreck_visual() -> void:
+	var overlay := _wreck_overlay()
+	for node in find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh != null and mesh.material_overlay == null:
+			mesh.material_overlay = overlay
+	for node in find_children("*", "Light3D", true, false):
+		var light := node as Light3D
+		if light != null:
+			light.visible = false
+
+
+static func _wreck_overlay() -> StandardMaterial3D:
+	if _wreck_material == null:
+		_wreck_material = StandardMaterial3D.new()
+		_wreck_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_wreck_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_wreck_material.albedo_color = Color(0.055, 0.045, 0.04, 0.78)
+	return _wreck_material
+
+
+func _spawn_damage_sparks(point: Vector3) -> void:
+	var burst := CPUParticles3D.new()
+	burst.one_shot = true
+	burst.amount = 10
+	burst.lifetime = 0.35
+	burst.explosiveness = 1.0
+	burst.direction = Vector3.UP
+	burst.spread = 70.0
+	burst.initial_velocity_min = 2.5
+	burst.initial_velocity_max = 6.0
+	burst.gravity = Vector3(0.0, -9.8, 0.0)
+	var spark := SphereMesh.new()
+	spark.radius = 0.025
+	spark.height = 0.05
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color("#FFC46B")
+	material.emission_enabled = true
+	material.emission = Color("#FF9A3C")
+	material.emission_energy_multiplier = 5.0
+	spark.material = material
+	burst.mesh = spark
+	_add_fx(burst)
+	burst.global_position = point
+	var tree := get_tree()
+	if tree != null:
+		tree.create_timer(0.7).timeout.connect(burst.queue_free)
+
+
+func _apply_explosion_damage() -> void:
+	var world := get_world_3d()
+	if world == null:
+		return
+	var shape := SphereShape3D.new()
+	shape.radius = BLAST_RADIUS
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP)
+	query.collision_mask = 1 | 2 | 4 | 8 | 16 | 128
+	query.collide_with_areas = false
+	query.exclude = [get_rid()]
+	var seen: Dictionary = {}
+	for hit in world.direct_space_state.intersect_shape(query, 48):
+		var body := hit.get("collider") as Node3D
+		if body == null or seen.has(body.get_instance_id()) or body == self:
+			continue
+		seen[body.get_instance_id()] = true
+		var offset := body.global_position - global_position
+		offset.y = 0.0
+		var distance := offset.length()
+		if distance > BLAST_RADIUS + 1.5:
+			continue
+		if distance < 0.01:
+			offset = Vector3.FORWARD
+			distance = 0.01
+		var falloff := clampf(
+			1.0 - (distance - 1.0) / maxf(BLAST_RADIUS - 1.0, 1.0),
+			0.0,
+			1.0
+		)
+		var damage := lerpf(BLAST_DAMAGE_EDGE, BLAST_DAMAGE_CENTER, falloff)
+		var impulse := (
+			offset.normalized()
+			* lerpf(BLAST_IMPULSE_EDGE, BLAST_IMPULSE_CENTER, falloff)
+		)
+		if body.has_method("take_blast"):
+			body.call("take_blast", damage, impulse, global_position)
+		elif body.has_method("take_vehicle_hit"):
+			body.call(
+				"take_vehicle_hit",
+				damage * 0.8,
+				impulse,
+				body.global_position + Vector3.UP
+			)
+		elif body.has_method("take_firearm_hit"):
+			body.call(
+				"take_firearm_hit", damage, impulse, body.global_position + Vector3.UP
+			)
+	# A driver is moved to layer 0 while seated, so the shape query cannot see
+	# them. Reach through the player's current-car reference and apply the
+	# centre blast explicitly.
+	var driver_player := get_tree().get_first_node_in_group("player")
+	if (
+		driver_player != null
+		and driver_player.get("current_car") == self
+		and driver_player.has_method("take_blast")
+	):
+		driver_player.call(
+			"take_blast",
+			BLAST_DAMAGE_CENTER,
+			Vector3.UP * BLAST_IMPULSE_CENTER,
+			global_position
+		)
+	_shake_player_camera()
+
+
+func _shake_player_camera() -> void:
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	if player == null:
+		return
+	var distance := player.global_position.distance_to(global_position)
+	if distance > 35.0:
+		return
+	var camera_rig := player.get("camera_rig") as Node
+	if camera_rig != null and camera_rig.has_method("add_impact_shake"):
+		camera_rig.call("add_impact_shake", 34.0 * (1.0 - distance / 35.0) + 8.0)
+
+
+func _spawn_explosion_fx() -> void:
+	var host := _fx_host()
+	if host == null:
+		return
+	var fireball_material := StandardMaterial3D.new()
+	fireball_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fireball_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fireball_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fireball_material.albedo_color = Color(1.0, 0.66, 0.20, 0.78)
+	fireball_material.emission_enabled = true
+	fireball_material.emission = Color("#FF8A2A")
+	fireball_material.emission_energy_multiplier = 5.0
+
+	# Hot core, then a wider fireball shell. Two unequal spheres read as a
+	# rolling explosion instead of one bubble that only changes scale.
+	for index in 2:
+		var flash := MeshInstance3D.new()
+		var sphere := SphereMesh.new()
+		sphere.radius = 0.75 + index * 0.5
+		sphere.height = sphere.radius * 2.0
+		sphere.material = fireball_material
+		flash.mesh = sphere
+		host.add_child(flash)
+		flash.global_position = global_position + Vector3.UP * (0.8 + index * 0.18)
+		var tween := flash.create_tween()
+		tween.set_parallel(true)
+		tween.tween_property(
+			flash,
+			"scale",
+			Vector3.ONE * (5.0 if index == 0 else 7.0),
+			0.38 + index * 0.12
+		)
+		tween.tween_property(
+			flash, "rotation", Vector3(0.0, 2.4 * (index + 1), 0.0), 0.5
+		)
+		tween.chain().tween_callback(flash.queue_free)
+
+	var shock := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.86
+	ring.outer_radius = 1.0
+	ring.rings = 24
+	ring.ring_segments = 12
+	var ring_material := StandardMaterial3D.new()
+	ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring_material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	ring_material.albedo_color = Color(1.0, 0.72, 0.34, 0.7)
+	ring_material.emission_enabled = true
+	ring_material.emission = Color("#FFB35C")
+	ring_material.emission_energy_multiplier = 3.0
+	ring.material = ring_material
+	shock.mesh = ring
+	host.add_child(shock)
+	shock.global_position = global_position + Vector3.UP * 0.16
+	var shock_tween := shock.create_tween()
+	shock_tween.set_parallel(true)
+	shock_tween.tween_property(shock, "scale", Vector3(8.5, 1.0, 8.5), 0.44)
+	shock_tween.tween_property(ring_material, "albedo_color:a", 0.0, 0.5)
+	shock_tween.chain().tween_callback(shock.queue_free)
+
+	var light := OmniLight3D.new()
+	light.light_color = Color("#FF9A3C")
+	light.light_energy = 12.0
+	light.omni_range = 26.0
+	light.shadow_enabled = false
+	host.add_child(light)
+	light.global_position = global_position + Vector3.UP * 1.2
+	var light_tween := light.create_tween()
+	light_tween.tween_property(light, "light_energy", 0.0, 0.7)
+	light_tween.tween_callback(light.queue_free)
+
+	_spawn_particle_burst(
+		host,
+		global_position + Vector3.UP * 0.7,
+		56,
+		1.15,
+		Vector2(4.0, 14.0),
+		Color("#FFB057"),
+		Color("#FF6A1E"),
+		0.09,
+		65.0
+	)
+	_spawn_particle_burst(
+		host,
+		global_position + Vector3.UP * 0.5,
+		30,
+		1.5,
+		Vector2(5.0, 13.0),
+		Color("#8C7A68"),
+		Color("#3A3632"),
+		0.11,
+		55.0
+	)
+	_start_wreck_fire(host)
+
+
+func _spawn_particle_burst(
+	host: Node3D,
+	at: Vector3,
+	amount: int,
+	lifetime: float,
+	velocity: Vector2,
+	albedo: Color,
+	emission: Color,
+	radius: float,
+	spread: float
+) -> void:
+	var burst := CPUParticles3D.new()
+	burst.one_shot = true
+	burst.amount = amount
+	burst.lifetime = lifetime
+	burst.explosiveness = 0.94
+	burst.direction = Vector3.UP
+	burst.spread = spread
+	burst.initial_velocity_min = velocity.x
+	burst.initial_velocity_max = velocity.y
+	burst.gravity = Vector3(0.0, -7.5, 0.0)
+	var chunk := SphereMesh.new()
+	chunk.radius = radius
+	chunk.height = radius * 2.0
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = albedo
+	material.emission_enabled = true
+	material.emission = emission
+	material.emission_energy_multiplier = 4.0
+	chunk.material = material
+	burst.mesh = chunk
+	host.add_child(burst)
+	burst.global_position = at
+	var tree := get_tree()
+	if tree != null:
+		tree.create_timer(lifetime + 0.8).timeout.connect(burst.queue_free)
+
+
+func _start_wreck_fire(host: Node3D) -> void:
+	if get_tree().get_nodes_in_group("wreck_fx").size() >= WRECK_FX_LIMIT:
+		return
+	var fire := CPUParticles3D.new()
+	fire.amount = 18
+	fire.lifetime = 0.75
+	fire.direction = Vector3.UP
+	fire.spread = 28.0
+	fire.initial_velocity_min = 0.6
+	fire.initial_velocity_max = 2.4
+	fire.gravity = Vector3(0.0, 1.2, 0.0)
+	fire.scale_amount_min = 0.5
+	fire.scale_amount_max = 1.4
+	fire.add_to_group("wreck_fx")
+	var flame := SphereMesh.new()
+	flame.radius = 0.16
+	flame.height = 0.42
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_color = Color(1.0, 0.52, 0.12, 0.75)
+	material.emission_enabled = true
+	material.emission = Color("#FF6A1E")
+	material.emission_energy_multiplier = 4.0
+	flame.material = material
+	fire.mesh = flame
+	host.add_child(fire)
+	fire.global_position = global_position + Vector3.UP * 0.7
+	var smoke := CPUParticles3D.new()
+	smoke.amount = 14
+	smoke.lifetime = 3.6
+	smoke.direction = Vector3.UP
+	smoke.spread = 18.0
+	smoke.initial_velocity_min = 0.8
+	smoke.initial_velocity_max = 2.2
+	smoke.gravity = Vector3(0.0, 0.5, 0.0)
+	smoke.scale_amount_min = 1.0
+	smoke.scale_amount_max = 2.6
+	smoke.add_to_group("wreck_fx")
+	var puff := SphereMesh.new()
+	puff.radius = 0.55
+	puff.height = 1.1
+	var smoke_material := StandardMaterial3D.new()
+	smoke_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	smoke_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	smoke_material.albedo_color = Color(0.09, 0.09, 0.10, 0.38)
+	puff.material = smoke_material
+	smoke.mesh = puff
+	host.add_child(smoke)
+	smoke.global_position = global_position + Vector3.UP * 1.3
+	var tree := get_tree()
+	if tree != null:
+		tree.create_timer(WRECK_FIRE_SECONDS).timeout.connect(
+			func() -> void:
+				if is_instance_valid(fire):
+					fire.emitting = false
+					tree.create_timer(1.2).timeout.connect(fire.queue_free)
+		)
+		tree.create_timer(WRECK_SMOKE_SECONDS).timeout.connect(
+			func() -> void:
+				if is_instance_valid(smoke):
+					smoke.emitting = false
+					tree.create_timer(4.0).timeout.connect(smoke.queue_free)
+		)
+
+
+func _fx_host() -> Node3D:
+	var host := get_parent()
+	if host == null and get_tree() != null:
+		host = get_tree().current_scene
+	return host
+
+
+func _add_fx(node: Node3D) -> void:
+	var host := _fx_host()
+	if host != null:
+		host.add_child(node)
 
 
 ## Classifies the impact in the car's local frame, records the damage on that

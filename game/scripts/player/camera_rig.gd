@@ -12,12 +12,16 @@ const MAX_PITCH := 1.10
 const FP_MIN_PITCH := -1.35
 const FP_MAX_PITCH := 1.35
 const FOOT_DISTANCE := 5.5
+## Second person is a close over-the-shoulder chase: near enough to read the
+## body and the pistol, far enough that the camera still shows the street.
+const SHOULDER_DISTANCE := 2.45
+const SHOULDER_HEIGHT := 1.36
 const DRIVE_DISTANCE := 8.0
 const BASE_SENSITIVITY := 0.0025
 const AIM_SENSITIVITY_SCALE := 0.62
 const STICK_YAW_SPEED := 2.8
 const STICK_PITCH_SPEED := 2.0
-const VIEW_BLEND_TIME := 0.13
+const VIEW_BLEND_TIME := 0.20
 const FP_EYE_OFFSET := -0.30
 const AIM_FOV := 55.0
 const FOV_RESPONSE := 14.0
@@ -36,30 +40,38 @@ const DRIVE_FOV_BOOST := 10.0
 const DRIVE_ARM_STRETCH := 1.6
 const IMPACT_SHAKE_DECAY := 2.1
 const IMPACT_SHAKE_MAX := 0.85
-## A slight over-the-shoulder offset and a flatter pitch keep the body in the
-## lower-left third instead of dead centre, so the street ahead stays readable
-## and the character no longer blocks the crosshair while aiming.
+## A slight over-the-shoulder offset while aiming, plus a flatter base pitch,
+## keeps the body clear of the crosshair without pushing the normal chase view
+## off-centre.
 const SHOULDER_OFFSET := 0.58
 const BASE_PITCH := -0.16
 
+## View modes match the save format: 0 = third, 1 = first (the historical
+## override value), and 2 = the closer shoulder view added for QC.
+enum View { THIRD, FIRST, SHOULDER }
+
 @onready var spring_arm: SpringArm3D = $SpringArm3D
-@onready var camera: Camera3D = $SpringArm3D/Camera3D
+@onready var camera: Camera3D = $SpringArm3D/CameraOffset/Camera3D
 
 var pitch := BASE_PITCH
 var _recoil_pitch := 0.0
 var _recoil_yaw := 0.0
 var _base_fov := 70.0
 var _fov := 70.0
-var _first_person := false
+var _view_mode := View.THIRD
 var _aiming := false
 var _driving := false
-signal view_changed(first_person: bool)
+signal view_changed(mode: int)
 
 var _view_blend := 0.0
+var _shoulder_blend := 0.0
 var _sprint_blend := 0.0
-## -1 keeps the weapon-driven automatic view, 0 forces third person, 1 forces
-## first person. The explicit override is what the V key toggles.
+## -1 keeps the weapon-driven automatic view, 0/1/2 force a view. The explicit
+## override is what the V key cycles.
 var _view_override := -1
+## Last automatic request from the weapon. Clearing the explicit override
+## returns here instead of stranding the camera in the old forced mode.
+var _auto_mode := View.THIRD
 var _crouch := 0.0
 var _seated := 0.0
 var _doorway := 0.0
@@ -117,25 +129,39 @@ func _process(delta: float) -> void:
 	)
 
 
-## Blends the spring arm and camera between the third-person trail and a
-## first-person eye view. Driving always keeps the chase camera.
+## Blends the spring arm and camera between the third-person trail, the close
+## shoulder view, and a first-person eye view. Driving always keeps the chase
+## camera.
 func _update_view(delta: float) -> void:
-	var target := 1.0 if _first_person and not _driving else 0.0
+	var target := 1.0 if _view_mode == View.FIRST and not _driving else 0.0
+	var shoulder_target := (
+		1.0 if _view_mode == View.SHOULDER and not _driving else 0.0
+	)
 	_view_blend = move_toward(_view_blend, target, delta / VIEW_BLEND_TIME)
+	_shoulder_blend = move_toward(
+		_shoulder_blend, shoulder_target, delta / VIEW_BLEND_TIME
+	)
 	var distance := DRIVE_DISTANCE if _driving else FOOT_DISTANCE
+	distance = lerpf(distance, SHOULDER_DISTANCE, _shoulder_blend)
 	distance -= DOORWAY_PULL * _doorway
 	if _driving:
 		distance += DRIVE_ARM_STRETCH * _drive_speed
 	distance = lerpf(distance, 3.1, _seated)
 	spring_arm.spring_length = lerpf(distance, 0.0, _view_blend)
+	var base_height := lerpf(_base_height, SHOULDER_HEIGHT, _shoulder_blend)
 	position.y = (
-		lerpf(_base_height, 1.30, _crouch)
+		lerpf(base_height, 1.30, _crouch)
 		- 0.46 * _seated
 		- DOORWAY_DROP * _doorway
 	)
 	var shake := _impact_shake
+	# SpringArm3D owns the direct child's position, so the eye/shoulder offsets
+	# live on CameraOffset. The normal chase view stays centred; the shoulder
+	# shift is used by second person and by a third-person aim.
+	var aim_shift := SHOULDER_OFFSET if _aiming else 0.0
+	var lateral := maxf(SHOULDER_OFFSET * _shoulder_blend, aim_shift)
 	camera.position = Vector3(
-		SHOULDER_OFFSET * (1.0 - _view_blend)
+		lateral * (1.0 - _view_blend)
 		+ sin(_shake_phase * 1.9) * 0.045 * shake,
 		FP_EYE_OFFSET * _view_blend - _landing_offset
 		+ sin(_shake_phase * 2.3) * 0.035 * shake,
@@ -170,13 +196,30 @@ func doorway_blend() -> float:
 ## True while the camera is requested to sit at the player's eye. Driving
 ## temporarily overrides the request so the chase camera stays readable.
 func is_first_person() -> bool:
-	return _first_person and not _driving
+	return _view_mode == View.FIRST and not _driving
+
+
+## True while the close over-the-shoulder view is selected.
+func is_shoulder() -> bool:
+	return _view_mode == View.SHOULDER and not _driving
+
+
+## Current requested view, including the driving override.
+func view_mode() -> int:
+	if _driving:
+		return View.THIRD
+	return _view_mode
 
 
 ## 0–1 blend used by the firearm controller to swap the world gun for the
 ## first-person viewmodel only after the camera has moved in.
 func view_blend() -> float:
 	return _view_blend
+
+
+## 0–1 blend for the close shoulder camera.
+func shoulder_blend() -> float:
+	return _shoulder_blend
 
 
 ## Kept for the firearm/tests that predate the full first-person mode.
@@ -195,28 +238,41 @@ func aim_sensitivity_scale() -> float:
 
 ## Automatic switches come from the weapon state. They are ignored once the
 ## player has chosen a view with V, so drawing a pistol never yanks the camera
-## out of a deliberate third-person stance.
+## out of a deliberate third-person or shoulder stance.
 func set_first_person(value: bool) -> void:
-	if _view_override != -1 or _first_person == value:
+	_auto_mode = View.FIRST if value else View.THIRD
+	if _view_override != -1:
 		return
-	_first_person = value
-	view_changed.emit(value)
+	_set_view_mode(_auto_mode)
 
 
-func toggle_view() -> bool:
-	set_explicit_view(not is_first_person())
-	return is_first_person()
+## Cycles third → shoulder → first → third and returns the new mode.
+func toggle_view() -> int:
+	var next := View.THIRD
+	match _view_mode:
+		View.THIRD:
+			next = View.SHOULDER
+		View.SHOULDER:
+			next = View.FIRST
+		_:
+			next = View.THIRD
+	set_explicit_view_mode(next)
+	return _view_mode
 
 
 func set_explicit_view(value: bool) -> void:
-	_view_override = 1 if value else 0
-	if _first_person != value:
-		_first_person = value
-		view_changed.emit(value)
+	set_explicit_view_mode(View.FIRST if value else View.THIRD)
+
+
+func set_explicit_view_mode(mode: int) -> void:
+	var next := clampi(mode, View.THIRD, View.SHOULDER)
+	_view_override = next
+	_set_view_mode(next)
 
 
 func clear_view_override() -> void:
 	_view_override = -1
+	_set_view_mode(_auto_mode)
 
 
 func has_explicit_view() -> bool:
@@ -228,7 +284,25 @@ func view_override() -> int:
 
 
 func forced_first_person() -> bool:
-	return _view_override == 1
+	return _view_override == View.FIRST
+
+
+static func view_name(mode: int) -> String:
+	match clampi(mode, View.THIRD, View.SHOULDER):
+		View.FIRST:
+			return "FIRST PERSON"
+		View.SHOULDER:
+			return "SECOND PERSON"
+		_:
+			return "THIRD PERSON"
+
+
+func _set_view_mode(mode: int) -> void:
+	var next := clampi(mode, View.THIRD, View.SHOULDER)
+	if _view_mode == next:
+		return
+	_view_mode = next
+	view_changed.emit(next)
 
 
 ## 0–1 crouch blend. The eye drops with the camera so first person stays at a
@@ -315,6 +389,9 @@ func set_driving(driving: bool) -> void:
 	if not driving:
 		_drive_speed = 0.0
 		_drive_slip = 0.0
+	# Driving forces the chase camera, so the HUD label must follow the
+	# effective mode rather than the stored on-foot override.
+	view_changed.emit(view_mode())
 
 
 ## 0–1 speed and slip state fed by the player while riding. The camera uses it

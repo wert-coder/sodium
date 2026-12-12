@@ -12,24 +12,34 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 - Police and street props now behave as physical objects. Officers take firearm, melee, and
   vehicle hits; cruisers absorb gunfire and melee, explode after enough damage, hurt nearby
-  actors, leave a short-lived wreck, and otherwise drive away instead of vanishing; hijacking a
-  cruiser puts its driver on the pavement in pursuit; and batched poles, trees, benches,
+  actors, leave a persistent burnt shell, and otherwise drive away instead of vanishing; hijacking
+  a cruiser puts its driver on the pavement in pursuit; and batched poles, trees, benches,
   hydrants, bins, bollards, planters, café furniture, umbrellas, and vendor carts carry
   colliders so the player and traffic stop at them.
+- Every vehicle now shares one destruction path. Civilian sedans, ambient traffic, and police
+  cruisers take firearm, melee, crash, and blast damage; enough damage explodes the body, hurts
+  everyone inside the 8.5 m radius with distance falloff, throws a seated driver out, and leaves a
+  solid burnt shell that refuses entry and is never recycled or freed by a wreck timer.
 - Batched streetlight glow no longer logs a missing-`fixture_batch` metadata error for practicals
   that own their mesh instead of a cell fixture batch.
 - Notification cards now cap their width between the left cards and the objective card, so a
-  toast no longer slides under the objective text in a 720p window. Cruiser explosions blend
-  their flash additively and hold the smoke until the flash peaks, so the blast reads as a
-  fireball instead of a grey bubble.
+  toast no longer slides under the objective text in a 720p window. Every vehicle explosion now
+  uses two additive fireball shells, an expanding shock ring, a short light pulse, embers,
+  debris, and delayed smoke over a burning shell, so the blast reads as a fireball instead of a
+  grey bubble.
+- Carjacking now shows the driver leaving. The traffic driver bust is replaced by a pedestrian
+  at the seat line that steps through the driver door over 0.28 s, then runs for the pavement;
+  the player's enter glide keeps the exit in frame.
 
 ### Changed
 
 - Police response realism: dispatch now answers once per district per 8 s radio window, only on
   a tier increase or a crime more than 45 m from the last call, so a burst of gunfire no longer
-  summons a fresh wave per shot. Pursuit cars enter from 64–86 m, automatic officer revival
-  waits for a patrol node at least 55 m from the player, and ambient traffic keeps about ten
-  cars inside 170 m by recycling only cars already outside that ring.
+  summons a fresh wave per shot. The first report also opens a distance-scaled radio call
+  (3.5–9 s, shorter for wanted and lockdown) instead of moving officers on the same frame, so a
+  patrol must cross the block before it appears. Pursuit cars enter from 64–86 m, automatic
+  officer revival waits for a patrol node at least 55 m from the player, and ambient traffic keeps
+  about ten cars inside 170 m by recycling only cars already outside that ring.
 - Camera and UI readability: third-person look now reaches 63° upward instead of 23° so the sky
   and upper storeys are visible, the shoulder camera recentres sooner, and the HUD plus pause
   menu were rebuilt with larger wallet, police, objective, vitals, weapon, and speed cards, a
@@ -56,9 +66,11 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   streaming gate remains an AC-power measurement. Debug launches with `--debug-isolated` cannot
   take focus or input, pass mouse events through, and the launcher restores the previously
   frontmost app.
-- Chase-camera framing (R10-7): a 0.58 m over-the-shoulder offset and a flatter −0.16 base pitch
-  put the player in the lower-left third instead of dead centre, so the street ahead and the
-  crosshair stay clear. The 5.5 m third-person arm is unchanged.
+- Camera views (R10-7): `V` / R3 now cycles third person, a close second-person
+  over-the-shoulder view, and first person. Second person pulls the arm in to 2.45 m and shifts
+  0.58 m right; the normal chase view stays centred, while an aimed third-person shot keeps the
+  shoulder offset. The choice survives save/load, and the HUD names the active view. The flatter
+  −0.16 base pitch keeps the street ahead and the crosshair clear.
 - Performance and streaming (R8-3): the streamed city now welds props through C++
   `SurfaceTool.append_from` instead of a per-vertex GDScript loop, the planning worker packs the
   full 16-float window instance buffer, and unit-box street furniture draws as one

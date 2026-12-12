@@ -525,7 +525,9 @@ func _is_headshot(target: Node3D, point: Vector3) -> bool:
 func _camera() -> Camera3D:
 	if camera_rig == null:
 		return null
-	return camera_rig.get_node_or_null("SpringArm3D/Camera3D") as Camera3D
+	return camera_rig.get_node_or_null(
+		"SpringArm3D/CameraOffset/Camera3D"
+	) as Camera3D
 
 
 func _camera_position() -> Vector3:

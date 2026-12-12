@@ -220,7 +220,13 @@ func _check_heat_reporting() -> void:
 	_check(director.crimes_reported >= 1, "the director counts reported crimes")
 	_check(director.tier_for(district) == 1, "one gunshot enters patrol alert")
 	_check(heat_events >= 1, "heat changes are broadcast")
-	_check(dispatched_events >= 1, "the first crime dispatches an officer")
+	_check(
+		director.pending_response_count() >= 1,
+		"the first crime queues a radio response instead of teleporting an officer"
+	)
+	_check(dispatched_events == 0, "the radio response waits for its delay")
+	director.advance_pending_responses(PoliceDirector.RESPONSE_DELAY_MAX + 1.0)
+	_check(dispatched_events >= 1, "the first crime dispatches an officer after the call")
 
 	director.report_assault(actor.global_position, false)
 	_check(
@@ -282,6 +288,12 @@ func _check_dispatch() -> void:
 	dispatched_events = 0
 	var scene := city.block_center(17, 17)
 	director.report_gunshot(scene)
+	_check(
+		director.pending_response_count() == 2,
+		"an alert queues two responders"
+	)
+	_check(director.dispatched_count == 0, "responders are not on scene in the same frame")
+	director.advance_pending_responses(PoliceDirector.RESPONSE_DELAY_MAX + 1.0)
 	_check(director.dispatched_count == 2, "an alert dispatches two responders")
 	_check(director.active_investigations() >= 2, "both responders investigate the scene")
 	var assigned := 0
@@ -294,6 +306,7 @@ func _check_dispatch() -> void:
 	director.clear_heat()
 	director.report_crime(scene, PoliceDirector.WANTED_THRESHOLD)
 	_check(director.tier_for(director.current_district) == 2, "a wanted-tier crime raises the tier")
+	director.advance_pending_responses(PoliceDirector.RESPONSE_DELAY_MAX + 1.0)
 	_check(director.dispatched_count == 5, "wanted adds three more responders")
 	_check(director.engaged_officers() >= 2, "wanted officers pursue instead of searching")
 	director.clear_heat()
@@ -306,7 +319,12 @@ func _check_response_gating() -> void:
 	director.dispatched_count = 0
 	var scene := city.block_center(17, 17)
 	director.report_gunshot(scene)
-	_check(director.dispatched_count == 2, "a burst of gunfire opens one response")
+	_check(
+		director.pending_response_count() == 2,
+		"a burst of gunfire opens one radio response"
+	)
+	director.advance_pending_responses(PoliceDirector.RESPONSE_DELAY_MAX + 1.0)
+	_check(director.dispatched_count == 2, "one burst of gunfire dispatches one response")
 	# One radio window per district: a second burst at the same scene must not
 	# summon another wave, even after the window reopens.
 	director._process(PoliceDirector.RESPONSE_COOLDOWN + 0.1)
@@ -324,6 +342,11 @@ func _check_response_gating() -> void:
 	# Five heat keeps the district at the same alert tier; only the new location
 	# can justify another call.
 	director.report_crime(elsewhere, 5.0)
+	_check(
+		director.pending_response_count() == 2,
+		"a crime elsewhere queues a fresh response"
+	)
+	director.advance_pending_responses(PoliceDirector.RESPONSE_DELAY_MAX + 1.0)
 	_check(
 		director.dispatched_count == 4,
 		"a crime elsewhere in the district sends a fresh response"
@@ -354,9 +377,17 @@ func _check_cruiser_damage() -> void:
 	_check(not wreck.is_in_group("police_cruisers"), "a wreck leaves the police fleet")
 	_check(not wreck.is_in_group("traffic"), "a wreck stops acting as traffic")
 	await _wait_physics(2)
-	_check(is_instance_valid(wreck), "the burnt shell stays as a temporary wreck")
+	_check(is_instance_valid(wreck), "the burnt shell stays as a persistent wreck")
+	_check(
+		not wreck.is_queued_for_deletion(),
+		"the cruiser wreck is not queued for deletion"
+	)
 	director._prune_cruisers()
 	_check(not director.cruisers.has(wreck), "the director drops a destroyed cruiser")
+	_check(
+		is_instance_valid(wreck) and not wreck.is_queued_for_deletion(),
+		"fleet pruning leaves the burnt shell in the street"
+	)
 	director.clear_heat()
 
 	# A fresh cruiser: hijacking it must put its driver on the pavement.
@@ -997,8 +1028,13 @@ func _check_main_wiring() -> void:
 	)
 	_check(main_hud.police_label.text.contains("INVESTIGATING"), "main HUD shows the investigation tier")
 	_check(
+		main_police.pending_response_count() >= 1,
+		"main queues officers instead of spawning them on the player"
+	)
+	main_police.advance_pending_responses(PoliceDirector.RESPONSE_DELAY_MAX + 1.0)
+	_check(
 		main_police.dispatched_count == dispatched_before + 2,
-		"main dispatches two investigators after a shot"
+		"main dispatches two investigators after the radio call"
 	)
 	_check(
 		main_police.active_investigations() >= 1,

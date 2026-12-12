@@ -109,6 +109,17 @@ func set_driver(value: bool) -> void:
 		_update_brake_lights()
 
 
+## A burnt shell keeps its geometry but loses every lamp and skid emitter.
+func _on_wrecked() -> void:
+	super._on_wrecked()
+	if _headlight_material != null:
+		_headlight_material.emission_energy_multiplier = 0.0
+	if _taillight_material != null:
+		_taillight_material.emission_energy_multiplier = 0.0
+	if _skid_fx != null:
+		_skid_fx.visible = false
+
+
 ## Skid FX is built on first drive and then kept: parked cars stay one node
 ## lean, while a car that has been driven keeps its marks after exit.
 func _ensure_skid_fx() -> void:

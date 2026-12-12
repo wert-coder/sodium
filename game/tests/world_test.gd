@@ -73,6 +73,7 @@ func _ready() -> void:
 	await _check_upper_floor()
 	await _check_interior_mission()
 	await _check_interior_services()
+	await _check_vehicle_wreck()
 	await _check_scale_metrics()
 	await _check_save_round_trip()
 	_finish()
@@ -305,6 +306,10 @@ func _check_vehicle_dynamics() -> void:
 		"steering lock tightens as speed rises"
 	)
 	_check(
+		VehicleDynamics.max_steer_for(0.0) >= 0.75,
+		"low-speed lock is wide enough for a tight turn"
+	)
+	_check(
 		Vehicle.STEP_HEIGHT > CityCell.SIDEWALK_HEIGHT,
 		"a driven car can lift its body over a city curb"
 	)
@@ -493,6 +498,28 @@ func _check_vehicle_dynamics() -> void:
 		"high-speed steering still bites without snapping"
 	)
 
+	var throttle_turn := _vehicle_throttle_turn_result(8.3, 1.0)
+	var throttle_turn_right := _vehicle_throttle_turn_result(8.3, -1.0)
+	_check(
+		throttle_turn["heading"] > 0.6
+		and throttle_turn["lateral"] < 2.5
+		and throttle_turn["slip_rear"] < 0.30,
+		"held throttle at 30 km/h carves a stable left corner"
+	)
+	_check(
+		throttle_turn_right["heading"] < -0.6
+		and throttle_turn_right["lateral"] < 2.5
+		and throttle_turn_right["slip_rear"] < 0.30,
+		"the same corner is stable to the right"
+	)
+	var low_speed_turn := _vehicle_throttle_turn_result(5.6, 1.0)
+	_check(
+		low_speed_turn["heading"] > 0.8
+		and low_speed_turn["lateral"] < 3.0
+		and low_speed_turn["slip_rear"] < 0.35,
+		"full lock at 20 km/h stays out of a spin"
+	)
+
 	var probe := (load("res://scenes/vehicles/car.tscn") as PackedScene).instantiate() as Car
 	_check(probe != null, "the driven sedan scene instantiates")
 	if probe != null:
@@ -661,6 +688,30 @@ func _vehicle_brake_distance(wetness: float) -> float:
 		distance += dyn.forward_speed / 60.0
 		dyn.step(1.0 / 60.0, drive, 0.0, 1.0, 0.0, false, wetness, Vehicle.TOP_SPEED)
 	return distance
+
+
+## Holds full throttle and full lock for three seconds. The stability assist
+## must keep the car carving instead of letting a keyboard corner spin it.
+func _vehicle_throttle_turn_result(speed: float, steer: float) -> Dictionary:
+	var drive := Drivetrain.new()
+	var dyn := VehicleDynamics.new()
+	drive.reset(speed)
+	dyn.reset(speed)
+	var heading := 0.0
+	var max_lateral := 0.0
+	var max_slip := 0.0
+	for index in 180:
+		dyn.step(
+			1.0 / 60.0, drive, 1.0, 0.0, steer, false, 0.0, Vehicle.TOP_SPEED
+		)
+		heading += dyn.yaw_rate / 60.0
+		max_lateral = maxf(max_lateral, absf(dyn.lateral_speed))
+		max_slip = maxf(max_slip, absf(dyn.slip_rear))
+	return {
+		"heading": heading,
+		"lateral": max_lateral,
+		"slip_rear": max_slip,
+	}
 
 
 func _vehicle_turn_result(handbrake: bool) -> Dictionary:
@@ -1367,13 +1418,35 @@ func _check_view_modes() -> void:
 
 	_dispatch_action("toggle_view")
 	await _wait_physics(2)
-	_check(player.camera_rig.is_first_person(), "V switches to first person")
+	_check(player.camera_rig.is_shoulder(), "V cycles to the second-person shoulder view")
 	_check(player.camera_rig.has_explicit_view(), "V sets an explicit view override")
+	_check(hud.view_label.text == "SECOND PERSON", "HUD shows second person")
+
+	_dispatch_action("toggle_view")
+	await _wait_physics(2)
+	_check(player.camera_rig.is_first_person(), "V cycles from second to first person")
 	_check(hud.view_label.text == "FIRST PERSON", "HUD shows first person")
 
 	_dispatch_action("toggle_view")
 	await _wait_physics(2)
-	_check(not player.camera_rig.is_first_person(), "V switches back to third person")
+	_check(not player.camera_rig.is_first_person(), "V cycles back to third person")
+	_check(hud.view_label.text == "THIRD PERSON", "HUD returns to third person")
+
+	player.camera_rig.set_explicit_view_mode(CameraRig.View.SHOULDER)
+	await _wait_physics(12)
+	_check(
+		player.camera_rig.shoulder_blend() > 0.9,
+		"the shoulder camera reaches its close framing"
+	)
+	_check(
+		player.camera_rig.spring_arm.spring_length < 3.0,
+		"second person pulls the spring arm in"
+	)
+	_check(
+		player.camera_rig.camera.position.x > 0.4,
+		"second person frames over the shoulder"
+	)
+	player.camera_rig.clear_view_override()
 
 	player.camera_rig.clear_view_override()
 	player.firearm.set_armed(true)
@@ -2731,6 +2804,74 @@ func _check_interior_services() -> void:
 ## docs/03-technical/scale-and-texel-audit.md. Imported assets are measured in
 ## the same metre units as the world, so an import or constant regression is
 ## caught here instead of only showing up in a screenshot.
+## Q2/Q3/Q5: every car shares one destruction path. Gunfire wrecks the body,
+## the blast hurts a bystander, and the burnt shell never disappears.
+func _check_vehicle_wreck() -> void:
+	player.restore_health()
+	player.teleport_to(PlayerController.SPAWN_POSITION)
+	await _wait_physics(2)
+	var scene := load("res://scenes/vehicles/car.tscn") as PackedScene
+	var wreck := scene.instantiate() as Car
+	_check(wreck != null, "a civilian sedan is available for the wreck probe")
+	if wreck == null:
+		return
+	add_child(wreck)
+	wreck.global_position = player.global_position + Vector3(4.0, 0.1, 0.0)
+	await _wait_physics(2)
+	var condition_before := wreck.condition
+	wreck.take_firearm_hit(
+		20.0, Vector3.FORWARD, wreck.global_position + Vector3.UP
+	)
+	_check(wreck.condition < condition_before, "civilian cars take firearm damage")
+
+	player.teleport_to(wreck.global_position + Vector3(3.0, 0.0, 0.0))
+	player.health = PlayerController.MAX_HEALTH
+	await _wait_physics(2)
+	var health_before := player.health
+	wreck.take_firearm_hit(
+		500.0, Vector3.FORWARD, wreck.global_position + Vector3.UP
+	)
+	_check(wreck.destroyed, "enough gunfire explodes a civilian car")
+	_check(
+		player.health < health_before,
+		"a vehicle explosion damages a player standing beside it"
+	)
+	_check(not wreck.is_in_group("cars"), "a wreck leaves the drivable group")
+	_check(not wreck.is_in_group("traffic"), "a wreck stops acting as traffic")
+	wreck.set_driver(true)
+	_check(not wreck.driver, "a burnt shell refuses a driver")
+	player.enter_vehicle(wreck)
+	_check(not player.in_vehicle, "a burnt shell cannot be entered")
+	await _wait_physics(20)
+	_check(
+		is_instance_valid(wreck) and not wreck.is_queued_for_deletion(),
+		"a wreck persists instead of clearing itself"
+	)
+
+	# The driver of the exploding car is thrown out, not left in the shell.
+	player.restore_health()
+	player.teleport_to(PlayerController.SPAWN_POSITION)
+	var ride := scene.instantiate() as Car
+	add_child(ride)
+	ride.global_position = player.global_position + Vector3(6.0, 0.1, 6.0)
+	await _wait_physics(2)
+	player.enter_vehicle(ride)
+	await _wait_physics(30)
+	_check(player.in_vehicle and ride.driver, "the player can board the blast probe")
+	ride.take_firearm_hit(500.0, Vector3.FORWARD, ride.global_position + Vector3.UP)
+	_check(ride.destroyed, "the driven car explodes under sustained fire")
+	_check(not player.in_vehicle, "the blast throws the driver out of the car")
+	_check(
+		player.health < PlayerController.MAX_HEALTH,
+		"the driver takes blast damage"
+	)
+	player.restore_health()
+	player.teleport_to(PlayerController.SPAWN_POSITION)
+	wreck.queue_free()
+	ride.queue_free()
+	await _wait_physics(2)
+
+
 func _check_scale_metrics() -> void:
 	var city := main.get("city") as CityGenerator
 	_check(city != null, "the city exposes enterable scale data")
@@ -2761,6 +2902,14 @@ func _check_scale_metrics() -> void:
 	_check(
 		eye_height > 1.58 and eye_height < 1.72,
 		"first-person eye line is 1.65 m"
+	)
+	_check(
+		player.camera_rig.camera.get_parent().name == "CameraOffset",
+		"the spring arm cannot overwrite the camera eye offset"
+	)
+	_check(
+		absf(player.camera_rig.camera.position.y - CameraRig.FP_EYE_OFFSET) < 0.05,
+		"first-person camera sits at the authored eye offset"
 	)
 	player.camera_rig.clear_view_override()
 	_check(
@@ -2957,6 +3106,18 @@ func _check_save_round_trip() -> void:
 	_check(player.camera_rig.is_first_person(), "player load restores first person")
 	_check(player.is_crouched(), "player load restores crouching")
 	_check(hud.view_label.text == "FIRST PERSON", "HUD follows the loaded view")
+
+	# Second person is a distinct persisted mode, not just a transient blend.
+	player.camera_rig.set_explicit_view_mode(CameraRig.View.SHOULDER)
+	await _wait_physics(2)
+	var shoulder_data := player.get_save_data()
+	_check(int(shoulder_data["view_mode"]) == 2, "player save records second person")
+	player.camera_rig.set_explicit_view(false)
+	player.load_save_data(shoulder_data)
+	await _wait_physics(2)
+	_check(player.camera_rig.is_shoulder(), "player load restores second person")
+	_check(hud.view_label.text == "SECOND PERSON", "HUD follows the second-person load")
+
 	player.camera_rig.clear_view_override()
 	player.crouched = false
 	player.camera_rig.set_crouch(0.0)

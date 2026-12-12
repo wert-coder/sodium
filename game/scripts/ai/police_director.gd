@@ -31,6 +31,13 @@ const DECAY_RATE := 3.0
 ## every crime, but a burst of gunfire cannot summon a fresh wave each shot:
 ## responding officers keep their assignment until the tier actually climbs.
 const RESPONSE_COOLDOWN := 8.0
+## A crime opens a radio call, not a teleport. The nearest patrol still has to
+## hear the call and cross the block; distant officers take longer. Wanted and
+## lockdown calls are prioritised, but even they never appear on the spot.
+const RESPONSE_DELAY_MIN := 3.5
+const RESPONSE_DELAY_MAX := 9.0
+const RESPONSE_DELAY_WANTED := 0.65
+const RESPONSE_DELAY_LOCKDOWN := 0.45
 const ALERT_THRESHOLD := 20.0
 const WANTED_THRESHOLD := 50.0
 const LOCKDOWN_THRESHOLD := 80.0
@@ -85,6 +92,9 @@ var _perception_timer := 0.0
 var _cruiser_timer := 0.0
 var _last_crime_msec := 0
 var _cruiser_serial := 0
+## Officer id -> {officer, position, tier, delay}. A queued call is visible in
+## heat immediately but only reaches the officer when the timer expires.
+var _pending_responses: Dictionary = {}
 
 
 func setup(city_ref: CityGenerator, player_ref: Node3D) -> void:
@@ -138,6 +148,8 @@ func _process(delta: float) -> void:
 		_cruiser_timer = CRUISER_REFRESH
 		_refresh_cruisers()
 
+	_tick_pending_responses(delta)
+
 
 func report_gunshot(world_position: Vector3) -> void:
 	_report(world_position, GUNSHOT_HEAT)
@@ -166,6 +178,7 @@ func clear_heat() -> void:
 		_last_dispatched_tier[district] = 0
 		_last_dispatch_position[district] = Vector3.ZERO
 		heat_changed.emit(district, 0.0, 0)
+	_pending_responses.clear()
 	for officer in officers:
 		officer.recall()
 	_clear_cruisers()
@@ -277,13 +290,73 @@ func _dispatch(district: int, world_position: Vector3) -> void:
 	)
 	var responders := mini(RESPONDER_COUNTS[tier], pool.size())
 	for index in responders:
-		if tier >= 2 and player != null:
-			pool[index].pursue(player, tier)
-		else:
-			pool[index].investigate(world_position)
-		dispatched_count += 1
-		officer_dispatched.emit(district, pool[index])
+		var officer := pool[index]
+		var distance := officer.global_position.distance_to(world_position)
+		var delay := lerpf(
+			RESPONSE_DELAY_MIN,
+			RESPONSE_DELAY_MAX,
+			clampf(distance / 120.0, 0.0, 1.0)
+		)
+		if tier >= 3:
+			delay *= RESPONSE_DELAY_LOCKDOWN
+		elif tier >= 2:
+			delay *= RESPONSE_DELAY_WANTED
+		# A repeated call for the same officer keeps the earliest radio slot
+		# instead of resetting the wait every time the district reports again.
+		var id := officer.get_instance_id()
+		var pending: Dictionary = _pending_responses.get(id, {})
+		var wait := maxf(delay, 0.1)
+		if not pending.is_empty():
+			wait = minf(wait, float(pending["delay"]))
+		_pending_responses[id] = {
+			"officer": officer,
+			"position": world_position,
+			"tier": tier,
+			"delay": wait,
+		}
 	_sync_cruisers(district, tier)
+
+
+## Advances queued radio calls. Public so acceptance probes can step the delay
+## deterministically while the director's own `_process` is paused.
+func advance_pending_responses(seconds: float) -> void:
+	var remaining := maxf(seconds, 0.0)
+	while remaining > 0.0:
+		var step := minf(remaining, 0.1)
+		_tick_pending_responses(step)
+		remaining -= step
+
+
+func pending_response_count() -> int:
+	return _pending_responses.size()
+
+
+func _tick_pending_responses(delta: float) -> void:
+	if _pending_responses.is_empty():
+		return
+	var ready: Array[int] = []
+	for id in _pending_responses.keys():
+		var data: Dictionary = _pending_responses[id]
+		data["delay"] = float(data["delay"]) - delta
+		if float(data["delay"]) <= 0.0:
+			ready.append(int(id))
+	for id in ready:
+		var data: Dictionary = _pending_responses[id]
+		_pending_responses.erase(id)
+		var officer := data["officer"] as PoliceOfficer
+		if not is_instance_valid(officer) or officer.is_down():
+			continue
+		var position: Vector3 = data["position"]
+		var district := city.district_at_world(position) if city != null else 0
+		if tier_for(district) <= 0:
+			continue
+		var tier := int(data["tier"])
+		if tier >= 2 and player != null:
+			officer.pursue(player, tier)
+		else:
+			officer.investigate(position)
+		dispatched_count += 1
+		officer_dispatched.emit(district, officer)
 
 
 ## Keeps the pursuit fleet matched to the current heat. Cruisers are only
@@ -490,12 +563,16 @@ func _retire_cruiser(index: int) -> void:
 	cruisers.remove_at(index)
 	if not is_instance_valid(cruiser) or cruiser.driver:
 		return
+	# A destroyed cruiser is a scene, not a pooled extra. Leave the burnt shell
+	# in the street instead of deleting it when the fleet count drops.
+	if cruiser.destroyed:
+		return
 	# A car the player can see must not blink out. Let it drive away unless it
 	# is already far beyond the pursuit range or has been destroyed.
 	var distance := INF
 	if player != null and is_instance_valid(player):
 		distance = cruiser.global_position.distance_to(player.global_position)
-	if cruiser.destroyed or distance > CRUISER_MAX_RANGE * 0.6:
+	if distance > CRUISER_MAX_RANGE * 0.6:
 		cruiser.queue_free()
 	else:
 		cruiser.depart()

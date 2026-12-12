@@ -399,7 +399,7 @@ func refresh_traffic(bootstrap := false) -> void:
 	for car in traffic_cars:
 		if not is_instance_valid(car) or car.is_queued_for_deletion():
 			continue
-		if car.driver:
+		if car.driver or car.destroyed:
 			continue
 		if car.global_position.distance_to(center) <= TRAFFIC_NEAR_RADIUS:
 			near += 1

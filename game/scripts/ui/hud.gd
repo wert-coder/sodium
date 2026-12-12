@@ -1159,10 +1159,10 @@ func set_clock(hour: float, weather: String) -> void:
 ## Compact view indicator under the clock. The prompt is also repeated as a
 ## toast on toggle, but the persistent label prevents "which view am I in?"
 ## confusion after loading a save.
-func set_view_mode(first_person: bool) -> void:
+func set_view_mode(mode: int) -> void:
 	if view_label == null:
 		return
-	view_label.text = "FIRST PERSON" if first_person else "THIRD PERSON"
+	view_label.text = CameraRig.view_name(mode)
 
 
 func set_weather(label: String, state: String) -> void:

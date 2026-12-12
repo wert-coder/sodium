@@ -20,9 +20,9 @@ const CG_TO_REAR := 1.53
 const CG_HEIGHT := 0.50
 const TRACK_WIDTH := 1.59
 const YAW_INERTIA := 1850.0
-const MAX_STEER := 0.62
+const MAX_STEER := 0.78
 const MIN_STEER := 0.18
-const STEER_RATE := 4.2
+const STEER_RATE := 5.0
 const STEER_RETURN_RATE := 6.5
 const FRONT_CORNERING := 8.2
 const REAR_CORNERING := 9.4
@@ -42,8 +42,17 @@ const ROLLING_RESISTANCE := 170.0
 const YAW_DAMPING := 0.52
 const MAX_YAW_RATE := 2.7
 const REVERSE_TOP_SPEED := 7.0
-const LOW_SPEED_BLEND := 8.0
-const LOW_SPEED_BLEND_STRENGTH := 0.70
+const LOW_SPEED_BLEND := 11.0
+const LOW_SPEED_BLEND_STRENGTH := 0.72
+## At full lock, cap drive to this share of the rear tyres' friction circle so
+## first gear cannot spend the whole circle and leave nothing for cornering.
+const STEER_DRIVE_FLOOR := 0.58
+## Keyboard steering can hold full lock through a corner; once the rear axle
+## is well past its peak slip angle, stability control damps the yaw instead
+## of letting the car spin. The handbrake bypasses it deliberately.
+const ESC_SLIP_START := 0.14
+const ESC_SLIP_FULL := 0.30
+const ESC_YAW_ACCEL := 6.0
 const SUSPENSION_REST := 0.16
 const SUSPENSION_TRAVEL := 0.14
 const SPRING_RATE := 26000.0
@@ -198,17 +207,25 @@ func step(
 	if drivetrain.shift_timer <= 0.0 and throttle < 0.05 and speed_abs > 0.5:
 		engine_brake = drivetrain.engine_brake_force()
 
-	var front_long := -speed_sign * (service_brake * 0.62 + engine_brake * 0.5)
-	var rear_long := (
-		drive - speed_sign * (service_brake * 0.38 + handbrake_force)
-		- speed_sign * engine_brake * 0.5
-	)
-
 	var grip := lateral_grip_factor(lateral_accel, mu)
 	var front_cap := mu * front_load * grip
 	var rear_cap := mu * rear_load * grip
 	if handbrake:
 		rear_cap *= HANDBRAKE_REAR_MU
+	# Keyboard steering asks for full lock, and first/second gear can saturate
+	# the rear tyres on their own. Reserve lateral capacity as lock rises so a
+	# held throttle carves the corner instead of turning every turn into a
+	# powerslide; the handbrake still asks for the slide deliberately.
+	if not handbrake:
+		var steer_ratio := clampf(absf(steer_angle) / MAX_STEER, 0.0, 1.0)
+		var drive_cap := rear_cap * lerpf(1.0, STEER_DRIVE_FLOOR, steer_ratio)
+		drive = clampf(drive, -drive_cap, drive_cap)
+
+	var front_long := -speed_sign * (service_brake * 0.62 + engine_brake * 0.5)
+	var rear_long := (
+		drive - speed_sign * (service_brake * 0.38 + handbrake_force)
+		- speed_sign * engine_brake * 0.5
+	)
 	front_long = clampf(front_long, -front_cap, front_cap)
 	rear_long = clampf(rear_long, -rear_cap, rear_cap)
 
@@ -245,6 +262,13 @@ func step(
 	var yaw_accel := (
 		CG_TO_FRONT * front_left - CG_TO_REAR * rear_left
 	) / YAW_INERTIA
+	if not handbrake and speed_abs > 2.0:
+		var rear_excess := clampf(
+			(absf(slip_rear) - ESC_SLIP_START) / (ESC_SLIP_FULL - ESC_SLIP_START),
+			0.0,
+			1.0
+		)
+		yaw_accel -= signf(yaw_rate) * ESC_YAW_ACCEL * rear_excess
 	yaw_rate += yaw_accel * delta
 	yaw_rate *= 1.0 - clampf(YAW_DAMPING * delta, 0.0, 0.5)
 	yaw_rate = clampf(yaw_rate, -MAX_YAW_RATE, MAX_YAW_RATE)

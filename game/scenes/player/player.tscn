@@ -269,7 +269,9 @@ margin = 0.2
 shape = SubResource("SphereShape3D_camera")
 collision_mask = 1
 
-[node name="Camera3D" type="Camera3D" parent="CameraRig/SpringArm3D"]
+[node name="CameraOffset" type="Node3D" parent="CameraRig/SpringArm3D"]
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig/SpringArm3D/CameraOffset"]
 current = true
 fov = 70.0
 

@@ -556,6 +556,25 @@ func set_driver(value: bool) -> void:
 	super.set_driver(value)
 
 
+## A wreck is no longer a traffic actor: hide the driver bust, sensors, and
+## headlight beam, then let the shared body finish the cleanup.
+func _on_wrecked() -> void:
+	super._on_wrecked()
+	if _driver_visual != null:
+		_driver_visual.visible = false
+	if _sensor != null:
+		_sensor.enabled = false
+	if _rear_sensor != null:
+		_rear_sensor.enabled = false
+	if _headlight_beam != null:
+		_headlight_beam.visible = false
+	if _lamp_cluster != null:
+		_lamp_cluster.visible = false
+		_lamps_visible = false
+	_release_reservation()
+	_path.clear()
+
+
 func _become_player_car() -> void:
 	if _abandoned:
 		return
@@ -595,7 +614,7 @@ func _become_player_car() -> void:
 ## player. Police cruisers opt out: a pursuit or a roadblock is a scene, not
 ## background traffic, and a carjack hands the body to the player.
 func can_recycle() -> bool:
-	if driver or carjacked or _abandoned:
+	if driver or carjacked or _abandoned or destroyed:
 		return false
 	if is_in_group("police_cruisers"):
 		return false
@@ -684,7 +703,12 @@ func consume_carjack_notice() -> bool:
 func _eject_driver() -> void:
 	if sidewalk_graph == null:
 		return
-	var door := global_position - global_transform.basis.x * 1.25 + Vector3.UP * 0.15
+	var door := (
+		global_position
+		- global_transform.basis.x * 1.35
+		+ global_transform.basis.z * 0.35
+		+ Vector3.UP * 0.15
+	)
 	var node := sidewalk_graph.nearest_node(door)
 	if node < 0:
 		return
@@ -701,8 +725,22 @@ func _eject_driver() -> void:
 		host = get_tree().current_scene
 	if host != null:
 		host.add_child(walker)
-		walker.global_position = door
-		walker.panic_from(global_position, 6.0)
+		var seat := (
+			global_position
+			+ global_transform.basis * Vector3(-0.34, 0.05, 0.12)
+		)
+		walker.global_position = seat
+		# The body steps from the seat line out through the driver door while
+		# the 0.42 s enter glide carries the camera into the cabin.
+		walker.emerge_from_car(seat, door)
+		# Run toward the nearest pavement instead of straight out into the
+		# carriageway.
+		var toward_pavement := sidewalk_graph.point(node) - global_position
+		toward_pavement.y = 0.0
+		var threat := global_position
+		if toward_pavement.length_squared() > 0.01:
+			threat -= toward_pavement.normalized() * 2.5
+		walker.panic_from(threat, 6.5)
 
 
 ###### Road graph ######

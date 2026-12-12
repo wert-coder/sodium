@@ -437,6 +437,9 @@ func _check_carjacking() -> void:
 	if ejected != null:
 		_check(ejected.is_in_group("melee_targets"), "ejected driver is a melee target")
 		_check(ejected.state == Pedestrian.State.FLEE, "ejected driver runs from the car")
+		_check(ejected.is_emerging(), "the driver visibly steps out of the seat")
+		await _wait_physics(24)
+		_check(not ejected.is_emerging(), "the driver finishes stepping through the door")
 
 	Input.action_press("accelerate", 1.0)
 	await _wait_physics(45)

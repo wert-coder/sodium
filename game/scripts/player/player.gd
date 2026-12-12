@@ -133,7 +133,7 @@ func attach_hud(hud_ref: HUD) -> void:
 	if camera_rig and not camera_rig.view_changed.is_connected(hud.set_view_mode):
 		camera_rig.view_changed.connect(hud.set_view_mode)
 	if camera_rig:
-		hud.set_view_mode(camera_rig.is_first_person())
+		hud.set_view_mode(camera_rig.view_mode())
 
 	hud.set_weapon_name("Pistol")
 	hud.set_weapon_visible(firearm.armed)
@@ -211,10 +211,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			try_enter_vehicle()
 	if event.is_action_pressed("toggle_view") and not in_vehicle:
-		var first := camera_rig.toggle_view()
-		GameState.show_toast("First person" if first else "Third person")
+		var mode := camera_rig.toggle_view()
+		GameState.show_toast("%s — V or R3 to cycle" % CameraRig.view_name(mode))
 		if hud:
-			hud.set_view_mode(first)
+			hud.set_view_mode(mode)
 		get_viewport().set_input_as_handled()
 	if event.is_action_pressed("crouch") and not in_vehicle:
 		crouched = not crouched
@@ -506,6 +506,9 @@ func try_enter_vehicle() -> void:
 
 func enter_vehicle(car: Vehicle) -> void:
 	if car == null or in_vehicle:
+		return
+	if car.destroyed:
+		GameState.show_toast("That car is a burnt shell")
 		return
 	if _ride_transition != RideTransition.NONE:
 		_cancel_ride_transition()
@@ -885,6 +888,35 @@ func _knockback_direction(impulse: Vector3, source_position := Vector3.ZERO) -> 
 	return planar.normalized()
 
 
+## Blast entry point shared by every vehicle wreck. Unlike a bullet, a blast
+## reaches a player sitting inside the exploding car, so it leaves the seat
+## first and then applies the hit.
+func take_blast(damage: float, impulse: Vector3, source_position: Vector3) -> float:
+	if dead:
+		return 0.0
+	if in_vehicle:
+		exit_vehicle()
+	if seated:
+		stand_up()
+	health = maxf(0.0, health - damage)
+	velocity = Vector3(
+		impulse.x * 0.55,
+		clampf(impulse.y * 0.45 + 2.0, 1.5, 8.0),
+		impulse.z * 0.55
+	)
+	_knockback_time = KNOCKBACK_TIME
+	_hit_direction = _knockback_direction(impulse, source_position)
+	_record_wound(damage, source_position, "blast")
+	Sfx.play("impact", -2.0, 0.72)
+	if hud:
+		hud.set_health(health)
+		hud.flash_damage()
+	GameState.show_toast("Caught in the blast! -%d health" % int(round(damage)))
+	if health <= 0.0:
+		_die()
+	return damage
+
+
 ## Called by ambient traffic on body contact. Applies knockback and damage; the
 ## short cooldown prevents one bumper from draining health across many frames.
 func hit_by_vehicle(impulse: Vector3, damage: float) -> void:
@@ -1079,15 +1111,13 @@ func load_save_data(data: Dictionary) -> void:
 		var view_mode := int(data.get("view_mode", -1))
 		if view_mode == -1 and bool(data.get("view_first", false)):
 			view_mode = 1
-		if view_mode == 1:
-			camera_rig.set_explicit_view(true)
-		elif view_mode == 0:
-			camera_rig.set_explicit_view(false)
+		if view_mode >= 0 and view_mode <= 2:
+			camera_rig.set_explicit_view_mode(view_mode)
 		else:
 			camera_rig.clear_view_override()
 		camera_rig.set_crouch(1.0 if crouched else 0.0)
 		if hud:
-			hud.set_view_mode(camera_rig.is_first_person())
+			hud.set_view_mode(camera_rig.view_mode())
 	_condition_timer = 0.0
 	velocity = Vector3.ZERO
 	_hit_cooldown = 0.0
