@@ -126,6 +126,12 @@ static func top_speed_for(wetness: float) -> float:
 	return lerpf(TOP_SPEED, TOP_SPEED * WET_TOP_SPEED_FLOOR, clampf(wetness, 0.0, 1.0))
 
 
+## Whether the player can take the wheel. Scripted event cars override this:
+## their physics step ignores the player and would carry a passenger away.
+func can_be_entered() -> bool:
+	return not destroyed
+
+
 ## Called by the player controller after it has moved the camera into the car.
 ## Traffic overrides this to leave the AI graph and eject its driver.
 func set_driver(value: bool) -> void:
@@ -140,12 +146,20 @@ func set_driver(value: bool) -> void:
 		Sfx.start_engine()
 	else:
 		Sfx.stop_engine()
-		speed = 0.0
-		velocity = Vector3.ZERO
-		_steer_input = 0.0
-		skid_intensity = 0.0
-		drivetrain.reset()
-		dynamics.reset()
+		halt()
+
+
+## Stops the chassis in place and clears the motion model. Zeroing only
+## [member speed] is not enough: the drivetrain keeps its own forward speed and
+## writes it back on the next drive frame, so a car meant to be parked has to
+## reset here.
+func halt() -> void:
+	speed = 0.0
+	velocity = Vector3.ZERO
+	_steer_input = 0.0
+	skid_intensity = 0.0
+	drivetrain.reset()
+	dynamics.reset()
 
 
 func _physics_process(delta: float) -> void:

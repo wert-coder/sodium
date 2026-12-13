@@ -8,6 +8,22 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ## [Unreleased]
 
+### Added
+
+- Ambient street events (E4-6): one street race, mugging, or kerbed breakdown now plays at a time
+  near the player without becoming a job. A seeded scheduler picks by hour and weather (muggings by
+  day, races at night, more breakdowns in rain) every 48–112 s, stages 24–84 m ahead on the
+  sidewalk or road the player faces, never repeats the previous family, and never writes save state
+  or a HUD marker. The race launches two scripted cars down a clear 120 m lane with a horn and tyre
+  cue; `AmbientRacer` holds the lane, brakes for queued traffic, and drives off. The mugging posts a
+  cornered victim and a mugger on a sidewalk; an approach or timeout sends the mugger running, and
+  stopping him pays $40 once with the normal assault heat. The breakdown leaves a driver on the
+  phone beside a kerbed car that pulls away after 14 s. Placement retries clear of junctions,
+  crossings, the opening plaza, and occupied lanes, extra lead is added while driving, death
+  dismisses the live scene, and every actor is removed on cleanup. Pedestrians gained a
+  temporary-post API and a cornered pose; a new 54-check ambient suite, CI step, and three
+  screenshot scenarios cover the scenes.
+
 ### Fixed
 
 - Full-lock cornering no longer washes wide. Dry grip rose to 1.65 g with a mild front

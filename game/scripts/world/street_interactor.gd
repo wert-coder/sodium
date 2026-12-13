@@ -186,6 +186,8 @@ func _nearest_vehicle() -> Vehicle:
 			var car := node as Vehicle
 			if car == null or not is_instance_valid(car):
 				continue
+			if not car.can_be_entered():
+				continue
 			var distance := player.global_position.distance_to(car.global_position)
 			if distance < best:
 				best = distance

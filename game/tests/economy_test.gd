@@ -521,8 +521,9 @@ func _drive_into_garage(target: Car = null) -> void:
 			reached = true
 			break
 	Input.action_release("accelerate")
-	subject.speed = 0.0
-	subject.velocity = Vector3.ZERO
+	# The car is stopped at the pump, not merely reported stopped: the
+	# drivetrain keeps its own speed and would roll on through the checks.
+	subject.halt()
 	await _wait_physics(8)
 
 	if subject == car:

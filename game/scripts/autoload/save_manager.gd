@@ -21,6 +21,10 @@ var autosave_enabled := true
 var save_root := "user://saves"
 var legacy_path := "user://savegame.json"
 
+## True after [method use_test_storage]. Systems that add nondeterministic
+## world traffic read this so an acceptance suite sees only what it stages.
+var test_storage := false
+
 ## Test hook: leaves the temp file in place and returns false just before the
 ## atomic replace. The existing slot and its backup must still load.
 var interrupt_before_replace := false
@@ -56,6 +60,7 @@ func cache_thumbnail() -> void:
 func use_test_storage() -> void:
 	save_root = "user://test_saves"
 	legacy_path = "user://test_savegame.json"
+	test_storage = true
 	autosave_enabled = false
 	autosave_count = 0
 	playtime_seconds = 0.0
@@ -196,6 +201,12 @@ func load_game(slot: int = -1) -> bool:
 		var player_data: Variant = data.get("player", {})
 		if typeof(player_data) == TYPE_DICTIONARY:
 			player.load_save_data(player_data as Dictionary)
+
+	# Street incidents are transient. A slot written while a mugging or race
+	# was live must not resume that scene on top of the restored player.
+	var ambient := get_tree().get_first_node_in_group("ambient_events")
+	if ambient != null and ambient.has_method("dismiss_active"):
+		ambient.dismiss_active("loaded")
 
 	# Player load exits a driving vehicle first; the garage then returns the
 	# owned car to its lot instead of trusting a saved street position.

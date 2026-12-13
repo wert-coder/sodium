@@ -28,6 +28,10 @@ var _city: CityGenerator = null
 
 
 func _ready() -> void:
+	# The soak measures the base traffic and crowd, not ambient incidents. A
+	# redirected save root also keeps the street-event scheduler idle so a race
+	# cannot queue cars in a lane during a measurement window.
+	SaveManager.use_test_storage()
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--soak-seconds="):
 			_duration = maxi(30, int(argument.get_slice("=", 1)))

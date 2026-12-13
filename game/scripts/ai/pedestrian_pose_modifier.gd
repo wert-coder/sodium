@@ -45,6 +45,8 @@ func _process_modification_with_delta(_delta: float) -> void:
 			_vendor()
 		PedestrianActivity.Kind.BROWSE:
 			_browse()
+		PedestrianActivity.Kind.CORNERED:
+			_cornered()
 		_:
 			pass
 
@@ -165,3 +167,23 @@ func _browse() -> void:
 	_rotate("upperarm_R", Vector3.BACK, -0.10)
 	_rotate("forearm_R", Vector3.RIGHT, 0.18)
 	_rotate("thigh_L", Vector3.RIGHT, -0.05)
+
+
+func _cornered() -> void:
+	# Holdup victim: weight rocked back, both hands up at head height with the
+	# palms out, and a small flinch so the pose reads as fear rather than a
+	# stretch. The left elbow folds the near hand up to the face; the mirrored
+	# right upper arm needs the opposite RIGHT sign to lift clear of the chest
+	# instead of reaching across it.
+	var flinch := sin(phase * 3.1) * 0.025
+	_rotate("spine", Vector3.BACK, 0.06 + flinch)
+	_rotate("chest", Vector3.BACK, 0.035)
+	_rotate("head", Vector3.BACK, 0.10 + flinch)
+	_rotate("upperarm_L", Vector3.BACK, 2.30)
+	_rotate("upperarm_L", Vector3.RIGHT, 1.05)
+	_rotate("forearm_L", Vector3.RIGHT, 2.30)
+	_rotate("upperarm_R", Vector3.BACK, -2.30)
+	_rotate("upperarm_R", Vector3.RIGHT, -1.05)
+	_rotate("forearm_R", Vector3.RIGHT, 1.00)
+	_rotate("thigh_L", Vector3.RIGHT, -0.06)
+	_rotate("calf_L", Vector3.RIGHT, 0.10)

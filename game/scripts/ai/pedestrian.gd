@@ -227,6 +227,12 @@ var _vendor_duty := false
 var _vendor_staff := Vector3.ZERO
 var _vendor_yaw := 0.0
 var _vendor_stall: Dictionary = {}
+## Temporary fixed post used by ambient scenes (a mugging victim, a stranded
+## driver). Cleared by release_post(), panic, or death so the walker rejoins
+## the normal crowd afterwards.
+var _post_duty := false
+var _post_yaw := 0.0
+var _post_kind := PedestrianActivity.Kind.NONE
 var _walker_variant_override := -1
 var _population_active := true
 var _population_visible := true
@@ -305,6 +311,60 @@ func setup_vendor(
 	# The post is entered from `_ready`, where the walker is in the tree.
 
 
+## Places a walker on a temporary fixed post at an arbitrary sidewalk point.
+## Ambient scenes stage a mugging victim and a stranded driver where the scene
+## needs them, not on a graph corner, so this overrides the nearest-node snap
+## from [method setup] and holds the idle pose until [method release_post].
+func setup_post(
+	graph_ref: SidewalkGraph,
+	point: Vector3,
+	yaw: float,
+	activity_kind: int,
+	seed_value: int,
+	color: Color,
+	city_ref: CityGenerator = null
+) -> void:
+	setup(
+		graph_ref,
+		graph_ref.nearest_node(point) if graph_ref != null else -1,
+		1.35,
+		color,
+		seed_value,
+		city_ref
+	)
+	position = point
+	rotation.y = yaw
+	_post_duty = true
+	_post_yaw = yaw
+	_post_kind = activity_kind
+	# Staged scenes read best in plain clothes: never roll the worker, marshal,
+	# or dog variants for a mugging victim, mugger, or stranded driver.
+	_walker_variant_override = 0 if (seed_value & 1) == 0 else 1
+
+
+func is_on_post() -> bool:
+	return _post_duty
+
+
+## Ends a temporary post. The next idle tick picks a normal destination, so a
+## released walker walks away instead of standing frozen.
+func release_post() -> void:
+	if not _post_duty:
+		return
+	_post_duty = false
+	state = State.IDLE
+	_idle_time = 0.0
+
+
+## Enters the staged pose from `_ready`, after the visual and collision are
+## built. A small random activity phase keeps two posted walkers from breathing
+## in lockstep.
+func _enter_post() -> void:
+	_activity_time = _rng.randf_range(0.0, 5.0)
+	rotation.y = _post_yaw
+	_enter_idle(_post_kind, 1.0e9, 0.0, {}, _post_yaw)
+
+
 func _enter_vendor_post() -> void:
 	state = State.IDLE
 	_idle_time = 1.0e9
@@ -327,6 +387,8 @@ func _ready() -> void:
 	_build_collision()
 	if _vendor_duty:
 		_enter_vendor_post()
+	elif _post_duty:
+		_enter_post()
 	elif graph != null and current_node >= 0:
 		_choose_destination()
 
@@ -598,7 +660,11 @@ func _build_realistic_walker() -> void:
 	if _walker_skeleton_lod2 != null:
 		_pose_lod2 = PedestrianPoseModifier.new()
 		_pose_lod2.name = "ActivityPose"
-		_pose_lod2.active = false
+		# A staged post (mugging victim, stranded driver) can be visible from
+		# beyond the LOD1 switch before the player ever walks close, so its
+		# distant pose runs from the first frame. Ordinary walkers wait for the
+		# normal near/far switch; the modifier early-outs while weight is zero.
+		_pose_lod2.active = _post_duty
 		_walker_skeleton_lod2.add_child(_pose_lod2)
 	_walker_active_anim = _walker_anim_lod2
 	_walker_clip = "idle"
@@ -990,6 +1056,7 @@ func panic_from(threat: Vector3, duration := FLEE_TIME) -> void:
 	_threat_position = threat
 	_flee_time = maxf(duration, 0.5)
 	state = State.FLEE
+	_post_duty = false
 	_clear_trip()
 	path.clear()
 	path_index = 0
@@ -1221,7 +1288,7 @@ func set_population_visible(visible_now: bool) -> void:
 ## A walker can be moved into the local pool only when it is not held by a
 ## player action, knocked down, or being debugged.
 func can_recycle() -> bool:
-	if _lod_debug_hold or _vendor_duty:
+	if _lod_debug_hold or _vendor_duty or _post_duty:
 		return false
 	return state == State.WALK or state == State.IDLE or state == State.FLEE
 
@@ -1271,6 +1338,7 @@ func _tick_flash(delta: float) -> void:
 func _defeat(direction := Vector3.ZERO) -> void:
 	health = 0.0
 	state = State.DEFEATED
+	_post_duty = false
 	defeats += 1
 	_respawn_time = RESPAWN_TIME
 	velocity = Vector3.ZERO

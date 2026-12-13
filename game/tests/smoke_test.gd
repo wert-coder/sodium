@@ -721,13 +721,17 @@ func _check_pedestrians(scene_ref: Node) -> void:
 		if pedestrian == null:
 			routed = false
 			break
-		# Cart vendors hold a permanent post instead of walking a route.
-		if pedestrian.is_street_vendor():
+		# Cart vendors hold a permanent post instead of walking a route, an
+		# ambient scene can post a mugging victim or driver for a few seconds,
+		# and a walker that already reached an idle spot has spent its path.
+		if pedestrian.is_street_vendor() or pedestrian.is_on_post():
+			continue
+		if pedestrian.state != Pedestrian.State.WALK:
 			continue
 		if pedestrian.graph == null or pedestrian.path.size() < 2:
 			routed = false
 			break
-	_check(routed, "every pedestrian starts with a graph route")
+	_check(routed, "every walking pedestrian has a graph route")
 
 	var starts: Array[Vector3] = []
 	for node in pedestrians:

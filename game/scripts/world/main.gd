@@ -6,6 +6,7 @@ const NIGHT_SKY := preload("res://assets/third_party/polyhaven/shanghai_bund_1k.
 const CityGeneratorScript := preload("res://scripts/world/city_generator.gd")
 const WorldClockScript := preload("res://scripts/world/world_clock.gd")
 const AmbientDirectorScript := preload("res://scripts/world/ambient_director.gd")
+const AmbientEventsScript := preload("res://scripts/world/ambient_events.gd")
 const SafehouseScript := preload("res://scripts/world/safehouse.gd")
 const ServiceDrivewayScript := preload("res://scripts/world/service_driveway.gd")
 const ServicePointScript := preload("res://scripts/world/service_point.gd")
@@ -49,6 +50,7 @@ var player: PlayerController = null
 var city: CityGenerator = null
 var world_clock: WorldClock = null
 var ambience: AmbientDirector = null
+var ambient_events: AmbientEvents = null
 var vehicle_garage: VehicleGarage = null
 var delivery_job: DeliveryJob = null
 var theft_job: TheftJob = null
@@ -102,6 +104,13 @@ func _ready() -> void:
 	ambience.name = "AmbientDirector"
 	add_child(ambience)
 	ambience.setup(player, world_clock)
+	# Street-level incidents (a race, a mugging, a breakdown) are staged near
+	# the player and resolve on their own. They are not missions and never
+	# write to the save.
+	ambient_events = AmbientEventsScript.new()
+	ambient_events.name = "AmbientEvents"
+	add_child(ambient_events)
+	ambient_events.setup(player, city, world_clock)
 	# Look east down the street so the first frame shows the city, not a wall.
 	player.camera_rig.rotation.y = -PI * 0.5
 

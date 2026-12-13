@@ -491,6 +491,8 @@ func try_enter_vehicle() -> void:
 			var car := node as Vehicle
 			if car == null:
 				continue
+			if not car.can_be_entered():
+				continue
 			var distance := global_position.distance_to(car.global_position)
 			if distance < best:
 				best = distance
@@ -506,6 +508,8 @@ func try_enter_vehicle() -> void:
 
 func enter_vehicle(car: Vehicle) -> void:
 	if car == null or in_vehicle:
+		return
+	if not car.can_be_entered():
 		return
 	if car.destroyed:
 		GameState.show_toast("That car is a burnt shell")

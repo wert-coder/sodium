@@ -1,7 +1,7 @@
 # Roadmap
 
 **Status:** Active
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-13
 **Planning assumption:** one developer working 10–15 hours/week with AI assistance. Calendar
 estimates are ranges, not promises. Content scope may shrink; quality gates may not.
 
@@ -188,5 +188,5 @@ navigation, E2-10 controller support and glyphs, E2-11 streaming, E2-12 district
 melee (with E3-1a world reactions), E3-2 firearms, E3-3 death and respawn, E3-4 cover, E3-5 police
 heat and foot response, E3-6 pursuit cruisers and roadblocks, E3-7 combat audio and feedback, E4-1
 shops, garage, safehouse, and repairs, E4-2 vehicle purchase and owned-vehicle persistence,
-E4-3 repeatable courier delivery, E4-4 repeatable car theft, and E4-5 intimidation are complete.
-The next step is E4-6 ambient events.
+E4-3 repeatable courier delivery, E4-4 repeatable car theft, E4-5 intimidation, and E4-6 ambient
+street events are complete. The next step is E4-7 radio.

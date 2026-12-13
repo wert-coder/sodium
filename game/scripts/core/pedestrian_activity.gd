@@ -9,7 +9,7 @@ extends RefCounted
 ## lingering in the open.
 
 enum Kind {
-	NONE, LOOK, TALK, PHONE, SMOKE, LEAN, SIT, SHELTER, VENDOR, BROWSE
+	NONE, LOOK, TALK, PHONE, SMOKE, LEAN, SIT, SHELTER, VENDOR, BROWSE, CORNERED
 }
 
 ## Above this wetness the street is treated as properly raining, matching the
@@ -86,6 +86,8 @@ static func label(kind: int) -> String:
 			return "vendor"
 		Kind.BROWSE:
 			return "browse"
+		Kind.CORNERED:
+			return "cornered"
 		_:
 			return "none"
 
@@ -121,4 +123,5 @@ static func needs_pose(kind: int) -> bool:
 		Kind.SHELTER,
 		Kind.VENDOR,
 		Kind.BROWSE,
+		Kind.CORNERED,
 	]

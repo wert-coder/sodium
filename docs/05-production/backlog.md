@@ -46,7 +46,7 @@ respawn, E3-4 cover queries and cover AI, E3-5 police heat, patrols, foot pursui
 combat, E3-6 pursuit cruisers and lockdown roadblocks, and E3-7 combat audio and feedback are
 complete. E4-1 shops, garage, safehouse, and repairs are complete, E4-2 vehicle purchase and
 persistence is complete, E4-3 repeatable delivery is complete, E4-4 repeatable theft is complete,
-and E4-5 intimidation is complete; E4-6 ambient events are next.
+and E4-5 intimidation is complete. E4-6 ambient events are complete; E4-7 radio is next.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -147,7 +147,7 @@ night (A12a–A12c and PL15–PL18 in [the test plan](../07-qa-release/test-plan
 | E4-3 | Repeatable delivery job | P0 | M | 0.4 ✅ |
 | E4-4 | Repeatable theft job | P0 | M | 0.4 ✅ |
 | E4-5 | Intimidation job | P1 | M | 0.4 ✅ |
-| E4-6 | Ambient events (race, mugging, breakdown) | P1 | L | 0.4 |
+| E4-6 | Ambient events (race, mugging, breakdown) | P1 | L | 0.4 ✅ |
 | E4-7 | Radio framework + one station | P1 | L | 0.4 |
 | E4-8 | Vehicle damage and repair | P1 | L | 0.4 |
 | E4-9 | Traffic crash reactions: car-to-car impulse, spin-out, damage, sparks | P1 | M | 0.4 |
@@ -208,6 +208,31 @@ manual pass remains for whether $300 and 150 seconds feel right, whether the thr
 5 m radius are readable, debtor and board legibility at 1080p, the 20-heat police pressure, and
 whether the violet marker reads distinctly from the courier and theft markers (EC34–EC42 in
 [the test plan](../07-qa-release/test-plan.md)).
+
+**E4-6 QA follow-up:** the city now stages one ambient street incident at a time near the player: a
+two-car street race, a sidewalk mugging, or a car broken down at the kerb. Events are not jobs: they
+never appear on the HUD or map, never fail, never write save state, and resolve whether or not the
+player watches. A deterministic scheduler picks the family from the hour and weather (muggings by
+day, races at night, more breakdowns in rain) 48–88 s apart by day, 62–112 s at night, and 44–80 s
+in rain, never repeats the previous family, and stages 24–84 m ahead on the road or sidewalk the
+player is facing. Placement retries away from junctions, crossings, the opening plaza, and occupied
+lanes; road scenes get extra lead distance while the player is driving.
+
+The race puts two scripted cars in the near lane, sounds a horn, and launches them down a 120 m
+straight at 23.5–24.7 m/s. `AmbientRacer` keeps its lane, brakes for queued traffic, and leaves no
+mission marker or payout. The mugging posts a cornered victim with both hands raised and a mugger
+facing them; walking within 5.5 m or waiting 16 s sends the mugger running, and the pair clears
+within 8 s. Stopping the mugger before he escapes pays $40 once with a cash cue and toast, while the
+assault adds the normal police heat. The breakdown parks a car at the kerb clear of junctions with
+the driver on a phone beside it; after 14 s a door cue plays and the car pulls away 70 m. Death
+dismisses the live event, and a reload never resumes one.
+
+The rules are covered by the 54-check ambient acceptance suite (new to CI) alongside the smoke,
+world, economy, melee, firearm, death, cover, police, streaming, and traffic-soak gates. Three
+deterministic captures (`--screenshot=ambient_race|ambient_mugging|ambient_breakdown`) document
+staging. A manual pass remains for the 48–112 s cadence, whether a race reads from a block away, the
+$40 reward against the police heat, the cornered pose at 1080p, and whether a blocked racer ever
+disappears in view (AE1–AE9 in [the test plan](../07-qa-release/test-plan.md)).
 
 ## Epic E5 — Production district (0.5)
 

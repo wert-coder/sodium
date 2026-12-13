@@ -22,15 +22,15 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
 
 1. Caches or downloads Godot 4.7.2 headless for Linux.
 2. Imports `game/` with `--editor --quit`.
-3. Runs `res://tests/smoke_test.tscn` headlessly (533 checks); the test quits non-zero on any
+3. Runs `res://tests/smoke_test.tscn` headlessly (534 checks); the test quits non-zero on any
    failed check.
-4. Runs `res://tests/melee_test.tscn` headlessly; 141 acceptance checks cover the full E3-1 and
+4. Runs `res://tests/melee_test.tscn` headlessly; 143 acceptance checks cover the full E3-1 and
    E3-1a contract.
 5. Runs `res://tests/firearm_test.tscn` headlessly; 195 acceptance checks cover E3-2, including the
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 488 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 536 acceptance checks cover the live clock,
    weather, layered city ambience and scheduled street events, wet-road grip and puddles,
    time-and-weather crowd/traffic schedules, the shared
    idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
@@ -59,18 +59,21 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    lane/curb/sidewalk heights, sedan GLB bounds, and shared material tile sizes), and the terrain
    and building contracts (R1-8, R1-9, R2-11–R2-15, R3-2–R3-7, R4-4, R4-5, R4-10, R4-12,
    R4-13, R4-14, R7-7, R9-2, R9-3).
-9. Runs `res://tests/police_test.tscn` headlessly; 210 acceptance checks cover E3-5 through E3-7,
+9. Runs `res://tests/police_test.tscn` headlessly; 234 acceptance checks cover E3-5 through E3-7,
    including the three officer liveries, duty kit, aim wind-up, accuracy model, pursuit cruisers,
    siren lifecycle, and roadblock.
-10. Runs `res://tests/economy_test.tscn` headlessly; 586 acceptance checks cover E4-1 through E4-5
+10. Runs `res://tests/ambient_test.tscn` headlessly; 54 acceptance checks cover E4-6, including
+    deterministic scheduling, road and sidewalk placement, scripted race and breakdown motion, the
+    mugging interrupt and reward, single-event gating, and actor cleanup.
+11. Runs `res://tests/economy_test.tscn` headlessly; 586 acceptance checks cover E4-1 through E4-5
    ammo sales, reserve caps, repair quotes, a real drive through the service driveway into the
    garage, car/wall crash condition, used-car purchase and owned-vehicle persistence, courier runs
    and payout/persistence, theft spawns, alarm heat, lock-up hand-over and persistence, shakedown
    pressure/payout/persistence, safehouse rest, prompt precedence, and ammo persistence.
-11. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
-12. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
-13. Fails the job if any process exits non-zero.
-14. Uploads the import and test logs as the `test-logs` workflow artifact.
+12. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
+13. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
+14. Fails the job if any process exits non-zero.
+15. Uploads the import and test logs as the `test-logs` workflow artifact.
 
 This catches syntax errors, missing resources, broken scene references, import failures, and
 regressions in the mission/economy/save/vehicle spine. It does **not** replace visual and feel
@@ -143,6 +146,8 @@ Run from the editor with F5.
 - [ ] Ram another car or a wall hard, then drive from the west road through the marked service entrance into the blue garage bay and confirm the prompt shows condition and price; pressing `E` repairs it.
 - [ ] Take damage or build heat, then step into the safehouse; health refills, heat clears, and the summary toast appears.
 - [ ] Buy ammo, save, spend it, and load; the saved magazine and reserve return.
+- [ ] Wait on a sidewalk for an ambient scene: a two-car race pulls away and clears, a mugger and victim face off and the mugger runs when approached or after ~16 s, and a driver at a kerbed car ends a call and pulls away. Nothing appears on the HUD or map, and no actors remain after each scene.
+- [ ] Stop a mugging with a punch or a shot; the cash cue plays, a $40 "Mugging stopped" toast appears once, and the hit adds police heat.
 - [ ] No crash or script error in the Output panel.
 
 ## L2 — Milestone acceptance tests
@@ -264,6 +269,20 @@ Run from the editor with F5.
 | PD10 | Travel from the centre to the outer ring, then return | Walkers near the player stay simulated, distant walkers sleep and hide, and hidden walkers recycle into the local ring; the destination street refills without an empty district or a visible pop at the 220 m draw edge |
 | PD11 | Launch `--screenshot=pedestrian_activity` | A seated walker folds onto a street bench, while nearby walkers hold a phone to the ear, raise a cigarette, gesture mid-conversation, and stand with a relaxed hip lean; props are attached to the correct hand |
 | PD12 | Set heavy rain and watch a sidewalk with enterable frontages | Idle walkers route to the nearest doorway and huddle under the awning in a shelter pose; the distant crowd thins and at least 24 foreground walkers stay active |
+
+### Ambient events
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| AE1 | Stand on a sidewalk in daylight for a few minutes, then repeat at night and in rain | A street race, mugging, or kerbed breakdown arrives within roughly 1–2 minutes; only one plays at a time; nothing is added to the HUD, minimap, or full map; the family mix shifts toward muggings by day, races by night, and breakdowns in rain |
+| AE2 | Follow the horn to a street race | Two cars wait in the near lane clear of a junction and crosswalk, a horn sounds, both launch away from the player, brake behind queued traffic, and are gone before the next event without a mission marker or payout |
+| AE3 | Walk up to a mugging on a sidewalk | The victim faces the mugger with both hands raised; closing inside about 5.5 m makes the mugger run and the victim flee, and the scene clears itself within about 8 s |
+| AE4 | Punch or shoot the mugger before he escapes | The mugger reacts or goes down, the cash cue plays, `Mugging stopped — $40` appears once, the wallet gains exactly $40, and the assault adds police heat |
+| AE5 | Watch a mugging from across the street without approaching | After about 16 s the mugger takes the purse and runs; the victim flees; the event clears within about 8 s and no actors remain |
+| AE6 | Find a car stopped at the kerb with a driver on the phone | The car is clear of the junction and traffic, the driver stands on the sidewalk beside it, and after about 14 s a door cue plays and the car pulls away down the lane without the player |
+| AE7 | Save while an ambient event is playing, then load | The reloaded session has no leftover racers, victim, mugger, driver, or half-finished event; the scheduler starts fresh and can stage the next scene |
+| AE8 | Launch `--screenshot=ambient_race`, `--screenshot=ambient_mugging`, and `--screenshot=ambient_breakdown` | The race grid sits on a clear lane with both cars visible, the mugging pair reads on the sidewalk, and the breakdown car and driver are framed together at the kerb |
+| AE9 | Play through several events, including one interrupted and one timed out | No actor or event node is left behind, no duplicate reward is paid, the frame time stays at the 60 FPS budget, and the Output panel shows no script errors |
 
 ### Streaming
 

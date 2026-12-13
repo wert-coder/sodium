@@ -21,6 +21,7 @@ extends Node
 ##   Godot --path game -- --screenshot=traffic
 ##   Godot --path game -- --screenshot=pedestrians
 ##   Godot --path game -- --screenshot=pedestrian_activity
+##   Godot --path game -- --screenshot=ambient_race|ambient_mugging|ambient_breakdown
 ##   Godot --path game -- --screenshot=street_commerce|street_vendor
 ##   Godot --path game -- --screenshot=gamepad
 ##   Godot --path game -- --screenshot=punch
@@ -232,6 +233,10 @@ func _run() -> void:
 			await get_tree().physics_frame
 		get_tree().paused = true
 
+	if _scenario.begins_with("ambient_"):
+		await _restage_ambient(player)
+		_frame_ambient(scene)
+
 	# Freeze the composed frame before reading it back. On macOS the window
 	# framebuffer can lag the simulation by a few frames, and a drifting
 	# gamepad would turn the chase camera after the scenario was framed. A
@@ -253,6 +258,104 @@ func _run() -> void:
 
 	print("[Screenshot] Saved to %s" % output)
 	get_tree().quit()
+
+
+## Re-stages the capture's incident after warm-up. The city needs its warm-up
+## frames, but an event that started before them can finish, or run far down
+## the lane, before the frame is composed; a loaded host renders fewer frames
+## per simulated second, so a fixed wall-clock wait cannot place the actors.
+## This restarts the scene at the player and advances it on physics beats.
+func _restage_ambient(player: Node3D) -> void:
+	var events := get_tree().get_first_node_in_group("ambient_events") as AmbientEvents
+	if events == null:
+		return
+	var chosen := AmbientEvents.KIND_RACE
+	if _scenario == "ambient_mugging":
+		chosen = AmbientEvents.KIND_MUGGING
+	elif _scenario == "ambient_breakdown":
+		chosen = AmbientEvents.KIND_BREAKDOWN
+	events.dismiss_active("capture")
+	# Dismissal queue-frees the old actors; let a frame drop them before the
+	# replacement is staged on the same stretch of kerb.
+	for frame in 2:
+		await get_tree().process_frame
+	for attempt in 8:
+		if events.start_event(chosen, player.global_position):
+			break
+		for frame in 20:
+			await get_tree().physics_frame
+	if not events.is_active():
+		push_warning("[Screenshot] Ambient event could not stage: %s" % _scenario)
+		return
+	# Let the walker poses blend, and for the race let the grid launch and pull
+	# a few car lengths apart, on fixed physics beats rather than wall time.
+	var beats := 45
+	if chosen == AmbientEvents.KIND_RACE:
+		beats = 180
+	for frame in beats:
+		await get_tree().physics_frame
+
+
+## Aims a detached camera at the actors the live ambient event actually
+## placed. Each scene has a different subject (a launching grid, a pair facing
+## off, a driver at the kerb), so the framing is chosen from the actors rather
+## than from a hard-coded position that could miss a retried placement.
+func _frame_ambient(scene: Node) -> void:
+	var events := get_tree().get_first_node_in_group("ambient_events") as AmbientEvents
+	if events == null:
+		return
+	var player := scene.get_node_or_null("Player") as Node3D
+	var camera := Camera3D.new()
+	camera.name = "AmbientCaptureCamera"
+	camera.fov = 58.0
+	scene.add_child(camera)
+	var focus := events.event_origin()
+	match events.active_kind():
+		AmbientEvents.KIND_RACE:
+			var racers := events.racers()
+			if racers.size() >= 2:
+				var lead := racers[0]
+				var trail := racers[1]
+				var forward := -lead.global_transform.basis.z
+				var right := forward.cross(Vector3.UP).normalized()
+				camera.global_position = (
+					trail.global_position - forward * 11.0 + right * 3.6
+					+ Vector3.UP * 3.0
+				)
+				camera.fov = 40.0
+				focus = lead.global_position
+		AmbientEvents.KIND_MUGGING:
+			var victim := events.get_node_or_null("MuggingVictim") as Node3D
+			var mugger := events.get_node_or_null("Mugger") as Node3D
+			if victim != null and mugger != null:
+				focus = (victim.global_position + mugger.global_position) * 0.5
+				camera.global_position = _ambient_camera_spot(focus, player, 4.4)
+		AmbientEvents.KIND_BREAKDOWN:
+			var car := events.get_node_or_null("BrokenDownCar") as Node3D
+			var driver := events.get_node_or_null("BreakdownDriver") as Node3D
+			if car != null:
+				focus = car.global_position
+				if driver != null:
+					focus = (car.global_position + driver.global_position) * 0.5
+				camera.global_position = _ambient_camera_spot(focus, player, 5.8)
+	if camera.global_position == Vector3.ZERO:
+		camera.global_position = focus + Vector3(6.0, 3.4, 6.0)
+	camera.look_at(focus + Vector3.UP * 0.85, Vector3.UP)
+	camera.current = true
+
+
+## Steps toward the player from the subject so the camera sits on the open
+## street side of a kerbside scene instead of inside the frontage behind it.
+func _ambient_camera_spot(focus: Vector3, player: Node3D, distance: float) -> Vector3:
+	var toward := Vector3.FORWARD
+	if player != null:
+		toward = player.global_position - focus
+		toward.y = 0.0
+		if toward.length_squared() > 0.01:
+			toward = toward.normalized()
+		else:
+			toward = Vector3.FORWARD
+	return focus + toward * distance + Vector3.UP * 2.0
 
 
 ## Detaches a copy of the viewport camera at its current transform. Captures
@@ -2171,6 +2274,32 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			if camera_rig:
 				camera_rig.rotation.y = -0.25
 			InputGlyphs.set_device(InputGlyphs.GAMEPAD)
+		"ambient_race", "ambient_mugging", "ambient_breakdown":
+			# E4-6 street incidents. Stage the scene at the opening plaza and
+			# let the normal director run it; `_frame_ambient` then aims a
+			# detached camera at whatever actors the event actually placed, so
+			# the capture proves placement and poses, not a hand-built diorama.
+			var ambient_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if ambient_clock != null:
+				ambient_clock.set_hour(12.4, true)
+				ambient_clock.set_weather("clear", true)
+				ambient_clock.time_scale = 0.0
+			player.global_position = Vector3(0.0, 0.2, 27.0)
+			var ambient_visual := player.get_node_or_null("Visual") as Node3D
+			if ambient_visual != null:
+				ambient_visual.visible = false
+			player.set_physics_process(false)
+			var ambient_events := get_tree().get_first_node_in_group("ambient_events") as AmbientEvents
+			if ambient_events == null:
+				push_warning("[Screenshot] AmbientEvents not found")
+				return
+			var ambient_kind := AmbientEvents.KIND_RACE
+			if scenario == "ambient_mugging":
+				ambient_kind = AmbientEvents.KIND_MUGGING
+			elif scenario == "ambient_breakdown":
+				ambient_kind = AmbientEvents.KIND_BREAKDOWN
+			if not ambient_events.start_event(ambient_kind, player.global_position):
+				push_warning("[Screenshot] Ambient event could not stage: %s" % scenario)
 		_:
 			push_warning("[Screenshot] Unknown scenario '%s'" % scenario)
 
