@@ -375,6 +375,5 @@ If a later task reveals a base problem, reopen the base task and fix it before c
 
 1. The manual driving pass is on hold with the rest of playtesting; keep the current throttle,
    steering, curb-step, and chase-camera constants unchanged until it resumes.
-2. Next code work is E4-6 ambient events: a street race, a mugging, and a breakdown built on the
-   existing traffic, mission, and interaction systems.
-3. Then E4-7 radio and E4-9 traffic crash reactions.
+2. E4-6 ambient events and E4-7 radio are complete. Next code work is E4-8 vehicle damage and
+   repair, then E4-9 traffic crash reactions.

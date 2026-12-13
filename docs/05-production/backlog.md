@@ -46,7 +46,8 @@ respawn, E3-4 cover queries and cover AI, E3-5 police heat, patrols, foot pursui
 combat, E3-6 pursuit cruisers and lockdown roadblocks, and E3-7 combat audio and feedback are
 complete. E4-1 shops, garage, safehouse, and repairs are complete, E4-2 vehicle purchase and
 persistence is complete, E4-3 repeatable delivery is complete, E4-4 repeatable theft is complete,
-and E4-5 intimidation is complete. E4-6 ambient events are complete; E4-7 radio is next.
+and E4-5 intimidation is complete. E4-6 ambient events and E4-7 radio are complete; E4-8 vehicle
+damage and repair is next.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -148,7 +149,7 @@ night (A12a–A12c and PL15–PL18 in [the test plan](../07-qa-release/test-plan
 | E4-4 | Repeatable theft job | P0 | M | 0.4 ✅ |
 | E4-5 | Intimidation job | P1 | M | 0.4 ✅ |
 | E4-6 | Ambient events (race, mugging, breakdown) | P1 | L | 0.4 ✅ |
-| E4-7 | Radio framework + one station | P1 | L | 0.4 |
+| E4-7 | Radio framework + one station | P1 | L | 0.4 ✅ |
 | E4-8 | Vehicle damage and repair | P1 | L | 0.4 |
 | E4-9 | Traffic crash reactions: car-to-car impulse, spin-out, damage, sparks | P1 | M | 0.4 |
 
@@ -233,6 +234,22 @@ deterministic captures (`--screenshot=ambient_race|ambient_mugging|ambient_break
 staging. A manual pass remains for the 48–112 s cadence, whether a race reads from a block away, the
 $40 reward against the police heat, the cornered pose at 1080p, and whether a blocked racer ever
 disappears in view (AE1–AE9 in [the test plan](../07-qa-release/test-plan.md)).
+
+**E4-7 QA follow-up:** every enterable car now has a working stereo tuned to one original station,
+SODIUM FM 88.4. The station carries a five-second tuning/static/signature ident and three
+synthesized tracks (*Lowline Nights* 92 BPM, *Meridian Glass* 114 BPM, *Ash Row Rain* 82 BPM),
+all rendered deterministically by `tools/generate_audio.py` at 22.05 kHz mono. Entering a car starts
+the station through `Vehicle.set_driver`; exiting stops it and remembers the track and position so
+the next car resumes mid-song. Power is a session switch: `T` or D-pad Right toggles it, and a
+station switched off stays off in later cars until switched back on. A finished track plays the
+ident and then the next song, wrapping without an immediate repeat. The HUD adds one dim
+`88.4 SODIUM FM · title` line above the body strip while driving, and the pause menu gains a Radio
+slider on the Radio bus (which sends to Music). Weapon switching now ignores input while driving so
+D-pad Right is unambiguous. The station rides the tree pause with the engine loops and never writes
+save state. The rules are covered by the 72-check radio acceptance suite (new to CI) and the
+534-check smoke suite. A manual pass remains for the engine/tyre/radio mix at speed, HUD legibility
+at 1080p, whether cross-car resume feels natural, ident frequency during long drives, and the
+default Radio level (RA1–RA9 in [the test plan](../07-qa-release/test-plan.md)).
 
 ## Epic E5 — Production district (0.5)
 

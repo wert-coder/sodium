@@ -229,6 +229,7 @@ func _build_ui() -> void:
 	_add_slider_row(audio_card, "Master", "Master")
 	_add_slider_row(audio_card, "Music", "Music")
 	_add_slider_row(audio_card, "SFX", "SFX")
+	_add_slider_row(audio_card, "Radio", "Radio")
 	_add_slider_row(audio_card, "Ambience", "Ambience")
 	mute_button = CheckButton.new()
 	mute_button.text = "Mute all"
@@ -353,6 +354,7 @@ func _build_ui() -> void:
 	_add_control_line(drive_card, "Brake", "brake_reverse")
 	_add_control_line(drive_card, "Steer", "move")
 	_add_control_line(drive_card, "Handbrake", "handbrake")
+	_add_control_line(drive_card, "Radio", "radio_toggle")
 	_add_control_line(drive_card, "Exit", "enter_vehicle")
 
 	var system_card := _section_card(controls, "SYSTEM")

@@ -56,6 +56,10 @@ approved-source envelope around them.
 | `car_horn.wav` | Ambience | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | 0.5 s two-tone street horn |
 | `construction_clank.wav` | Ambience | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | 0.7 s metal clank for the distant site |
 | `dog_bark.wav` | Ambience | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-08 | 0.55 s two-bark off-screen cue |
+| `radio_sodium_ident.wav` | Radio | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-13 | 5.25 s SODIUM FM tuning sweep, static, and three-note signature |
+| `radio_lowline_nights.wav` | Radio | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-13 | 44.1 s sixteen-bar A-minor synthwave track at 92 BPM |
+| `radio_meridian_glass.wav` | Radio | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-13 | 36.1 s sixteen-bar D-minor synthwave track at 114 BPM |
+| `radio_ash_row_rain.wav` | Radio | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-13 | 49.2 s sixteen-bar E-minor synthwave track at 82 BPM |
 
 ## Approved sources (pre-cleared)
 
@@ -86,5 +90,5 @@ These sources are acceptable for prototypes and, with registration, for release:
 | Production vehicle engine layers | Core sandbox | Audio | Prototype loop done; RPM layers pending |
 | Footstep material sets | Core sandbox | Audio | Concrete prototype done; other surfaces pending |
 | Ambience beds (city, traffic, wind) | Core sandbox | Audio | Not started |
-| Radio tracks (4 stations) | Content build | Audio/Music | Not started |
+| Radio tracks (4 stations) | Content build | Audio/Music | One station and three tracks done; three stations pending |
 | Character base mesh | Content build | Art | Not started |

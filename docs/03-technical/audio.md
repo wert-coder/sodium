@@ -1,7 +1,7 @@
 # Audio System
 
-**Status:** Active (buses, settings, pause mixer, layered city ambience, positional combat/weather mix, and cruiser sirens implemented)
-**Last updated:** 2026-12-08
+**Status:** Active (buses, settings, pause mixer, layered city ambience, positional combat/weather mix, cruiser sirens, and the car radio implemented)
+**Last updated:** 2026-12-13
 
 ## Bus layout
 
@@ -14,7 +14,7 @@
 | Music | 1 | Master | Non-diegetic score and radio music bed |
 | SFX | 2 | Master | World and player one-shots |
 | Dialogue | 3 | Master | Speech and barks |
-| Radio | 4 | Music | In-world radio; follows the music slider |
+| Radio | 4 | Music | In-world car stereo; follows the music slider |
 | Ambience | 5 | Master | Looping city beds |
 
 Bus names are stable identifiers used by code, settings JSON, and future stream players. Renaming
@@ -73,9 +73,9 @@ file, not save-game state; it is not covered by save slots or missions.
 
 ## Sound library
 
-`Sfx` (`game/scripts/autoload/sfx.gd`) is the only code that creates `AudioStreamPlayer` voices
-for one-shots. Gameplay calls it by sound name, so adding or replacing a sample never touches
-player, vehicle, mission, or UI code.
+`Sfx` (`game/scripts/autoload/sfx.gd`) owns the pooled one-shot and loop voices, and `Sfx` plus
+`Radio` are the only code that creates gameplay `AudioStreamPlayer` nodes. Gameplay calls `Sfx`
+by sound name, so adding or replacing a sample never touches player, vehicle, mission, or UI code.
 
 | API | Behavior |
 | --- | --- |
@@ -105,7 +105,7 @@ original synthesis, not samples: three footstep variants, a seamless 2 s engine 
 and confirm, cash, door, error, impact, four melee one-shots (swing, hit, block, grab), pistol
 shot/reload/empty, a seamless 2 s siren wail, positional bullet and flesh impacts, a hitmarker
 tick, a tyre screech, a seamless 2 s rolling-tyre bed, a seamless 2 s skid squeal, a 0.55 s
-metal-and-thump crash, and the city ambience set. `engine_loop.wav`, `siren_loop.wav`,
+metal-and-thump crash, the city ambience set, and the radio station ident and three tracks. `engine_loop.wav`, `siren_loop.wav`,
 `tyre_roll_loop.wav`, and `skid_loop.wav` use whole-cycle partials or circular noise so their loop
 points are sample-exact. The driven-car loops are duplicated at load time, switched to forward
 looping, and kept on the SFX bus. The siren is parented to its cruiser, so Godot's 3D attenuation
@@ -165,17 +165,43 @@ day and 13–30 s at night, so cues add depth without masking footsteps, engines
 | East-side construction | `construction_loop` / `construction_clank` | Distant 3D bed plus scheduled clanks |
 | Off-screen street life | `distant_siren`, `car_horn`, `dog_bark` | Positional Ambience cues, weighted by hour and weather |
 
-Radio, dialogue, and mission stingers are still pending; their buses exist and are mixed in code
-until they have sources.
+Dialogue and mission stingers are still pending; their buses exist and are mixed in code
+until they have sources. The radio now drives the Radio bus with one original station.
+
+### Car radio
+
+`Radio` (`game/scripts/autoload/radio.gd`) owns the in-world stereo and a data-driven station
+registry. One station ships: **SODIUM FM 88.4**, with a five-second station ident and three
+original tracks (*Lowline Nights*, *Meridian Glass*, *Ash Row Rain*). Every track is a sixteen-bar
+synthesized piece rendered by `tools/generate_audio.py` at 22.05 kHz mono, so the station carries
+no sample-licensing dependency.
+
+| API | Behavior |
+| --- | --- |
+| `enter_vehicle()` / `exit_vehicle()` | Start or stop the stereo with the player car. Exiting remembers the track and position, and a later car resumes there; a half-played ident is dropped for the track it introduces. |
+| `toggle()` | Switch the station off or on. Off persists across later cars until switched back on; toggling outside a car returns false. |
+| `next_track()` | Jump to the next track immediately, as a future station wheel will. |
+| `track_changed(station, title)` / `power_changed(on)` | HUD and test hooks; the readout is a single dim line above the body strip. |
+| `finish_stream_for_test()` | Runs the same handler as `finished`, because headless playback does not advance a mixer clock. |
+| `station_name()` / `station_frequency()` / `track_title()` / `track_titles()` | Station metadata for the HUD, tests, and tools. |
+| `station_audio()` | Ident plus every track, for asset-audibility checks. |
+| `stream_bus()` / `stream_paused()` / `is_playing()` | Introspection; the stream is always on the Radio bus. |
+
+The player enters and exits a car through `Vehicle.set_driver`, so every enterable car (owned,
+traffic, or stolen) starts the station, and a wreck or death silences it. `T` and D-pad Right
+toggle the stereo; the firearm controller ignores weapon switching while driving so the shared
+D-pad binding cannot arm the pistol from the driver's seat. The pause menu, map, and job log pause
+the tree, whose `NOTIFICATION_PAUSED` stops the stream with the engine loops; closing the overlay
+resumes it. Radio power, station, and position are session-only and never enter a save.
 
 ## Pause menu
 
 `game/scripts/ui/pause_menu.gd` is a `CanvasLayer` at layer 20 with `PROCESS_MODE_ALWAYS`.
 `Esc` toggles it, pauses the scene tree, and releases the mouse. It exposes Master, Music, SFX,
-and Ambience sliders plus a mute toggle; Dialogue and Radio remain mixed in code until they have
-sources. Ambience beds are `PROCESS_MODE_PAUSABLE`, so the city falls silent under the menu while
-UI cues keep working. Sliders write through `AudioManager`, so changes are immediate and persist
-on the next launch.
+Radio, and Ambience sliders plus a mute toggle; Dialogue remains mixed in code until it has a
+source. Ambience beds and the car radio are `PROCESS_MODE_PAUSABLE`, so the city and stereo fall
+silent under the menu while UI cues keep working. Sliders write through `AudioManager`, so changes
+are immediate and persist on the next launch.
 
 The same overlay owns the camera controls (sensitivity, invert Y, FOV), save/load actions, reset,
 and quit. Camera preferences live in `user://camera_settings.json`; see
@@ -187,7 +213,8 @@ and quit. Camera preferences live in `user://camera_settings.json`; see
 2. Volume values in code and JSON are linear 0–1; dB conversion happens once in the manager.
 3. UI never owns audio state; it reads and writes the autoload.
 4. New buses must be added to the layout, `BUS_NAMES`, defaults, and this document.
-5. Only `sfx.gd` creates gameplay `AudioStreamPlayer` nodes; other systems call `Sfx`.
+5. Only `sfx.gd` and `radio.gd` create gameplay `AudioStreamPlayer` nodes; other systems call those
+   autoloads.
 6. Every audible asset needs a licensed source or an original-generation note in the
    [asset register](../04-art-audio/asset-register.md).
 
@@ -208,6 +235,10 @@ The headless smoke test checks:
 - a crash hit adds the impact layer without leaving a loop running;
 - a cruiser dispatch starts its siren, a carjack silences it, and retirement clears the loop;
 - the world suite checks day/night bed weights, rain-bed level, event selection and pacing,
-  four live beds, the construction anchor distance, and forced street events.
+  four live beds, the construction anchor distance, and forced street events;
+- the radio suite checks the one-station registry, generated ident and track audio, the Radio bus
+  and its send, car enter/exit and cross-car resume, power persistence, track/ident sequencing and
+  wrap, the HUD readout, tree pause, the pause-menu Radio slider, session-only save state, and
+  death cleanup.
 
 Manual checks are in the [test plan](../07-qa-release/test-plan.md) under Audio.

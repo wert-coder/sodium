@@ -10,6 +10,21 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Car radio (E4-7): every enterable car now starts on one original station, SODIUM FM 88.4, with a
+  five-second tuning ident and three synthesized tracks (*Lowline Nights*, *Meridian Glass*, *Ash
+  Row Rain*). The music is rendered deterministically by `tools/generate_audio.py` at 22.05 kHz
+  mono, so no licensed or placeholder third-party song enters the build. Entering a car starts the
+  station through `Vehicle.set_driver`, exiting stops it and remembers the track and position, and
+  a later car resumes there. The stereo is a driven-car-only switch (`T` / D-pad Right): power and
+  position hold across cars for the session, the firearm controller ignores weapon switching while
+  driving so D-pad Right stays unambiguous, and a finished track plays the station ident before the
+  next song. A dim HUD line names the station and current track above the body strip, `88.4` and
+  the song update on track changes, and `RADIO OFF` shows the power state. The pause menu gains a
+  Radio slider on the Radio bus, and the station pauses with the engine loops under the pause
+  menu, map, and job log. Radio state is session-only and never enters a save. A new 72-check radio
+  suite and CI step cover the registry, generated audio, bus/send, enter/exit and resume, power
+  persistence, sequencing and wrap, HUD, pause, slider, save exclusion, and death cleanup. A
+  `--screenshot=radio` capture documents the readout and driving hint.
 - Ambient street events (E4-6): one street race, mugging, or kerbed breakdown now plays at a time
   near the player without becoming a job. A seeded scheduler picks by hour and weather (muggings by
   day, races at night, more breakdowns in rain) every 48–112 s, stages 24–84 m ahead on the

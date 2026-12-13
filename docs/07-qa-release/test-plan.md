@@ -65,15 +65,19 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
 10. Runs `res://tests/ambient_test.tscn` headlessly; 54 acceptance checks cover E4-6, including
     deterministic scheduling, road and sidewalk placement, scripted race and breakdown motion, the
     mugging interrupt and reward, single-event gating, and actor cleanup.
-11. Runs `res://tests/economy_test.tscn` headlessly; 586 acceptance checks cover E4-1 through E4-5
-   ammo sales, reserve caps, repair quotes, a real drive through the service driveway into the
-   garage, car/wall crash condition, used-car purchase and owned-vehicle persistence, courier runs
-   and payout/persistence, theft spawns, alarm heat, lock-up hand-over and persistence, shakedown
-   pressure/payout/persistence, safehouse rest, prompt precedence, and ammo persistence.
-12. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
-13. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
-14. Fails the job if any process exits non-zero.
-15. Uploads the import and test logs as the `test-logs` workflow artifact.
+11. Runs `res://tests/radio_test.tscn` headlessly; 72 acceptance checks cover E4-7, including the
+    station registry, generated ident and tracks, the Radio bus and send, car enter/exit and
+    cross-car resume, power persistence, track/ident sequencing and wrap, the HUD readout, tree
+    pause, the pause-menu slider, session-only save state, and death cleanup.
+12. Runs `res://tests/economy_test.tscn` headlessly; 586 acceptance checks cover E4-1 through E4-5
+    ammo sales, reserve caps, repair quotes, a real drive through the service driveway into the
+    garage, car/wall crash condition, used-car purchase and owned-vehicle persistence, courier runs
+    and payout/persistence, theft spawns, alarm heat, lock-up hand-over and persistence, shakedown
+    pressure/payout/persistence, safehouse rest, prompt precedence, and ammo persistence.
+13. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
+14. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
+15. Fails the job if any process exits non-zero.
+16. Uploads the import and test logs as the `test-logs` workflow artifact.
 
 This catches syntax errors, missing resources, broken scene references, import failures, and
 regressions in the mission/economy/save/vehicle spine. It does **not** replace visual and feel
@@ -117,6 +121,8 @@ Run from the editor with F5.
 - [ ] `M` opens the full map and pauses; drag pans, wheel zooms, `M`/`Esc` close and resume.
 - [ ] Camera does not clip through buildings when backed into a wall.
 - [ ] A car can be entered with `F` and exited with `F`; no duplicate player or stuck state.
+- [ ] A car starts SODIUM FM 88.4; the HUD track readout appears above the body strip, `T`/D-pad
+      Right toggles `RADIO OFF`, and exiting stops the stereo while re-entering resumes the song.
 - [ ] Driving accelerates, brakes, reverses, and steers; car does not fall through ground.
 - [ ] The bottom hint line switches to throttle/steer/handbrake/exit while driving; reverse with
       left lock swings the nose right, not left.
@@ -179,7 +185,7 @@ Run from the editor with F5.
 
 | ID | Steps | Expected |
 | --- | --- | --- |
-| A1 | Press Esc | Game pauses; Master, Music, SFX, and Ambience sliders and Mute all appear |
+| A1 | Press Esc | Game pauses; Master, Music, SFX, Radio, and Ambience sliders and Mute all appear |
 | A2 | Drag each slider | Value updates; the matching bus level changes immediately |
 | A3 | Enable Mute all | Master reaches silence without errors; disabling restores the mix |
 | A4 | Change volumes, quit, relaunch | Sliders and levels match the previous session |
@@ -208,6 +214,20 @@ Run from the editor with F5.
 | A22 | Stand near spawn at 21:30 with no traffic nearby | The night bed is quiet and airy; within ~30 s a distant siren, horn, or dog bark pans across the street |
 | A23 | Wait for rain, then listen from under a storefront | The rain layer rises with the weather, dulls the street bed, and storm thunder arrives from a bearing away from the player |
 | A24 | Set Ambience to 0, then restore it | City beds and scheduled events silence and return without touching SFX or music |
+
+### Radio
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| RA1 | Enter any car and look at the lower-right HUD | The station starts with a song, and a dim `88.4 SODIUM FM · <title>` line appears above the body strip |
+| RA2 | Press `T` (or D-pad Right), then press it again | The first press stops the music and changes the line to `RADIO OFF`; the second resumes the same song |
+| RA3 | Drive with the stereo on, exit, then enter a different car | The station resumes the same track near where it stopped instead of restarting |
+| RA4 | Switch the radio off, exit, and enter another car | The next car shows `RADIO OFF` until the stereo is switched back on |
+| RA5 | Stay in a car through a track ending | The ident plays once, then the next track starts; the previous song does not repeat immediately |
+| RA6 | Press `2` or D-pad Right while driving | No pistol or viewmodel appears; D-pad Right only toggles the stereo |
+| RA7 | Press Esc, `M`, and `J` while a song plays, then close each overlay | The music pauses with the game and resumes at the same point |
+| RA8 | Drag the pause-menu Radio slider to 0 and back, then relaunch | The stereo silences and returns independently of SFX and Music; the new level persists while the station resets to track one |
+| RA9 | Launch `--screenshot=radio` | The car sits on the plaza with `88.4 SODIUM FM · Lowline Nights` over the body strip, and the driving hint reads `T radio` |
 
 ### HUD and readability
 
@@ -263,7 +283,7 @@ Run from the editor with F5.
 | PD4 | Park a car across the crosswalk ahead of a walker | The walker cannot pass through it; it stops or steps around |
 | PD5 | Watch several walkers for 30 s | Some pause at corners and destinations; idle walkers face slightly different directions and mix look-arounds with talk, phone, smoke, lean, or a bench sit |
 | PD6 | Walk into a building, then check a nearby pedestrian's route | No pedestrian enters a building footprint; routes stay on sidewalks and crossings |
-| PD7 | Run the smoke test | 533 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
+| PD7 | Run the smoke test | 534 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
 | PD8 | Launch `--screenshot=pedestrians` | Five walkers appear on a zebra crossing with the sidewalk graph and cyan routes visible |
 | PD9 | Load the game and look around the spawn and safehouse | At least six walkers start within 55 m; the opening street is not empty |
 | PD10 | Travel from the centre to the outer ring, then return | Walkers near the player stay simulated, distant walkers sleep and hide, and hidden walkers recycle into the local ring; the destination street refills without an empty district or a visible pop at the 220 m draw edge |
@@ -353,7 +373,7 @@ Run from the editor with F5.
 | CT9 | While a mission prompt is visible, press a key, then a controller button | The prompt and hint swap between `E` and `X` (or Square) immediately without restarting |
 | CT10 | Test on both an Xbox pad and a DualSense | Xbox shows A/X/Y/B letters; DualSense shows Cross/Square/Triangle/Circle |
 | CT11 | Launch `--screenshot=gamepad` | Pickup prompt shows the controller face button and the footer shows stick/trigger/d-pad glyphs |
-| CT12 | Run the smoke test | 533 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
+| CT12 | Run the smoke test | 534 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
 
 ### Melee (E3-1)
 
@@ -375,7 +395,7 @@ The training dummy stands on the east sidewalk of the south road at `(7, 36)`.
 | ME12 | Try to attack while driving | No swing; the vehicle controls stay responsive |
 | ME13 | Pause mid-swing, resume, then spam attack | The swing completes or cancels cleanly; the player returns to idle and can act |
 | ME14 | Run `melee_test.tscn` | 141 checks pass; strike query stays under 2 ms |
-| ME15 | Run the smoke test | 533 checks pass, including melee controller/HUD/input wiring, economy/courier/chop-shop/shakedown wiring, and the hand rig |
+| ME15 | Run the smoke test | 534 checks pass, including melee controller/HUD/input wiring, economy/courier/chop-shop/shakedown wiring, and the hand rig |
 | ME16 | Punch a walking pedestrian | They flash, lose 12 health, turn and flee; HUD reads `Civilian` |
 | ME17 | Grab, carry, then throw a pedestrian | They leave the ground, land, take impact damage, and flee when they recover |
 | ME18 | Punch a pedestrian until they are knocked out | Health reaches zero, collision turns off, they tip over, and respawn after 12 s |

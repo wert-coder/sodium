@@ -1,7 +1,7 @@
 # Audio Direction
 
-**Status:** Active (buses, settings, pause mixer, and original prototype sounds implemented)
-**Last updated:** 2026-11-16
+**Status:** Active (buses, settings, pause mixer, original prototype sounds, layered city ambience, and one radio station implemented)
+**Last updated:** 2026-12-13
 
 ## Identity
 
@@ -47,8 +47,15 @@ Music is sparse, source-driven, and used to mark places and people, not to fill 
 
 - **Radio stations:** 4–6 stations, each with a distinct genre and DJ voice. Music must be
   original or licensed; no placeholder commercial tracks in shipped builds.
+- **Prototype station:** SODIUM FM 88.4 carries an original five-second ident and three
+  synthwave tracks (*Lowline Nights*, *Meridian Glass*, *Ash Row Rain*). All four files are
+  regenerated deterministically by `tools/generate_audio.py`; there is no licensed or placeholder
+  commercial music in the build. One station ships until the city has a second district to reach.
+- **DJ voice:** deferred until voice production. Station imaging is instrumental, and the HUD
+  names the station and track, so text carries what a DJ will later say.
 - **Score:** sparse cues by location and story beat. No wall-to-wall score in free roam.
-- **Source music:** club interiors, shop radios, car stereos. Filtered by distance and occlusion.
+- **Source music:** club interiors, shop radios, car stereos. The car radio is filtered by the
+  Radio bus (which follows the Music slider); interiors and occlusion remain future work.
 - **Stingers:** mission start, failure, discovery, chase escalation.
 
 ## SFX priority list
@@ -59,9 +66,9 @@ Music is sparse, source-driven, and used to mark places and people, not to fill 
 2. ✅ Vehicle: seamless engine loop that follows speed; door open/close.
 3. ✅ UI: confirmation, cash, interaction error, pause click.
 4. ✅ Impact: player hit by traffic, paired with knockback.
-5. ⬜ Ambience: city bed, distant traffic, wind.
-6. ⬜ Tyre roll, skid, horn, damage.
-7. ⬜ Markers: pickup hum, delivery confirmation.
+5. ✅ Ambience: city bed, distant traffic, wind.
+6. ✅ Tyre roll, skid, horn, crash.
+7. ⬜ Markers: pickup hum (delivery confirmation ships as `cash`).
 
 ### Core sandbox
 
@@ -79,7 +86,7 @@ Music is sparse, source-driven, and used to mark places and people, not to fill 
 | 0.2 | ✅ Audio buses (Master, Music, SFX, Dialogue, Radio, Ambience), persistent settings, pause sliders and mute |
 | 0.2 | ✅ Footsteps, engine loop, UI, cash, door, error, and impact prototypes |
 | 0.3 | Ambience beds, mission stingers, tyre and skid layers |
-| 0.4 | Radio framework, district beds, occlusion |
+| 0.4 | ✅ One-station radio framework; district beds and occlusion remain future work |
 | 0.5 | Full SFX pass, mix, loudness normalisation |
 
 Bus names are stable identifiers. `Radio` sends to `Music`; `Music`, `SFX`, `Dialogue`, and

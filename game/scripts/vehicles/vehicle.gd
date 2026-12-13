@@ -144,8 +144,10 @@ func set_driver(value: bool) -> void:
 		drivetrain.reset(speed)
 		dynamics.reset(speed)
 		Sfx.start_engine()
+		Radio.enter_vehicle()
 	else:
 		Sfx.stop_engine()
+		Radio.exit_vehicle()
 		halt()
 
 
@@ -971,3 +973,4 @@ func condition_ratio() -> float:
 func _exit_tree() -> void:
 	if driver:
 		Sfx.stop_engine()
+		Radio.exit_vehicle()

@@ -348,7 +348,13 @@ func has_sound(sound_name: String) -> bool:
 
 
 func is_sound_audible(sound_name: String) -> bool:
-	var stream := _sounds.get(sound_name) as AudioStreamWAV
+	return is_stream_audible(_sounds.get(sound_name) as AudioStreamWAV)
+
+
+## Decodes a generated WAV and reports whether it carries a sample above the
+## quiet floor. Radio music uses this to verify station assets without adding
+## every track to the one-shot library.
+func is_stream_audible(stream: AudioStreamWAV) -> bool:
 	if stream == null or stream.data.is_empty():
 		return false
 	for offset in range(0, stream.data.size() - 1, 2):

@@ -163,7 +163,8 @@ speed. A sedan is not a sports car; a sports car is not a tank. Surface and weat
   Slice: one $600 Marrow 4-door is sold from the safehouse plaza lot; ownership, paint, and
   condition are saved, and loading returns it to the lot. The raised plaza is entered by car from
   the west road through a marked service driveway.
-- Radio: district-aware stations; off in the slice.
+- Radio: one original station, SODIUM FM 88.4, plays in every enterable car. Tracks and ident are
+  project-owned synthesis; district-aware stations remain later work.
 - Enter/exit: anywhere, with a short animation in production. Slice: instant.
 
 ## 7. City life

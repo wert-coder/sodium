@@ -37,6 +37,7 @@ const GLYPHS := {
 	"block": ["RMB", "LB", "L1"],
 	"grab": ["G", "D-pad Down", "D-pad Down"],
 	"enter_vehicle": ["F", "Y", "Triangle"],
+	"radio_toggle": ["T", "D-pad Right", "D-pad Right"],
 	"retry_mission": ["R", "D-pad Up", "D-pad Up"],
 	"reload": ["R", "D-pad Up", "D-pad Up"],
 	"weapon_fists": ["1", "D-pad Left", "D-pad Left"],
@@ -136,24 +137,26 @@ func hud_hint(driving := false) -> String:
 	if driving:
 		if is_gamepad():
 			return (
-				"%s throttle · %s brake/reverse · %s steer · %s handbrake · %s exit · %s map"
+				"%s throttle · %s brake/reverse · %s steer · %s handbrake · %s radio · %s exit · %s map"
 				% [
 					glyph("accelerate"),
 					glyph("brake_reverse"),
 					glyph("move"),
 					glyph("handbrake"),
+					glyph("radio_toggle"),
 					glyph("enter_vehicle"),
 					glyph("toggle_map"),
 				]
 			)
 		return (
-			"%s/%s throttle/brake · %s/%s steer · %s handbrake · %s exit · %s map"
+			"%s/%s throttle/brake · %s/%s steer · %s handbrake · %s radio · %s exit · %s map"
 			% [
 				glyph("accelerate"),
 				glyph("brake_reverse"),
 				glyph("move_left"),
 				glyph("move_right"),
 				glyph("handbrake"),
+				glyph("radio_toggle"),
 				glyph("enter_vehicle"),
 				glyph("toggle_map"),
 			]

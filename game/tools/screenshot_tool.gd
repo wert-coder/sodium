@@ -14,6 +14,7 @@ extends Node
 ##   Godot --path game -- --screenshot=knockdown
 ##   Godot --path game -- --screenshot=vehicle_exit
 ##   Godot --path game -- --screenshot=vehicle_drive
+##   Godot --path game -- --screenshot=radio
 ##   Godot --path game -- --screenshot=vehicle_damage
 ##   Godot --path game -- --screenshot=vehicle_skid
 ##   Godot --path game -- --screenshot=pause
@@ -171,6 +172,10 @@ func _run() -> void:
 			await get_tree().physics_frame
 		Input.action_release("move_left")
 		Input.action_release("accelerate")
+		await get_tree().process_frame
+	elif _scenario == "radio" and _vehicle_drive_car != null:
+		# The stereo readout updates on the track signal; hold the car at rest
+		# so the HUD line is the subject rather than motion blur or body roll.
 		await get_tree().process_frame
 	elif _scenario == "vehicle_damage" and _vehicle_drive_car != null:
 		# Park the body and use a fixed front-left diagnostic camera so the
@@ -1469,10 +1474,11 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.call("enter_vehicle", car)
 			if camera_rig:
 				camera_rig.rotation.y = car.rotation.y
-		"vehicle_drive":
+		"vehicle_drive", "radio":
 			# A daylight cornering capture: the sedan is entered on the spawn
 			# plaza, then the capture hook accelerates and turns so the body
-			# roll, suspension travel, and wheel steer are all visible.
+			# roll, suspension travel, and wheel steer are all visible. The
+			# radio variant holds still and shows the station readout instead.
 			var drive_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
 			if drive_clock != null:
 				drive_clock.set_hour(15.5, true)

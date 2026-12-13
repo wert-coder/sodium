@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate the original audio prototypes used by the slice.
 
-Everything here is synthesized from sine waves and deterministic noise; no
-third-party samples are involved. Re-run from the repo root:
+Everything here is synthesized from sine waves, notes, and deterministic noise;
+no third-party music or samples are involved. Re-run from the repo root:
 
     python3 tools/generate_audio.py
 
@@ -537,6 +537,298 @@ def _thunder() -> list[float]:
     return samples
 
 
+# --- Radio station -----------------------------------------------------------
+#
+# The station's output is original synthesis, like the rest of the prototype
+# set: a warm four-chord pad, an eighth-note bass, a delayed lead, compact
+# drums, and a quiet tape hiss. Each track runs a fixed sixteen bars so the
+# file length is deterministic, and the station ident sits between tracks.
+
+
+def _midi_hz(note: int) -> float:
+    return 440.0 * (2.0 ** ((note - 69) / 12.0))
+
+
+def _music_voice(
+    frequency: float,
+    duration: float,
+    attack: float,
+    sustain: float,
+    release: float,
+    partials: list[tuple[float, float]],
+    amplitude: float,
+    vibrato_hz: float = 0.0,
+    vibrato_depth: float = 0.0,
+) -> list[float]:
+    """A single ADSR-synthesized note.
+
+    The sustain level is reached through a fixed 0.18 s decay, so pads and
+    plucks can share one short helper.
+    """
+    count = max(1, int(SAMPLE_RATE * duration))
+    normalize = sum(gain for _, gain in partials) or 1.0
+    samples: list[float] = []
+    release_start = duration - release
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        if time < attack:
+            envelope = time / attack
+        elif time < attack + 0.18:
+            blend = (time - attack) / 0.18
+            envelope = 1.0 + (sustain - 1.0) * blend
+        elif time < release_start:
+            envelope = sustain
+        elif time < duration:
+            envelope = sustain * (1.0 - (time - release_start) / release)
+        else:
+            envelope = 0.0
+        phase = 2.0 * math.pi * frequency * time
+        if vibrato_depth > 0.0:
+            phase += vibrato_depth * math.sin(2.0 * math.pi * vibrato_hz * time)
+        value = 0.0
+        for harmonic, gain in partials:
+            value += gain * math.sin(phase * harmonic)
+        samples.append(value / normalize * envelope * amplitude)
+    return samples
+
+
+def _music_kick(seed: int) -> list[float]:
+    rng = random.Random(seed)
+    duration = 0.30
+    count = int(SAMPLE_RATE * duration)
+    samples: list[float] = []
+    phase = 0.0
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        frequency = 44.0 + 78.0 * math.exp(-time * 23.0)
+        phase += 2.0 * math.pi * frequency / SAMPLE_RATE
+        envelope = math.exp(-time * 8.5)
+        click = rng.uniform(-1.0, 1.0) * math.exp(-time * 90.0) * 0.22
+        samples.append((math.sin(phase) + click) * envelope)
+    return samples
+
+
+def _music_snare(seed: int) -> list[float]:
+    rng = random.Random(seed)
+    duration = 0.20
+    count = int(SAMPLE_RATE * duration)
+    samples: list[float] = []
+    lowpass = 0.0
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        noise = rng.uniform(-1.0, 1.0)
+        lowpass += (noise - lowpass) * 0.42
+        band = noise - lowpass
+        envelope = math.exp(-time * 17.0)
+        body = math.sin(2.0 * math.pi * 188.0 * time) * math.exp(-time * 26.0) * 0.32
+        samples.append((band * 0.7 + body) * envelope)
+    return samples
+
+
+def _music_hat(seed: int) -> list[float]:
+    rng = random.Random(seed)
+    duration = 0.055
+    count = int(SAMPLE_RATE * duration)
+    samples: list[float] = []
+    lowpass = 0.0
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        lowpass += (rng.uniform(-1.0, 1.0) - lowpass) * 0.1
+        envelope = math.exp(-time * 58.0)
+        samples.append((rng.uniform(-1.0, 1.0) - lowpass) * 0.24 * envelope)
+    return samples
+
+
+def _music_rim(seed: int) -> list[float]:
+    rng = random.Random(seed)
+    duration = 0.09
+    count = int(SAMPLE_RATE * duration)
+    samples: list[float] = []
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        envelope = math.exp(-time * 44.0)
+        tone = math.sin(2.0 * math.pi * 1620.0 * time) * 0.6
+        noise = rng.uniform(-1.0, 1.0) * 0.4
+        samples.append((tone + noise) * envelope)
+    return samples
+
+
+def _music_brush(seed: int) -> list[float]:
+    rng = random.Random(seed)
+    duration = 0.16
+    count = int(SAMPLE_RATE * duration)
+    samples: list[float] = []
+    lowpass = 0.0
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        lowpass += (rng.uniform(-1.0, 1.0) - lowpass) * 0.24
+        envelope = math.exp(-time * 21.0)
+        samples.append(lowpass * 0.5 * envelope)
+    return samples
+
+
+def _radio_track(
+    bpm: float,
+    chords: list[dict],
+    bass_pattern: list,
+    lead_pattern: list,
+    style: str,
+    seed: int,
+) -> list[float]:
+    beat = 60.0 / bpm
+    bar = beat * 4.0
+    bars = 16
+    total_seconds = bars * bar + 2.4
+    samples = [0.0] * int(SAMPLE_RATE * total_seconds)
+    lead = [0.0] * len(samples)
+
+    for bar_index in range(bars):
+        start = bar_index * bar
+        chord = chords[(bar_index // 2) % len(chords)]
+        if bar_index % 2 == 0:
+            for note in chord["pad"]:
+                voice = _music_voice(
+                    _midi_hz(note),
+                    bar * 2.0,
+                    1.1,
+                    0.62,
+                    0.9,
+                    [(1.0, 1.0), (2.0, 0.2), (3.0, 0.05)],
+                    0.155,
+                    4.9,
+                    0.0018,
+                )
+                _mix(samples, voice, start)
+        for step in range(8):
+            offset = bass_pattern[step]
+            if offset is None:
+                continue
+            note = int(chord["root"]) + int(offset)
+            voice = _music_voice(
+                _midi_hz(note),
+                beat * 0.52,
+                0.006,
+                0.24,
+                beat * 0.42,
+                [(1.0, 1.0), (2.0, 0.34), (3.0, 0.10)],
+                0.30,
+            )
+            _mix(samples, voice, start + step * beat * 0.5)
+        scale = sorted(chord["pad"])
+        scale += [note + 12 for note in sorted(chord["pad"])]
+        for step in range(8):
+            index = lead_pattern[step]
+            if index is None:
+                continue
+            note = scale[index % len(scale)] + 12
+            voice = _music_voice(
+                _midi_hz(note),
+                beat * 0.58,
+                0.012,
+                0.2,
+                beat * 0.52,
+                [(1.0, 1.0), (3.0, 0.14), (5.0, 0.04)],
+                0.075,
+                5.6,
+                0.0022,
+            )
+            _mix(lead, voice, start + step * beat * 0.5)
+
+        kick = _music_kick(seed + bar_index)
+        snare = _music_brush(seed + bar_index) if style == "brush" else _music_snare(seed + bar_index)
+        hat = _music_hat(seed + 17 + bar_index)
+        if style == "drive":
+            for index in range(4):
+                _mix(samples, kick, start + index * beat)
+            for index in (1, 3):
+                _mix(samples, snare, start + index * beat)
+            for index in range(8):
+                _mix(samples, hat, start + index * beat * 0.5, 0.55 if index % 2 else 0.9)
+        elif style == "brush":
+            for index in (0, 2):
+                _mix(samples, kick, start + index * beat, 0.75)
+            for index in (1, 3):
+                _mix(samples, snare, start + index * beat, 0.52)
+            for index in range(4):
+                _mix(samples, hat, start + index * beat, 0.5)
+                _mix(samples, _music_rim(seed + 31 + index), start + index * beat, 0.3)
+        else:
+            for index in (0, 2.5):
+                _mix(samples, kick, start + index * beat)
+            for index in (1, 3):
+                _mix(samples, snare, start + index * beat, 0.8)
+            for index in range(8):
+                _mix(samples, hat, start + index * beat * 0.5, 0.62 if index % 2 else 0.95)
+            _mix(samples, _music_rim(seed + 41), start + 2.75 * beat, 0.42)
+
+    for delay, gain in [(beat * 0.75, 0.30), (beat * 1.5, 0.17), (beat * 2.25, 0.085)]:
+        offset = int(delay * SAMPLE_RATE)
+        for index in range(len(lead) - offset):
+            samples[offset + index] += lead[index] * gain
+
+    # Four bars of fade-in keeps the pad swell under dialogue; the release
+    # tail lands inside the last seconds so the ident is never clipped.
+    fade_in = int(0.6 * SAMPLE_RATE)
+    for index in range(fade_in):
+        samples[index] *= index / fade_in
+    fade_out = int(2.0 * SAMPLE_RATE)
+    release_count = int(total_seconds * SAMPLE_RATE)
+    for index in range(fade_out):
+        position = release_count - fade_out + index
+        if 0 <= position < len(samples):
+            samples[position] *= 1.0 - index / fade_out
+    hiss = random.Random(seed + 53)
+    lowpass = 0.0
+    for index in range(len(samples)):
+        lowpass += (hiss.uniform(-1.0, 1.0) - lowpass) * 0.05
+        samples[index] += lowpass * 0.0035
+    for index in range(len(samples)):
+        samples[index] = math.tanh(samples[index] * 1.2) * 0.9
+    return samples
+
+
+def _radio_ident() -> list[float]:
+    """Station imaging: tuning sweep, tuning static, and a three-note signature."""
+    duration = 4.8
+    count = int(SAMPLE_RATE * duration)
+    samples = [0.0] * count
+    rng = random.Random(7701)
+    lowpass = 0.0
+    sweep_phase = 2.0 * math.pi * 520.0
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        static = rng.uniform(-1.0, 1.0)
+        lowpass += (static - lowpass) * 0.28
+        hiss = lowpass
+        if 0.0 <= time < 0.9:
+            blend = time / 0.9
+            frequency = 520.0 + 300.0 * blend
+            sweep_phase += 2.0 * math.pi * frequency / SAMPLE_RATE
+            samples[index] += math.sin(sweep_phase) * 0.12 * (1.0 - blend)
+        samples[index] += hiss * 0.05 * min(1.0, time * 8.0) * max(0.0, 1.0 - time / 1.1)
+    for offset, note, gain in [
+        (0.95, 81, 0.24),
+        (1.30, 84, 0.20),
+        (1.65, 88, 0.18),
+        (0.60, 45, 0.20),
+    ]:
+        voice = _music_voice(
+            _midi_hz(note),
+            3.6,
+            0.02,
+            0.5,
+            2.4,
+            [(1.0, 1.0), (2.01, 0.42), (3.99, 0.18), (6.9, 0.06)],
+            1.0,
+        )
+        _mix(samples, voice, offset, gain)
+    fade = int(0.12 * SAMPLE_RATE)
+    for index in range(fade):
+        samples[index] *= index / fade
+        samples[len(samples) - 1 - index] *= index / fade
+    return samples
+
+
 def main() -> None:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     _write_wav("footstep_1.wav", _footstep(11, 74.0), peak=0.55)
@@ -570,6 +862,68 @@ def main() -> None:
     _write_wav("car_horn.wav", _car_horn(), peak=0.5)
     _write_wav("construction_clank.wav", _construction_clank(9316, 1.0), peak=0.55)
     _write_wav("dog_bark.wav", _dog_bark(), peak=0.5)
+
+    # The station's original music: sixteen-bar loops in a minor key, with a
+    # fixed chord chart and deterministic drum/lead patterns so a regeneration
+    # is sample-identical.
+    lowline = [
+        {"root": 45, "pad": (57, 60, 64, 67)},   # Am7
+        {"root": 41, "pad": (53, 57, 60, 64)},   # Fmaj7
+        {"root": 36, "pad": (55, 60, 64, 71)},   # Cmaj7/G
+        {"root": 43, "pad": (55, 59, 62, 67)},   # G6
+    ]
+    _write_wav(
+        "radio_lowline_nights.wav",
+        _radio_track(
+            92.0,
+            lowline,
+            [0, 0, None, 7, 0, 12, None, 7],
+            [0, 2, 1, 4, 3, 1, 5, 2],
+            "roll",
+            1101,
+        ),
+        peak=0.62,
+    )
+
+    meridian = [
+        {"root": 38, "pad": (50, 57, 60, 64)},    # Dm9
+        {"root": 34, "pad": (46, 53, 57, 60)},    # Bbmaj7
+        {"root": 43, "pad": (55, 58, 62, 65)},    # Gm7
+        {"root": 45, "pad": (57, 62, 64, 67)},    # A7sus4
+    ]
+    _write_wav(
+        "radio_meridian_glass.wav",
+        _radio_track(
+            114.0,
+            meridian,
+            [0, 0, 7, 12, 0, 12, 7, 0],
+            [0, 3, 2, 5, 1, 4, 3, 6],
+            "drive",
+            2202,
+        ),
+        peak=0.62,
+    )
+
+    ash_row = [
+        {"root": 40, "pad": (52, 59, 62, 67)},    # Em7
+        {"root": 36, "pad": (48, 55, 59, 64)},    # Cmaj7
+        {"root": 43, "pad": (55, 59, 62, 67)},    # G
+        {"root": 38, "pad": (50, 57, 62, 64)},    # Dsus2
+    ]
+    _write_wav(
+        "radio_ash_row_rain.wav",
+        _radio_track(
+            82.0,
+            ash_row,
+            [0, None, 0, 7, None, 12, 0, 7],
+            [None, 0, 2, None, 3, 1, None, 4],
+            "brush",
+            3303,
+        ),
+        peak=0.62,
+    )
+
+    _write_wav("radio_sodium_ident.wav", _radio_ident(), peak=0.55)
 
 
 if __name__ == "__main__":

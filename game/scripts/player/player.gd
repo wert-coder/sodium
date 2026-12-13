@@ -210,6 +210,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			exit_vehicle()
 		else:
 			try_enter_vehicle()
+	if event.is_action_pressed("radio_toggle") and in_vehicle:
+		Radio.toggle()
+		get_viewport().set_input_as_handled()
 	if event.is_action_pressed("toggle_view") and not in_vehicle:
 		var mode := camera_rig.toggle_view()
 		GameState.show_toast("%s — V or R3 to cycle" % CameraRig.view_name(mode))

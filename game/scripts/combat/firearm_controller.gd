@@ -163,6 +163,10 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if player == null or player.dead or player.seated:
 		return
+	# Weapon switching belongs to the on-foot kit. In a car, D-pad Right is the
+	# radio toggle, and the driving fire path refuses attacks anyway.
+	if _player_driving():
+		return
 	if event.is_action_pressed("weapon_pistol"):
 		set_armed(true)
 		get_viewport().set_input_as_handled()

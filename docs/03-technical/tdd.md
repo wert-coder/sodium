@@ -76,7 +76,8 @@ game/
 │   │   ├── save_manager.gd    # Slots, atomic writes, migration, autosave
 │   │   ├── audio_manager.gd   # Buses, mute, audio settings
 │   │   ├── camera_settings.gd # Sensitivity, invert Y, FOV
-│   │   └── sfx.gd             # Pooled sounds and engine loop
+│   │   ├── sfx.gd             # Pooled sounds and engine loop
+│   │   └── radio.gd           # Car stereo, station registry, track queue
 │   ├── player/
 │   │   ├── player.gd          # Movement, vehicle enter/exit
 │   │   └── camera_rig.gd      # Mouse orbit + spring arm
@@ -762,6 +763,8 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 | Death | `tests/death_test.tscn` | Lethal/non-lethal damage, death hold, bill cap/floor, safehouse respawn, invulnerability, mission retry, save snapshot |
 | Cover | `tests/cover_test.tscn` | Low/high classification, sight lines, scoring, agent states, drill wiring |
 | Police | `tests/police_test.tscn` | Per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, officer health/down/revive, HUD, main wiring |
+| Ambient | `tests/ambient_test.tscn` | Deterministic scheduling, race/mugging/breakdown staging, interrupt and reward, cleanup |
+| Radio | `tests/radio_test.tscn` | Station registry, generated audio, Radio bus/send, enter/exit and resume, power persistence, sequencing, HUD, pause, slider, save exclusion, death cleanup |
 | Economy | `tests/economy_test.tscn` | Ammo packs and cap, repair quotes, garage drive-in and transactions, car/wall crash condition, car purchase and persistence, safehouse rest, prompt precedence, ammo persistence |
 | World | `tests/world_test.tscn` | Clock/weather, layered ambience and street events, schedules, animation state, foot grounding/IK, view modes, injury, furniture, interiors, scale contract, save round-trip |
 | Streaming | `tests/streaming_test.tscn` | Cell coverage, budgets, entity persistence |
@@ -772,6 +775,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   then runs `res://tests/smoke_test.tscn`, `res://tests/melee_test.tscn`,
   `res://tests/firearm_test.tscn`, `res://tests/death_test.tscn`,
   `res://tests/cover_test.tscn`, `res://tests/police_test.tscn`,
+  `res://tests/ambient_test.tscn`, `res://tests/radio_test.tscn`,
   `res://tests/economy_test.tscn`, and the 60-second `res://tests/streaming_test.tscn` sweep; any
   failed check exits non-zero, and the logs are uploaded as a workflow artifact.
 - The smoke test covers mission flow, cash, save v2 slots (metadata, backup recovery, interrupted

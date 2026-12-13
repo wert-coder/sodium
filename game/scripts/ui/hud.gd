@@ -8,6 +8,7 @@ var objective_label: Label
 var prompt_label: Label
 var speed_label: Label
 var vehicle_condition_label: Label
+var radio_label: Label
 var weapon_panel: Control
 var weapon_label: Label
 var ammo_label: Label
@@ -90,6 +91,8 @@ func _ready() -> void:
 	InputGlyphs.device_changed.connect(_on_device_changed)
 	GameState.money_changed.connect(_on_money_changed)
 	GameState.toast.connect(toast)
+	Radio.track_changed.connect(_on_radio_changed)
+	Radio.power_changed.connect(_on_radio_power_changed)
 	get_viewport().size_changed.connect(_fit_toast_width)
 	_on_money_changed(GameState.money)
 	set_health(100.0)
@@ -407,6 +410,26 @@ func _build_ui() -> void:
 	vehicle_condition_label.add_theme_color_override("font_color", Color("#8FB8C9"))
 	vehicle_condition_label.visible = false
 	root.add_child(vehicle_condition_label)
+
+	# A dim one-line stereo readout sits above the body strip while driving.
+	# It is the only radio UI: no marker, no extra panel, and it disappears the
+	# moment the player steps out.
+	radio_label = Label.new()
+	radio_label.name = "RadioLabel"
+	radio_label.anchor_left = 1.0
+	radio_label.anchor_right = 1.0
+	radio_label.anchor_top = 1.0
+	radio_label.anchor_bottom = 1.0
+	radio_label.offset_left = -360.0
+	radio_label.offset_right = -24.0
+	radio_label.offset_top = -112.0
+	radio_label.offset_bottom = -86.0
+	radio_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	radio_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	radio_label.add_theme_font_size_override("font_size", 13)
+	radio_label.add_theme_color_override("font_color", Color("#8FB8C9"))
+	radio_label.visible = false
+	root.add_child(radio_label)
 
 	weapon_panel = PanelContainer.new()
 	weapon_panel.anchor_left = 1.0
@@ -1064,7 +1087,35 @@ func set_driving(value: bool) -> void:
 	_driving = value
 	if vehicle_condition_label != null:
 		vehicle_condition_label.visible = value
+	_refresh_radio()
 	_refresh_hint()
+
+
+## One-line station/track readout for the driven car. Reads the radio autoload
+## instead of caching state, so a track change during a long drive updates the
+## HUD even if the player never leaves the seat.
+func _refresh_radio() -> void:
+	if radio_label == null:
+		return
+	radio_label.visible = _driving and Radio.in_vehicle()
+	if not radio_label.visible:
+		return
+	if not Radio.power_on():
+		radio_label.text = "RADIO OFF"
+		radio_label.add_theme_color_override("font_color", Color("#66727E"))
+		return
+	radio_label.text = "%s %s · %s" % [
+		Radio.station_frequency(), Radio.station_name(), Radio.track_title()
+	]
+	radio_label.add_theme_color_override("font_color", Color("#8FB8C9"))
+
+
+func _on_radio_changed(_station_name: String, _title: String) -> void:
+	_refresh_radio()
+
+
+func _on_radio_power_changed(_on: bool) -> void:
+	_refresh_radio()
 
 
 ## Vehicle body strip above the speed readout while driving. `zone` is the

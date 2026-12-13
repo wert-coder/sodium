@@ -97,6 +97,12 @@ jobs:
           set -o pipefail
           godot --headless --path game res://tests/ambient_test.tscn 2>&1 | tee "$RUNNER_TEMP/ambient.log"
 
+      - name: Radio acceptance test
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path game res://tests/radio_test.tscn 2>&1 | tee "$RUNNER_TEMP/radio.log"
+
       - name: Economy acceptance test
         shell: bash
         run: |
@@ -120,6 +126,7 @@ jobs:
           test -f game/tests/cover_test.tscn
           test -f game/tests/police_test.tscn
           test -f game/tests/ambient_test.tscn
+          test -f game/tests/radio_test.tscn
           test -f game/tests/economy_test.tscn
           test -f README.md
           test -f CHANGELOG.md
