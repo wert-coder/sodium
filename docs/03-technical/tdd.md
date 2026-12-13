@@ -3,7 +3,7 @@
 **Status:** Active
 **Version:** 0.1
 **Engine:** Godot 4.7.2 (standard, GDScript)
-**Last updated:** 2026-12-07
+**Last updated:** 2026-12-13
 
 This document describes how the game is built. Gameplay intent lives in the
 [GDD](../02-game-design/gdd.md). Decisions with long-term consequences are recorded as
@@ -82,10 +82,11 @@ game/
 │   │   ├── player.gd          # Movement, vehicle enter/exit
 │   │   └── camera_rig.gd      # Mouse orbit + spring arm
 │   ├── vehicles/
-│   │   ├── vehicle.gd         # Driven chassis loop, condition, crash damage, repair
+│   │   ├── vehicle.gd         # Driven chassis loop, condition, crash damage, stall/smoke, repair
 │   │   ├── car.gd             # Parked paint, driven rig, suspension rays, body motion
+│   │   ├── engine_smoke.gd    # Lazy bonnet plume for a damaged engine
 │   │   ├── skid_fx.gd         # World-space tyre marks and billboard smoke
-│   │   └── vehicle_garage.gd  # Owned-car state, spawn, and save data
+│   │   └── vehicle_garage.gd  # Owned-car state, wreck recovery, spawn, and save data
 │   ├── combat/
 │   │   ├── melee_controller.gd   # Combo/block/grab/throw state
 │   │   ├── firearm_controller.gd # Pistol aim/fire/reload and hitscan
@@ -375,8 +376,35 @@ to keep material count low.
   Both use 1.2 damage per m/s, clamp to 4–28 per hit, and share a 0.7 s crash cooldown. Floor and
   driveway-ramp contacts are ignored, and only `StaticBody3D` counts as a world hit, so the player
   and pedestrians never apply car damage. Only a car with a driver takes condition damage in this
-  pass, so ambient traffic is unaffected. Condition is session-only until E4-8; the garage can
-  restore it to 100.
+  pass, so ambient traffic is unaffected.
+- E4-8 turns condition into performance. `VehicleDamage.engine_power()` stays at 1.0 down to 62%
+  and then fades toward 0.55; `top_speed_scale()` fades below 70% toward 0.70, and
+  `brake_scale()` below 55% toward 0.70. The power and brake scales are passed into
+  `VehicleDynamics.step()` as `power_scale` and `brake_scale`, and the top-speed scale multiplies
+  the ceiling before it is passed as `top_speed`, so the pure handling model remains the only place
+  engine output becomes tyre forces. Uneven left/right totals feed `steer_pull()`, clamped to
+  ±0.16, and add to the steering input toward the bent side. The floors keep a wrecked-looking car
+  able to limp to the bay.
+- `Vehicle` owns the stall state. A hit of at least 8 damage at 26% or lower and off cooldown cuts
+  the engine, zeroes throttle for 2.4 s, silences the engine loop, and plays `engine_stall`; the
+  restart is automatic and plays `engine_restart`. Steering, brakes, and all tyre beds keep
+  working, so the car coasts and the player is never asked to press a restart key. The restart
+  timer only advances while the car is driven, so leaving a stalled car freezes the silence and
+  re-entering resumes it.
+- `VehicleDamage.smoke_level()` is 0 at 46% and above, ramps through the 46–22% band, and reaches
+  1.0 at zero. A hit of 10 or more puffs the bonnet even before the continuous band. `Vehicle`
+  builds one `EngineSmoke` node lazily on the first such hit; the node is duplicated and buffered
+  only by that car, so the 31 parked cars in the opening scene pay nothing. Exiting, repair, and
+  destruction clear the plume. `Car` still owns the tyre-smoke node; the two pools are separate.
+- `Vehicle.engine_state_changed` drives the HUD state and one stall notice. The body strip appends
+  `STEAMING` once smoke begins, `SMOKING` at the heavy band, or `STALLED` while the engine is
+  cut, after the worst panel name.
+- `Vehicle.explode()` clears any stall and plume. Repairs reset condition, all four zones, power,
+  and smoke. `VehicleGarage` stores the saved condition and all four panels, restores them before
+  the car is first driven, and lets `Car._on_damage_restored()` rebuild one dent per damaged zone
+  from a representative panel point. A destroyed owned car sets `wrecked`, removes it from the
+  lot spawn path, and can be reported on foot at the garage for the $150 recovery; the shell is
+  freed and a clean car respawns at the lot.
 - `VehicleDamage` maps an impact point in car-local space to `front`, `rear`, `left`, or `right`
   using body half extents of 2.35 m by 0.98 m. `Vehicle.apply_impact_damage()` classifies the hit,
   applies the shared damage curve to that zone, emits `impact_registered`, and hands the local
@@ -526,7 +554,7 @@ empty dictionary when no step is active. Both maps render from that single API.
   (manual), with `.bak` and `.png` sidecars. See [save-system.md](save-system.md).
 - Save data: player position/rotation/health, firearm magazine and reserve, money, mission
   id/title/state, checkpoint, timer, failure state, reward flag, owned vehicle id/paint/condition,
-  playtime, timestamp, and a metadata mirror.
+  its four panel totals and wreck flag, playtime, timestamp, and a metadata mirror.
 - Writes go to `.tmp`, are flushed and parsed back, then the old slot is copied to `.bak` and the
   temp file renames over the slot. A kill before the replace leaves the old slot loadable; a
   corrupt primary recovers from `.bak` and is repaired on load.
@@ -765,6 +793,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 | Police | `tests/police_test.tscn` | Per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, officer health/down/revive, HUD, main wiring |
 | Ambient | `tests/ambient_test.tscn` | Deterministic scheduling, race/mugging/breakdown staging, interrupt and reward, cleanup |
 | Radio | `tests/radio_test.tscn` | Station registry, generated audio, Radio bus/send, enter/exit and resume, power persistence, sequencing, HUD, pause, slider, save exclusion, death cleanup |
+| Damage | `tests/damage_test.tscn` | Wear curves and floors, steering pull, live smoke, stall/cooldown/restart, HUD states, stall/restart audio, directional repair, wreck recovery, save round-trip |
 | Economy | `tests/economy_test.tscn` | Ammo packs and cap, repair quotes, garage drive-in and transactions, car/wall crash condition, car purchase and persistence, safehouse rest, prompt precedence, ammo persistence |
 | World | `tests/world_test.tscn` | Clock/weather, layered ambience and street events, schedules, animation state, foot grounding/IK, view modes, injury, furniture, interiors, scale contract, save round-trip |
 | Streaming | `tests/streaming_test.tscn` | Cell coverage, budgets, entity persistence |
@@ -776,8 +805,9 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   `res://tests/firearm_test.tscn`, `res://tests/death_test.tscn`,
   `res://tests/cover_test.tscn`, `res://tests/police_test.tscn`,
   `res://tests/ambient_test.tscn`, `res://tests/radio_test.tscn`,
-  `res://tests/economy_test.tscn`, and the 60-second `res://tests/streaming_test.tscn` sweep; any
-  failed check exits non-zero, and the logs are uploaded as a workflow artifact.
+  `res://tests/damage_test.tscn`, `res://tests/economy_test.tscn`, and the 60-second
+  `res://tests/streaming_test.tscn` sweep; any failed check exits non-zero, and the logs are
+  uploaded as a workflow artifact.
 - The smoke test covers mission flow, cash, save v2 slots (metadata, backup recovery, interrupted
   writes, migration), autosave, the safehouse, vehicle enter/exit, traffic collision, the lane
   graph, intersection reservation grants and releases, signal phases and offsets, the red/yellow
@@ -796,8 +826,8 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (532 checks).
-- The dedicated world acceptance scene adds 433 checks: clock/weather state, day/night/rain/site
+  mission fixtures, plus a simulated gamepad-only First Job run (534 checks).
+- The dedicated world acceptance scene adds 536 checks: clock/weather state, day/night/rain/site
   bed mixing, street-event selection and pacing, deterministic puddle
   and wet-grip behaviour, `CitySchedule` crowd/traffic rules, the shared animation state on the
   player/crowd/police, toe-based player stance planting with slope tilt, crowd and police curb
@@ -817,7 +847,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   shelter routing), view-mode and crouch switching, running pace, bleeding/bandaging,
   street-furniture interaction, enterable ground-floor and upper-floor rooms, interior services
   and mission anchors, the scale/texel contract, and the save round-trip.
-- The dedicated melee acceptance scene adds 141 checks: bindings and collision guards, hit arc and
+- The dedicated melee acceptance scene adds 143 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   unlimited guard absorption and chip damage, grab/hold/throw/landing damage, dummy defeat and reset, input
   spam, pause mid-swing, driving lockout, hand-animation pose/extension/alternation, pedestrian
@@ -840,7 +870,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   protection, result cap, score ordering, dedupe, floor and body clearance, direction changes,
   the 2.5 m threat buffer, the 4 ms query budget, agent alert/movement/crouch/arrival/signals,
   pinned fallback with no cover, return home, and main-scene drill/barrier/trainee/shot wiring.
-- The dedicated police acceptance scene adds 200 checks: tier math and names, world-to-block
+- The dedicated police acceptance scene adds 234 checks: tier math and names, world-to-block
   clamping, six patrol spawns and shared graph, the shared walker body, the three liveries and full
   duty kit, heat accumulation/cap/cross-district routing, quiet delay and decay, dispatch counts
   and signals, patrol/investigate/search/return states, chase movement, two-handed aim with the
@@ -852,7 +882,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   cue, roadblock parking and cross-lane yaw, fleet retirement, clear/recall, HUD district
   filtering, and main-scene gunshot, pedestrian-assault, officer-assault, officer-down,
   player-damage, safehouse, and HUD wiring.
-- The dedicated economy acceptance scene adds 567 checks: walk-up range and prompt precedence,
+- The dedicated economy acceptance scene adds 586 checks: walk-up range and prompt precedence,
   source-keyed override ownership, whole-pack ammo pricing and reserve cap, insufficient-cash
   refusal, HUD ammo/toast feedback, scaled and rounded repair quotes, a real drive from the west
   road through the marked service driveway into the garage, driveway-clearance damage checks,
@@ -868,6 +898,17 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   duplicate/off-debtor refusals, payout, back-to-back debtor variation, shot/violence/expiry/
   knockout drops, shakedown save/load with corrupt and legacy fallback, safehouse health/heat
   rest, and firearm save/load including the legacy default block.
+- The dedicated radio acceptance scene adds 72 checks: one-station registry, generated ident and
+  track audio, the Radio bus and its send, car enter/exit and cross-car resume, power persistence,
+  track/ident sequencing and wrap, the HUD readout, tree pause, the pause-menu slider,
+  session-only save exclusion, and death cleanup.
+- The dedicated damage acceptance scene adds 143 checks: damage-curve and zone contracts, power,
+  top-speed and brake curves with their floors, monotonic wear, steering pull and clamp, smoke
+  levels and the heavy band, stall thresholds and cooldown, the performance dictionary, pure
+  acceleration and stopping comparisons, generated stall/restart audio, live crash wear, panel
+  accumulation, the lazy plume, live stall/restart and HUD states, repair reset, wreck cleanup,
+  owned-car purchase and wreck, the $150 on-foot recovery prompt and transaction, clean respawn,
+  directional damage save/load with dent rebuild, and wrecked-save reload/recovery.
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.

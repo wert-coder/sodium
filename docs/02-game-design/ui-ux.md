@@ -1,7 +1,7 @@
 # UI / UX
 
 **Status:** Active (slice rules implemented)
-**Last updated:** 2026-12-04
+**Last updated:** 2026-12-13
 
 ## UX principles
 
@@ -59,11 +59,14 @@ a shared theme resource.
   replaces the prompt with a full-screen shade for 2.2 s, then returns to the retry prompt.
 - **Save/load:** slot metadata is visible before loading; success names the slot in a toast, and
   a corrupt slot recovers from its backup with an explicit "recovered backup" note.
-- **Vehicle:** speed appears on entry, hides on exit; engine audio carries most feedback.
+- **Vehicle:** speed appears on entry, hides on exit; engine audio carries most feedback. The body
+  strip names the worst damaged panel and appends `STEAMING`, `SMOKING`, or `STALLED` as the engine
+  wears; a stall posts one self-resolving "Engine stalled — restarting" notice.
 - **Economy services:** walking into range replaces the mission prompt with the ammo or repair
   prompt; leaving clears it. A purchase plays cash or confirmation audio and shows the amount. A
   refusal plays the error cue and names the cause ("Need $80 for 24 rounds", "Drive a vehicle into
-  the garage"). The garage prompt shows the current condition and quote.
+  the garage"). The garage prompt shows the current condition and quote, and a wrecked owned car
+  offers an on-foot `Recover Marrow 4-door ($150)` prompt instead.
 - **Melee:** the crosshair flashes gold on a landed hit; the target strip names the target and
   shows its health for 3 s; a refused grab shows a short "Nothing to grab" toast.
 - **Police:** the top-left panel names the current district and tier and fills a heat bar; tier

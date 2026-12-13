@@ -141,9 +141,19 @@ func _prompt_text() -> String:
 			return _ammo_full_reason()
 		return "{interact} — Buy %d rounds ($%d)" % [AMMO_ROUNDS, AMMO_PRICE]
 
-	if player == null or not player.in_vehicle or not is_instance_valid(player.current_car):
+	if player == null:
+		return ""
+	if not player.in_vehicle:
+		if _owned_recovery_available():
+			return "{interact} — Recover %s ($%d)" % [
+				VehicleGarage.DISPLAY_NAME, VehicleGarage.RECOVERY_COST
+			]
+		return "Garage — drive a vehicle in"
+	if not is_instance_valid(player.current_car):
 		return "Garage — drive a vehicle in"
 	var car := player.current_car
+	if car.destroyed:
+		return "Wreck — recover it from the garage"
 	if not car.needs_repair():
 		if vehicle_garage != null and car == vehicle_garage.owned_car:
 			return "{interact} — Repaint (%s) $%d" % [
@@ -209,16 +219,56 @@ func _buy_vehicle() -> bool:
 ## sell. Damage always takes priority so a wreck cannot be repainted instead of
 ## repaired.
 func _service_garage() -> void:
-	if player == null or not player.in_vehicle or not is_instance_valid(player.current_car):
+	if player == null:
+		return
+	if not player.in_vehicle:
+		if _owned_recovery_available():
+			_recover_owned_vehicle()
+		else:
+			_deny("Drive a vehicle into the garage")
+		return
+	if not is_instance_valid(player.current_car):
 		_deny("Drive a vehicle into the garage")
 		return
 	var car := player.current_car
+	if car.destroyed:
+		_deny("That car is a burnt shell")
+		return
 	if car.needs_repair():
 		_repair_vehicle()
 	elif vehicle_garage != null and car == vehicle_garage.owned_car:
 		_repaint_vehicle()
 	else:
 		_deny("Vehicle in good condition")
+
+
+func _owned_recovery_available() -> bool:
+	return (
+		vehicle_garage != null
+		and vehicle_garage.owned
+		and vehicle_garage.needs_recovery()
+	)
+
+
+## A wrecked owned car cannot be driven into the bay. The player reports it on
+## foot, pays the maximum repair quote, and it reappears clean in the lot.
+func _recover_owned_vehicle() -> bool:
+	if vehicle_garage == null or not vehicle_garage.needs_recovery():
+		_deny("No wrecked car to recover")
+		return false
+	var cost := VehicleGarage.RECOVERY_COST
+	if GameState.money < cost:
+		_deny("Need $%d for recovery" % cost)
+		return false
+	GameState.set_money(GameState.money - cost)
+	if vehicle_garage.recover() == null:
+		GameState.set_money(GameState.money + cost)
+		_deny("The car is unavailable")
+		return false
+	Sfx.play("ui_confirm", -7.0, 0.92)
+	GameState.show_toast("Recovered %s — $%d" % [VehicleGarage.DISPLAY_NAME, cost])
+	purchased.emit(kind, cost)
+	return true
 
 
 func _repaint_vehicle() -> bool:
@@ -241,6 +291,9 @@ func _repair_vehicle() -> bool:
 		_deny("Drive a vehicle into the garage")
 		return false
 	var car := player.current_car
+	if car.destroyed:
+		_deny("That car is a burnt shell")
+		return false
 	var cost := repair_cost(car)
 	if cost <= 0:
 		_deny("Vehicle in good condition")

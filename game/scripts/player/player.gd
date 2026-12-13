@@ -475,13 +475,31 @@ func _on_vehicle_impact(strength: float, zone: String) -> void:
 
 
 ## Feeds the driving HUD the body percentage and the worst damaged panel. A
-## straight car shows just the percentage.
+## straight car shows just the percentage; a smoking or stalled engine appends
+## its state so the power loss has a visible cause.
 func _refresh_vehicle_condition() -> void:
 	if hud == null or current_car == null:
 		return
 	var worst := current_car.worst_damage_zone()
 	var zone := worst if current_car.zone_damage_for(worst) > 0.5 else ""
-	hud.set_vehicle_condition(current_car.condition_ratio() * 100.0, zone)
+	var state := ""
+	if current_car.engine_stalled:
+		state = "STALLED"
+	elif current_car.engine_smoke_level() >= 0.62:
+		state = "SMOKING"
+	elif current_car.engine_smoke_level() > 0.0:
+		state = "STEAMING"
+	hud.set_vehicle_condition(current_car.condition_ratio() * 100.0, zone, state)
+
+
+## E4-8: a low-condition crash can cut the engine. The restart is automatic, so
+## the notice explains the short silence instead of asking for input.
+func _on_vehicle_engine_state(stalled: bool) -> void:
+	if not in_vehicle:
+		return
+	_refresh_vehicle_condition()
+	if stalled:
+		GameState.show_toast("Engine stalled — restarting")
 
 
 func try_enter_vehicle() -> void:
@@ -549,6 +567,9 @@ func enter_vehicle(car: Vehicle) -> void:
 	if car.impact_registered.is_connected(_on_vehicle_impact):
 		car.impact_registered.disconnect(_on_vehicle_impact)
 	car.impact_registered.connect(_on_vehicle_impact)
+	if car.engine_state_changed.is_connected(_on_vehicle_engine_state):
+		car.engine_state_changed.disconnect(_on_vehicle_engine_state)
+	car.engine_state_changed.connect(_on_vehicle_engine_state)
 	camera_rig.set_drive_state(0.0, 0.0)
 	if car is TrafficCar and car.consume_carjack_notice():
 		Sfx.play("melee_grab", -5.0, 0.92)
@@ -584,6 +605,8 @@ func exit_vehicle() -> void:
 	velocity = Vector3.ZERO
 	if is_instance_valid(car) and car.impact_registered.is_connected(_on_vehicle_impact):
 		car.impact_registered.disconnect(_on_vehicle_impact)
+	if is_instance_valid(car) and car.engine_state_changed.is_connected(_on_vehicle_engine_state):
+		car.engine_state_changed.disconnect(_on_vehicle_engine_state)
 	camera_rig.set_drive_state(0.0, 0.0)
 	Sfx.play("door", -8.0, 1.05)
 	if hud:

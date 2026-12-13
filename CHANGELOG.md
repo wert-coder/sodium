@@ -10,6 +10,22 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Vehicle damage and recovery (E4-8): body condition now changes how a car drives instead of
+  only how it looks. Below 62% the engine loses power toward a 55% floor, below 70% top speed
+  falls toward 70%, below 55% the service brakes weaken toward 70%, and uneven side-panel damage
+  pulls the steering toward the bent corner. Light steam starts at 46% and thickens into a dark
+  bonnet plume below 22%; a hit of 8+ damage at 26% or lower can cut the engine, which coasts,
+  steers, and brakes for a 2.4 s automatic restart with a stall and crank cue. The HUD body strip
+  reports `STEAMING`, `SMOKING`, or `STALLED` beside the worst panel, and the stall posts one
+  self-resolving notice. Rocker-panel and crash dents still drive the existing paint-tinted patch
+  and lamp wear. Owned-car saves now include all four panel totals and a wreck flag, so a reload
+  rebuilds the dents and a burnt shell does not respawn undrivable at the lot. A wrecked owned car
+  can be reported on foot at the garage for the maximum $150 recovery, which removes the shell and
+  returns a clean car to the lot. Two deterministic one-shots (`engine_stall`, `engine_restart`)
+  join the generated audio set, and the engine loop can be silenced without stopping the tyre
+  beds. A new 143-check damage suite and CI step cover the pure wear curves, live power/brake
+  scaling, smoke, stall/cooldown/restart, HUD states, audio assets, panel repair, recovery,
+  and damage persistence.
 - Car radio (E4-7): every enterable car now starts on one original station, SODIUM FM 88.4, with a
   five-second tuning ident and three synthesized tracks (*Lowline Nights*, *Meridian Glass*, *Ash
   Row Rain*). The music is rendered deterministically by `tools/generate_audio.py` at 22.05 kHz

@@ -2,7 +2,7 @@
 
 **Status:** Active
 **Version:** 0.4-dev
-**Last updated:** 2026-12-10
+**Last updated:** 2026-12-13
 
 ## Test levels
 
@@ -69,15 +69,18 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
     station registry, generated ident and tracks, the Radio bus and send, car enter/exit and
     cross-car resume, power persistence, track/ident sequencing and wrap, the HUD readout, tree
     pause, the pause-menu slider, session-only save state, and death cleanup.
-12. Runs `res://tests/economy_test.tscn` headlessly; 586 acceptance checks cover E4-1 through E4-5
+12. Runs `res://tests/damage_test.tscn` headlessly; 143 acceptance checks cover E4-8, including the
+    wear curves and floors, steering pull, live smoke, stall/cooldown/restart, HUD engine states,
+    generated stall/restart audio, directional repair, wreck recovery, and save round-trips.
+13. Runs `res://tests/economy_test.tscn` headlessly; 586 acceptance checks cover E4-1 through E4-5
     ammo sales, reserve caps, repair quotes, a real drive through the service driveway into the
     garage, car/wall crash condition, used-car purchase and owned-vehicle persistence, courier runs
     and payout/persistence, theft spawns, alarm heat, lock-up hand-over and persistence, shakedown
     pressure/payout/persistence, safehouse rest, prompt precedence, and ammo persistence.
-13. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
-14. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
-15. Fails the job if any process exits non-zero.
-16. Uploads the import and test logs as the `test-logs` workflow artifact.
+14. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
+15. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
+16. Fails the job if any process exits non-zero.
+17. Uploads the import and test logs as the `test-logs` workflow artifact.
 
 This catches syntax errors, missing resources, broken scene references, import failures, and
 regressions in the mission/economy/save/vehicle spine. It does **not** replace visual and feel
@@ -228,6 +231,21 @@ Run from the editor with F5.
 | RA7 | Press Esc, `M`, and `J` while a song plays, then close each overlay | The music pauses with the game and resumes at the same point |
 | RA8 | Drag the pause-menu Radio slider to 0 and back, then relaunch | The stereo silences and returns independently of SFX and Music; the new level persists while the station resets to track one |
 | RA9 | Launch `--screenshot=radio` | The car sits on the plaza with `88.4 SODIUM FM · Lowline Nights` over the body strip, and the driving hint reads `T radio` |
+
+### Vehicle damage and recovery
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| DM1 | Crash repeatedly until BODY passes about 62%, then drive | Acceleration fades progressively; the car still reaches traffic speed with no hard cut |
+| DM2 | Continue to about 70% and hold full throttle on a straight | Top speed is visibly lower than a clean car but stays above roughly 70% |
+| DM3 | Continue to about 55% and brake hard from speed | Stopping distance grows while the car still stops straight and controllably |
+| DM4 | Dent only the left side, then drive on a straight | The car pulls left; a square front or rear hit tracks straight |
+| DM5 | Watch the bonnet from outside at about 46%, then below 22% | Faint steam starts at 46% and thickens into a dark plume below 22%; a clean car shows nothing |
+| DM6 | Take a hard hit at 26% or lower while driving | The engine cuts, the car coasts, a stall cue plays, and it restarts itself after 2.4 s with a crank; steering and brakes stay live |
+| DM7 | Watch the HUD body strip while damaged | `STEAMING`, `SMOKING`, or `STALLED` appears after the panel name and clears after repair |
+| DM8 | Drive a damaged car to the garage and repair | The plume stops, condition and all panels reset, and the car drives at full power |
+| DM9 | Wreck the owned car, exit, and walk to the garage | The shell cannot be entered; the prompt offers `Recover Marrow 4-door ($150)`; paying replaces it with a clean car at the lot |
+| DM10 | Save with dents and panel damage, relaunch, and load; separately save a wreck | Dents and body percentage restore; a wrecked save spawns no shell at the lot until recovery |
 
 ### HUD and readability
 
@@ -394,7 +412,7 @@ The training dummy stands on the east sidewalk of the south road at `(7, 36)`.
 | ME11 | Use a gamepad for ME1–ME10 | `RB`/`R1` punch, `LB`/`L1` block, D-pad Down grab/drop; glyphs match the device |
 | ME12 | Try to attack while driving | No swing; the vehicle controls stay responsive |
 | ME13 | Pause mid-swing, resume, then spam attack | The swing completes or cancels cleanly; the player returns to idle and can act |
-| ME14 | Run `melee_test.tscn` | 141 checks pass; strike query stays under 2 ms |
+| ME14 | Run `melee_test.tscn` | 143 checks pass; strike query stays under 2 ms |
 | ME15 | Run the smoke test | 534 checks pass, including melee controller/HUD/input wiring, economy/courier/chop-shop/shakedown wiring, and the hand rig |
 | ME16 | Punch a walking pedestrian | They flash, lose 12 health, turn and flee; HUD reads `Civilian` |
 | ME17 | Grab, carry, then throw a pedestrian | They leave the ground, land, take impact damage, and flee when they recover |
@@ -483,7 +501,7 @@ manoeuvres, tactical squads, and wanted persistence are not.
 | PL9 | Stop committing crimes and wait in the district | Heat holds for 8 s, then falls at about 3/s until the panel returns to `CALM` and officers recall |
 | PL10 | Build heat, then step into the safehouse | Heat clears immediately, the HUD returns to `CALM`, and the matching safehouse summary toast appears |
 | PL11 | Build heat, then die | Respawning at the safehouse clears heat before the next crime |
-| PL12 | Run `police_test.tscn` | 210 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, the shared walker body, the three liveries and duty kit, two-handed aim with the pistol on the sight line, aim wind-up, accuracy falloff, forced misses/hits, cover blocking, baton/pistol damage, officer health/down/revive with an authored directional fall, loot drops, cruiser composition, lane spawning, signal bypass, siren lifecycle, roadblock physics and yaw, fleet retirement, HUD filtering, and main wiring are covered |
+| PL12 | Run `police_test.tscn` | 234 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, the shared walker body, the three liveries and duty kit, two-handed aim with the pistol on the sight line, aim wind-up, accuracy falloff, forced misses/hits, cover blocking, baton/pistol damage, officer health/down/revive with an authored directional fall, loot drops, cruiser composition, lane spawning, signal bypass, siren lifecycle, roadblock physics and yaw, fleet retirement, HUD filtering, and main wiring are covered |
 | PL13 | Stand still at close range under police fire, then sprint at long range | Close, slow targets are hit most of the time; a sprinting target at range sees more misses, and every miss traces visibly past the player |
 | PL14 | Break line of sight for a second while an officer is winding up | The officer's aim decays and the shot is lost; staying behind cover prevents damage even when the officer had a clear chest-level check before the player moved |
 | PL15 | Commit crimes until heat reaches 50, then look down the street | A black-and-white cruiser with a flashing roof bar enters the lane within a few seconds and closes on the player instead of stopping at red lights |

@@ -3,7 +3,7 @@
 **Status:** Active (living document)
 **Version:** 0.1
 **Owner:** Design
-**Last updated:** 2026-12-07
+**Last updated:** 2026-12-13
 
 This is the master design reference. It describes the intended game, not only the current build.
 Where the slice differs, it is called out explicitly. Technical implementation lives in the
@@ -157,12 +157,14 @@ speed. A sedan is not a sports car; a sports car is not a tank. Surface and weat
 ### 6.3 Vehicle systems
 
 - Fuel: **no** (busywork without fun).
-- Damage: visual deformation and performance loss (full game); the slice removes condition on car,
-  wall, and curb impacts and repairs it at the garage.
+- Damage: visual deformation and performance loss. The slice removes condition on car, wall, and
+  curb impacts, fades power, top speed, and brakes as the body wears, starts bonnet smoke, and can
+  stall a low-condition engine for an automatic 2.4 s restart; the garage repairs it.
 - Persistence: owned vehicles stored in garages; damaged cars can be repaired for a fee.
-  Slice: one $600 Marrow 4-door is sold from the safehouse plaza lot; ownership, paint, and
-  condition are saved, and loading returns it to the lot. The raised plaza is entered by car from
-  the west road through a marked service driveway.
+  Slice: one $600 Marrow 4-door is sold from the safehouse plaza lot; ownership, paint, condition,
+  and directional panel damage are saved, a wreck waits for a $150 recovery, and loading returns a
+  drivable car to the lot. The raised plaza is entered by car from the west road through a marked
+  service driveway.
 - Radio: one original station, SODIUM FM 88.4, plays in every enterable car. Tracks and ident are
   project-owned synthesis; district-aware stations remain later work.
 - Enter/exit: anywhere, with a short animation in production. Slice: instant.
@@ -263,9 +265,10 @@ a free safehouse rest that restores health, clears heat, and autosaves, a $600 u
 from the lot beside the garage, a repeatable courier board paying $200 for a three-minute
 delivery, a gold chop-shop shutter paying $350 for a marked car delivered within four minutes,
 and a violet shakedown board paying $300 for a three-second gunpoint hold within 150 seconds.
-The car's ownership, paint, and condition are saved; loading returns it to the lot. An active
+The car's ownership, paint, condition, and directional panel damage are saved; loading returns it
+to the lot, and a wreck must be recovered for $150. An active
 courier, theft, or shakedown run also survives save/load, while expiry or death loses the parcel,
-car, or debtor without pay. Shop menus, ambient events, and deeper vehicle damage are next.
+car, or debtor without pay. Shop menus and traffic crash reactions are next.
 Numbers are placeholders for testing feedback and save persistence. See
 [economy.md](economy.md).
 

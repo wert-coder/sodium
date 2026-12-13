@@ -21,12 +21,25 @@ const PAINT_COLORS := [
 	Color("#2C3B57"),
 ]
 const MAX_CONDITION := 100.0
+## A wrecked owned car cannot be driven into the bay. Recovery pays the maximum
+## repair quote ($150) and returns the car to the lot in clean condition.
+const RECOVERY_COST := 150
 const CarScene := preload("res://scenes/vehicles/car.tscn")
 
 var owned := false
 var spawn_position := Vector3.ZERO
 var spawn_yaw := 0.0
 var stored_condition := MAX_CONDITION
+var stored_zone_damage := {
+	"front": 0.0,
+	"rear": 0.0,
+	"left": 0.0,
+	"right": 0.0,
+}
+## True when the owned car was destroyed. The shell stays in the world until it
+## is recovered at the bay or a save is loaded, and no new car spawns while the
+## wreck is waiting.
+var wrecked := false
 var body_color := DEFAULT_COLOR
 var paint_index := 0
 var owned_car: Car = null
@@ -48,7 +61,9 @@ func purchase() -> Car:
 	if owned:
 		return owned_car
 	owned = true
+	wrecked = false
 	stored_condition = MAX_CONDITION
+	_clear_stored_damage()
 	body_color = DEFAULT_COLOR
 	paint_index = 0
 	var car := spawn_owned_car()
@@ -60,7 +75,7 @@ func purchase() -> Car:
 ## Spawns the owned car when it is not already in the world. The car is set up
 ## before it enters the tree so its paint and condition are right on frame one.
 func spawn_owned_car() -> Car:
-	if not owned:
+	if not owned or wrecked:
 		return null
 	if is_instance_valid(owned_car):
 		return owned_car
@@ -73,8 +88,10 @@ func spawn_owned_car() -> Car:
 	car.plate_text = PLATE
 	car.add_to_group("owned_car")
 	add_child(car)
+	car.restore_damage_state(stored_condition, stored_zone_damage)
 	car.global_position = spawn_position
 	car.rotation.y = spawn_yaw
+	car.wrecked.connect(_on_owned_wrecked)
 	owned_car = car
 	return car
 
@@ -100,6 +117,9 @@ func despawn_owned_car() -> void:
 		owned_car = null
 		return
 	stored_condition = owned_car.condition
+	stored_zone_damage = owned_car.directional_damage()
+	if owned_car.destroyed:
+		wrecked = true
 	remove_child(owned_car)
 	owned_car.queue_free()
 	owned_car = null
@@ -111,11 +131,58 @@ func current_condition() -> float:
 	return stored_condition
 
 
+func current_zone_damage() -> Dictionary:
+	if is_instance_valid(owned_car):
+		stored_zone_damage = owned_car.directional_damage()
+	return stored_zone_damage.duplicate()
+
+
+## True when the owned car cannot be driven into the bay: destroyed in place,
+## or already towed away after a save/load. The garage can always recover it.
+func needs_recovery() -> bool:
+	if not owned:
+		return false
+	if wrecked:
+		return true
+	return (
+		is_instance_valid(owned_car)
+		and (owned_car.destroyed or owned_car.condition <= 0.0)
+	)
+
+
+## Returns a wrecked owned car to the lot in clean condition. The caller owns
+## the payment; this only swaps the shell for a repaired car.
+func recover() -> Car:
+	if not owned:
+		return null
+	despawn_owned_car()
+	wrecked = false
+	stored_condition = MAX_CONDITION
+	_clear_stored_damage()
+	return spawn_owned_car()
+
+
+func _on_owned_wrecked() -> void:
+	if not is_instance_valid(owned_car):
+		return
+	wrecked = true
+	stored_condition = 0.0
+	stored_zone_damage = owned_car.directional_damage()
+	GameState.show_toast("%s wrecked — recover at the garage" % DISPLAY_NAME)
+
+
+func _clear_stored_damage() -> void:
+	for zone in stored_zone_damage.keys():
+		stored_zone_damage[zone] = 0.0
+
+
 func get_save_data() -> Dictionary:
 	return {
 		"owned": owned,
 		"vehicle_id": VEHICLE_ID,
 		"condition": current_condition(),
+		"damage": current_zone_damage(),
+		"wrecked": wrecked,
 		"color": [body_color.r, body_color.g, body_color.b],
 		"paint_index": paint_index,
 		"plate": PLATE,
@@ -130,12 +197,33 @@ func load_save_data(data: Dictionary) -> void:
 		0.0,
 		MAX_CONDITION
 	)
+	stored_zone_damage = _read_zone_damage(data.get("damage", {}))
+	wrecked = bool(data.get("wrecked", stored_condition <= 0.0))
+	if wrecked:
+		stored_condition = 0.0
 	body_color = _read_color(data.get("color", []))
 	paint_index = _read_paint_index(data.get("paint_index", -1))
 	if paint_index >= 0:
 		body_color = PAINT_COLORS[paint_index]
-	if owned:
+	if owned and not wrecked:
 		spawn_owned_car()
+
+
+func _read_zone_damage(value: Variant) -> Dictionary:
+	var zones := {
+		"front": 0.0,
+		"rear": 0.0,
+		"left": 0.0,
+		"right": 0.0,
+	}
+	if typeof(value) != TYPE_DICTIONARY:
+		return zones
+	var saved := value as Dictionary
+	for zone in zones.keys():
+		var raw: Variant = saved.get(zone, 0.0)
+		if typeof(raw) == TYPE_INT or typeof(raw) == TYPE_FLOAT:
+			zones[zone] = clampf(float(raw), 0.0, 100.0)
+	return zones
 
 
 func _read_paint_index(value: Variant) -> int:

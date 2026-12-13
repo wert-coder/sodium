@@ -716,6 +716,29 @@ func _on_repair_damage() -> void:
 	_apply_paint()
 
 
+## Loaded cars rebuild one dent per saved zone from a representative panel
+## point. The exact impact point is not persisted; the panel and severity are
+## what the next session needs.
+func _on_damage_restored() -> void:
+	for zone in VehicleDamage.ZONES:
+		if zone_damage_for(zone) > 0.5:
+			_on_impact_damage(zone, 0.0, _damage_point_for(zone))
+	_update_damage_lighting()
+	_apply_paint()
+
+
+func _damage_point_for(zone: String) -> Vector3:
+	match zone:
+		"rear":
+			return Vector3(0.0, 0.6, 2.3)
+		"left":
+			return Vector3(-0.9, 0.6, 0.0)
+		"right":
+			return Vector3(0.9, 0.6, 0.0)
+		_:
+			return Vector3(0.0, 0.6, -2.3)
+
+
 func damage_patch_count() -> int:
 	return _damage_patches.size()
 

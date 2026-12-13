@@ -1,7 +1,7 @@
 # Asset Register
 
 **Status:** Active
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-13
 
 Every asset added to the project is recorded here. No entry, no merge.
 
@@ -29,6 +29,8 @@ approved-source envelope around them.
 | `footstep_2.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Synthesized concrete footstep, 0.16 s |
 | `footstep_3.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Synthesized concrete footstep, 0.16 s |
 | `engine_loop.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Seamless 2 s engine loop, sample-exact |
+| `engine_stall.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-13 | 1.1 s descending chug, rattle, and final clunk for a stalled engine |
+| `engine_restart.wav` | SFX | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-13 | 1.35 s starter crank that catches into an uneven idle, then settles |
 | `ui_click.wav` | UI | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Menu click, 0.07 s |
 | `ui_confirm.wav` | UI | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Two-tone confirmation, 0.23 s |
 | `cash.wav` | UI | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-11-16 | Reward arpeggio, 0.42 s |

@@ -68,6 +68,79 @@ def _engine_loop() -> list[float]:
     return samples
 
 
+def _engine_stall() -> list[float]:
+    """A 1.1 s shut-down: falling 62→22 Hz chug, rattle, then one clunk."""
+    duration = 1.1
+    count = int(SAMPLE_RATE * duration)
+    rng = random.Random(4808)
+    samples: list[float] = []
+    phase = 0.0
+    noise_lowpass = 0.0
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        fall = min(1.0, time / duration)
+        frequency = 62.0 - 40.0 * fall ** 0.62
+        phase += 2.0 * math.pi * frequency / SAMPLE_RATE
+        flutter = 1.0 + 0.22 * math.sin(2.0 * math.pi * 8.4 * time)
+        attack = min(1.0, time / 0.02)
+        envelope = attack * math.exp(-time * 1.7)
+        noise_lowpass += (rng.uniform(-1.0, 1.0) - noise_lowpass) * 0.06
+        chug = math.sin(phase) + 0.42 * math.sin(phase * 2.0) + 0.18 * math.sin(phase * 3.0)
+        value = (chug * flutter + noise_lowpass * 1.1) * envelope
+        if time > 0.76:
+            clunk_time = time - 0.76
+            value += (
+                math.sin(2.0 * math.pi * 84.0 * clunk_time)
+                * math.exp(-clunk_time * 19.0)
+                * 0.85
+            )
+        samples.append(value)
+    return samples
+
+
+def _engine_restart() -> list[float]:
+    """A 1.35 s starter crank that catches into an uneven idle, then settles."""
+    duration = 1.35
+    count = int(SAMPLE_RATE * duration)
+    rng = random.Random(5711)
+    samples: list[float] = []
+    catch = 0.62
+    idle_phase = 0.0
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        value = 0.0
+        if time < catch:
+            # Starter motor: a low pulse train plus a 175 Hz whine.
+            starter = min(1.0, time / 0.04) * min(1.0, (catch - time) / 0.05)
+            pulse = 0.5 + 0.5 * math.sin(2.0 * math.pi * 11.0 * time - math.pi * 0.5)
+            value += (
+                math.sin(2.0 * math.pi * 29.0 * time) * pulse * 0.55
+                + math.sin(2.0 * math.pi * 175.0 * time) * 0.18
+                + rng.uniform(-1.0, 1.0) * 0.07
+            ) * starter
+        else:
+            local = time - catch
+            idle_phase += 2.0 * math.pi * 44.0 / SAMPLE_RATE
+            rumble = (
+                math.sin(idle_phase)
+                + 0.46 * math.sin(idle_phase * 2.0)
+                + 0.26 * math.sin(idle_phase * 3.0)
+                + 0.12 * math.sin(idle_phase * 4.7)
+            )
+            # The first 0.24 s is uneven, then it smooths out.
+            stumble = 1.0 + 0.34 * math.sin(2.0 * math.pi * 6.0 * local) * math.exp(-local * 5.0)
+            attack = min(1.0, local / 0.05)
+            decay = math.exp(-max(0.0, local - 0.46) * 4.2)
+            value += rumble * stumble * attack * decay * 0.8
+            value += (
+                math.sin(2.0 * math.pi * 58.0 * local)
+                * math.exp(-local * 7.0)
+                * 0.42
+            )
+        samples.append(value)
+    return samples
+
+
 def _tone(
     frequency: float,
     duration: float,
@@ -835,6 +908,8 @@ def main() -> None:
     _write_wav("footstep_2.wav", _footstep(23, 82.0), peak=0.5)
     _write_wav("footstep_3.wav", _footstep(37, 66.0), peak=0.5)
     _write_wav("engine_loop.wav", _engine_loop(), peak=0.72)
+    _write_wav("engine_stall.wav", _engine_stall(), peak=0.6)
+    _write_wav("engine_restart.wav", _engine_restart(), peak=0.58)
     _write_wav("ui_click.wav", _ui_click(), peak=0.45)
     _write_wav("ui_confirm.wav", _ui_confirm(), peak=0.5)
     _write_wav("cash.wav", _cash(), peak=0.55)

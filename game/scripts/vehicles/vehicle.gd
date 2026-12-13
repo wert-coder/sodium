@@ -41,8 +41,9 @@ const STEP_SPEED_LOSS := 0.86
 ## un-hittable by traffic.
 const PEDESTRIAN_LAYER := 16 | 128
 const PEDESTRIAN_HIT_COOLDOWN_MS := 1400
-## The slice tracks body condition so the garage has something to sell. Full
-## vehicle damage (smoke, engine failure, persistence) belongs to E4-8.
+## The slice tracks body condition so the garage has something to sell. E4-8
+## adds progressive engine wear, bonnet smoke, stall/restart, and saved panel
+## damage on top of the same condition resource.
 const MAX_CONDITION := 100.0
 ## Small-arms and melee damage are scaled so a civilian car takes about as many
 ## hits as a cruiser: seven body shots or a long fist fight.
@@ -74,6 +75,9 @@ const SKID_LAUNCH_LEVEL := 0.22
 signal impact_registered(strength: float, zone: String)
 ## Emitted once when the body becomes a persistent wreck.
 signal wrecked
+## Emitted when a damaged engine cuts out and when it restarts. The player
+## controller refreshes the HUD and shows the once-per-stall notice.
+signal engine_state_changed(stalled: bool)
 
 var driver := false
 var speed := 0.0
@@ -93,6 +97,12 @@ var pedestrians_hit := 0
 var crashes := 0
 ## 0–1 tyre-slip feedback used by the audio loops and the skid FX.
 var skid_intensity := 0.0
+## E4-8 engine state. A stalled engine cuts drive but leaves steering, brakes,
+## and a coasting body; it restarts itself after a short crank so a bad crash
+## never strands the player without a recovery route.
+var engine_stalled := false
+var stall_cooldown := 0.0
+var restart_time_left := 0.0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 ## Sampled from the world clock so handling follows the same rain the player
 ## sees on the road. Ambient traffic samples it too, but only the player car
@@ -107,6 +117,10 @@ var _crash_cooldown := 0.0
 var _pre_move_velocity := Vector3.ZERO
 var _ped_shape: BoxShape3D = null
 var _ped_query: PhysicsShapeQueryParameters3D = null
+var _damage_performance := {}
+var _damage_performance_dirty := true
+var _performance_condition := -1.0
+var _engine_smoke: EngineSmoke = null
 static var _wreck_material: StandardMaterial3D = null
 
 
@@ -141,14 +155,120 @@ func set_driver(value: bool) -> void:
 		return
 	driver = value
 	if driver:
+		_mark_damage_dirty()
 		drivetrain.reset(speed)
 		dynamics.reset(speed)
 		Sfx.start_engine()
+		if engine_stalled:
+			Sfx.set_engine_running(false)
 		Radio.enter_vehicle()
 	else:
 		Sfx.stop_engine()
+		_stop_engine_smoke()
 		Radio.exit_vehicle()
 		halt()
+
+
+## Cached damage performance for the current condition and panel damage. The
+## dictionary is rebuilt only when damage or repair changes the car, so the
+## driving loop never allocates per frame.
+func damage_performance() -> Dictionary:
+	if _damage_performance_dirty or not is_equal_approx(_performance_condition, condition):
+		_damage_performance = VehicleDamage.performance_for(condition, zone_damage)
+		_performance_condition = condition
+		_damage_performance_dirty = false
+	return _damage_performance
+
+
+func engine_smoke_level() -> float:
+	return VehicleDamage.smoke_level(condition)
+
+
+func engine_smoke_node() -> EngineSmoke:
+	return _engine_smoke
+
+
+## Cuts the engine after a hard hit at low condition. Drive drops to zero but
+## the car keeps steering and braking and restarts itself after a short crank.
+func stall_engine() -> void:
+	if destroyed or engine_stalled:
+		return
+	engine_stalled = true
+	restart_time_left = VehicleDamage.STALL_RESTART_SECONDS
+	stall_cooldown = VehicleDamage.STALL_COOLDOWN
+	Sfx.set_engine_running(false)
+	Sfx.play("engine_stall", -5.0, 0.96)
+	_ensure_engine_smoke()
+	if _engine_smoke != null:
+		_engine_smoke.burst(24.0)
+	engine_state_changed.emit(true)
+
+
+func restart_engine() -> void:
+	if not engine_stalled:
+		return
+	engine_stalled = false
+	restart_time_left = 0.0
+	if driver:
+		Sfx.set_engine_running(true)
+		Sfx.play("engine_restart", -9.0, 1.0)
+	engine_state_changed.emit(false)
+
+
+## Shared post-damage hook. Any source (crash, bullet, fist, blast) updates the
+## cached performance, starts bonnet smoke, and can stall a low-condition car.
+func _register_damage(damage: float) -> void:
+	_mark_damage_dirty()
+	if (
+		not destroyed
+		and damage >= VehicleDamage.SMOKE_BURST_DAMAGE
+		and condition < 70.0
+	):
+		_ensure_engine_smoke()
+		if _engine_smoke != null:
+			_engine_smoke.burst(damage)
+	if (
+		driver
+		and not destroyed
+		and VehicleDamage.should_stall(condition, damage, stall_cooldown)
+	):
+		stall_engine()
+	_update_engine_smoke()
+
+
+func _tick_damage(delta: float) -> void:
+	stall_cooldown = maxf(0.0, stall_cooldown - delta)
+	if engine_stalled:
+		restart_time_left = maxf(0.0, restart_time_left - delta)
+		if restart_time_left <= 0.0:
+			restart_engine()
+	_update_engine_smoke()
+
+
+func _mark_damage_dirty() -> void:
+	_damage_performance_dirty = true
+
+
+func _ensure_engine_smoke() -> void:
+	if _engine_smoke != null and is_instance_valid(_engine_smoke):
+		return
+	_engine_smoke = EngineSmoke.new()
+	_engine_smoke.name = "EngineSmoke"
+	_engine_smoke.position = Vector3(0.0, 1.22, -1.45)
+	add_child(_engine_smoke)
+
+
+func _update_engine_smoke() -> void:
+	var level := VehicleDamage.smoke_level(condition)
+	if level > 0.0 and driver:
+		_ensure_engine_smoke()
+	if _engine_smoke != null and is_instance_valid(_engine_smoke):
+		_engine_smoke.set_level(level, driver)
+
+
+func _stop_engine_smoke() -> void:
+	if _engine_smoke != null and is_instance_valid(_engine_smoke):
+		_engine_smoke.clear()
 
 
 ## Stops the chassis in place and clears the motion model. Zeroing only
@@ -206,11 +326,17 @@ func is_wet_handling() -> bool:
 ## through geometry. The collision-corrected velocity is fed back into the
 ## model the same frame.
 func _drive(delta: float) -> void:
+	_tick_damage(delta)
+	var performance := damage_performance()
 	var throttle := Input.get_action_strength("accelerate")
 	var brake := Input.get_action_strength("brake_reverse")
 	var steer := Input.get_action_strength("move_left") - Input.get_action_strength("move_right")
 	var handbrake := Input.is_action_pressed("handbrake")
 	var wet := road_wetness
+	if engine_stalled:
+		throttle = 0.0
+	steer = clampf(steer + float(performance["steer_pull"]), -1.0, 1.0)
+	var top_speed := top_speed_for(wet) * float(performance["top_speed"])
 	dynamics.step(
 		delta,
 		drivetrain,
@@ -219,7 +345,9 @@ func _drive(delta: float) -> void:
 		steer,
 		handbrake,
 		wet,
-		top_speed_for(wet)
+		top_speed,
+		float(performance["power"]),
+		float(performance["brakes"])
 	)
 
 	# Rotate first, then express the body-frame velocity in the new heading.
@@ -242,7 +370,7 @@ func _drive(delta: float) -> void:
 	dynamics.sync_from_velocity(velocity.dot(forward), velocity.dot(left))
 	speed = dynamics.forward_speed
 	_after_move(delta)
-	_update_vehicle_audio(throttle, handbrake, top_speed_for(wet))
+	_update_vehicle_audio(throttle, handbrake, top_speed)
 
 
 ## CharacterBody3D cannot climb a ledge on its own, so a curb currently acts as
@@ -279,7 +407,9 @@ func _try_step_up(delta: float) -> void:
 func _update_vehicle_audio(throttle: float, handbrake: bool, top_speed: float) -> void:
 	skid_intensity = _skid_level(throttle, handbrake)
 	Sfx.update_engine(
-		clampf(drivetrain.rpm / Drivetrain.REDLINE_RPM, 0.0, 1.0), throttle
+		clampf(drivetrain.rpm / Drivetrain.REDLINE_RPM, 0.0, 1.0),
+		throttle,
+		1.0 - condition_ratio()
 	)
 	Sfx.update_tyres(
 		clampf(absf(speed) / maxf(top_speed, 1.0), 0.0, 1.0),
@@ -470,7 +600,8 @@ func _spawn_crash_fx(point: Vector3, strength: float) -> void:
 
 
 ## Collision damage is deliberately forgiving: a hard hit costs a visible
-## chunk of condition, but the car still drives until E4-8 adds breakdowns.
+## chunk of condition and feeds the shared wear model, but the car keeps
+## driving until the condition reaches zero or a low-condition hit stalls it.
 ## The default front zone keeps older callers and fixtures working while the
 ## live crash checks pass the real impact point through [method apply_impact_damage].
 func apply_crash_damage(impact_speed: float, zone := "front") -> float:
@@ -479,6 +610,7 @@ func apply_crash_damage(impact_speed: float, zone := "front") -> float:
 	condition = maxf(0.0, condition - damage)
 	if zone_damage.has(zone):
 		zone_damage[zone] = VehicleDamage.accumulate(float(zone_damage[zone]), damage)
+	_register_damage(damage)
 	_check_wreck(before)
 	return damage
 
@@ -494,6 +626,7 @@ func apply_hit_damage(damage: float, local_point: Vector3) -> float:
 	if zone_damage.has(zone):
 		zone_damage[zone] = VehicleDamage.accumulate(float(zone_damage[zone]), damage)
 	_on_impact_damage(zone, damage, local_point)
+	_register_damage(damage)
 	_check_wreck(before)
 	return damage
 
@@ -544,6 +677,8 @@ func explode() -> void:
 	destroyed = true
 	if driver:
 		set_driver(false)
+	engine_stalled = false
+	restart_time_left = 0.0
 	speed = 0.0
 	velocity = Vector3.ZERO
 	drivetrain.reset()
@@ -565,9 +700,12 @@ func explode() -> void:
 	wrecked.emit()
 
 
-## Visual hook for subclasses that need to stop lamps, sirens, or skid FX.
+## Visual hook for subclasses that need to stop lamps, sirens, or skid FX. The
+## shared bonnet smoke and any pending restart die with the engine.
 func _on_wrecked() -> void:
-	pass
+	engine_stalled = false
+	restart_time_left = 0.0
+	_stop_engine_smoke()
 
 
 func _apply_wreck_visual() -> void:
@@ -935,6 +1073,12 @@ func _on_repair_damage() -> void:
 	pass
 
 
+## Visual hook for a loaded condition and panel set. [Car] rebuilds dents and
+## lamp wear from it; the base vehicle only needs the state.
+func _on_damage_restored() -> void:
+	pass
+
+
 func zone_damage_for(zone: String) -> float:
 	return float(zone_damage.get(zone, 0.0))
 
@@ -963,7 +1107,31 @@ func repair_vehicle() -> void:
 	condition = MAX_CONDITION
 	for zone in zone_damage.keys():
 		zone_damage[zone] = 0.0
+	engine_stalled = false
+	restart_time_left = 0.0
+	stall_cooldown = 0.0
+	_mark_damage_dirty()
+	if driver:
+		Sfx.set_engine_running(true)
+	_stop_engine_smoke()
 	_on_repair_damage()
+
+
+## Restores a saved condition and directional damage before the car is driven.
+## Visual subclasses rebuild their panels through `_on_damage_restored`.
+func restore_damage_state(saved_condition: float, saved_zones: Dictionary) -> void:
+	condition = clampf(saved_condition, 0.0, MAX_CONDITION)
+	for zone in zone_damage.keys():
+		zone_damage[zone] = clampf(
+			float(saved_zones.get(zone, 0.0)),
+			0.0,
+			VehicleDamage.MAX_ZONE_DAMAGE
+		)
+	engine_stalled = false
+	restart_time_left = 0.0
+	stall_cooldown = 0.0
+	_mark_damage_dirty()
+	_on_damage_restored()
 
 
 func condition_ratio() -> float:

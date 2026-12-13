@@ -27,6 +27,8 @@ const SOUND_PATHS := {
 	"pistol_reload": preload("res://assets/audio/pistol_reload.wav"),
 	"pistol_empty": preload("res://assets/audio/pistol_empty.wav"),
 	"engine": preload("res://assets/audio/engine_loop.wav"),
+	"engine_stall": preload("res://assets/audio/engine_stall.wav"),
+	"engine_restart": preload("res://assets/audio/engine_restart.wav"),
 	"siren_loop": preload("res://assets/audio/siren_loop.wav"),
 	"bullet_impact": preload("res://assets/audio/bullet_impact.wav"),
 	"flesh_hit": preload("res://assets/audio/flesh_hit.wav"),
@@ -59,6 +61,11 @@ var _tyre_roll: AudioStreamPlayer
 var _skid: AudioStreamPlayer
 var _tyre_roll_level := 0.0
 var _skid_level := 0.0
+## E4-8 stall state. The engine loop is paused for a stall, while tyre beds keep
+## rolling; a separate game-pause flag means closing a menu cannot restart a
+## stalled engine.
+var _engine_silenced := false
+var _engine_game_paused := false
 var _ambient_loops: Array[Node] = []
 
 
@@ -378,6 +385,8 @@ func active_voice_count() -> int:
 ## Starts the engine, tyre-roll, and skid loops together. They share the
 ## player-car lifecycle so entering and exiting never leaves a stray bed on.
 func start_engine() -> void:
+	_engine_silenced = false
+	_engine_game_paused = false
 	if _engine != null and not _engine.playing:
 		_engine.pitch_scale = 0.78
 		_engine.volume_db = -16.0
@@ -400,25 +409,53 @@ func stop_engine() -> void:
 	for player in [_engine, _tyre_roll, _skid]:
 		if player != null:
 			player.stop()
+	_engine_silenced = false
+	_engine_game_paused = false
 	_tyre_roll_level = 0.0
 	_skid_level = 0.0
 
 
+## Sets whether the engine loop itself should be heard. Tyre and skid beds keep
+## running so a coasting stalled car still sounds like it is moving.
+func set_engine_running(running: bool) -> void:
+	_engine_silenced = not running
+	_apply_engine_pause()
+
+
+func engine_running() -> bool:
+	return not _engine_silenced
+
+
 func set_engine_paused(paused: bool) -> void:
-	for player in [_engine, _tyre_roll, _skid]:
+	_engine_game_paused = paused
+	_apply_engine_pause()
+	for player in [_tyre_roll, _skid]:
 		if player != null and player.playing:
 			player.stream_paused = paused
 
 
+func _apply_engine_pause() -> void:
+	if _engine == null:
+		return
+	_engine.stream_paused = _engine_game_paused or _engine_silenced
+
+
 ## Engine pitch follows rpm; throttle load adds a little volume so a full
-## throttle pull reads as work even before the tachometer climbs.
-func update_engine(speed_ratio: float, load := 0.0) -> void:
+## throttle pull reads as work even before the tachometer climbs. `damage` is
+## 0–1 body wear: a rough engine loses a little pitch and gains a little volume,
+## so a limping car is audible before the smoke is visible.
+func update_engine(speed_ratio: float, load := 0.0, damage := 0.0) -> void:
 	if _engine == null or not _engine.playing:
 		return
 	var ratio := clampf(speed_ratio, 0.0, 1.0)
 	var load_ratio := clampf(load, 0.0, 1.0)
-	_engine.pitch_scale = lerpf(0.78, 1.7, ratio)
-	_engine.volume_db = lerpf(-16.0, -6.0, ratio) + load_ratio * 1.4
+	var damage_ratio := clampf(damage, 0.0, 1.0)
+	_engine.pitch_scale = lerpf(0.78, 1.7, ratio) * lerpf(1.0, 0.90, damage_ratio)
+	_engine.volume_db = (
+		lerpf(-16.0, -6.0, ratio)
+		+ load_ratio * 1.4
+		+ damage_ratio * 2.0
+	)
 
 
 ## Tyre bed level. Roll noise follows road speed and rises in rain; the skid

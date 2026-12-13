@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.4 — Economy and city life (in progress); district-scale city with PBR materials, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, and repeatable courier, theft, and shakedown work playable
+**Status:** Milestone 0.4 — Economy and city life (in progress); district-scale city with PBR materials, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, progressive vehicle damage and stall recovery, and repeatable courier, theft, and shakedown work playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/sodium/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
@@ -73,6 +73,9 @@ The first launch imports assets and may take a few seconds.
 
 # Radio acceptance (72 checks: station registry, generated ident and tracks, Radio bus/send, enter/exit and cross-car resume, power persistence, track/ident sequencing and wrap, HUD, tree pause, slider, save exclusion, death cleanup)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/radio_test.tscn
+
+# Vehicle damage acceptance (143 checks: wear curves, power/top-speed/brake loss, steering pull, smoke levels, stall/restart, HUD engine states, generated stall/restart audio, directional repair, owned-car wreck recovery, and damage persistence)
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/damage_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/streaming_test.tscn

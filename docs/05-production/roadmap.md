@@ -113,6 +113,8 @@ running out of things to do.
 - ✅ Repeatable delivery, car-theft, and intimidation jobs
 - ✅ Ambient events: street race, mugging, breakdown
 - ✅ Radio framework and one station (original/CC0 music)
+- ✅ Progressive vehicle damage: power/top-speed/brake loss, smoke, stall/restart, saved panel damage,
+  and $150 owned-car wreck recovery
 
 **Exit criteria:** one district, 45–60 minutes of self-directed play, 60 FPS, save/load of owned
 vehicles and world state. Playtest with 5 people outside the project.
@@ -189,4 +191,5 @@ melee (with E3-1a world reactions), E3-2 firearms, E3-3 death and respawn, E3-4 
 heat and foot response, E3-6 pursuit cruisers and roadblocks, E3-7 combat audio and feedback, E4-1
 shops, garage, safehouse, and repairs, E4-2 vehicle purchase and owned-vehicle persistence,
 E4-3 repeatable courier delivery, E4-4 repeatable car theft, E4-5 intimidation, E4-6 ambient
-street events, and E4-7 radio are complete. The next step is E4-8 vehicle damage and repair.
+street events, E4-7 radio, and E4-8 vehicle damage and recovery are complete. The next step is
+E4-9 traffic crash reactions.

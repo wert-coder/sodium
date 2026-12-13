@@ -1,7 +1,7 @@
 # Backlog
 
 **Status:** Active
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-13
 
 The backlog is ordered by value, not by ease. Priority: **P0** blocks the current milestone,
 **P1** required for the next milestone, **P2** valuable but deferrable, **P3** idea parking lot.
@@ -46,8 +46,8 @@ respawn, E3-4 cover queries and cover AI, E3-5 police heat, patrols, foot pursui
 combat, E3-6 pursuit cruisers and lockdown roadblocks, and E3-7 combat audio and feedback are
 complete. E4-1 shops, garage, safehouse, and repairs are complete, E4-2 vehicle purchase and
 persistence is complete, E4-3 repeatable delivery is complete, E4-4 repeatable theft is complete,
-and E4-5 intimidation is complete. E4-6 ambient events and E4-7 radio are complete; E4-8 vehicle
-damage and repair is next.
+and E4-5 intimidation is complete. E4-6 ambient events, E4-7 radio, and E4-8 vehicle damage,
+repair, and wreck recovery are complete; E4-9 traffic crash reactions is next.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -150,7 +150,7 @@ night (A12a–A12c and PL15–PL18 in [the test plan](../07-qa-release/test-plan
 | E4-5 | Intimidation job | P1 | M | 0.4 ✅ |
 | E4-6 | Ambient events (race, mugging, breakdown) | P1 | L | 0.4 ✅ |
 | E4-7 | Radio framework + one station | P1 | L | 0.4 ✅ |
-| E4-8 | Vehicle damage and repair | P1 | L | 0.4 |
+| E4-8 | Vehicle damage and repair | P1 | L | 0.4 ✅ |
 | E4-9 | Traffic crash reactions: car-to-car impulse, spin-out, damage, sparks | P1 | M | 0.4 |
 
 **E4-1 QA follow-up:** the safehouse plaza now has a walk-up ammo counter ($80 for 24 rounds,
@@ -162,8 +162,8 @@ drives a car through it from the road into the bay instead of teleporting. The r
 the 567-check economy suite (now including E4-2 through E4-5) plus the 520-check smoke suite. A
 manual pass remains for 1080p sign legibility, whether $80 per pack and $40–$150 repairs feel right
 against the $500 payout, prompt readability at the plaza, whether the service entrance reads from
-the west road, and how easy the repair bay is to drive into. Shop menus, breakdowns and deeper
-damage (E4-8), and shop map icons (E5-4) remain future work.
+the west road, and how easy the repair bay is to drive into. Shop menus, traffic crash reactions
+(E4-9), and shop map icons (E5-4) remain future work.
 
 **E4-2 QA follow-up:** the used-car lot at `(-15.5, 47.5)` sells the Marrow 4-door for $600 to a
 player on foot and spawns it at `(-15.5, 43)`. Ownership, paint, and condition are saved in a root
@@ -250,6 +250,24 @@ save state. The rules are covered by the 72-check radio acceptance suite (new to
 534-check smoke suite. A manual pass remains for the engine/tyre/radio mix at speed, HUD legibility
 at 1080p, whether cross-car resume feels natural, ident frequency during long drives, and the
 default Radio level (RA1–RA9 in [the test plan](../07-qa-release/test-plan.md)).
+
+**E4-8 QA follow-up:** body condition now also changes how the car drives. Power stays full to
+62%, then fades toward a 55% floor; top speed fades below 70% toward a 70% floor; service brakes
+fade below 55% toward 70%. Uneven left/right panel damage adds up to a 0.16 steer pull toward the
+bent corner, so a square hit tracks straight. Steam starts at 46% and thickens into a darker
+plume below 22%; a 10+ damage hit puffs the bonnet even while parked. A hard hit (8+) at 26% or
+lower can stall the engine while driving: throttle drops for 2.4 s while steering and brakes keep
+working, a stall and crank cue bookend the silence, and the restart needs no input. The HUD body
+strip appends `STEAMING`, `SMOKING`, or `STALLED` to the worst panel, and the stall posts one
+self-resolving notice. All four panel totals and a wreck flag now ride the garage save block; a
+reload rebuilds dents and lamp wear. A wrecked owned car stays a shell in the street, cannot be
+entered, and no fresh car spawns at the lot until the player reports it on foot at the garage.
+Recovery costs the $150 maximum quote, removes the shell, clears the wreck flag, and returns a
+full-condition car to the lot. Damage and recovery are covered by the 143-check damage acceptance
+suite (new to CI) alongside the smoke, world, and economy gates. A manual pass remains for the
+wear thresholds at speed, smoke and plume readability at 1080p, stall audio and notice frequency,
+steering pull in traffic, and recovery wording (DM1–DM10 in
+[the test plan](../07-qa-release/test-plan.md)).
 
 ## Epic E5 — Production district (0.5)
 

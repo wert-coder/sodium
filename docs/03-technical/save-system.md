@@ -1,7 +1,7 @@
 # Save System
 
-**Status:** Active (v2 implemented; firearm ammo, owned vehicle, and active courier/theft/shakedown runs added 2026-12-05)
-**Last updated:** 2026-12-05
+**Status:** Active (v2 implemented; firearm ammo, owned vehicle and its panel damage/wreck state, and active courier/theft/shakedown runs)
+**Last updated:** 2026-12-13
 
 ## Goals
 
@@ -71,7 +71,11 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
     "owned": true,
     "vehicle_id": "marrow_4door",
     "condition": 86.0,
-    "color": [0.698, 0.357, 0.243]
+    "damage": {"front": 4.0, "rear": 0.0, "left": 10.0, "right": 0.0},
+    "wrecked": false,
+    "color": [0.698, 0.357, 0.243],
+    "paint_index": 1,
+    "plate": "SDM-884"
   },
   "delivery": {
     "active": true,
@@ -120,7 +124,11 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
 | `garage.owned` | bool | True once the used car is bought. |
 | `garage.vehicle_id` | string | Stable id; `marrow_4door` in the slice. |
 | `garage.condition` | float | 0–100; restored when the car respawns at the lot. |
+| `garage.damage` | object | Optional per-zone totals `front`/`rear`/`left`/`right`, each 0–100. Missing or malformed entries restore as 0. |
+| `garage.wrecked` | bool | True while the owned car is a burnt shell awaiting recovery. No car respawns at the lot until recovery. Defaults to `condition <= 0`. |
 | `garage.color` | [r, g, b] | Floats 0–1; restored as the car paint. |
+| `garage.paint_index` | int | Palette index used by the paint bay. Missing or −1 falls back to `color`. |
+| `garage.plate` | string | Registration shown on the front and rear plates. |
 | `delivery` | object | Optional; a missing block leaves the courier board idle, so older saves still load. |
 | `delivery.active` | bool | True while a parcel is held. Requires a valid destination and remaining time. |
 | `delivery.destination` | int | Index into the board's drop list; out of range clears the run. |
@@ -195,7 +203,11 @@ bay. Loading does not trust a saved street position; the car always returns to i
 persistence stable across world streaming and matches the GDD rule that owned vehicles live in
 garages. A save taken while driving restores the player on foot at the saved position, then parks
 the owned car back at the lot. Condition and paint are restored with it, so damage and repairs
-survive the session. Older saves without a `garage` block load with an empty lot.
+survive the session. The four directional panel totals restore too, and the car rebuilds one dent
+per damaged panel. A wrecked car saves as `wrecked: true` with zero condition: on load it does not
+spawn a shell at the lot, and the garage can recover it for the $150 maximum quote. A repaired car
+clears the wreck flag and all panel damage. Older saves without a `garage` block load with an
+empty lot; missing `damage`/`wrecked` keys follow the same defaults.
 
 ### Active courier runs
 
@@ -300,7 +312,7 @@ shows the mission id until the game saves that slot again.
 | Money | Ambient and traffic vehicle condition |
 | Mission state (definition id, title, step, checkpoint, timer, reward flag) | Owned car street position (returns to its lot) |
 | Playtime and save timestamp | Camera orbit |
-| Owned vehicle id, paint, and condition | Current pause state |
+| Owned vehicle id, paint, condition, panel damage, and wreck flag | Current pause state |
 | (Future) inventory, world flags | UI state, mouse capture |
 | Audio mix in `settings.json` (separate file) | Selected slot between sessions |
 | Camera sensitivity, invert Y, FOV in `camera_settings.json` (separate file) | Save thumbnails in headless runs |
@@ -356,6 +368,8 @@ state dictionary, not scene paths. See [world-streaming.md](world-streaming.md).
 | S24 | Empty the selected manual slot, press `F9` | Autosave loads instead of failing |
 | S25 | Select slot 2 in the pause menu, save, load | Status and metadata name slot 2; slot 1 is untouched |
 | S26 | Save headless after a thumbnail exists | The stale thumbnail is removed; metadata reports none |
-| S27 | Buy the used car, damage and paint it, save, reload | Ownership, paint, and condition restore; the car is back at its lot |
+| S27 | Buy the used car, dent two panels, paint it, save, reload | Ownership, paint, condition, and both panel totals restore; the car is back at its lot with the dents rebuilt |
 | S28 | Load a save without a `garage` block | The lot is empty and the player owns no car |
 | S29 | Save while driving the owned car, reload | The player is on foot at the saved position; the car is back at the lot |
+| S30 | Wreck the owned car, save, reload | No shell spawns at the lot; the garage reports recovery, and paying $150 returns a clean car |
+| S31 | Load a garage block without `damage` or `wrecked` | The car restores at the saved condition with straight panels and is not treated as a wreck |

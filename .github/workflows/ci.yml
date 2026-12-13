@@ -103,6 +103,12 @@ jobs:
           set -o pipefail
           godot --headless --path game res://tests/radio_test.tscn 2>&1 | tee "$RUNNER_TEMP/radio.log"
 
+      - name: Vehicle damage acceptance test
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path game res://tests/damage_test.tscn 2>&1 | tee "$RUNNER_TEMP/damage.log"
+
       - name: Economy acceptance test
         shell: bash
         run: |
@@ -127,7 +133,11 @@ jobs:
           test -f game/tests/police_test.tscn
           test -f game/tests/ambient_test.tscn
           test -f game/tests/radio_test.tscn
+          test -f game/tests/damage_test.tscn
           test -f game/tests/economy_test.tscn
+          test -f game/scripts/vehicles/engine_smoke.gd
+          test -f game/assets/audio/engine_stall.wav
+          test -f game/assets/audio/engine_restart.wav
           test -f README.md
           test -f CHANGELOG.md
           echo "Required files present."

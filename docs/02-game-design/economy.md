@@ -1,7 +1,7 @@
 # Economy
 
 **Status:** Draft (0.4 slice values active)
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-13
 
 ## Goals
 
@@ -30,7 +30,7 @@ The slice implements **cash only**.
 | Death penalty | 10% of cash, capped at $500 | Damage exists; a knockout costs money without wiping progress |
 | Ammo pack | $80 for 24 rounds | A small, repeatable sink that rewards preparation |
 | Shop reserve cap | 240 rounds | Stops shop stockpiling from trivialising a session |
-| Garage repair | $1.50 per missing condition point, $40 minimum, rounded up to $10; a wreck is $150 | A normal crash costs one ammo pack; a wreck costs most of a mission payout |
+| Garage repair | $1.50 per missing condition point, $40 minimum, rounded up to $10; a wreck is recovered for the $150 maximum | A normal crash costs one ammo pack; a wreck costs most of a mission payout |
 | Used car | $600 | Affordable after First Job ($750); the full-game target is $1,500 once payouts grow |
 | Courier run | $200 per delivery | Repeatable side income; three runs buy the used car, one run covers a repair |
 | Shakedown | $300 per debtor | Faster, higher-risk side income that draws police heat |
@@ -43,10 +43,10 @@ screen is up, and the $500 mission payout still proves reward feedback and save 
 E4-1 adds two walk-up sinks in the safehouse plaza. The ammo counter sells only whole 24-round
 packs, so a reserve with fewer than 24 free slots reports "nearly full" rather than selling a
 partial pack. The garage reads the current vehicle's condition, quotes the scaled price in the
-prompt, and repairs instantly on interact. Collisions with cars, walls, and curbs remove condition,
-but the vehicle still drives; breakdowns and deeper damage belong to E4-8. The plaza is a raised
-slab, so a marked service driveway on its west edge at `z = 45` ramps up from the road; the garage
-and used-car lot are reached through that entrance, while the other curbs stay solid.
+prompt, and repairs instantly on interact. Collisions with cars, walls, and curbs remove condition;
+E4-8 turns that condition into engine wear, smoke, stalls, and panel persistence. The plaza is a
+raised slab, so a marked service driveway on its west edge at `z = 45` ramps up from the road; the
+garage and used-car lot are reached through that entrance, while the other curbs stay solid.
 
 E4-2 adds a used-car lot beside the repair bay. The lot sells the **Marrow 4-door** for **$600**,
 which is reachable after the $500 First Job payout; the full-game $1,500 target assumes the larger
@@ -85,6 +85,17 @@ shakedown, courier, and theft boards are mutually exclusive. The active debtor, 
 and completed/failed counters are saved, so quitting mid-run does not silently cancel or pay it.
 The $300 payout sits between the courier and theft payouts: faster than a delivery, but it leaves
 the player wanted in the district.
+
+E4-8 makes condition a driving resource. A car keeps full power to **62%**, then fades toward a
+**55% floor**; top speed fades below **70%** toward a **70% floor**; service brakes fade below
+**55%** toward **70%**. Uneven side-panel damage adds up to a **0.16** steer pull toward the bent
+corner, while a square hit tracks straight. Steam starts at **46%**, darkens into a heavy plume
+below **22%**, and a hard hit at **26%** or lower can stall the engine for a **2.4 s** automatic
+restart. The floors are deliberately high: a badly damaged car can still limp to the bay instead
+of stranding the player. A wreck cannot be driven in and repaired like a normal car. The player
+reports it on foot at the garage, pays the **$150** maximum quote, and the shell is replaced by a
+clean car in the used-car lot. All four panel totals and the wreck flag are saved with ownership,
+paint, and condition.
 
 ## Full-game economy targets
 
@@ -159,3 +170,6 @@ No telemetry in the slice. All data stays local.
    readable pricing; revisit if playtests show the refusal is confusing.
 5. Should shops appear on the city maps? **Lean:** add icons with the E5-4 shop pass; the plaza
    signage carries discovery for now.
+6. ~~Should a destroyed owned car be lost permanently?~~ **Resolved (E4-8):** no. The burnt shell
+   waits in the street and the garage recovers it for the $150 maximum quote, so a bad crash costs
+   money and time but never silently deletes a $600 purchase.

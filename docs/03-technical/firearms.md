@@ -266,7 +266,7 @@ panic. Police drops themselves are covered by `police_test.tscn`, and pickup col
 - No cover system, suppression, or bullet penetration. Police pistols are the only hostile
   firearm in this pass.
 - Tracers are straight debug lines, not ballistics with travel time or drop.
-- Ammo is stored in the player save, including magazine and reserve. The owned car's paint and
-  condition are stored in the save garage block; ambient vehicle condition is session-only.
-  Breakdowns and deeper damage remain E4-8 work.
+- Ammo is stored in the player save, including magazine and reserve. The owned car's paint,
+  condition, and panel damage are stored in the save garage block; ambient vehicle condition is
+  session-only.
 - Physical-controller aim and trigger feel still need the manual controller pass.

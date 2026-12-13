@@ -162,7 +162,10 @@ static func slip_angle(
 
 
 ## Advance one 60 Hz-style step. `top_speed` is the dry/wet-adjusted ceiling
-## from Vehicle so the governor and the HUD agree.
+## from Vehicle so the governor and the HUD agree. `power_scale` and
+## `brake_scale` default to a healthy car; E4-8 feeds the current damage
+## performance here so the pure handling model stays the single place that
+## converts engine output into tyre forces.
 func step(
 	delta: float,
 	drivetrain: Drivetrain,
@@ -171,12 +174,16 @@ func step(
 	steer_input: float,
 	handbrake: bool,
 	wetness: float,
-	top_speed: float
+	top_speed: float,
+	power_scale := 1.0,
+	brake_scale := 1.0
 ) -> void:
 	delta = clampf(delta, 0.0, 0.05)
 	throttle = clampf(throttle, 0.0, 1.0)
 	brake = clampf(brake, 0.0, 1.0)
 	wetness = clampf(wetness, 0.0, 1.0)
+	power_scale = clampf(power_scale, 0.0, 1.0)
+	brake_scale = clampf(brake_scale, 0.0, 1.0)
 	handbrake_active = handbrake
 
 	var speed_abs := absf(forward_speed)
@@ -187,7 +194,7 @@ func step(
 	steer_angle = move_toward(steer_angle, target_steer, steer_rate * delta)
 
 	drivetrain.update(delta, throttle, brake, forward_speed, handbrake)
-	var drive := drivetrain.wheel_force
+	var drive := drivetrain.wheel_force * power_scale
 	if top_speed > 0.1:
 		if forward_speed > top_speed - 1.5:
 			drive *= clampf((top_speed - forward_speed) / 1.5, 0.0, 1.0)
@@ -211,6 +218,7 @@ func step(
 		brake_demand = 0.0
 	var service_brake := (
 		brake_demand * MAX_BRAKE_FORCE * lerpf(1.0, WET_BRAKE_FLOOR, wetness)
+		* brake_scale
 	)
 	var handbrake_force := HANDBRAKE_FORCE if handbrake else 0.0
 	var engine_brake := 0.0
