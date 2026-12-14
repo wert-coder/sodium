@@ -33,6 +33,9 @@ const POLICE := Color("#FF4D5E")
 const POLICE_BLUE := Color("#4D8DFF")
 const SAFEHOUSE := Color("#45E0D0")
 const INTERIOR_SERVICE := Color("#E0A458")
+const SERVICE_AMMO := Color("#F5C451")
+const SERVICE_GARAGE := Color("#7CC7FF")
+const SERVICE_CAR_LOT := Color("#FF9F6E")
 const MUTED := Color("#93A4B1")
 const STREET_LABEL := Color(0.610, 0.690, 0.750, 0.82)
 const DISTRICT_LABEL := Color(0.850, 0.900, 0.930, 0.10)
@@ -247,6 +250,47 @@ static func interior_service_points(city: CityGenerator) -> Array[Vector3]:
 			continue
 		points.append(entry["room_center"] as Vector3)
 	return points
+
+
+## Walk-up shop icon. Shape carries the same information as colour so the
+## three services stay distinct on a small minimap: ammo is a round, the
+## garage is a bay, and the lot is a sedan silhouette.
+static func draw_service(
+	canvas: CanvasItem,
+	center: Vector2,
+	kind: String,
+	size := 7.0
+) -> void:
+	canvas.draw_circle(center, size * 0.95, OUTLINE)
+	match kind:
+		"garage":
+			var bay := Rect2(
+				center - Vector2(size, size) * 0.5,
+				Vector2(size, size)
+			)
+			canvas.draw_rect(bay, SERVICE_GARAGE, false, 2.0)
+			canvas.draw_line(
+				center + Vector2(-size * 0.5, 0.0),
+				center + Vector2(size * 0.5, 0.0),
+				SERVICE_GARAGE,
+				2.0
+			)
+		"lot":
+			var body := Rect2(
+				center - Vector2(size * 0.68, size * 0.42),
+				Vector2(size * 1.36, size * 0.84)
+			)
+			canvas.draw_rect(body, SERVICE_CAR_LOT)
+			canvas.draw_rect(body, OUTLINE, false, 1.0)
+			for side in [-1.0, 1.0]:
+				canvas.draw_circle(
+					center + Vector2(size * 0.38 * side, size * 0.5),
+					maxf(1.1, size * 0.17),
+					OUTLINE
+				)
+		_:
+			canvas.draw_circle(center, size * 0.62, SERVICE_AMMO)
+			canvas.draw_circle(center, size * 0.2, OUTLINE)
 
 
 ## Street names for the full map. They appear only when the zoom makes the

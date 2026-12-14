@@ -48,7 +48,8 @@ complete. E4-1 shops, garage, safehouse, and repairs are complete, E4-2 vehicle 
 persistence is complete, E4-3 repeatable delivery is complete, E4-4 repeatable theft is complete,
 and E4-5 intimidation is complete. E4-6 ambient events, E4-7 radio, E4-8 vehicle damage,
 repair, and wreck recovery, and E4-9 traffic crash reactions are complete. All Epic E4 stories
-are shipped.
+are shipped. E5-4 walk-up shop panels and shop map icons are complete; the rest of Epic E5 is the
+production district.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -160,18 +161,19 @@ rounded up to $10). Collisions with cars, walls, and curbs remove condition, rep
 safehouse restores health and clears heat, and ammo now survives save/load. A marked service
 driveway on the plaza's west edge at `(-20, 45)` is the only vehicle entrance; the economy suite
 drives a car through it from the road into the bay instead of teleporting. The rules are covered by
-the 567-check economy suite (now including E4-2 through E4-5) plus the 520-check smoke suite. A
+the 650-check economy suite (now including E4-2 through E4-5 and E5-4) plus the 541-check smoke
+suite. A
 manual pass remains for 1080p sign legibility, whether $80 per pack and $40–$150 repairs feel right
 against the $500 payout, prompt readability at the plaza, whether the service entrance reads from
-the west road, and how easy the repair bay is to drive into. Shop menus and shop map icons
-(E5-4) remain future work.
+the west road, and how easy the repair bay is to drive into. The E5-4 shop panel and map glyphs
+now sit on top of these counters.
 
 **E4-2 QA follow-up:** the used-car lot at `(-15.5, 47.5)` sells the Marrow 4-door for $600 to a
 player on foot and spawns it at `(-15.5, 43)`. Ownership, paint, and condition are saved in a root
 `garage` block; older saves without the block load with an empty lot. Loading always returns the
 owned car to the lot, including after a save taken while driving, and the player still restores on
 foot at the saved position. The lot is reached through the marked service driveway on the plaza's
-west edge. The rules are covered by the 567-check economy suite and the 520-check smoke suite. A
+west edge. The rules are covered by the 650-check economy suite and the 541-check smoke suite. A
 manual pass remains for whether $600 feels right after the First Job payout, lot and sign legibility
 at 1080p, whether the spawned car is easy to find and enter, and whether returning the car to the
 lot on load reads clearly (EC12–EC17 in
@@ -183,7 +185,7 @@ the centre. The board refuses a second run while a parcel is held, the objective
 by a live drop/distance/countdown readout, and the world marker plus minimap/full-map blips follow
 the drop. Delivery pays once; expiry or death loses the parcel. The active run, remaining time,
 destination, and completed/expired counters are saved in a root `delivery` block, and older saves
-load with an idle board. The rules are covered by the 567-check economy suite and the 520-check
+load with an idle board. The rules are covered by the 650-check economy suite and the 541-check
 smoke suite. A manual pass remains for whether $200 and three minutes feel right, whether the six
 drops are readable and reachable on foot or by car, board and marker legibility at 1080p, and
 whether the objective override reads clearly beside the mission objective (EC19–EC25 in
@@ -193,8 +195,8 @@ whether the objective override reads clearly beside the mission objective (EC19�
 with a 240-second limit and six curb spawns around the centre. Entering the marked Vulture GT trips
 a 25-heat alarm; the player must drive it into the 7 m lock-up and hand it over. Expiry, a lost car,
 or a knockout drops the run without pay, and the active target, timer, alarm, condition, and
-position are saved in a root `theft` block. The rules are covered by the 567-check economy suite and
-the 520-check smoke suite. A manual pass remains for whether $350 and four minutes feel right,
+position are saved in a root `theft` block. The rules are covered by the 650-check economy suite and
+the 541-check smoke suite. A manual pass remains for whether $350 and four minutes feel right,
 curb-spawn visibility, alarm pressure at 25 heat, lock-up and sign legibility at 1080p, and
 objective/marker clarity (EC26–EC33 in [the test plan](../07-qa-release/test-plan.md)).
 
@@ -205,7 +207,7 @@ range breaks. Completion pays once, reports 20 heat, and the debtor leaves. Shot
 debtor, expiry, or a lost mark cancel without pay; a knockout also pays nothing but does not count
 as a failed run. The shakedown, courier, and theft boards are mutually exclusive. The active debtor,
 timer, pressure, and counters are saved in a root `intimidation` block, and older saves load with an
-idle board. The rules are covered by the 567-check economy suite and the 520-check smoke suite. A
+idle board. The rules are covered by the 650-check economy suite and the 541-check smoke suite. A
 manual pass remains for whether $300 and 150 seconds feel right, whether the three-second hold and
 5 m radius are readable, debtor and board legibility at 1080p, the 20-heat police pressure, and
 whether the violet marker reads distinctly from the courier and theft markers (EC34–EC42 in
@@ -265,7 +267,7 @@ reload rebuilds dents and lamp wear. A wrecked owned car stays a shell in the st
 entered, and no fresh car spawns at the lot until the player reports it on foot at the garage.
 Recovery costs the $150 maximum quote, removes the shell, clears the wreck flag, and returns a
 full-condition car to the lot. Damage and recovery are covered by the damage acceptance suite
-(now 189 checks with E4-9) alongside the smoke, world, and economy gates. A manual pass remains
+(now 196 checks with E4-9) alongside the smoke, world, and economy gates. A manual pass remains
 for the wear thresholds at speed, smoke and plume readability at 1080p, stall audio and notice
 frequency, steering pull in traffic, and recovery wording (DM1–DM10 in
 [the test plan](../07-qa-release/test-plan.md)).
@@ -282,11 +284,26 @@ traffic car releases its intersection reservation and detour, coasts out of the 
 the lane AI; a parked car can be shoved with no driver. Three short-lived sparks mark the point,
 the player-involved crash keeps the non-positional mix, and ambient shunts use positional voices.
 Recycled traffic is repaired before it returns to the near ring, so ambient condition remains
-session-only. The damage suite grew 143→189 with pure closing-speed/push/stun/spin checks, a live
+session-only. The damage suite grew 143→196 with pure closing-speed/push/stun/spin checks, a live
 two-car shunt, spark and shared-cooldown checks, driverless recovery, and cap coverage. A manual
 pass remains for shunt feel at low and high speed, whether the spin is catchable, spark and crash
 readability in traffic, and whether ambient wrecking is too frequent (V8 and DM11–DM14 in
 [the test plan](../07-qa-release/test-plan.md)).
+
+**E5-4 QA follow-up:** every walk-up service now opens a paused shop panel instead of buying on
+the first press. The panel shows current cash and one row per action; disabled rows keep their
+reason visible. The ammo counter's box stepper caps at free reserve room and cash, and the row
+total updates with the count before a single atomic charge. The garage offers the quoted repair,
+the owned-car repaint, or the $150 wreck recovery as applicable; the lot confirms the Marrow
+purchase. A successful sale keeps the panel open while another action remains and closes it when
+the service is sold out. The panel refuses to stack on the pause menu or contract desk, and `Esc`
+closes it before either. The minimap shows ammo, garage, and car-lot glyphs only while the shops
+sit inside its window; the full map always shows all three, and the legend names them. The
+economy suite grew 586→650 checks with menu opening/closing, pause state, row text and disabled
+reasons, multi-box totals and caps, recovery through the panel, and unknown-row refusal. A manual
+pass remains for panel readability at 1080p, focus order on keyboard and gamepad, the box stepper
+at the reserve cap, and whether the three map glyphs read apart at minimap size (EC2–EC2b,
+EC11b, and DM11 in [the test plan](../07-qa-release/test-plan.md)).
 
 ## Epic E5 — Production district (0.5)
 
@@ -295,7 +312,7 @@ readability in traffic, and whether ambient wrecking is too frequent (V8 and DM1
 | E5-1 | Art-pass Lowline district with kits | P0 | XL | 0.5 |
 | E5-2 | Six authored missions | P0 | XL | 0.5 |
 | E5-3 | Two contacts + relationship state | P0 | L | 0.5 |
-| E5-4 | Safehouse, garage, three shops | P0 | L | 0.5 |
+| E5-4 | Safehouse, garage, three shops | P0 | L | 0.5 ✅ |
 | E5-5 | Character base mesh + NPC variants | P0 | XL | 0.5 |
 | E5-6 | Full HUD/UI art pass + phone | P0 | L | 0.5 |
 | E5-7 | Rain weather + wet materials | P1 | L | 0.5 |

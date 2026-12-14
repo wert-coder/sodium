@@ -44,13 +44,13 @@ The first launch imports assets and may take a few seconds.
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (534 checks: missions, checkpoints, save slots, autosave, minimap/map, signals, economy, vehicles, directional damage and skid audio, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, radio, settings, controller input and glyphs)
+# Headless integration test (541 checks: missions, checkpoints, save slots, autosave, minimap/map, shop map glyphs, signals, economy, vehicles, directional damage and skid audio, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, radio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # World acceptance (536 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors, street furniture, and the save round-trip)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
 
-# Economy acceptance (586 checks: ammo packs and reserve cap, repair quotes, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, safehouse rest, prompt precedence, ammo save/load)
+# Economy acceptance (650 checks: shop panel rows/refusals, multi-box ammo quantities and reserve cap, repair/repaint/recovery rows, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, safehouse rest, prompt precedence, ammo save/load)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/economy_test.tscn
 
 # Melee acceptance (143 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking with a visible driver exit, input spam, pause, driving lockout)
@@ -74,7 +74,7 @@ The first launch imports assets and may take a few seconds.
 # Radio acceptance (72 checks: station registry, generated ident and tracks, Radio bus/send, enter/exit and cross-car resume, power persistence, track/ident sequencing and wrap, HUD, tree pause, slider, save exclusion, death cleanup)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/radio_test.tscn
 
-# Vehicle damage acceptance (189 checks: wear curves, power/top-speed/brake loss, steering pull, smoke levels, stall/restart, HUD engine states, generated stall/restart audio, directional repair, car-to-car closing speed/push/spin, a live two-car shunt, traffic-subclass response, driverless crash recovery, owned-car wreck recovery, and damage persistence)
+# Vehicle damage acceptance (196 checks: wear curves, power/top-speed/brake loss, steering pull, smoke levels, stall/restart, HUD engine states, generated stall/restart audio, directional repair, car-to-car closing speed/push/spin, a live two-car shunt, traffic-subclass response, driverless crash recovery, owned-car wreck recovery, and damage persistence)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/damage_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries
@@ -312,7 +312,9 @@ the issue tracker, pull requests, CI, and release assets.
 - Safehouse plaza economy: a yellow ammo counter west of the safehouse sells 24-round packs for
   $80 (240-round shop cap), a blue garage bay repairs the current car instantly for $1.50 per
   missing condition point with a $40 minimum, rounded up to $10, and an orange used-car lot sells
-  the Marrow 4-door for $600. An amber courier board on the east side of the plaza starts a
+  the Marrow 4-door for $600. Each walk-up opens a paused panel with priced rows; the ammo row
+  carries a box stepper, and the minimap and full map give the three shops distinct glyphs. An
+  amber courier board on the east side of the plaza starts a
   randomized three-minute delivery run for $200; the objective panel and both maps point to the
   drop, and a run resumes after save/load. A gold chop-shop shutter beside it pays $350 for a
   marked Vulture GT driven back to its 7 m lock-up within four minutes; entering the car trips a

@@ -52,6 +52,8 @@ func _input(event: InputEvent) -> void:
 		var map_screen := get_tree().get_first_node_in_group("map_screen") as MapScreen
 		if map_screen != null and map_screen.is_open():
 			return
+		if _modal_open():
+			return
 		toggle()
 		get_viewport().set_input_as_handled()
 		return
@@ -71,10 +73,12 @@ func toggle() -> void:
 func open() -> void:
 	if visible:
 		return
-	# The map screen owns the paused UI while it is open; opening the pause
-	# menu underneath it would stack two full-screen layers.
+	# The map screen, contract desk, and shop own the paused UI while open;
+	# opening the pause menu underneath one would stack two full-screen layers.
 	var map_screen := get_tree().get_first_node_in_group("map_screen") as MapScreen
 	if map_screen != null and map_screen.is_open():
+		return
+	if _modal_open():
 		return
 	SaveManager.cache_thumbnail()
 	visible = true
@@ -100,6 +104,17 @@ func close() -> void:
 
 func is_open() -> bool:
 	return visible
+
+
+## True while a child modal already owns the paused input and mouse.
+func _modal_open() -> bool:
+	for group in ["job_log", "shop_menu"]:
+		var modal := get_tree().get_first_node_in_group(group)
+		if modal == null:
+			continue
+		if modal.has_method("is_open") and bool(modal.call("is_open")):
+			return true
+	return false
 
 
 func _build_ui() -> void:

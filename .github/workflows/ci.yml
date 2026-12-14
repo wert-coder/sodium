@@ -137,6 +137,7 @@ jobs:
           test -f game/tests/economy_test.tscn
           test -f game/scripts/vehicles/engine_smoke.gd
           test -f game/scripts/core/vehicle_impact.gd
+          test -f game/scripts/ui/shop_menu.gd
           test -f game/assets/audio/engine_stall.wav
           test -f game/assets/audio/engine_restart.wav
           test -f README.md

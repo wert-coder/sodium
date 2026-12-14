@@ -266,9 +266,11 @@ from the lot beside the garage, a repeatable courier board paying $200 for a thr
 delivery, a gold chop-shop shutter paying $350 for a marked car delivered within four minutes,
 and a violet shakedown board paying $300 for a three-second gunpoint hold within 150 seconds.
 The car's ownership, paint, condition, and directional panel damage are saved; loading returns it
-to the lot, and a wreck must be recovered for $150. An active
-courier, theft, or shakedown run also survives save/load, while expiry or death loses the parcel,
-car, or debtor without pay. Shop menus are next.
+to the lot, and a wreck must be recovered for $150. Every walk-up service opens a paused panel:
+the ammo counter sells one or more whole 24-round boxes with a live total, the garage offers the
+quoted repair, a repaint, or wreck recovery, and the lot confirms the Marrow purchase. Disabled
+rows explain a full reserve or a short wallet. An active courier, theft, or shakedown run also
+survives save/load, while expiry or death loses the parcel, car, or debtor without pay.
 Numbers are placeholders for testing feedback and save persistence. See
 [economy.md](economy.md).
 

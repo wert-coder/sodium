@@ -1,10 +1,10 @@
 extends Node
-## Economy acceptance probe for E4-1 through E4-5.
+## Economy acceptance probe for E4-1 through E4-5 and E5-4.
 ##
-## Exercises the walk-up ammo shop, garage repair quotes and transactions,
-## safehouse rest, vehicle condition, the used-car lot, owned-vehicle save
-## persistence, courier runs, car theft, intimidation, prompt precedence, HUD
-## feedback, and firearm-ammo save persistence. Run:
+## Exercises the paused shop panel, ammo boxes and quantities, garage repair
+## quotes and transactions, safehouse rest, vehicle condition, the used-car
+## lot, owned-vehicle save persistence, courier runs, car theft, intimidation,
+## prompt precedence, HUD feedback, and firearm-ammo save persistence. Run:
 ##   Godot --headless --path game res://tests/economy_test.tscn
 ## Exits non-zero on failure so CI can gate on it.
 
@@ -18,6 +18,9 @@ var ammo_shop: ServicePoint = null
 var garage: ServicePoint = null
 var service_driveway: ServiceDriveway = null
 var car_lot: ServicePoint = null
+var shop_menu: ShopMenu = null
+var pause_menu: PauseMenu = null
+var job_log: JobLog = null
 var safehouse: Safehouse = null
 var police: PoliceDirector = null
 var vehicle_garage: VehicleGarage = null
@@ -58,6 +61,9 @@ func _ready() -> void:
 	garage = scene.get_node_or_null("Garage") as ServicePoint
 	service_driveway = scene.get_node_or_null("ServiceDriveway") as ServiceDriveway
 	car_lot = scene.get_node_or_null("CarLot") as ServicePoint
+	shop_menu = scene.get_node_or_null("ShopMenu") as ShopMenu
+	pause_menu = scene.get_node_or_null("PauseMenu") as PauseMenu
+	job_log = scene.get_node_or_null("JobLog") as JobLog
 	safehouse = scene.get_node_or_null("Safehouse") as Safehouse
 	police = scene.get_node_or_null("Police") as PoliceDirector
 	vehicle_garage = scene.get_node_or_null("VehicleGarage") as VehicleGarage
@@ -71,6 +77,9 @@ func _ready() -> void:
 		or garage == null
 		or service_driveway == null
 		or car_lot == null
+		or shop_menu == null
+		or pause_menu == null
+		or job_log == null
 		or safehouse == null
 		or vehicle_garage == null
 		or delivery_job == null
@@ -142,6 +151,8 @@ func _check_setup() -> void:
 		"the driveway covers the raised sidewalk curb"
 	)
 	_check(car_lot.is_in_group("service_points"), "the car lot joins the service group")
+	_check(shop_menu.is_in_group("shop_menu"), "the shop panel joins its input group")
+	_check(not shop_menu.is_open(), "the shop panel starts closed")
 	_check(car_lot.vehicle_garage == vehicle_garage, "the car lot sells through the vehicle garage")
 	_check(vehicle_garage.is_in_group("vehicle_garage"), "the vehicle garage registers for saving")
 	_check(ServicePoint.AMMO_PRICE == 80, "an ammo pack costs $80")
@@ -353,8 +364,44 @@ func _check_ammo_shop() -> void:
 	_check(ammo_shop.ammo_room() == 192, "the reserve reports 192 rounds of room")
 	_check(hud.prompt_label.text.contains("$80"), "the ammo prompt names the price")
 
+	var rows := ammo_shop.offers()
+	_check(rows.size() == 1, "the ammo counter offers one row")
+	_check(rows[0]["id"] == "ammo", "the row is the 24-round box")
+	_check(rows[0]["max_count"] == 6, "the box count is capped by cash and reserve room")
+	_check(ammo_shop.has_purchasable_offer(), "a stocked counter has something to sell")
+	_check(ammo_shop.refusal_reason().is_empty(), "a stocked counter has no refusal")
+
 	purchase_count = 0
 	_send_interact()
+	await _wait_frames(2)
+	_check(shop_menu.is_open(), "the ammo counter opens the shop panel")
+	_check(shop_menu.offer_button("ammo") != null, "the panel lists the ammo box")
+	_check(shop_menu.offer_button("ammo").text.contains("$80"), "the panel names the box price")
+	_check(not shop_menu.offer_button("ammo").disabled, "an affordable box is enabled")
+	_check(purchase_count == 0, "opening the panel does not charge the player")
+
+	# The shop owns the paused UI: neither the pause menu nor the contract
+	# desk may stack on top of it, and the shop may not stack on them.
+	pause_menu.toggle()
+	_check(not pause_menu.is_open(), "the pause menu does not open over the shop")
+	_check(shop_menu.is_open() and get_tree().paused, "the shop keeps the paused input")
+	job_log.open()
+	_check(not job_log.is_open(), "the contract desk does not open over the shop")
+
+	_check(shop_menu.max_quantity() == 6, "the panel caps boxes to cash and reserve room")
+	shop_menu.set_quantity(3)
+	_check(shop_menu.quantity() == 3, "the panel takes a box count")
+	_check(shop_menu.offer_button("ammo").text.contains("×3"), "the row shows the chosen count")
+	_check(shop_menu.offer_button("ammo").text.contains("$240"), "the row quotes the total")
+	shop_menu.set_quantity(1)
+
+	_check(not shop_menu.activate_offer("bogus"), "an unknown row is refused")
+	_check(purchase_count == 0, "an unknown row costs nothing")
+	_check(
+		get_viewport().gui_get_focus_owner() == shop_menu.offer_button("ammo"),
+		"the first enabled row takes focus"
+	)
+	_send_action("interact")
 	await _wait_frames(2)
 	_check(purchase_count == 1, "the ammo sale emits the purchased signal")
 	_check(purchased_kind == ServicePoint.Kind.AMMO, "the sale reports the ammo service")
@@ -363,6 +410,23 @@ func _check_ammo_shop() -> void:
 	_check(GameState.money == 420, "the sale removes exactly $80")
 	_check(hud.ammo_label.text == "12 / 72", "the HUD shows the new reserve")
 	_check(hud.toast_label.text == "Bought 24 rounds — $80", "the sale shows its toast")
+	_check(shop_menu.is_open(), "the panel stays open while more boxes fit")
+	_send_action("release_mouse")
+	await _wait_frames(1)
+	_check(not shop_menu.is_open(), "leaving the counter closes the panel")
+	_check(not get_tree().paused, "closing the shop resumes the world")
+	_check(not pause_menu.is_open(), "closing the shop does not open the pause menu")
+
+	# The reverse direction: a paused menu owns input, so a service cannot
+	# raise its panel underneath it.
+	pause_menu.open()
+	await _wait_frames(1)
+	_check(pause_menu.is_open(), "the pause menu opens normally")
+	shop_menu.open(ammo_shop)
+	_check(not shop_menu.is_open(), "the shop does not open over the pause menu")
+	pause_menu.close()
+	await _wait_frames(1)
+	_check(not pause_menu.is_open(), "the pause menu closes")
 
 	# A wallet below the pack price is refused before any state changes.
 	GameState.set_money(79)
@@ -373,6 +437,11 @@ func _check_ammo_shop() -> void:
 	_check(denial_count == 1, "the refused ammo sale emits the denial signal")
 	_check(denied_reason.contains("Need $80"), "the refusal names the missing cash")
 	_check(hud.toast_label.text.contains("Need $80"), "the refusal toast explains the cost")
+	_check(not shop_menu.is_open(), "an unaffordable visit stays out of the panel")
+	_check(
+		ammo_shop.refusal_reason().contains("Need $80"),
+		"the ammo service reports the missing cash"
+	)
 
 	# Whole packs only: 12 free slots cannot take a 24-round pack.
 	player.firearm.debug_set_ammo(12, ServicePoint.MAX_RESERVE - 12)
@@ -380,6 +449,10 @@ func _check_ammo_shop() -> void:
 	await _wait_frames(2)
 	_check(not ammo_shop.can_sell_ammo(), "a reserve without room for a full pack refuses the sale")
 	_check(hud.prompt_label.text == "Ammo reserve nearly full", "a near-full reserve says so")
+	_check(
+		ammo_shop.refusal_reason() == "Ammo reserve nearly full",
+		"the near-full counter explains the pack rule"
+	)
 	_send_interact()
 	await _wait_frames(2)
 	_check(
@@ -387,6 +460,7 @@ func _check_ammo_shop() -> void:
 		"a near-full reserve does not receive a partial pack"
 	)
 	_check(GameState.money == 500, "a near-full reserve does not charge for a partial pack")
+	_check(not shop_menu.is_open(), "a near-full reserve does not open the panel")
 
 	# Exactly one pack of room is still a valid sale and hits the cap.
 	player.firearm.debug_set_ammo(
@@ -395,10 +469,18 @@ func _check_ammo_shop() -> void:
 	)
 	await _wait_frames(2)
 	_check(ammo_shop.can_sell_ammo(), "a reserve with exactly one pack of room can buy")
+	_check(ammo_shop.offers()[0]["max_count"] == 1, "one free pack caps the box count at one")
 	_send_interact()
+	await _wait_frames(2)
+	_check(shop_menu.is_open(), "the last pack opens the panel")
+	_check(shop_menu.max_quantity() == 1, "the panel shows the single-box cap")
+	shop_menu.set_quantity(4)
+	_check(shop_menu.quantity() == 1, "the panel clamps the box count to the cap")
+	_check(shop_menu.activate_offer("ammo"), "the panel commits the last pack")
 	await _wait_frames(2)
 	_check(player.firearm.reserve == ServicePoint.MAX_RESERVE, "the last pack fills the reserve")
 	_check(GameState.money == 420, "the last pack charges the normal price")
+	_check(not shop_menu.is_open(), "a filled reserve closes the panel")
 
 	await _wait_frames(2)
 	_check(hud.prompt_label.text == "Ammo reserve full", "a full reserve reports full")
@@ -462,8 +544,20 @@ func _check_garage() -> void:
 	await _wait_frames(2)
 	_check(hud.prompt_label.text.contains("Repair (50%)"), "the garage prompt shows condition")
 	_check(hud.prompt_label.text.contains("$80"), "the garage prompt shows the quote")
+	_check(garage.offers()[0]["id"] == "repair", "a damaged car offers a repair row")
+	_check(garage.offers()[0]["price"] == 80, "the repair row quotes the same price")
 	purchase_count = 0
 	_send_interact()
+	await _wait_frames(2)
+	_check(shop_menu.is_open(), "the repair bay opens the shop panel")
+	_check(shop_menu.offer_button("repair") != null, "the panel lists the repair")
+	_check(
+		shop_menu.offer_button("repair").text.contains("Condition 50%")
+		and shop_menu.offer_button("repair").text.contains("$80"),
+		"the repair row shows condition and price"
+	)
+	_check(purchase_count == 0, "opening the bay does not charge the player")
+	_check(shop_menu.activate_offer("repair"), "the panel commits the repair")
 	await _wait_frames(2)
 	_check(purchase_count == 1, "the repair emits the purchased signal")
 	_check(purchased_kind == ServicePoint.Kind.GARAGE, "the repair reports the garage service")
@@ -682,9 +776,22 @@ func _check_car_lot() -> void:
 	await _wait_frames(3)
 
 	# A successful purchase charges once, spawns the car, and refuses a repeat.
+	_check(car_lot.offers()[0]["id"] == "buy", "an unowned lot offers the car")
+	_check(car_lot.offers()[0]["price"] == 600, "the lot row quotes the car price")
 	purchase_count = 0
 	_send_interact()
 	await _wait_frames(2)
+	_check(shop_menu.is_open(), "the used-car lot opens the shop panel")
+	_check(shop_menu.offer_button("buy") != null, "the panel lists the car")
+	_check(
+		shop_menu.offer_button("buy").text.contains("MARROW 4-DOOR")
+		and shop_menu.offer_button("buy").text.contains("$600"),
+		"the car row names the sedan and its price"
+	)
+	_check(purchase_count == 0, "opening the lot does not charge the player")
+	_check(shop_menu.activate_offer("buy"), "the panel commits the car purchase")
+	await _wait_frames(2)
+	_check(not shop_menu.is_open(), "buying the car closes the panel")
 	_check(purchase_count == 1, "the car sale emits the purchased signal")
 	_check(purchased_kind == ServicePoint.Kind.CAR_LOT, "the sale reports the car lot service")
 	_check(purchased_cost == ServicePoint.VEHICLE_PRICE, "the sale reports the car price")
@@ -728,6 +835,11 @@ func _check_car_lot() -> void:
 	await _wait_frames(2)
 	_check(GameState.money == 400, "a second car purchase costs nothing")
 	_check(denied_reason.contains("already own"), "the repeat refusal says the car is owned")
+	_check(not shop_menu.is_open(), "an owned lot stays out of the panel")
+	_check(
+		car_lot.offers()[0]["reason"].contains("already own"),
+		"the owned lot reports its refusal reason"
+	)
 
 
 ## The owned car is a persistent object, not just a purchase flag: it carries a
@@ -755,8 +867,19 @@ func _check_owned_presentation() -> void:
 		hud.prompt_label.text.contains("Repaint (Copper)") and hud.prompt_label.text.contains("$80"),
 		"a clean owned car offers a named repaint"
 	)
+	_check(garage.offers()[0]["id"] == "repaint", "a clean owned car offers the paint bay")
+	_check(garage.offers()[0]["price"] == 80, "the paint row quotes its price")
 	purchase_count = 0
 	_send_interact()
+	await _wait_frames(2)
+	_check(shop_menu.is_open(), "the paint bay opens the shop panel")
+	_check(shop_menu.offer_button("repaint") != null, "the panel lists the repaint")
+	_check(
+		shop_menu.offer_button("repaint").text.contains("Current paint Copper"),
+		"the paint row names the current colour"
+	)
+	_check(purchase_count == 0, "opening the paint bay does not charge the player")
+	_check(shop_menu.activate_offer("repaint"), "the panel commits the repaint")
 	await _wait_frames(2)
 	_check(purchase_count == 1, "the repaint emits the purchased signal")
 	_check(purchased_kind == ServicePoint.Kind.GARAGE, "the repaint reports the garage service")
@@ -768,6 +891,9 @@ func _check_owned_presentation() -> void:
 		"the repaint reaches the live car"
 	)
 	_check(hud.toast_label.text == "Repainted graphite — $80", "the repaint shows its toast")
+	_check(shop_menu.is_open(), "the paint bay stays open for another colour")
+	shop_menu.close()
+	await _wait_frames(1)
 	garage.global_position = garage_home
 	player.exit_vehicle()
 	await _wait_physics(3)
@@ -2176,8 +2302,12 @@ func _find_car() -> Vehicle:
 
 
 func _send_interact() -> void:
+	_send_action("interact")
+
+
+func _send_action(action: String) -> void:
 	var event := InputEventAction.new()
-	event.action = "interact"
+	event.action = action
 	event.pressed = true
 	get_viewport().push_input(event)
 

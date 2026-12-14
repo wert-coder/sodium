@@ -1710,6 +1710,30 @@ func _check_map(hud: HUD, mission_ref: MissionManager, scene_ref: Node) -> void:
 	var expected := center + offset * minimap.pixels_per_meter()
 	_check(projected.distance_to(expected) < 0.01, "minimap projects mission markers")
 
+	var shops := minimap.service_points()
+	_check(shops.size() == 3, "minimap marks the three walk-up shops")
+	var shop_kinds: Array[String] = []
+	for shop in shops:
+		shop_kinds.append(String(shop["kind"]))
+	_check(
+		shop_kinds.has("ammo") and shop_kinds.has("garage") and shop_kinds.has("lot"),
+		"minimap keeps the three shop glyphs distinct"
+	)
+	var shop_markers := map_screen.service_markers()
+	_check(shop_markers.size() == 3, "the full map exposes the three shop markers")
+	for shop_marker in shop_markers:
+		var shop_world: Vector3 = shop_marker["position"]
+		var shop_point := minimap.world_to_local(shop_world)
+		var matched := false
+		for shop in shops:
+			var entry_point: Vector2 = shop["point"]
+			if (
+				String(shop["kind"]) == String(shop_marker["kind"])
+				and entry_point.distance_to(shop_point) < 0.01
+			):
+				matched = true
+		_check(matched, "the %s shop projects onto the minimap" % shop_marker["kind"])
+
 	var marker := mission_ref.get_active_marker()
 	_check(not marker.is_empty(), "mission exposes an active map marker")
 	if not marker.is_empty():
@@ -2357,6 +2381,12 @@ func _check_economy_wiring(
 	event.action = "interact"
 	event.pressed = true
 	get_viewport().push_input(event)
+	await _wait_frames(2)
+	var shop_menu := get_tree().get_first_node_in_group("shop_menu") as ShopMenu
+	_check(shop_menu != null and shop_menu.is_open(), "the ammo shop opens the shop panel")
+	if shop_menu != null:
+		shop_menu.activate_offer("ammo")
+		shop_menu.close()
 	await _wait_frames(2)
 	_check(player.firearm.reserve == 72, "the ammo shop adds reserve rounds")
 	_check(GameState.money == 420, "the ammo shop charges the pack price")

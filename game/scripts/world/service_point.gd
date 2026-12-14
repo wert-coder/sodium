@@ -33,6 +33,9 @@ var kind := Kind.AMMO
 var player: PlayerController = null
 var hud: HUD = null
 var vehicle_garage: VehicleGarage = null
+## Paused shop panel shared by every walk-up service. Main wires it in; a
+## standalone service (tests, tools) falls back to the old one-action purchase.
+var shop_menu = null
 
 var _inside := false
 var _last_prompt := ""
@@ -47,11 +50,13 @@ func _ready() -> void:
 func setup(
 	player_ref: PlayerController,
 	hud_ref: HUD,
-	garage_ref: VehicleGarage = null
+	garage_ref: VehicleGarage = null,
+	menu_ref = null
 ) -> void:
 	player = player_ref
 	hud = hud_ref
 	vehicle_garage = garage_ref
+	shop_menu = menu_ref
 	_refresh_prompt(true)
 
 
@@ -71,13 +76,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not event.is_action_pressed("interact"):
 		return
-	match kind:
-		Kind.AMMO:
-			_buy_ammo()
-		Kind.GARAGE:
-			_service_garage()
-		Kind.CAR_LOT:
-			_buy_vehicle()
+	_open_shop()
 	get_viewport().set_input_as_handled()
 
 
@@ -163,6 +162,235 @@ func _prompt_text() -> String:
 	return "{interact} — Repair (%d%%) $%d" % [int(round(car.condition)), repair_cost(car)]
 
 
+## Shop menu rows for the current state. The menu renders this list and never
+## inspects the player or garage itself, so prices and refusal rules stay in
+## one place. A disabled primary row carries the reason the service is closed.
+func offers() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	match kind:
+		Kind.AMMO:
+			rows.append(_ammo_offer())
+		Kind.GARAGE:
+			rows.append_array(_garage_offers())
+		Kind.CAR_LOT:
+			rows.append(_car_lot_offer())
+	return rows
+
+
+func menu_title() -> String:
+	match kind:
+		Kind.GARAGE:
+			return "REPAIR BAY"
+		Kind.CAR_LOT:
+			return "USED CAR LOT"
+		_:
+			return "AMMO COUNTER"
+
+
+## A walk-up with no action available still explains itself through the old
+## toast instead of opening a panel with every button disabled.
+func has_purchasable_offer() -> bool:
+	for row in offers():
+		if bool(row.get("enabled", false)):
+			return true
+	return false
+
+
+func refusal_reason() -> String:
+	for row in offers():
+		if bool(row.get("enabled", false)):
+			return ""
+		var reason := String(row.get("reason", ""))
+		if not reason.is_empty():
+			return reason
+		var title := String(row.get("title", ""))
+		if not title.is_empty():
+			return title
+	return "Nothing to buy"
+
+
+## Runs the action behind a menu row. The menu calls this after its own
+## enabled check; the transaction revalidates so a stale panel or a direct
+## test call cannot buy something the current state no longer offers.
+func commit_offer(id: String, count := 1) -> bool:
+	match kind:
+		Kind.AMMO:
+			return id == "ammo" and _buy_ammo(count)
+		Kind.GARAGE:
+			match id:
+				"repair":
+					return _repair_vehicle()
+				"repaint":
+					return _repaint_vehicle()
+				"recover":
+					return _recover_owned_vehicle()
+		Kind.CAR_LOT:
+			return id == "buy" and _buy_vehicle()
+	return false
+
+
+## Map glyph kind for CityMap, which stays decoupled from the service enum.
+func map_kind() -> String:
+	match kind:
+		Kind.GARAGE:
+			return "garage"
+		Kind.CAR_LOT:
+			return "lot"
+		_:
+			return "ammo"
+
+
+func _open_shop() -> void:
+	if not has_purchasable_offer():
+		var reason := refusal_reason()
+		if not reason.is_empty():
+			_deny(reason)
+		return
+	if shop_menu != null:
+		shop_menu.open(self)
+		return
+	# Standalone services keep the old one-action path so tools and probes
+	# still work without the UI layer.
+	for row in offers():
+		if bool(row.get("enabled", false)):
+			commit_offer(String(row["id"]), 1)
+			return
+
+
+func _ammo_offer() -> Dictionary:
+	var reserve := 0
+	if player != null and player.firearm != null:
+		reserve = player.firearm.reserve
+	var room := ammo_room()
+	var max_packs := mini(
+		int(room / AMMO_ROUNDS),
+		int(GameState.money / AMMO_PRICE)
+	)
+	var reason := ""
+	if room <= 0:
+		reason = "Ammo reserve full"
+	elif room < AMMO_ROUNDS:
+		reason = "Ammo reserve nearly full"
+	elif GameState.money < AMMO_PRICE:
+		reason = "Need $%d for %d rounds" % [AMMO_PRICE, AMMO_ROUNDS]
+	return {
+		"id": "ammo",
+		"title": "24-round box",
+		"detail": "Reserve %d / %d" % [reserve, MAX_RESERVE],
+		"price": AMMO_PRICE,
+		"unit": AMMO_ROUNDS,
+		"max_count": maxi(1, max_packs),
+		"enabled": reason.is_empty(),
+		"reason": reason,
+	}
+
+
+func _garage_offers() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	if player == null:
+		return rows
+	if not player.in_vehicle:
+		if not _owned_recovery_available():
+			rows.append(_idle_offer("Drive a vehicle into the bay"))
+			return rows
+		var cost := VehicleGarage.RECOVERY_COST
+		rows.append({
+			"id": "recover",
+			"title": "Recover %s" % VehicleGarage.DISPLAY_NAME,
+			"detail": "Wrecked · returns to the lot",
+			"price": cost,
+			"unit": 1,
+			"max_count": 1,
+			"enabled": GameState.money >= cost,
+			"reason": "" if GameState.money >= cost else "Need $%d for recovery" % cost,
+		})
+		return rows
+	if not is_instance_valid(player.current_car):
+		rows.append(_idle_offer("Drive a vehicle into the bay"))
+		return rows
+	var car := player.current_car
+	if car.destroyed:
+		rows.append(_idle_offer("That car is a burnt shell"))
+		return rows
+	if car.needs_repair():
+		var cost := repair_cost(car)
+		rows.append({
+			"id": "repair",
+			"title": "Repair vehicle",
+			"detail": "Condition %d%%" % int(round(car.condition)),
+			"price": cost,
+			"unit": 1,
+			"max_count": 1,
+			"enabled": GameState.money >= cost,
+			"reason": "" if GameState.money >= cost else "Need $%d for repairs" % cost,
+		})
+		return rows
+	if vehicle_garage != null and car == vehicle_garage.owned_car:
+		rows.append({
+			"id": "repaint",
+			"title": "Repaint vehicle",
+			"detail": "Current paint %s" % vehicle_garage.paint_name(),
+			"price": REPAINT_PRICE,
+			"unit": 1,
+			"max_count": 1,
+			"enabled": GameState.money >= REPAINT_PRICE,
+			"reason": (
+				"" if GameState.money >= REPAINT_PRICE
+				else "Need $%d for paint" % REPAINT_PRICE
+			),
+		})
+		return rows
+	rows.append(_idle_offer("Vehicle in good condition"))
+	return rows
+
+
+func _car_lot_offer() -> Dictionary:
+	if vehicle_garage == null:
+		return _idle_offer("The lot is closed")
+	if vehicle_garage.owned:
+		return {
+			"id": "owned",
+			"title": "%s — owned" % VehicleGarage.DISPLAY_NAME,
+			"detail": "Paint %s · condition %d%%" % [
+				vehicle_garage.paint_name(),
+				int(round(vehicle_garage.current_condition())),
+			],
+			"price": 0,
+			"unit": 1,
+			"max_count": 1,
+			"enabled": false,
+			"reason": "You already own the car",
+		}
+	if player != null and player.in_vehicle:
+		return _idle_offer("Step out to buy the car")
+	var reason := ""
+	if GameState.money < VEHICLE_PRICE:
+		reason = "Need $%d for the car" % VEHICLE_PRICE
+	return {
+		"id": "buy",
+		"title": "Buy %s" % VehicleGarage.DISPLAY_NAME,
+		"detail": "4-door sedan · %d%% condition" % int(round(Vehicle.MAX_CONDITION)),
+		"price": VEHICLE_PRICE,
+		"unit": 1,
+		"max_count": 1,
+		"enabled": reason.is_empty(),
+		"reason": reason,
+	}
+
+
+func _idle_offer(text: String) -> Dictionary:
+	return {
+		"id": "idle",
+		"title": text,
+		"detail": "",
+		"price": 0,
+		"unit": 1,
+		"max_count": 1,
+		"enabled": false,
+		"reason": text,
+	}
+
+
 ## Cost scales with missing condition and rounds to $10 so the prompt stays
 ## readable. A full repair is always worth roughly one mission payout.
 static func repair_cost(car: Vehicle) -> int:
@@ -173,20 +401,23 @@ static func repair_cost(car: Vehicle) -> int:
 	return int(ceil(raw / float(REPAIR_STEP))) * REPAIR_STEP
 
 
-func _buy_ammo() -> bool:
+func _buy_ammo(count := 1) -> bool:
 	if player == null or player.firearm == null:
 		return false
-	if not can_sell_ammo():
+	count = maxi(1, count)
+	var rounds := count * AMMO_ROUNDS
+	var cost := count * AMMO_PRICE
+	if ammo_room() < rounds:
 		_deny(_ammo_full_reason())
 		return false
-	if GameState.money < AMMO_PRICE:
-		_deny("Need $%d for %d rounds" % [AMMO_PRICE, AMMO_ROUNDS])
+	if GameState.money < cost:
+		_deny("Need $%d for %d rounds" % [cost, rounds])
 		return false
-	GameState.set_money(GameState.money - AMMO_PRICE)
-	player.firearm.add_reserve(AMMO_ROUNDS)
+	GameState.set_money(GameState.money - cost)
+	player.firearm.add_reserve(rounds)
 	Sfx.play("cash", -6.0, 0.96)
-	GameState.show_toast("Bought %d rounds — $%d" % [AMMO_ROUNDS, AMMO_PRICE])
-	purchased.emit(kind, AMMO_PRICE)
+	GameState.show_toast("Bought %d rounds — $%d" % [rounds, cost])
+	purchased.emit(kind, cost)
 	return true
 
 
@@ -218,30 +449,6 @@ func _buy_vehicle() -> bool:
 ## A clean owned car gets the paint bay; any other clean car has nothing to
 ## sell. Damage always takes priority so a wreck cannot be repainted instead of
 ## repaired.
-func _service_garage() -> void:
-	if player == null:
-		return
-	if not player.in_vehicle:
-		if _owned_recovery_available():
-			_recover_owned_vehicle()
-		else:
-			_deny("Drive a vehicle into the garage")
-		return
-	if not is_instance_valid(player.current_car):
-		_deny("Drive a vehicle into the garage")
-		return
-	var car := player.current_car
-	if car.destroyed:
-		_deny("That car is a burnt shell")
-		return
-	if car.needs_repair():
-		_repair_vehicle()
-	elif vehicle_garage != null and car == vehicle_garage.owned_car:
-		_repaint_vehicle()
-	else:
-		_deny("Vehicle in good condition")
-
-
 func _owned_recovery_available() -> bool:
 	return (
 		vehicle_garage != null

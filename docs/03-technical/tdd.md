@@ -123,6 +123,7 @@ game/
 │       ├── city_map.gd        # Shared map geometry and icon drawing
 │       ├── minimap.gd         # 10 Hz north-up minimap
 │       ├── map_screen.gd      # Full map with pan/zoom
+│       ├── shop_menu.gd       # Paused walk-up shop panel and ammo count
 │       └── pause_menu.gd      # Pause, settings, save slots, quit
 ├── tests/
 │   ├── smoke_test.gd          # Headless integration checks
@@ -714,19 +715,32 @@ See [economy.md](../02-game-design/economy.md) for the prices and open design qu
 - The script polls the player each idle frame, owns the prompt text, and writes it through
   `HUD.set_prompt_override()`. The override wins over the mission prompt only while in range;
   clearing it returns the base prompt without either system writing every frame.
+- Interacting opens the shared paused `ShopMenu` (layer 17) instead of buying immediately. The
+  service hands the menu a list of rows with an action id, title, detail, price, enabled flag, and
+  refusal reason; the menu never reads player or garage state itself. `commit_offer()` revalidates
+  and runs the transaction, so a stale panel cannot buy something the current state no longer
+  offers. A walk-up with no enabled row keeps the old denial toast and does not open the panel.
 - Ammo: 24 rounds for $80, 240-round shop cap, whole packs only. A reserve with fewer than 24
-  free slots reports "nearly full" and refuses the sale. Purchases check capacity, then cash,
-  then mutate money and reserve before emitting `purchased`.
+  free slots reports "nearly full" and refuses the sale. The menu shows a box stepper capped by
+  free reserve and cash, and the buy row totals `boxes × $80`. The transaction checks the whole
+  order's capacity, then its cash, then mutates money and reserve before emitting one
+  `purchased(kind, total)`.
 - Garage: requires the player to be driving. The quote is `max($40, missing condition × $1.5)`
   rounded up to $10; a clean car has no quote. The transaction repairs to 100 and emits
   `purchased`. The bay is reached through the marked service driveway on the plaza's west edge.
-- Used car: the lot sells the Marrow 4-door for $600 to a player on foot. It charges once, calls
-  `VehicleGarage.purchase()`, and spawns the car at `(-15.5, 43)` on the plaza; the owned prompt
-  replaces the offer, and a repeat purchase is refused. `VehicleGarage` joins the
+- Used car: the lot sells the Marrow 4-door for $600 to a player on foot. The panel shows the
+  sedan and price; confirming charges once, calls `VehicleGarage.purchase()`, and spawns the car
+  at `(-15.5, 43)` on the plaza. The owned prompt replaces the offer, and a repeat purchase is
+  refused before the panel opens. `VehicleGarage` joins the
   `vehicle_garage` group so `SaveManager` can gather its ownership, paint, and condition.
 - All services deny with the error cue, a toast, and `interaction_denied`; successful purchases
   play the cash/confirmation cue and a toast. Interact is consumed so the mission handler does not
-  also process it.
+  also process it. The panel closes when the service has nothing left to sell and otherwise stays
+  open for another box or repaint.
+- The minimap draws the three shop glyphs only inside its 180 m window; the full map always draws
+  all three. `CityMap.draw_service()` uses shape as well as colour: a round for ammo, an open bay
+  for the garage, and a sedan silhouette for the lot. `ServicePoint.map_kind()` keeps CityMap
+  decoupled from the service enum.
 - The safehouse restores health and clears heat on entry, then shows the combined summary after
   the autosave toast. Ammo is in the player save, the owned car is in the root `garage` block, and
   ambient vehicle condition is session-only.
@@ -806,7 +820,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 | Ambient | `tests/ambient_test.tscn` | Deterministic scheduling, race/mugging/breakdown staging, interrupt and reward, cleanup |
 | Radio | `tests/radio_test.tscn` | Station registry, generated audio, Radio bus/send, enter/exit and resume, power persistence, sequencing, HUD, pause, slider, save exclusion, death cleanup |
 | Damage | `tests/damage_test.tscn` | Wear curves and floors, steering pull, live smoke, stall/cooldown/restart, HUD states, stall/restart audio, directional repair, car-to-car closing speed/push/spin, live two-car shunt, wreck recovery, save round-trip |
-| Economy | `tests/economy_test.tscn` | Ammo packs and cap, repair quotes, garage drive-in and transactions, car/wall crash condition, car purchase and persistence, safehouse rest, prompt precedence, ammo persistence |
+| Economy | `tests/economy_test.tscn` | Ammo packs, multi-box quantities and cap, shop panel rows/refusals, repair quotes, garage drive-in and transactions, car/wall crash condition, car purchase and persistence, safehouse rest, prompt precedence, ammo persistence |
 | World | `tests/world_test.tscn` | Clock/weather, layered ambience and street events, schedules, animation state, foot grounding/IK, view modes, injury, furniture, interiors, scale contract, save round-trip |
 | Streaming | `tests/streaming_test.tscn` | Cell coverage, budgets, entity persistence |
 | Traffic soak | `tests/traffic_soak.tscn` | Traffic deadlock/stall soak |
@@ -838,7 +852,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (534 checks).
+  mission fixtures, plus a simulated gamepad-only First Job run (541 checks).
 - The dedicated world acceptance scene adds 536 checks: clock/weather state, day/night/rain/site
   bed mixing, street-event selection and pacing, deterministic puddle
   and wet-grip behaviour, `CitySchedule` crowd/traffic rules, the shared animation state on the
@@ -894,10 +908,12 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   cue, roadblock parking and cross-lane yaw, fleet retirement, clear/recall, HUD district
   filtering, and main-scene gunshot, pedestrian-assault, officer-assault, officer-down,
   player-damage, safehouse, and HUD wiring.
-- The dedicated economy acceptance scene adds 586 checks: walk-up range and prompt precedence,
-  source-keyed override ownership, whole-pack ammo pricing and reserve cap, insufficient-cash
-  refusal, HUD ammo/toast feedback, scaled and rounded repair quotes, a real drive from the west
-  road through the marked service driveway into the garage, driveway-clearance damage checks,
+- The dedicated economy acceptance scene adds 650 checks: walk-up range and prompt precedence,
+  source-keyed override ownership, the shop panel opening/closing and pause state, per-service
+  rows and disabled reasons, multi-box ammo totals and caps, whole-pack ammo pricing and reserve
+  cap, insufficient-cash refusal, HUD ammo/toast feedback, scaled and rounded repair quotes, a
+  real drive from the west road through the marked service driveway into the garage,
+  driveway-clearance damage checks,
   on-foot and clean-car refusals, paid repair, car/wall crash-condition clamps, used-car pricing
   and purchase refusals, owned-car spawn and paint, ownership/condition save/load with
   missing-garage fallback, driving-save car return, courier board range and prompt, random drops
@@ -914,7 +930,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   track audio, the Radio bus and its send, car enter/exit and cross-car resume, power persistence,
   track/ident sequencing and wrap, the HUD readout, tree pause, the pause-menu slider,
   session-only save exclusion, and death cleanup.
-- The dedicated damage acceptance scene adds 189 checks: damage-curve and zone contracts, power,
+- The dedicated damage acceptance scene adds 196 checks: damage-curve and zone contracts, power,
   top-speed and brake curves with their floors, monotonic wear, steering pull and clamp, smoke
   levels and the heavy band, stall thresholds and cooldown, the performance dictionary, pure
   acceleration and stopping comparisons, generated stall/restart audio, live crash wear, panel

@@ -77,6 +77,9 @@ func _draw() -> void:
 		var point := CityMap.clamp_to_rect(world_to_local(safehouse.global_position), inner)
 		CityMap.draw_safehouse(self, point)
 
+	for shop in service_points():
+		CityMap.draw_service(self, shop["point"], shop["kind"])
+
 	var marker := _active_marker()
 	if not marker.is_empty():
 		var world: Vector3 = marker["position"]
@@ -200,6 +203,34 @@ func _intimidation_marker() -> Dictionary:
 	if job == null or not job.has_method("get_active_marker"):
 		return {}
 	return job.get_active_marker()
+
+
+## Walk-up shops inside the minimap window. Static services stay unclamped so
+## the minimap is not permanently ringed by shop icons once the player leaves
+## the plaza; the full map still shows all three. Public for tests.
+func service_points() -> Array[Dictionary]:
+	var points: Array[Dictionary] = []
+	if get_tree() == null:
+		return points
+	var map_size := size
+	if map_size.x <= 0.0 or map_size.y <= 0.0:
+		map_size = Vector2(MAP_SIZE, MAP_SIZE)
+	var inner := Rect2(
+		Vector2(EDGE_MARGIN, EDGE_MARGIN),
+		map_size - Vector2(EDGE_MARGIN, EDGE_MARGIN) * 2.0
+	)
+	for node in get_tree().get_nodes_in_group("service_points"):
+		var service := node as Node3D
+		if service == null or not is_instance_valid(service):
+			continue
+		var point := world_to_local(service.global_position)
+		if not inner.has_point(point):
+			continue
+		points.append({
+			"point": point,
+			"kind": String(service.call("map_kind")),
+		})
+	return points
 
 
 ## Active police cruisers projected into minimap space. Off-screen cruisers

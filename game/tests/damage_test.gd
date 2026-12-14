@@ -632,9 +632,24 @@ func _check_owned_recovery() -> void:
 		"the garage prompt offers a $150 recovery"
 	)
 
+	var shop_menu := get_tree().get_first_node_in_group("shop_menu") as ShopMenu
+	_check(shop_menu != null, "the recovery shop panel exists")
 	purchase_count = 0
 	_send_interact()
 	await _wait_frames(3)
+	_check(shop_menu != null and shop_menu.is_open(), "the wreck recovery opens the shop panel")
+	_check(
+		shop_menu != null and shop_menu.offer_button("recover") != null,
+		"the panel lists the recovery"
+	)
+	_check(
+		shop_menu != null and shop_menu.offer_button("recover").text.contains("$150"),
+		"the recovery row quotes the full fee"
+	)
+	_check(purchase_count == 0, "opening the recovery panel does not charge the player")
+	_check(shop_menu != null and shop_menu.activate_offer("recover"), "the panel commits the recovery")
+	await _wait_frames(2)
+	_check(shop_menu != null and not shop_menu.is_open(), "the recovery closes the panel")
 	_check(purchase_count == 1, "the recovery completes the service transaction")
 	_check(purchased_kind == ServicePoint.Kind.GARAGE, "the recovery reports the garage service")
 	_check(purchased_cost == VehicleGarage.RECOVERY_COST, "the recovery charges the maximum quote")

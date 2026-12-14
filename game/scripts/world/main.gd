@@ -24,6 +24,7 @@ const PauseMenuScript := preload("res://scripts/ui/pause_menu.gd")
 const MinimapScript := preload("res://scripts/ui/minimap.gd")
 const MapScreenScript := preload("res://scripts/ui/map_screen.gd")
 const JobLogScript := preload("res://scripts/ui/job_log.gd")
+const ShopMenuScript := preload("res://scripts/ui/shop_menu.gd")
 const StreetInteractorScript := preload("res://scripts/world/street_interactor.gd")
 
 const SAFEHOUSE_POSITION := Vector3(0.0, 0.13, 36.0)
@@ -56,6 +57,7 @@ var delivery_job: DeliveryJob = null
 var theft_job: TheftJob = null
 var intimidation_job: IntimidationJob = null
 var job_log: JobLog = null
+var shop_menu: ShopMenu = null
 var street_interactor: StreetInteractor = null
 var _render_cap_size := Vector2.ZERO
 
@@ -186,6 +188,13 @@ func _ready() -> void:
 	add_child(map_screen)
 	map_screen.setup(player)
 
+	# Shared shop panel. Built lazily on first use and wired into every
+	# walk-up service below.
+	shop_menu = ShopMenuScript.new()
+	shop_menu.name = "ShopMenu"
+	add_child(shop_menu)
+	shop_menu.setup(player)
+
 	GameState.reset()
 
 	var mission: MissionManager = MissionManagerScript.new()
@@ -201,7 +210,7 @@ func _ready() -> void:
 	ammo_shop.kind = ServicePoint.Kind.AMMO
 	add_child(ammo_shop)
 	ammo_shop.position = AMMO_SHOP_POSITION
-	ammo_shop.setup(player, hud)
+	ammo_shop.setup(player, hud, null, shop_menu)
 
 	# The used-car lot sells one persistent sedan. The manager owns ownership,
 	# paint, and condition; the car itself returns to this lot on load.
@@ -215,14 +224,14 @@ func _ready() -> void:
 	garage.kind = ServicePoint.Kind.GARAGE
 	add_child(garage)
 	garage.position = GARAGE_POSITION
-	garage.setup(player, hud, vehicle_garage)
+	garage.setup(player, hud, vehicle_garage, shop_menu)
 
 	var car_lot: ServicePoint = ServicePointScript.new()
 	car_lot.name = "CarLot"
 	car_lot.kind = ServicePoint.Kind.CAR_LOT
 	add_child(car_lot)
 	car_lot.position = CAR_LOT_POSITION
-	car_lot.setup(player, hud, vehicle_garage)
+	car_lot.setup(player, hud, vehicle_garage, shop_menu)
 
 	# A repeatable courier run sits on the east side of the plaza. Added after
 	# the service points so its interact handler wins when its radius overlaps

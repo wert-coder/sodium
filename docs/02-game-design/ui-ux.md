@@ -98,9 +98,10 @@ a shared theme resource.
 | --- | --- | --- |
 | Pause | Resume, three save slots with metadata, load autosave, settings, quit | Built (0.2) |
 | Settings | Audio, video, controls, accessibility | Partial: audio and camera (0.2) |
-| Map | City grid, player, objective, drivable cars, safehouse, pan/zoom | Built (0.2, E2-7) |
+| Map | City grid, player, objective, drivable cars, safehouse, shops, pan/zoom | Built (0.2, E2-7; shops E5-4) |
+| Shop | Ammo boxes with quantity, repair/repaint/recover, used-car purchase, cash | Built (E5-4) |
 | Phone | Contacts, jobs, messages | Not built |
-| Garage | Vehicle list, repair, customise | Repair bay built (E4-1); list/customise pending |
+| Garage | Vehicle list, repair, customise | Repair bay and shop panel built (E4-1, E5-4); list/customise pending |
 
 ## Map and minimap (E2-7)
 
@@ -124,9 +125,27 @@ exclusive: opening one while the other is open does nothing.
 | Square | Drivable car (parked or owned; traffic is not shown) | Vehicle `#7CC7FF` |
 | Split diamond | Active police cruiser; a crossbar marks a roadblock | Siren red `#FF4D5E` / blue `#4D8DFF` |
 | Ring + dot | Safehouse | Safehouse `#45E0D0` |
+| Filled round | Ammo counter | Ammo gold `#F5C451` |
+| Open bay with bar | Repair bay | Service blue `#7CC7FF` |
+| Sedan silhouette | Used-car lot | Used-car orange `#FF9F6E` |
+| Small dot | Interior service (café, market, front desk) | Interior amber `#E0A458` |
 
-The ammo counter and repair bay are signed in the world but do not have map icons yet; the plaza
-placement and emissive signage carry discovery for E4-1.
+The minimap draws the three plaza shops only while they sit inside its 180 m window, so driving
+away does not ring the edge with permanent shop icons. The full map always shows all three. Shape
+carries the same distinction as colour: a round for ammo, a bay for the garage, a sedan for the lot.
+
+## Shop panel (E5-4)
+
+Walking into an ammo counter, repair bay, or used-car lot and pressing `E` opens a paused panel;
+`Esc` or `B` leaves, and the mouse is released while it is up. The panel shows the service name,
+current cash, one row per action with its price, and a footer hint. Rows that cannot run (full
+reserve, missing cash, wrong state) stay visible but disabled with the reason, so the player can
+see why the counter will not sell. The ammo row is also the buy button: a box stepper under the
+list raises the count up to the free reserve and cash on hand, and the row total updates with it.
+A successful purchase keeps the panel open while another action is possible (more ammo boxes,
+another repaint) and closes it when the service has nothing left to sell. Repairs, repaints,
+recoveries, and car purchases are still instant transactions; the panel only adds the confirmation
+and quantity step.
 
 ## Interaction flow (slice)
 

@@ -22,7 +22,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
 
 1. Caches or downloads Godot 4.7.2 headless for Linux.
 2. Imports `game/` with `--editor --quit`.
-3. Runs `res://tests/smoke_test.tscn` headlessly (534 checks); the test quits non-zero on any
+3. Runs `res://tests/smoke_test.tscn` headlessly (541 checks); the test quits non-zero on any
    failed check.
 4. Runs `res://tests/melee_test.tscn` headlessly; 143 acceptance checks cover the full E3-1 and
    E3-1a contract.
@@ -69,16 +69,17 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
     station registry, generated ident and tracks, the Radio bus and send, car enter/exit and
     cross-car resume, power persistence, track/ident sequencing and wrap, the HUD readout, tree
     pause, the pause-menu slider, session-only save state, and death cleanup.
-12. Runs `res://tests/damage_test.tscn` headlessly; 189 acceptance checks cover E4-8 and E4-9,
+12. Runs `res://tests/damage_test.tscn` headlessly; 196 acceptance checks cover E4-8 and E4-9,
     including the wear curves and floors, steering pull, live smoke, stall/cooldown/restart, HUD
     engine states, generated stall/restart audio, directional repair, car-to-car closing-speed
     and impulse maths, a live two-car shunt, the traffic subclass response, driverless crash
     recovery, wreck recovery, and save round-trips.
-13. Runs `res://tests/economy_test.tscn` headlessly; 586 acceptance checks cover E4-1 through E4-5
-    ammo sales, reserve caps, repair quotes, a real drive through the service driveway into the
-    garage, car/wall crash condition, used-car purchase and owned-vehicle persistence, courier runs
-    and payout/persistence, theft spawns, alarm heat, lock-up hand-over and persistence, shakedown
-    pressure/payout/persistence, safehouse rest, prompt precedence, and ammo persistence.
+13. Runs `res://tests/economy_test.tscn` headlessly; 650 acceptance checks cover E4-1 through
+    E4-5 and the E5-4 shop panel: ammo sales, reserve caps, multi-box quantities, repair quotes, a
+    real drive through the service driveway into the garage, car/wall crash condition, used-car
+    purchase and owned-vehicle persistence, courier runs and payout/persistence, theft spawns,
+    alarm heat, lock-up hand-over and persistence, shakedown pressure/payout/persistence,
+    safehouse rest, prompt precedence, and ammo persistence.
 14. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
 15. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
 16. Fails the job if any process exits non-zero.
@@ -307,7 +308,7 @@ Run from the editor with F5.
 | PD4 | Park a car across the crosswalk ahead of a walker | The walker cannot pass through it; it stops or steps around |
 | PD5 | Watch several walkers for 30 s | Some pause at corners and destinations; idle walkers face slightly different directions and mix look-arounds with talk, phone, smoke, lean, or a bench sit |
 | PD6 | Walk into a building, then check a nearby pedestrian's route | No pedestrian enters a building footprint; routes stay on sidewalks and crossings |
-| PD7 | Run the smoke test | 534 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
+| PD7 | Run the smoke test | 541 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
 | PD8 | Launch `--screenshot=pedestrians` | Five walkers appear on a zebra crossing with the sidewalk graph and cyan routes visible |
 | PD9 | Load the game and look around the spawn and safehouse | At least six walkers start within 55 m; the opening street is not empty |
 | PD10 | Travel from the centre to the outer ring, then return | Walkers near the player stay simulated, distant walkers sleep and hide, and hidden walkers recycle into the local ring; the destination street refills without an empty district or a visible pop at the 220 m draw edge |
@@ -397,7 +398,7 @@ Run from the editor with F5.
 | CT9 | While a mission prompt is visible, press a key, then a controller button | The prompt and hint swap between `E` and `X` (or Square) immediately without restarting |
 | CT10 | Test on both an Xbox pad and a DualSense | Xbox shows A/X/Y/B letters; DualSense shows Cross/Square/Triangle/Circle |
 | CT11 | Launch `--screenshot=gamepad` | Pickup prompt shows the controller face button and the footer shows stick/trigger/d-pad glyphs |
-| CT12 | Run the smoke test | 534 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
+| CT12 | Run the smoke test | 541 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
 
 ### Melee (E3-1)
 
@@ -419,7 +420,7 @@ The training dummy stands on the east sidewalk of the south road at `(7, 36)`.
 | ME12 | Try to attack while driving | No swing; the vehicle controls stay responsive |
 | ME13 | Pause mid-swing, resume, then spam attack | The swing completes or cancels cleanly; the player returns to idle and can act |
 | ME14 | Run `melee_test.tscn` | 143 checks pass; strike query stays under 2 ms |
-| ME15 | Run the smoke test | 534 checks pass, including melee controller/HUD/input wiring, economy/courier/chop-shop/shakedown wiring, and the hand rig |
+| ME15 | Run the smoke test | 541 checks pass, including melee controller/HUD/input wiring, economy/courier/chop-shop/shakedown wiring, and the hand rig |
 | ME16 | Punch a walking pedestrian | They flash, lose 12 health, turn and flee; HUD reads `Civilian` |
 | ME17 | Grab, carry, then throw a pedestrian | They leave the ground, land, take impact damage, and flee when they recover |
 | ME18 | Punch a pedestrian until they are knocked out | Health reaches zero, collision turns off, they tip over, and respawn after 12 s |
@@ -515,7 +516,7 @@ manoeuvres, tactical squads, and wanted persistence are not.
 | PL17 | Raise heat to 80, ideally while driving or facing a clear avenue | A second cruiser joins the chase and one cruiser parks across the lane ahead with its light bar still flashing; it does not move when bumped |
 | PL18 | Clear heat at the safehouse or by dying | Every cruiser leaves the scene immediately and no police car remains parked on the road |
 
-### Economy and services (E4-1, E4-2, E4-3, E4-4, E4-5)
+### Economy and services (E4-1, E4-2, E4-3, E4-4, E4-5, E5-4)
 
 The safehouse plaza has a yellow ammo counter at `(-8, 36)`, a blue garage bay at `(-8, 44)`,
 an orange used-car lot at `(-15.5, 47.5)`, an amber courier board at `(8, 48)`, a gold chop-shop
@@ -528,19 +529,22 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | ID | Steps | Expected |
 | --- | --- | --- |
 | EC1 | Walk to the ammo counter with a partly filled reserve | Prompt becomes "`E` — Buy 24 rounds ($80)"; the counter and sign are legible |
-| EC2 | Press `E` / gamepad X | $80 leaves cash, 24 rounds enter the reserve, the ammo HUD updates, and the cash cue plus "Bought 24 rounds — $80" toast play |
-| EC3 | Try to buy with less than $80 | Error cue and "Need $80 for 24 rounds"; cash and reserve stay unchanged |
+| EC2 | Press `E` / gamepad X, then confirm the box | The shop panel opens paused with the cash total and one `BUY 24-ROUND BOX — $80` row; confirming leaves $80, adds 24 rounds, updates the ammo HUD, and plays the cash cue plus "Bought 24 rounds — $80" toast |
+| EC2a | In the ammo panel, raise the box count with `+` before buying | The row total rises with the count, the count caps at the free reserve and on-hand cash, and confirming charges the multiplied price in one transaction |
+| EC2b | Press `Esc` / `B` in any shop panel | The panel closes, the world resumes, and the mouse is captured again; `Esc` does not open the pause menu underneath |
+| EC3 | Try to buy with less than $80 | Error cue and "Need $80 for 24 rounds"; no panel opens; cash and reserve stay unchanged |
 | EC4 | Fill the reserve to 240, then try again | "Ammo reserve full"; no charge. At 217–239 the prompt says "nearly full" because only whole packs are sold |
 | EC5 | Stand in the garage bay on foot | "Garage — drive a vehicle in"; interacting does not charge |
-| EC6 | Drive a damaged car from the west road at `(-27, 45)` east through the marked service entrance into the bay | The car climbs the curb cut without taking driveway damage; the prompt shows condition and quote; interacting charges exactly the quote and restores full condition with the confirmation cue and toast |
+| EC6 | Drive a damaged car from the west road at `(-27, 45)` east through the marked service entrance into the bay | The car climbs the curb cut without taking driveway damage; the prompt shows condition and quote; interacting opens the repair panel with the condition and price, and confirming charges exactly the quote and restores full condition with the confirmation cue and toast |
 | EC7 | Drive a clean car into the bay | "Vehicle in good condition"; interacting does nothing |
 | EC8 | Step into the safehouse wounded and wanted | Health refills, the health bar fills, heat reaches 0, and "Safehouse — rested, heat cleared" appears |
 | EC9 | Buy ammo, save in slot 1, spend it, then load | The saved magazine and reserve return; a save without a firearm block falls back to 12 / 48 |
-| EC10 | Run `economy_test.tscn` | 586 checks pass; prices, reserve cap, refusals, repair quotes, a real drive from the west road through the service driveway into the garage, driveway-clearance damage, wall/curb crash condition, used-car purchase, owned-car persistence, courier runs, theft spawns/alarm/lock-up/persistence, shakedown pressure/payout/persistence, missing-garage fallback, prompt precedence, safehouse rest, and ammo persistence are covered |
+| EC10 | Run `economy_test.tscn` | 650 checks pass; prices, reserve cap, multi-box quantities, the shop panel, refusals, repair quotes, a real drive from the west road through the service driveway into the garage, driveway-clearance damage, wall/curb crash condition, used-car purchase, owned-car persistence, courier runs, theft spawns/alarm/lock-up/persistence, shakedown pressure/payout/persistence, missing-garage fallback, prompt precedence, safehouse rest, and ammo persistence are covered |
 | EC11 | Review `docs/media/screenshot-economy.png` | The ammo prompt, both signs, garage bay, and safehouse ring read at 1080p; report sign legibility |
 | EC11a | Review `docs/media/screenshot-driveway.png` | The lit service entrance sign, painted arrow, car on the curb cut, garage bay, and used-car lot read at 1080p; report whether the entrance is findable from the west road |
+| EC11b | Open the minimap near the plaza and the full map from the pause menu | The minimap shows gold ammo, blue garage, and orange car-lot glyphs only while nearby; the full map always shows all three and the legend names them |
 | EC12 | Walk to the orange used-car lot with less than $600 | Prompt reads "`E` — Buy used car ($600)"; pressing `E` shows "Need $600 for the car" and spawns nothing |
-| EC13 | Return with at least $600 and press `E` on foot | Exactly $600 leaves cash; "Bought used car — $600" plays and the Marrow 4-door appears in the painted stall, enterable and drivable |
+| EC13 | Return with at least $600, press `E` on foot, and confirm the purchase | The panel names the Marrow 4-door and its price; confirming leaves exactly $600, plays "Bought used car — $600", closes the panel, and spawns the car in the painted stall, enterable and drivable |
 | EC14 | Drive up before buying, then try again after owning | An unowned driver sees "Used car lot — step out to buy" and is refused; after purchase the prompt reads "Owned car — Marrow 4-door" and a repeat purchase is refused; cash does not change |
 | EC15 | Damage the owned car, save in slot 1, spend cash, then load | Ownership, paint, condition, and cash return; the car is back in its stall and remains repairable at the garage |
 | EC16 | Save while driving the owned car, then load | The player restores on foot at the saved position, the car returns to the lot without a driver, and no duplicate car exists |

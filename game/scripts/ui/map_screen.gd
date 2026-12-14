@@ -192,6 +192,11 @@ func draw_map(canvas: Control) -> void:
 		if inner.has_point(point):
 			CityMap.draw_safehouse(canvas, point, 7.0)
 
+	for shop in service_markers():
+		var shop_point := world_to_screen(shop["position"])
+		if inner.has_point(shop_point):
+			CityMap.draw_service(canvas, shop_point, String(shop["kind"]), 9.0)
+
 	var marker := _active_marker()
 	if not marker.is_empty():
 		var point := world_to_screen(marker["position"])
@@ -578,6 +583,9 @@ func _build_ui() -> void:
 	_add_legend(legend, "Vehicle", CityMap.VEHICLE)
 	_add_legend(legend, "Police", CityMap.POLICE)
 	_add_legend(legend, "Safehouse", CityMap.SAFEHOUSE)
+	_add_legend(legend, "Ammo", CityMap.SERVICE_AMMO)
+	_add_legend(legend, "Garage", CityMap.SERVICE_GARAGE)
+	_add_legend(legend, "Car lot", CityMap.SERVICE_CAR_LOT)
 	_add_legend(legend, "Interior service", CityMap.INTERIOR_SERVICE)
 	_add_legend(legend, "Park", CityMap.PARK_FILL)
 	_add_legend(legend, "Plaza", CityMap.PLAZA_FILL)
@@ -655,6 +663,21 @@ func _refresh_header() -> void:
 func interior_service_points() -> Array[Vector3]:
 	var city := get_tree().get_first_node_in_group("city") as CityGenerator
 	return CityMap.interior_service_points(city)
+
+
+## Walk-up shop positions and glyph kinds, shared by the full map and its
+## tests so the ammo counter, garage, and lot cannot drift off the map.
+func service_markers() -> Array[Dictionary]:
+	var markers: Array[Dictionary] = []
+	for node in get_tree().get_nodes_in_group("service_points"):
+		var service := node as Node3D
+		if service == null or not is_instance_valid(service):
+			continue
+		markers.append({
+			"position": service.global_position,
+			"kind": String(service.call("map_kind")),
+		})
+	return markers
 
 
 func _add_legend(parent: HBoxContainer, text: String, color: Color) -> void:

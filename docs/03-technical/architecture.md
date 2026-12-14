@@ -189,7 +189,8 @@ from the gameplay dependency map above.
 | `city_cell.gd` | One cell's static geometry and collision | Own gameplay actors or global systems |
 | `city_streamer.gd` | Load/unload policy, worker planning, frame budget, streaming stats | Modify cells, actors, or mission state |
 | `safehouse.gd` | Entry trigger, `player_entered` signal, and autosave request | Own save data, write files, heat, or healing |
-| `service_point.gd` | Walk-up ammo/garage range, prompt text, prices, and one-shot transactions | Own save data, HUD layout, or vehicle physics |
+| `service_point.gd` | Walk-up ammo/garage range, prompt text, prices, shop rows, and revalidated transactions | Own save data, HUD layout, or vehicle physics |
+| `shop_menu.gd` | Paused shop panel: rows, ammo quantity, focus, cash display, and panel lifecycle | Own prices, transactions, or world state |
 | `traffic_car.gd` | Lane-graph driving, turns, signal braking, carjack transition, impact response | Use player input while unoccupied |
 | `traffic_director.gd` | First-come-first-served reservations and fixed-time signal phases | Move cars |
 | `traffic_signals.gd` | Emissive signal masts and 10 Hz lamp colours | Change signal timing |
@@ -234,6 +235,8 @@ from the gameplay dependency map above.
 | `mission` | MissionManager | Save/load, minimap and map objective |
 | `safehouse` | Safehouse area | Autosave trigger, map safehouse icon |
 | `minimap` | Minimap | HUD-local lookups and tests |
+| `shop_menu` | ShopMenu | Paused shop input, pause-menu/contract-desk exclusion |
+| `service_points` | ServicePoint instances | Walk-up range, map shop glyphs |
 | `map_screen` | MapScreen | Pause/map input coordination |
 | `traffic` | Ambient TrafficCar | Soak counters, debug paths |
 | `pedestrians` | Pedestrian | Soak counters, debug paths |
@@ -257,7 +260,7 @@ from the gameplay dependency map above.
 | `heat_changed` / `district_changed` / `heat_cleared` | `PoliceDirector` | HUD, main, tests | district, value, tier; district; none |
 | `officer_dispatched` | `PoliceDirector` | Tests, future audio | district, officer |
 | `cruiser_dispatched` / `roadblock_deployed` | `PoliceDirector` | Tests, future audio | district, cruiser |
-| `purchased` / `interaction_denied` | `ServicePoint` | Tests, future UI/audio | service kind, cost; denial reason |
+| `purchased` / `interaction_denied` | `ServicePoint` | ShopMenu, tests | service kind, total cost; denial reason |
 | `investigation_started` / `investigation_finished` / `patrol_resumed` | `PoliceOfficer` | Tests, future audio | none |
 | `player_entered` | `Safehouse` | Main (heat clear), tests | none |
 
@@ -297,6 +300,10 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
 - `MapScreen` is a separate `CanvasLayer` (layer 15) owned by `main`, below the pause menu
   (layer 20). It pauses the tree while open and refuses to open over the pause menu; the pause
   menu refuses to open over it.
+- `ShopMenu` is a `CanvasLayer` (layer 17) shared by all three walk-up services. It builds its
+  panel on first use, pauses the tree, releases the mouse, and refuses to open over the pause
+  menu, map screen, or contract desk; those layers check `shop_menu` before opening in turn. The
+  minimap and full map read `service_points` for their glyphs and do not own shop state.
 - Ambient traffic is not shown on either map; only drivable cars in group `cars` are icons.
 - Signal masts, pedestrians, and the debug overlay are owned by `CityGenerator` or its children.
   Masts are decorative and have no collision; the overlay is hidden and does no work until `F3`

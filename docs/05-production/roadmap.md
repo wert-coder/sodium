@@ -126,7 +126,7 @@ vehicles and world state. Playtest with 5 people outside the project.
 - Art-pass one district (Lowline recommended) with kits, signage, props, interiors
 - Six authored missions with dialogue, VO placeholders, and branching approaches
 - Two contacts with relationship state
-- One safehouse, one garage, three shops
+- One safehouse, one garage, three shops (safehouse, garage, shops, panels, and map icons done)
 - Full HUD art pass, map polish, phone UI
 - Dynamic weather (rain) and reflections
 - Character base mesh and 8–10 NPC variants
@@ -192,4 +192,6 @@ heat and foot response, E3-6 pursuit cruisers and roadblocks, E3-7 combat audio 
 shops, garage, safehouse, and repairs, E4-2 vehicle purchase and owned-vehicle persistence,
 E4-3 repeatable courier delivery, E4-4 repeatable car theft, E4-5 intimidation, E4-6 ambient
 street events, E4-7 radio, E4-8 vehicle damage and recovery, and E4-9 traffic crash reactions are
-complete. Epic E4 is shipped; the next milestone is Phase 3 (0.5), the production district.
+complete. Epic E4 is shipped. Phase 3 (0.5) is in progress: E5-4 shop panels and map icons are
+complete; the production-district art, authored missions, contacts, characters, HUD/phone art, and
+weather pass remain.

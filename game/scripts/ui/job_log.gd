@@ -81,7 +81,7 @@ func _input(event: InputEvent) -> void:
 	if get_viewport().is_input_handled():
 		return
 	if event.is_action_pressed("toggle_jobs"):
-		if _pause_menu_open():
+		if _pause_menu_open() or _shop_open():
 			return
 		toggle()
 		get_viewport().set_input_as_handled()
@@ -96,6 +96,11 @@ func _pause_menu_open() -> bool:
 	return menu != null and menu.visible
 
 
+func _shop_open() -> bool:
+	var shop := get_tree().get_first_node_in_group("shop_menu")
+	return shop != null and shop.has_method("is_open") and bool(shop.call("is_open"))
+
+
 func toggle() -> void:
 	if visible:
 		close()
@@ -104,7 +109,7 @@ func toggle() -> void:
 
 
 func open() -> void:
-	if visible or _pause_menu_open():
+	if visible or _pause_menu_open() or _shop_open():
 		return
 	visible = true
 	get_tree().paused = true

@@ -10,6 +10,20 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Shop menus and shop map icons (E5-4): walking up to a counter and pressing `E` now opens a
+  paused panel instead of buying immediately. The panel lists current cash and one row per action
+  with its price: `BUY 24-ROUND BOX`, the garage's repair, repaint, or $150 wreck recovery, and the
+  used-car lot's Marrow 4-door. Disabled rows stay visible with the reason, so a full reserve, a
+  clean car, or a short wallet explains itself before the player commits. The ammo row gains a box
+  stepper capped by free reserve room and on-hand cash, and its total scales with the count before
+  one atomic charge. A successful sale keeps the panel open while another action remains and
+  closes it when the service is sold out. The panel pauses the tree, releases the mouse, and
+  refuses to stack over the pause menu or contract desk; `Esc` leaves. The minimap now draws gold
+  round ammo, blue garage-bay, and orange sedan glyphs for shops inside its window, and the full
+  map always shows all three with legend entries, so the plaza services are findable from the map.
+  The economy suite grew from 586 to 650 checks with panel open/close and pause coverage, per-shop
+  rows and disabled reasons, multi-box totals and caps, recovery through the panel, and unknown-row
+  refusal; smoke grew to 541 with map-glyph projection checks.
 - Traffic crash reactions (E4-9): every car now resolves car-to-car contact from its closing
   speed along the contact normal. A pair only reacts at 5 m/s, so two cars travelling together do
   not damage each other, while a head-on carries the sum of both speeds. The first body to reach

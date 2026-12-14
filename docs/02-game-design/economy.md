@@ -35,7 +35,7 @@ The slice implements **cash only**.
 | Courier run | $200 per delivery | Repeatable side income; three runs buy the used car, one run covers a repair |
 | Shakedown | $300 per debtor | Faster, higher-risk side income that draws police heat |
 | Safehouse rest | Free | Heals to full, clears heat, and autosaves |
-| Shops | 3 walk-up services | Ammo counter, garage repair bay, and used-car lot |
+| Shops | 3 walk-up services with paused panels | Ammo counter, garage repair bay, and used-car lot |
 
 The E3-3 medical bill was the first sink. It charges once on respawn, never while the knockout
 screen is up, and the $500 mission payout still proves reward feedback and save persistence.
@@ -53,8 +53,11 @@ which is reachable after the $500 First Job payout; the full-game $1,500 target 
 mission rewards of later acts. Buying the car spawns it in the lot and persists ownership, paint,
 and condition with the save. Loading returns the owned car to the lot, including when the save was
 taken while driving, so persistence never depends on an arbitrary street position. Ammo, cash,
-and the owned car are saved; ambient vehicle condition is session-only. None of the services has a
-menu yet.
+and the owned car are saved; ambient vehicle condition is session-only. E5-4 adds a paused shop
+panel to all three walk-ups: ammo rows carry a box stepper and a multiplied total, the garage
+offers repair/repaint/recover as applicable, and the lot confirms the Marrow purchase with its
+price. Disabled rows stay visible with the reason, so a full reserve or a short wallet explains
+itself before the player commits.
 
 E4-3 adds a repeatable courier board on the east side of the plaza. A run pays **$200** for one
 delivery and allows **three minutes**; the board chooses from six sidewalk drops around the centre
@@ -168,8 +171,9 @@ No telemetry in the slice. All data stays local.
    The slice safehouse is free and already clears heat, restores health, and autosaves.
 4. Should the ammo counter sell partial packs near the reserve cap? **Lean:** keep whole packs for
    readable pricing; revisit if playtests show the refusal is confusing.
-5. Should shops appear on the city maps? **Lean:** add icons with the E5-4 shop pass; the plaza
-   signage carries discovery for now.
+5. ~~Should shops appear on the city maps?~~ **Resolved (E5-4):** yes. The minimap shows the
+   three plaza shops while they are inside its window, and the full map always shows all three
+   with distinct ammo, garage, and car-lot glyphs.
 6. ~~Should a destroyed owned car be lost permanently?~~ **Resolved (E4-8):** no. The burnt shell
    waits in the street and the garage recovers it for the $150 maximum quote, so a bad crash costs
    money and time but never silently deletes a $600 purchase.

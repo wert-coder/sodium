@@ -287,8 +287,9 @@ rest of the HUD so it tints the scene without hiding labels.
 - The firearm acceptance scene adds 195 checks, including pistol hitscan against police, two-shot
   officer downs, camera recoil, ejected casings, police loot, aimed-pistol panic, positional
   impacts, the HUD hitmarker, and the first-person viewmodel.
-- The full local gate is verify + smoke 520 + melee 144 + firearm 195 + death 76 + cover 48 +
-  economy 567 + streaming 16 + police 195 + the 60 s traffic soak.
+- The full local gate is verify + smoke 541 + melee 144 + firearm 195 + death 76 + cover 48 +
+  economy 650 + streaming 16 + police 195 + world 536 + damage 196 + ambient 54 + radio 72 +
+  the 60 s traffic soak.
 - `--screenshot=officers` captures the patrol, traffic, and sergeant liveries side by side with the
   full duty kit and readable `POLICE` tabs.
 - `--screenshot=police` captures a wanted standoff with two officers, drawn pistols, a wounded
