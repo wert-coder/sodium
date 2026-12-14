@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.4 — Economy and city life (in progress); district-scale city with PBR materials, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, and repeatable courier, theft, and shakedown work playable
+**Status:** Milestone 0.4 — Economy and city life (in progress); district-scale city with PBR materials, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and two contacts with saved trust playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/sodium/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
@@ -47,10 +47,10 @@ The first launch imports assets and may take a few seconds.
 # Headless integration test (541 checks: missions, checkpoints, save slots, autosave, minimap/map, shop map glyphs, signals, economy, vehicles, directional damage and skid audio, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, radio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# World acceptance (536 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors, street furniture, and the save round-trip)
+# World acceptance (586 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors, street furniture, contract desk and contacts, and the save round-trip)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
 
-# Economy acceptance (650 checks: shop panel rows/refusals, multi-box ammo quantities and reserve cap, repair/repaint/recovery rows, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, safehouse rest, prompt precedence, ammo save/load)
+# Economy acceptance (683 checks: shop panel rows/refusals, multi-box ammo quantities and reserve cap, repair/repaint/recovery rows, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, contact trust changes/save/load, safehouse rest, prompt precedence, ammo save/load)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/economy_test.tscn
 
 # Melee acceptance (143 checks: combo, block, grab/throw, punch animation, pedestrian targets, carjacking with a visible driver exit, input spam, pause, driving lockout)
@@ -140,7 +140,7 @@ commands and rules.
 | Jump | `Space` | `A` / Cross |
 | Crouch | `C` | L3 |
 | Cycle camera | `V` | R3 |
-| Jobs & log | `J` | Pause menu → Jobs & Log | Categorised contracts and notification history |
+| Jobs & log | `J` | Pause menu → Jobs & Log | Categorised contracts, contacts, and notification history |
 | Bandage a wound | `H` | D-pad Up |
 | Enter / exit vehicle | `F` | `Y` / Triangle |
 | Handbrake (driving) | `Space` | `LB` / `L1` |
@@ -325,6 +325,13 @@ the issue tracker, pull requests, CI, and release assets.
   driveway on the plaza's west edge lets a car reach the garage and lot. Owned-car paint and
   condition are saved. The safehouse itself restores health, clears heat, and autosaves; ammo is
   saved with the player, and loading returns the owned car to its lot
+- Two contacts with relationship state: Rosa the fixer and Kade the fence start at 12 and 8
+  trust. Delivering parcels and finishing missions build Rosa; handing over cars and collecting
+  debts build Kade, while expiries and blown runs cost 2. Trust clamps to 100 and reads as
+  `STRANGER`, `KNOWN`, `TRUSTED`, or `INNER CIRCLE`, and saves with the game. The contract desk's
+  `CONTACTS` tab shows both scores, the next threshold, lifetime completed/failed counts, and the
+  last reason; a tier reached during a job is recorded in the notification log without replacing
+  the job's own payout or failure toast
 - Per-district police heat: gunshots and pedestrian assaults raise a local meter that holds for
   8 s, then decays at 3/s. Six visible foot patrols walk the sidewalk graph with articulated rigs
   dressed as patrol, hi-vis traffic, or white-shirt sergeant officers, each with a badge, radio,

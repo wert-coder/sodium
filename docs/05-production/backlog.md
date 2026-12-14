@@ -305,13 +305,32 @@ pass remains for panel readability at 1080p, focus order on keyboard and gamepad
 at the reserve cap, and whether the three map glyphs read apart at minimap size (EC2–EC2b,
 EC11b, and DM11 in [the test plan](../07-qa-release/test-plan.md)).
 
+**E5-3:** two contacts now remember how the player works. Rosa (fixer) starts at 12 trust and
+gains 4 for a delivered parcel and 10 for a completed mission, losing 2 when a parcel expires.
+Kade (fence) starts at 8 and gains 6 for a car handed to the chop shop and 5 for a collected
+debt, losing 2 for an expiry, a shot, a beaten debtor, or a lost run. Scores clamp to 0–100 and
+read as `STRANGER`, `KNOWN` (20), `TRUSTED` (50), or `INNER CIRCLE` (80). A new `ContactBook`
+node listens to the existing mission and side-job signals, so it never polls a run, pays money,
+or starts work; the job boards remain the authority. The contract desk gains a `CONTACTS` tab
+with two cards and a detail panel showing role, score, next threshold, completed/failed counts,
+and the last reason the score moved. A tier reached during a job is written to the notification
+log without replacing that job's payout or failure toast; a direct tier change still flashes.
+Trust saves as a `contacts` block, and an older save without it restores both authored starting
+scores. The economy suite grew 650→683 checks with real delivery/theft/shakedown signal
+accumulation, clamping and tier math, log-versus-toast behavior, and contact save/load with a
+missing-block fallback; the world suite grew 536→586 with the book, tier math, live signals, and
+the contacts tab. A manual pass remains for card and detail readability at 1080p, five-button
+filter spacing, keyboard/gamepad focus order, and whether the disabled map button on a person
+reads as intentional (CO1–CO7 in
+[the test plan](../07-qa-release/test-plan.md)).
+
 ## Epic E5 — Production district (0.5)
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
 | E5-1 | Art-pass Lowline district with kits | P0 | XL | 0.5 |
 | E5-2 | Six authored missions | P0 | XL | 0.5 |
-| E5-3 | Two contacts + relationship state | P0 | L | 0.5 |
+| E5-3 | Two contacts + relationship state | P0 | L | 0.5 ✅ |
 | E5-4 | Safehouse, garage, three shops | P0 | L | 0.5 ✅ |
 | E5-5 | Character base mesh + NPC variants | P0 | XL | 0.5 |
 | E5-6 | Full HUD/UI art pass + phone | P0 | L | 0.5 |

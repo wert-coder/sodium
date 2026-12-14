@@ -11,6 +11,7 @@ const MAX_NOTIFICATIONS := 40
 
 const CATEGORY_MISSION := "MISSION"
 const CATEGORY_JOB := "JOB"
+const CATEGORY_CONTACT := "CONTACT"
 const CATEGORY_POLICE := "POLICE"
 const CATEGORY_ECONOMY := "ECONOMY"
 const CATEGORY_SYSTEM := "SYSTEM"
@@ -43,6 +44,18 @@ func show_toast(message: String) -> void:
 ## Records one categorised notification. Callers that know their domain should
 ## use this directly; show_toast() remains the low-friction path.
 func notify(category: String, message: String) -> void:
+	_append_notification(category, message)
+	toast.emit(message)
+
+
+## Records a notification without flashing the HUD toast. Secondary updates,
+## such as a reputation tier reached by finishing a job, use this so they do
+## not replace the job's own payout or failure message.
+func record(category: String, message: String) -> void:
+	_append_notification(category, message)
+
+
+func _append_notification(category: String, message: String) -> void:
 	var entry := {
 		"category": category,
 		"message": message,
@@ -52,7 +65,6 @@ func notify(category: String, message: String) -> void:
 	while notifications.size() > MAX_NOTIFICATIONS:
 		notifications.pop_front()
 	notification.emit(category, message)
-	toast.emit(message)
 
 
 ## Classifies a legacy toast so the log is still useful without touching every

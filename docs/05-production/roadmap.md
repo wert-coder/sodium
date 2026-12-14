@@ -125,7 +125,8 @@ vehicles and world state. Playtest with 5 people outside the project.
 
 - Art-pass one district (Lowline recommended) with kits, signage, props, interiors
 - Six authored missions with dialogue, VO placeholders, and branching approaches
-- Two contacts with relationship state
+- Two contacts with relationship state (Rosa and Kade, saved trust tiers, contract-desk
+  contacts tab done)
 - One safehouse, one garage, three shops (safehouse, garage, shops, panels, and map icons done)
 - Full HUD art pass, map polish, phone UI
 - Dynamic weather (rain) and reflections

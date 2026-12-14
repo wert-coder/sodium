@@ -12,6 +12,10 @@ extends Node
 const DEFAULT_MISSION_PATH := "res://data/missions/first_job.json"
 const RETRY_HEIGHT := 0.2
 
+## Emitted once when the final step pays out. Contacts and future story systems
+## listen here instead of polling the mission state every frame.
+signal mission_completed(definition: MissionDefinition)
+
 var definition: MissionDefinition = null
 var state := ""
 var step_index := 0
@@ -308,6 +312,7 @@ func _complete() -> void:
 	if hud:
 		hud.set_prompt("")
 		hud.set_objective(definition.complete_objective)
+	mission_completed.emit(definition)
 	SaveManager.autosave("mission complete")
 
 

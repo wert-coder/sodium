@@ -1334,6 +1334,8 @@ func _notification_color(category: String) -> Color:
 			return Color("#6FE3C1")
 		GameState.CATEGORY_JOB:
 			return Color("#F5C451")
+		GameState.CATEGORY_CONTACT:
+			return Color("#6FE3C1")
 		GameState.CATEGORY_POLICE:
 			return Color("#FF6B72")
 		GameState.CATEGORY_ECONOMY:
