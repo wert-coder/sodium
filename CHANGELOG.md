@@ -10,6 +10,20 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Two contacts and relationship state (E5-3): Rosa the fixer and Kade the fence now remember how
+  the player works. Rosa starts at 12 trust and gains 4 per delivered parcel and 10 per completed
+  mission, losing 2 when a parcel expires. Kade starts at 8 and gains 6 per car handed to the chop
+  shop and 5 per collected debt, losing 2 for an expiry, a shot, a beaten debtor, or a lost run.
+  Trust clamps to 0–100 and reads as `STRANGER`, `KNOWN` (20), `TRUSTED` (50), or `INNER CIRCLE`
+  (80). A new `ContactBook` node listens to the existing mission and side-job signals, so it never
+  polls a run, pays money, or starts work. The contract desk gains a `CONTACTS` tab with two cards
+  and a detail panel showing role, score, the next threshold, lifetime completed/failed counts,
+  and the last reason the score moved. A tier reached during a job is written to the notification
+  log without replacing that job's payout or failure toast; a direct change still flashes. Trust
+  saves as a `contacts` block, and a save without one restores both authored starting scores. The
+  economy suite grew from 650 to 683 checks with real signal accumulation, clamping, tier math,
+  log-versus-toast behavior, and contact save/load; the world suite grew from 536 to 586 with the
+  book, live signals, and the contacts tab.
 - Shop menus and shop map icons (E5-4): walking up to a counter and pressing `E` now opens a
   paused panel instead of buying immediately. The panel lists current cash and one row per action
   with its price: `BUY 24-ROUND BOX`, the garage's repair, repaint, or $150 wreck recovery, and the

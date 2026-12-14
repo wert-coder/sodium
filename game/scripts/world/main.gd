@@ -25,6 +25,7 @@ const MinimapScript := preload("res://scripts/ui/minimap.gd")
 const MapScreenScript := preload("res://scripts/ui/map_screen.gd")
 const JobLogScript := preload("res://scripts/ui/job_log.gd")
 const ShopMenuScript := preload("res://scripts/ui/shop_menu.gd")
+const ContactBookScript := preload("res://scripts/world/contact_book.gd")
 const StreetInteractorScript := preload("res://scripts/world/street_interactor.gd")
 
 const SAFEHOUSE_POSITION := Vector3(0.0, 0.13, 36.0)
@@ -58,6 +59,7 @@ var theft_job: TheftJob = null
 var intimidation_job: IntimidationJob = null
 var job_log: JobLog = null
 var shop_menu: ShopMenu = null
+var contact_book: ContactBook = null
 var street_interactor: StreetInteractor = null
 var _render_cap_size := Vector2.ZERO
 
@@ -258,12 +260,20 @@ func _ready() -> void:
 	intimidation_job.position = SHAKEDOWN_BOARD_POSITION
 	intimidation_job.setup(player, hud, police)
 
+	# The contact book listens to the mission and side-job signals, so it is
+	# created after them and before the desk that displays its relationship
+	# cards.
+	contact_book = ContactBookScript.new()
+	contact_book.name = "ContactBook"
+	add_child(contact_book)
+	contact_book.setup(mission, delivery_job, theft_job, intimidation_job)
+
 	# The contract desk reads the mission and all three side jobs. It is built
 	# after them so its first refresh sees real run state.
 	job_log = JobLogScript.new()
 	job_log.name = "JobLog"
 	add_child(job_log)
-	job_log.setup(player, mission)
+	job_log.setup(player, mission, contact_book)
 
 	# Benches and streetlights are batched per cell; one global interactor
 	# queries those caches and yields to boards, services, and mission prompts.

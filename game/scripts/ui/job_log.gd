@@ -10,7 +10,9 @@ extends CanvasLayer
 const FILTER_ALL := "ALL"
 const FILTER_MISSION := "MISSION"
 const FILTER_SIDE := "SIDE JOBS"
+const FILTER_CONTACTS := "CONTACTS"
 const FILTER_LOG := "LOG"
+const CONTACT_GROUP := "CONTACTS"
 const REFRESH_SECONDS := 0.5
 
 const CATEGORY_COLORS := {
@@ -18,6 +20,7 @@ const CATEGORY_COLORS := {
 	"DELIVERY": Color("#F5C451"),
 	"THEFT": Color("#F0A93B"),
 	"SHAKEDOWN": Color("#C07CFF"),
+	"CONTACT": Color("#6FE3C1"),
 	"POLICE": Color("#FF6B72"),
 	"ECONOMY": Color("#8FD3FF"),
 	"SYSTEM": Color("#B7C4D0"),
@@ -27,10 +30,15 @@ const STATUS_COLORS := {
 	"READY": Color("#8FD3FF"),
 	"FAILED": Color("#FF6B72"),
 	"COMPLETE": Color("#93A4B1"),
+	"STRANGER": Color("#93A4B1"),
+	"KNOWN": Color("#8FD3FF"),
+	"TRUSTED": Color("#6FE3C1"),
+	"INNER CIRCLE": Color("#F5C451"),
 }
 
 var player: PlayerController = null
 var mission: MissionManager = null
+var contacts: ContactBook = null
 
 var _root: Control = null
 var _subtitle: Label = null
@@ -49,6 +57,7 @@ var _map_button: Button = null
 var _filter := FILTER_ALL
 var _selected_id := ""
 var _entries: Array[Dictionary] = []
+var _contact_entries: Array[Dictionary] = []
 var _refresh_timer := 0.0
 var _detail_position := Vector3.ZERO
 var _has_detail_position := false
@@ -62,9 +71,14 @@ func _ready() -> void:
 	visible = false
 
 
-func setup(player_ref: PlayerController, mission_ref: MissionManager) -> void:
+func setup(
+	player_ref: PlayerController,
+	mission_ref: MissionManager,
+	contacts_ref: ContactBook = null
+) -> void:
 	player = player_ref
 	mission = mission_ref
+	contacts = contacts_ref
 
 
 func _process(delta: float) -> void:
@@ -138,13 +152,57 @@ func entries() -> Array[Dictionary]:
 	return _entries
 
 
+## Contact cards are kept out of `entries()` so the contract list stays exactly
+## the mission and side jobs. The contacts tab reads this list instead.
+func contact_entries() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if contacts == null:
+		return result
+	for person in contacts.contacts():
+		var contact_id := String(person.get("id", ""))
+		var trust := int(person.get("trust", 0))
+		var next_tier := int(person.get("next_tier_at", -1))
+		var next_text := (
+			"Next tier at %d" % next_tier if next_tier >= 0 else "Top tier"
+		)
+		result.append({
+			"id": "contact_%s" % contact_id,
+			"contact_id": contact_id,
+			"title": String(person.get("name", "Contact")),
+			"category": "CONTACT",
+			"group": CONTACT_GROUP,
+			"status": String(person.get("tier", "STRANGER")),
+			"summary": "%s · Trust %d / 100" % [
+				String(person.get("role", "Contact")), trust
+			],
+			"detail": "%s\n\n%s\n\nLAST  %s" % [
+				String(person.get("summary", "")),
+				String(person.get("detail", "")),
+				String(person.get("last", "No history yet")),
+			],
+			"reward": 0,
+			"completed": int(person.get("completed", 0)),
+			"failed": int(person.get("failed", 0)),
+			"distance": -1,
+			"tracked": false,
+			"position": Vector3.ZERO,
+			"is_contact": true,
+			"trust": trust,
+			"tier": String(person.get("tier", "STRANGER")),
+			"next_tier": next_text,
+		})
+	return result
+
+
 func filter() -> String:
 	return _filter
 
 
 ## Test and UI hook: choose a filter without simulating a click.
 func set_filter(value: String) -> void:
-	if not [FILTER_ALL, FILTER_MISSION, FILTER_SIDE, FILTER_LOG].has(value):
+	if not [
+		FILTER_ALL, FILTER_MISSION, FILTER_SIDE, FILTER_CONTACTS, FILTER_LOG
+	].has(value):
 		return
 	_filter = value
 	_refresh()
@@ -190,6 +248,7 @@ func _refresh() -> void:
 	if _root == null:
 		return
 	_entries = _collect_entries()
+	_contact_entries = contact_entries()
 	var active := 0
 	var completed := 0
 	var failed := 0
@@ -217,6 +276,7 @@ func _update_filter_buttons() -> void:
 		FILTER_ALL: _entries.size(),
 		FILTER_MISSION: mission_count,
 		FILTER_SIDE: side_count,
+		FILTER_CONTACTS: _contact_entries.size(),
 		FILTER_LOG: GameState.notifications.size(),
 	}
 	for key in _filter_buttons:
@@ -238,16 +298,22 @@ func _rebuild_list() -> void:
 	if _filter == FILTER_LOG:
 		_list_heading.text = "NOTIFICATION LOG"
 		_build_notifications()
+	elif _filter == FILTER_CONTACTS:
+		_list_heading.text = "CONTACTS"
+		_build_cards(_contact_entries)
 	else:
 		_list_heading.text = "CONTRACTS" if _filter == FILTER_ALL else _filter
-		_build_cards()
+		_build_cards(_entries)
 	if _scroll != null:
 		_scroll.scroll_vertical = previous_scroll
 
 
-func _build_cards() -> void:
+func _build_cards(source: Array[Dictionary]) -> void:
 	var visible_entries: Array[Dictionary] = []
-	for entry in _entries:
+	for entry in source:
+		if _filter == FILTER_CONTACTS:
+			visible_entries.append(entry)
+			continue
 		var group := str(entry.get("group", "SIDE JOB"))
 		if _filter == FILTER_MISSION and group != "MISSION":
 			continue
@@ -327,12 +393,18 @@ func _make_card(entry: Dictionary) -> Button:
 	box.add_child(summary)
 
 	var meta := Label.new()
-	var distance := int(entry.get("distance", -1))
-	var distance_text := "%d m" % distance if distance >= 0 else "—"
-	meta.text = "%s  ·  %s  ·  $%d  ·  %s" % [
-		str(entry.get("group", "SIDE JOB")), category,
-		int(entry.get("reward", 0)), distance_text
-	]
+	if bool(entry.get("is_contact", false)):
+		meta.text = "CONTACT  ·  TRUST %d / 100  ·  %s" % [
+			int(entry.get("trust", 0)),
+			str(entry.get("next_tier", "")),
+		]
+	else:
+		var distance := int(entry.get("distance", -1))
+		var distance_text := "%d m" % distance if distance >= 0 else "—"
+		meta.text = "%s  ·  %s  ·  $%d  ·  %s" % [
+			str(entry.get("group", "SIDE JOB")), category,
+			int(entry.get("reward", 0)), distance_text
+		]
 	meta.add_theme_font_size_override("font_size", 9)
 	meta.add_theme_color_override("font_color", color)
 	meta.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -399,6 +471,27 @@ func _rebuild_detail() -> void:
 	var color: Color = CATEGORY_COLORS.get(category, Color("#B7C4D0"))
 	var status := str(entry.get("status", "READY"))
 	var group := str(entry.get("group", "SIDE JOB"))
+	if bool(entry.get("is_contact", false)):
+		_detail_category.text = "CONTACT / RELATIONSHIP"
+		_detail_category.add_theme_color_override("font_color", color)
+		_detail_title.text = str(entry.get("title", "Contact"))
+		_detail_status.text = status
+		_detail_status.add_theme_color_override(
+			"font_color", STATUS_COLORS.get(status, Color("#B7C4D0"))
+		)
+		_detail_summary.text = str(entry.get("summary", ""))
+		_detail_body.text = str(entry.get("detail", ""))
+		_detail_stats.text = "TRUST  %d / 100\nTIER  %s\n%s\nCOMPLETED  %d\nFAILED  %d" % [
+			int(entry.get("trust", 0)),
+			status,
+			str(entry.get("next_tier", "")),
+			int(entry.get("completed", 0)),
+			int(entry.get("failed", 0)),
+		]
+		_detail_tracked.visible = false
+		_has_detail_position = false
+		_map_button.disabled = true
+		return
 	_detail_category.text = category if group == category else "%s / %s" % [group, category]
 	_detail_category.add_theme_color_override("font_color", color)
 	_detail_title.text = str(entry.get("title", "Contract"))
@@ -423,11 +516,12 @@ func _rebuild_detail() -> void:
 
 
 func _selected_entry() -> Dictionary:
-	for entry in _entries:
+	var source := _contact_entries if _filter == FILTER_CONTACTS else _entries
+	for entry in source:
 		if str(entry.get("id", "")) == _selected_id:
 			return entry
-	if not _entries.is_empty():
-		return _entries[0]
+	if not source.is_empty():
+		return source[0]
 	return {}
 
 
@@ -590,7 +684,7 @@ func _build_ui() -> void:
 	view_heading.add_theme_color_override("font_color", Color("#6F7E8B"))
 	sidebar.add_child(view_heading)
 
-	for key in [FILTER_ALL, FILTER_MISSION, FILTER_SIDE, FILTER_LOG]:
+	for key in [FILTER_ALL, FILTER_MISSION, FILTER_SIDE, FILTER_CONTACTS, FILTER_LOG]:
 		var button := Button.new()
 		button.text = key
 		button.toggle_mode = true

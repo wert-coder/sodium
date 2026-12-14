@@ -65,6 +65,7 @@ func _ready() -> void:
 	await _check_hit_reactions()
 	await _check_injury_and_bandage()
 	await _check_job_log()
+	await _check_contacts()
 	await _check_street_furniture()
 	await _check_vehicle_prompt()
 	await _check_vehicle_transition()
@@ -2095,6 +2096,121 @@ func _check_job_log() -> void:
 	_check(job_log.filter() == JobLog.FILTER_LOG, "job log opens the notification view")
 	job_log.close()
 	_check(not job_log.is_open() and not get_tree().paused, "job log closes and resumes")
+
+
+func _check_contacts() -> void:
+	var book := main.get("contact_book") as ContactBook
+	_check(book != null, "main scene owns the contact book")
+	if book == null:
+		return
+	_check(
+		book.contact_ids().size() == 2
+		and book.contact_ids()[0] == "rosa"
+		and book.contact_ids()[1] == "kade",
+		"the contact book holds exactly Rosa and Kade"
+	)
+	_check(book.trust("rosa") == 12, "Rosa starts at her authored trust")
+	_check(book.trust("kade") == 8, "Kade starts at his authored trust")
+	_check(book.tier("rosa") == "STRANGER", "a new fixer starts as a stranger")
+	_check(ContactBook.next_tier_at(12) == 20, "the next tier sits at 20 trust")
+	_check(ContactBook.tier_for(20) == "KNOWN", "20 trust reads as known")
+	_check(ContactBook.tier_for(50) == "TRUSTED", "50 trust reads as trusted")
+	_check(ContactBook.tier_for(80) == "INNER CIRCLE", "80 trust reaches the inner circle")
+	_check(ContactBook.next_tier_at(80) == -1, "the top tier has no next threshold")
+
+	# The book listens to the live job signals instead of polling run state.
+	var delivery := get_tree().get_first_node_in_group("delivery_job") as DeliveryJob
+	var theft := get_tree().get_first_node_in_group("theft_job") as TheftJob
+	var intimidation := get_tree().get_first_node_in_group("intimidation_job") as IntimidationJob
+	_check(delivery != null and theft != null and intimidation != null, "the side jobs exist")
+	if delivery == null or theft == null or intimidation == null:
+		return
+	delivery.delivered.emit(200)
+	_check(book.trust("rosa") == 16, "a delivered parcel builds Rosa's trust")
+	_check(book.completed("rosa") == 1, "the delivery counts for Rosa")
+	_check(book.contact("rosa")["last"] == "Courier run delivered", "Rosa records the reason")
+	delivery.run_expired.emit()
+	_check(book.trust("rosa") == 14, "an expired parcel costs Rosa trust")
+	_check(book.failed("rosa") == 1, "the expiry counts as a failure")
+	theft.delivered.emit(300)
+	intimidation.collected.emit(150)
+	_check(book.trust("kade") == 19, "delivered cars and collected debts build Kade")
+	_check(book.completed("kade") == 2, "Kade counts both kinds of work")
+
+	var events: Array[Dictionary] = []
+	book.relationship_changed.connect(
+		func(id: String, trust: int, delta: int, tier_changed: bool) -> void:
+			events.append({
+				"id": id, "trust": trust, "delta": delta, "tier": tier_changed
+			})
+	)
+	book.adjust("kade", 5, "Debt collected", "completed")
+	_check(events.size() == 1, "a relationship change emits once")
+	if not events.is_empty():
+		_check(events[0]["id"] == "kade", "the change names the contact")
+		_check(events[0]["trust"] == 24, "the change reports the new trust")
+		_check(events[0]["delta"] == 5, "the change reports its delta")
+		_check(events[0]["tier"], "crossing 20 reports a tier change")
+	_check(book.tier("kade") == "KNOWN", "24 trust reads as known")
+	_check(
+		hud.toast_label.text.contains("Kade is now KNOWN"),
+		"a tier change announces itself on the HUD"
+	)
+	book.adjust("kade", 5, "", "completed")
+	_check(not events[-1]["tier"], "staying inside a tier reports no tier change")
+	_check(book.tier("kade") == "KNOWN", "29 trust stays known")
+	book.adjust("kade", 21, "Reset probe")
+	_check(events[-1]["tier"], "crossing 50 reports a tier change")
+	_check(book.tier("kade") == "TRUSTED", "50 trust reads as trusted")
+	book.adjust("rosa", 500, "Reset probe")
+	_check(book.trust("rosa") == 100, "trust clamps at 100")
+	_check(book.tier("rosa") == "INNER CIRCLE", "maximum trust is the inner circle")
+	book.adjust("rosa", -500, "Reset probe")
+	_check(book.trust("rosa") == 0, "trust clamps at zero")
+	_check(book.tier("rosa") == "STRANGER", "zero trust is a stranger")
+	book.load_save_data({})
+	_check(book.trust("rosa") == 12 and book.trust("kade") == 8, "a blank load restores defaults")
+	_check(book.completed("kade") == 0, "a blank load clears counted work")
+
+	# The contract desk exposes the relationships in a dedicated tab.
+	var toast_before := hud.toast_label.text
+	var notes_before := GameState.notifications.size()
+	GameState.record(GameState.CATEGORY_CONTACT, "Record probe")
+	_check(
+		GameState.notifications.size() == notes_before + 1,
+		"a secondary record enters the notification log"
+	)
+	_check(
+		str(GameState.notifications[-1].get("message", "")) == "Record probe",
+		"the secondary record keeps its message"
+	)
+	_check(
+		hud.toast_label.text == toast_before,
+		"a secondary record does not replace the visible toast"
+	)
+	var job_log := main.get_node_or_null("JobLog") as JobLog
+	_check(job_log != null, "the contact tab lives on the contract desk")
+	if job_log == null:
+		return
+	job_log.open()
+	job_log.set_filter(JobLog.FILTER_CONTACTS)
+	_check(job_log.filter() == JobLog.FILTER_CONTACTS, "the desk filters contacts")
+	var cards := job_log.contact_entries()
+	_check(cards.size() == 2, "the contacts tab holds two cards")
+	var names := []
+	for card in cards:
+		names.append(str(card.get("title", "")))
+		_check(bool(card.get("is_contact", false)), "a contact card is flagged as a contact")
+		_check(int(card.get("distance", 0)) == -1, "a contact card has no world distance")
+		_check(str(card.get("detail", "")).contains("LAST"), "a contact card keeps its history")
+	_check(names.has("Rosa") and names.has("Kade"), "the cards name both contacts")
+	_check(
+		job_log.get_node("Root").find_children("*", "Button", true, false).size() >= 5,
+		"the contacts tab keeps the filter and card buttons"
+	)
+	job_log.set_filter(JobLog.FILTER_ALL)
+	job_log.close()
+	_check(not job_log.is_open(), "the contact check closes the desk")
 
 
 func _check_street_furniture() -> void:

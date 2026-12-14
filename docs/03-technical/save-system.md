@@ -84,6 +84,10 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
     "completed": 3,
     "expired": 1
   },
+  "contacts": {
+    "rosa": {"trust": 28, "completed": 2, "failed": 1, "last": "Courier run delivered"},
+    "kade": {"trust": 25, "completed": 3, "failed": 5, "last": "Debt collected"}
+  },
   "meta": {
     "slot": 1,
     "saved_at_unix": 1763150400,
@@ -152,13 +156,20 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
 | `intimidation.pressure` | float | 0–3; seconds of sustained gunpoint pressure restored. |
 | `intimidation.completed` | int | ≥ 0; lifetime paid shakedowns. |
 | `intimidation.failed` | int | ≥ 0; lifetime runs lost to a shot, violence, expiry, or a lost debtor. |
+| `contacts` | object | Optional; a missing block restores both contacts at their authored starting trust, so older saves still load. |
+| `contacts.<id>` | object | Keyed by `rosa` and `kade`; unknown keys are ignored. |
+| `contacts.<id>.trust` | int | 0–100; clamped on load. |
+| `contacts.<id>.completed` | int | ≥ 0; lifetime jobs that helped the contact. |
+| `contacts.<id>.failed` | int | ≥ 0; lifetime jobs that cost the contact. |
+| `contacts.<id>.last` | string | Short reason for the most recent counted change; shown on the contact card. |
 | `meta.*` | object | Informational mirror of the save. Readers derive metadata from the root fields and ignore a stale mirror. |
 
 ## Write procedure (v2)
 
 1. Gather data from the player (group `player`), mission (group `mission`), vehicle garage
    (group `vehicle_garage`), courier board (group `delivery_job`), chop shop (group `theft_job`),
-   shakedown board (group `intimidation_job`), and `GameState`.
+   shakedown board (group `intimidation_job`), contact book (group `contact_book`), and
+   `GameState`.
 2. Capture a thumbnail when possible. Quick saves grab the viewport directly; the pause menu
    caches one before freezing the tree. Headless runs skip thumbnails.
 3. Build the `meta` mirror, then serialise with `JSON.stringify(data, "\t")`.
@@ -189,10 +200,12 @@ that the old slot still loads.
 2. Parse JSON with `JSON.new()`. On failure, try `slot_N.bak`.
 3. Reject unknown versions. Use defaults for missing optional fields.
 4. Apply in order: money → mission state → player transform, health, and firearm → owned
-   vehicle state → courier run state → theft run state → shakedown run state. The player load exits
+   vehicle state → courier run state → theft run state → shakedown run state → contact trust →
+   world time and weather. The player load exits
    any vehicle first, then the garage returns the owned car to its lot, the courier board resumes a
-   valid in-progress run, the chop shop respawns a valid stolen car, and the shakedown board
-   respawns a valid debtor.
+   valid in-progress run, the chop shop respawns a valid stolen car, the shakedown board
+   respawns a valid debtor, and the contact book restores saved trust without re-paying or
+   re-counting any job.
 5. Clear velocity, exit any vehicle, close menus, and show "Game loaded from slot N".
 6. If the slot was corrupt, repair it from the backup after a successful read.
 

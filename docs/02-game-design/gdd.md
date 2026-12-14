@@ -247,7 +247,7 @@ tracking, interaction, markers, money, and save/load.
 | Currency | Meaning | Slice |
 | --- | --- | --- |
 | Cash | Spendable money; lost on death | ✅ |
-| Reputation | Access and job quality per contact/faction | — |
+| Reputation | Access and job quality per contact/faction | ✅ Contacts (trust saved; job tiers not yet gated) |
 | Favours | One-use social currency | — |
 
 ### 9.2 Progression axes
@@ -274,12 +274,26 @@ survives save/load, while expiry or death loses the parcel, car, or debtor witho
 Numbers are placeholders for testing feedback and save persistence. See
 [economy.md](economy.md).
 
+### 9.4 Contacts
+
+Two contacts remember how the player works. **Rosa** (fixer) starts at 12 trust and gains 4 for
+each delivered parcel, 10 for a completed mission, and loses 2 when a parcel expires. **Kade**
+(fence) starts at 8 and gains 6 for each car handed to the chop shop and 5 for each collected
+debt, losing 2 for an expiry, a shot, a beaten debtor, or a lost run. Trust is clamped to 0–100
+and reads as `STRANGER`, `KNOWN` (20), `TRUSTED` (50), or `INNER CIRCLE` (80). The contract desk's
+`CONTACTS` tab shows each score, the next threshold, lifetime completed/failed counts, and the
+last reason it moved. The book listens to job signals, so it can never pay twice or drift from
+the run that changed it. Trust saves with the game and older saves start both contacts at their
+authored values. Gating job tiers, prices, or protection on these scores is future work.
+
 ## 10. UI and UX
 
 - Minimal, diegetic where possible, readable at 1080p and on a TV.
 - HUD: money, health, objective, interaction prompt, vehicle speed, north-up minimap.
 - Full map (`M`) with pan, zoom, mission objective, drivable cars, and safehouse; the map pauses
   the world and never stacks with the pause menu.
+- Contract desk (`J`) with mission and side-job cards, a contacts tab, and the notification log;
+  it is read-only and never accepts work.
 - Full rules in [ui-ux.md](ui-ux.md).
 
 ## 11. Audio

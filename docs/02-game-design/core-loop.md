@@ -1,7 +1,7 @@
 # Core Loop
 
 **Status:** Active
-**Last updated:** 2026-11-30
+**Last updated:** 2026-12-14
 
 The core loop is the repeated pattern of play. It exists at three time scales: seconds,
 minutes, and hours. Every system must feed at least one of them.
@@ -87,13 +87,15 @@ Spawn on a road at dusk
   → Press E to collect
   → Follow the green delivery marker
   → Press E to deliver
-  → Receive $500 and a completion message
+  → Receive $500, a Rosa trust gain, and a completion message
   → Free roam / save / load
 ```
 
 The original slice intentionally started without combat and police so that the **movement →
 vehicle → mission → save** spine could be judged on its own. Combat, cover, and a first-pass
-police response have since been layered on that spine. If the core loop is not pleasant, adding
+police response have since been layered on that spine. Courier runs, car theft, and shakedowns
+now feed two saved contact relationships, and the contract desk's `CONTACTS` tab makes that
+progress legible without adding a quest log of its own. If the core loop is not pleasant, adding
 combat will not save the game.
 
 ## Loop health metrics (to instrument later)

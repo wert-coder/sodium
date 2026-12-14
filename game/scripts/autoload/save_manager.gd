@@ -111,6 +111,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 	var delivery := get_tree().get_first_node_in_group("delivery_job")
 	var theft := get_tree().get_first_node_in_group("theft_job")
 	var intimidation := get_tree().get_first_node_in_group("intimidation_job")
+	var contacts := get_tree().get_first_node_in_group("contact_book")
 	var world_clock := get_tree().get_first_node_in_group("world_clock")
 	var data := {
 		"version": SAVE_VERSION,
@@ -124,6 +125,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 		"delivery": delivery.get_save_data() if delivery else {},
 		"theft": theft.get_save_data() if theft else {},
 		"intimidation": intimidation.get_save_data() if intimidation else {},
+		"contacts": contacts.get_save_data() if contacts else {},
 		"world": world_clock.get_save_data() if world_clock else {},
 	}
 	var thumbnail := _capture_thumbnail(target)
@@ -239,6 +241,14 @@ func load_game(slot: int = -1) -> bool:
 		var intimidation_data: Variant = data.get("intimidation", {})
 		if typeof(intimidation_data) == TYPE_DICTIONARY:
 			intimidation.load_save_data(intimidation_data as Dictionary)
+
+	# Relationship state restores after the jobs, so a loaded save cannot be
+	# mistaken for a fresh session and reset both contacts.
+	var contacts := get_tree().get_first_node_in_group("contact_book")
+	if contacts:
+		var contacts_data: Variant = data.get("contacts", {})
+		if typeof(contacts_data) == TYPE_DICTIONARY:
+			contacts.load_save_data(contacts_data as Dictionary)
 
 	# Time and weather restore last so the environment is already built and the
 	# sky can be re-evaluated immediately after the player is placed.
