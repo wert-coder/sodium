@@ -90,6 +90,7 @@ by sound name, so adding or replacing a sample never touches player, vehicle, mi
 | `update_engine(speed_ratio)` | Maps 0–1 speed to pitch 0.78–1.7 and −16 to −6 dB |
 | `update_tyres(speed_ratio, skid_intensity, wetness)` | Mixes rolling-tyre and skid beds from speed, slip, and road wetness |
 | `play_crash(strength, wetness)` | Adds the synthesized 0.55 s impact layer with pitch and level scaled by the hit |
+| `play_crash_at(strength, wetness, position)` | Same three crash layers through the 3D pool for an ambient shunt |
 | `tyre_roll_playing()` / `skid_playing()` | Loop introspection for tests and the vehicle |
 | `tyre_roll_level()` / `skid_level()` | Current 0–1 mix levels for tests |
 | `set_engine_paused(bool)` | Pauses all three driven-car loops with the game |
@@ -142,7 +143,7 @@ day and 13–30 s at night, so cues add depth without masking footsteps, engines
 | Enter/exit a drivable car | `door` | Slight pitch offset for each direction |
 | Drive a drivable car | `engine` / `tyre_roll_loop` | Engine pitch follows speed; rolling bed rises with road speed and wetness; all loops stop on exit |
 | Hard corner, launch, or handbrake slide | `skid_loop` | Skid bed follows tyre slip; a hard slide also lays marks and smoke |
-| Car hits a wall or another car | `car_crash` | Pitch and level scale with impact speed; wet hits are slightly duller |
+| Car hits a wall or another car | `car_crash` | Pitch and level scale with impact speed; wet hits are slightly duller; a player shunt is non-positional and an ambient shunt is positional |
 | A hard hit stalls a low-condition engine | `engine_stall` | Engine loop is silenced, not stopped; tyre beds keep the coast audible |
 | The stalled engine catches | `engine_restart` | Automatic after 2.4 s; no input gate |
 | Mission pickup | `ui_confirm` | Also used for confirmations |

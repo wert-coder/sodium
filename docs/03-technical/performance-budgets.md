@@ -244,6 +244,13 @@ voices. Streaming re-ran with the lazy FX and passed every node and memory ceili
 (peak 11,059), 468.9 → 474.4 MB (peak 479.2 MB), zero visible misses. Only the strict 7 ms local
 p95 overran on this battery/Low Power host; CI keeps its 17 ms shared-runner allowance.
 
+E4-9 keeps the two-car response node-free. `VehicleImpact` is a pure `RefCounted` helper, the
+existing post-move crash check now compares closing speed instead of adding a second query, and
+the three spark meshes are short-lived children that free themselves through the existing
+`vehicle_fx` group. Ambient crash audio reuses the ten-voice positional pool rather than adding
+voices. Traffic condition resets when a car is recycled into the near ring, so a long session does
+not accumulate damaged fleet state or wreck nodes.
+
 R10-5 street commerce costs only the cells that receive it. A café frontage adds up to three
 batched MultiMeshes (wood, metal, umbrellas) and a vendor cart up to six (wood, metal, wheels,
 canopies, umbrellas, produce), all visual-only with no collision nodes; a cell with neither pays

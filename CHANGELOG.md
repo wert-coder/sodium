@@ -10,6 +10,20 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Traffic crash reactions (E4-9): every car now resolves car-to-car contact from its closing
+  speed along the contact normal. A pair only reacts at 5 m/s, so two cars travelling together do
+  not damage each other, while a head-on carries the sum of both speeds. The first body to reach
+  the post-move check damages the panel at the contact point on both cars, applies opposite
+  separation impulses capped at 7 m/s, and adds a yaw kick from the contact lever, capped at
+  2.2 rad/s; a square hit does not spin, a corner hit does. Both cars share the existing 0.7 s
+  crash cooldown, three short-lived sparks mark the contact, and the crash mix is positional for
+  an ambient shunt and non-positional when the player is involved. A hit player car loses throttle
+  for a 0.30–1.05 s stun while steering and brakes stay live. A hit traffic car releases its
+  intersection reservation and detour, coasts out of the spin, then resumes routing; a driverless
+  parked car takes the same crash-coast path when shoved. Recycled traffic returns repaired, so
+  ambient shunt damage stays session-only. The damage suite grew from 143 to 189 checks with pure
+  closing-speed/push/stun/spin maths, a live two-car shunt, spark and shared-cooldown checks,
+  driverless recovery, and cap coverage.
 - Vehicle damage and recovery (E4-8): body condition now changes how a car drives instead of
   only how it looks. Below 62% the engine loses power toward a 55% floor, below 70% top speed
   falls toward 70%, below 55% the service brakes weaken toward 70%, and uneven side-panel damage
@@ -23,7 +37,7 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
   can be reported on foot at the garage for the maximum $150 recovery, which removes the shell and
   returns a clean car to the lot. Two deterministic one-shots (`engine_stall`, `engine_restart`)
   join the generated audio set, and the engine loop can be silenced without stopping the tyre
-  beds. A new 143-check damage suite and CI step cover the pure wear curves, live power/brake
+  beds. A new damage suite and CI step cover the pure wear curves, live power/brake
   scaling, smoke, stall/cooldown/restart, HUD states, audio assets, panel repair, recovery,
   and damage persistence.
 - Car radio (E4-7): every enterable car now starts on one original station, SODIUM FM 88.4, with a

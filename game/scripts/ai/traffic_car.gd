@@ -398,6 +398,15 @@ func _physics_process(delta: float) -> void:
 		return
 	if _abandoned:
 		return
+	if is_crashing():
+		# A shunted car leaves the lane graph for a moment: it coasts on the
+		# separation impulse and yaw kick, then the normal AI picks the route
+		# back up once the slide has bled off.
+		_tick_visual_lod()
+		_coast_crash(delta)
+		if not destroyed:
+			_handle_player_impact()
+		return
 	_tick_visual_lod()
 	_tick_schedule()
 	_tick_scans(delta)
@@ -561,6 +570,15 @@ func set_driver(value: bool) -> void:
 	super.set_driver(value)
 
 
+## A shunted traffic car drops its intersection claim and detour so the rest of
+## the grid does not queue behind a spinning body, then coasts through the hit.
+func receive_car_crash(closing: float, point: Vector3, push_dir: Vector3) -> void:
+	super.receive_car_crash(closing, point, push_dir)
+	_release_reservation()
+	_cancel_detour()
+	_waiting = false
+
+
 ## A wreck is no longer a traffic actor: hide the driver bust, sensors, and
 ## headlight beam, then let the shared body finish the cleanup.
 func _on_wrecked() -> void:
@@ -675,6 +693,9 @@ func recycle_to(
 		rotation.y = atan2(-lane_direction.x, -lane_direction.z)
 		speed = 6.0
 		velocity = Vector3.ZERO
+		# A recycled car is background traffic again, not a car that has been
+		# carrying a shunt dent around the city for the whole session.
+		repair_vehicle()
 		_path.clear()
 		_release_reservation()
 		_cancel_detour()

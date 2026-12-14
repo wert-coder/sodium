@@ -53,6 +53,22 @@
   `PlayerController.hit_by_vehicle()` applies knockback and damage, with a short cooldown so one
   bumper cannot drain health across many frames. At zero health the player respawns on the south
   street. The car sheds speed on impact and keeps moving.
+- Car-to-car contact is resolved once by the first body to reach its post-move crash check.
+  `VehicleImpact.closing_speed()` projects the relative velocity onto the contact normal, and the
+  pair only reacts at 5 m/s or more, so two cars travelling together do not wear each other down.
+  Both bodies then take the shared 4–28 condition damage on the panel at the contact point, receive
+  opposite separation impulses, and add a yaw kick from the contact lever (a square hit does not
+  spin; a corner hit does). The pair shares a 0.7 s cooldown so the second body cannot apply the
+  same contact twice. Separation push is capped at 7 m/s, spin at 2.2 rad/s, and the loss-of-control
+  window at 1.05 s.
+- A hit player car loses throttle for the stun window while steering, brakes, and the chase-camera
+  shake stay live. A hit traffic car leaves the lane graph, releases its intersection reservation,
+  and coasts on the impulse and yaw until they decay, then resumes routing. The same `_coast_crash()`
+  path lets a parked car be shunted without a driver. Three short-lived emissive sparks mark the
+  contact point; a player-involved hit uses the non-positional crash mix, while an ambient shunt
+  uses distance-attenuated voices so a crash across the district does not sound local.
+- A recycled traffic car is repaired before it re-enters the near ring, so shunt damage and smoke
+  state do not accumulate across a long session. Ambient condition is still session-only.
 - Visual: layered chassis, hood, trunk, roof, bumpers, skirts, wheels, emissive head and tail
   lamps, one unshadowed spot beam per car, and a small driver silhouette behind the glass.
 
@@ -114,8 +130,8 @@ Godot --headless --fixed-fps 60 --path game res://tests/traffic_soak.tscn -- --s
 ```
 
 `--fixed-fps 60` simulates the same physics ticks without waiting in real time. The current
-30-second gate passes with 0 stalled windows, 72 turns, 152 signal stops, 0 ambient detours,
-0 reverse recoveries, 160 pedestrians, and 14 pedestrian crossings; the forced-obstruction check
+30-second gate passes with 0 stalled windows, 65 turns, 154 signal stops, 0 ambient detours,
+0 reverse recoveries, 160 pedestrians, and 24 pedestrian crossings; the forced-obstruction check
 records one detour and a clean pass.
 
 **Known limitations:**
@@ -126,9 +142,9 @@ records one detour and a clean pass.
   merging, or high-speed overtaking.
 - Signals are fixed-time, not demand-actuated, and there are no pedestrian signals.
 - Turns are random per leg, not destination-driven.
-- No horns, skid marks, or vehicle damage.
-- Traffic bodies collide but do not transfer momentum: two cars meet as a hard, non-damaging
-  stop. Crash impulses, spin-outs, damage, and sparks are scheduled as E4-9.
+- No horns or persistent skid marks.
+- Ambient wreck damage is session-only and has no dent or plume visual; a destroyed traffic car
+  leaves a persistent shell and drops out of the recycled fleet.
 
 ### Pedestrians
 

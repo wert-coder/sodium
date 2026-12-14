@@ -191,5 +191,5 @@ melee (with E3-1a world reactions), E3-2 firearms, E3-3 death and respawn, E3-4 
 heat and foot response, E3-6 pursuit cruisers and roadblocks, E3-7 combat audio and feedback, E4-1
 shops, garage, safehouse, and repairs, E4-2 vehicle purchase and owned-vehicle persistence,
 E4-3 repeatable courier delivery, E4-4 repeatable car theft, E4-5 intimidation, E4-6 ambient
-street events, E4-7 radio, and E4-8 vehicle damage and recovery are complete. The next step is
-E4-9 traffic crash reactions.
+street events, E4-7 radio, E4-8 vehicle damage and recovery, and E4-9 traffic crash reactions are
+complete. Epic E4 is shipped; the next milestone is Phase 3 (0.5), the production district.

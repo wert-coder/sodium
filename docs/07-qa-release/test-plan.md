@@ -69,9 +69,11 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
     station registry, generated ident and tracks, the Radio bus and send, car enter/exit and
     cross-car resume, power persistence, track/ident sequencing and wrap, the HUD readout, tree
     pause, the pause-menu slider, session-only save state, and death cleanup.
-12. Runs `res://tests/damage_test.tscn` headlessly; 143 acceptance checks cover E4-8, including the
-    wear curves and floors, steering pull, live smoke, stall/cooldown/restart, HUD engine states,
-    generated stall/restart audio, directional repair, wreck recovery, and save round-trips.
+12. Runs `res://tests/damage_test.tscn` headlessly; 189 acceptance checks cover E4-8 and E4-9,
+    including the wear curves and floors, steering pull, live smoke, stall/cooldown/restart, HUD
+    engine states, generated stall/restart audio, directional repair, car-to-car closing-speed
+    and impulse maths, a live two-car shunt, the traffic subclass response, driverless crash
+    recovery, wreck recovery, and save round-trips.
 13. Runs `res://tests/economy_test.tscn` headlessly; 586 acceptance checks cover E4-1 through E4-5
     ammo sales, reserve caps, repair quotes, a real drive through the service driveway into the
     garage, car/wall crash condition, used-car purchase and owned-vehicle persistence, courier runs
@@ -232,7 +234,7 @@ Run from the editor with F5.
 | RA8 | Drag the pause-menu Radio slider to 0 and back, then relaunch | The stereo silences and returns independently of SFX and Music; the new level persists while the station resets to track one |
 | RA9 | Launch `--screenshot=radio` | The car sits on the plaza with `88.4 SODIUM FM · Lowline Nights` over the body strip, and the driving hint reads `T radio` |
 
-### Vehicle damage and recovery
+### Vehicle damage, repair, and crash reactions
 
 | ID | Steps | Expected |
 | --- | --- | --- |
@@ -246,6 +248,10 @@ Run from the editor with F5.
 | DM8 | Drive a damaged car to the garage and repair | The plume stops, condition and all panels reset, and the car drives at full power |
 | DM9 | Wreck the owned car, exit, and walk to the garage | The shell cannot be entered; the prompt offers `Recover Marrow 4-door ($150)`; paying replaces it with a clean car at the lot |
 | DM10 | Save with dents and panel damage, relaunch, and load; separately save a wreck | Dents and body percentage restore; a wrecked save spawns no shell at the lot until recovery |
+| DM11 | Rear-end a stopped car at about 10–15 m/s | Both cars lose body condition on the struck panels, separate with a visible shove, throw three sparks, and play the crash cue; neither takes the hit twice |
+| DM12 | Hit another car on a front corner at speed and stay on the throttle | The struck car's nose kicks away and it coasts through a short spin before recovering; the player car loses throttle briefly but keeps steering and brakes |
+| DM13 | Meet an oncoming car head-on at speed | Closing speed adds both cars' speeds, so damage is heavier than the same-speed rear-end; both bodies stop or deflect without clipping and the pair cooldown prevents a second immediate hit |
+| DM14 | Watch two ambient cars collide from a distance, then keep driving for a minute | The crash audio is positional and fades with distance, the struck car leaves its lane and resumes traffic, and a recycled car later returns without dents or a plume |
 
 ### HUD and readability
 
@@ -581,7 +587,7 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | V5 | Press F while driving | Player exits at the left side; camera returns |
 | V6 | Exit near a building | Player does not spawn inside geometry |
 | V7 | Enter with E pressed | No interaction conflict (E drives missions and walk-up services, not vehicle entry) |
-| V8 | Drive into oncoming traffic | Traffic is solid; both vehicles stop or deflect without clipping |
+| V8 | Drive into oncoming traffic | Both cars take a closing-speed shunt, push apart, and take panel damage; an off-centre hit spins the nose briefly; sparks and the crash cue play without clipping or double damage |
 | V9 | Stand in a traffic lane ahead of a car | The car does not pre-brake; it hits, knocks the player back, and reduces health |
 | V10 | Watch traffic cross and turn at intersections | Cars follow their lane, take turns, and reserve each intersection; no overlap, no permanent jam |
 | V11 | Walk from road onto a sidewalk | Player steps up 12 cm; feet rest on the slab; walls still block |

@@ -1,10 +1,12 @@
 extends Node
-## Vehicle damage acceptance probe for E4-8.
+## Vehicle damage acceptance probe for E4-8 and E4-9.
 ##
 ## Exercises the pure wear curves (power, top speed, brakes, steering pull,
 ## smoke, stall), the live stall/restart loop and bonnet smoke, HUD engine
 ## states, the generated stall/restart audio, directional repair, owned-car
-## wreck recovery at the bay, and damage persistence through a save. Run:
+## wreck recovery at the bay, damage persistence through a save, and the
+## car-to-car closing-speed, impulse, spin, spark, and crash-coast contracts.
+## Run:
 ##   Godot --headless --path game res://tests/damage_test.tscn
 ## Exits non-zero on failure so CI can gate on it.
 
@@ -45,9 +47,11 @@ func _ready() -> void:
 	garage.interaction_denied.connect(_on_denied)
 
 	_check_model()
+	_check_impact_model()
 	_check_dynamics_scaling()
 	_check_audio_assets()
 	await _check_live_wear()
+	await _check_car_to_car_crash()
 	await _check_owned_recovery()
 	await _check_damage_save()
 
@@ -223,6 +227,82 @@ func _check_model() -> void:
 	)
 
 
+## E4-9 pure collision math. Closing speed, not absolute speed, decides whether
+## two bodies exchange damage, so two cars running together do not wear each
+## other down and a head-on arrives with the sum of both speeds.
+func _check_impact_model() -> void:
+	_check(
+		is_equal_approx(
+			VehicleImpact.closing_speed(Vector3(0, 0, -12), Vector3.ZERO, Vector3(0, 0, 1)),
+			12.0
+		),
+		"a car driving into a still body closes at its own speed"
+	)
+	_check(
+		is_equal_approx(
+			VehicleImpact.closing_speed(Vector3(0, 0, -12), Vector3(0, 0, -8), Vector3(0, 0, 1)),
+			4.0
+		),
+		"cars travelling together only close by their speed difference"
+	)
+	_check(
+		is_equal_approx(
+			VehicleImpact.closing_speed(Vector3(0, 0, -12), Vector3(0, 0, 10), Vector3(0, 0, 1)),
+			22.0
+		),
+		"a head-on closes at the sum of both speeds"
+	)
+	_check(
+		is_zero_approx(
+			VehicleImpact.closing_speed(Vector3(0, 0, -12), Vector3.ZERO, Vector3(0, 0, -1))
+		),
+		"a body moving away from the contact does not close"
+	)
+	_check(not VehicleImpact.is_crash(4.9), "a bumper tap below 5 m/s is not a crash")
+	_check(VehicleImpact.is_crash(5.0), "a 5 m/s contact is the crash gate")
+	_check(
+		is_equal_approx(VehicleImpact.damage_speed(99.0), VehicleImpact.MAX_CLOSING_SPEED),
+		"collision damage speed is capped"
+	)
+	_check(
+		VehicleImpact.push_speed(20.0) > VehicleImpact.push_speed(6.0),
+		"a faster shunt pushes farther"
+	)
+	_check(
+		VehicleImpact.push_speed(99.0) <= VehicleImpact.MAX_PUSH_SPEED,
+		"the separation impulse is capped"
+	)
+	_check(
+		VehicleImpact.stun_seconds(6.0) >= VehicleImpact.MIN_STUN
+		and VehicleImpact.stun_seconds(99.0) <= VehicleImpact.MAX_STUN,
+		"the loss-of-control window stays inside its bounds"
+	)
+	_check(
+		is_zero_approx(VehicleImpact.spin_rate(20.0, Vector3.ZERO, Vector3.RIGHT)),
+		"a square hit through the centre does not spin the car"
+	)
+	var corner_spin := VehicleImpact.spin_rate(
+		20.0, Vector3(0.0, 0.0, -1.8), Vector3.RIGHT
+	)
+	_check(
+		absf(corner_spin) > 0.0,
+		"a corner hit kicks the nose away from the impact"
+	)
+	_check(
+		absf(VehicleImpact.spin_rate(6.0, Vector3(0.8, 0.0, -1.8), Vector3.RIGHT))
+		< absf(VehicleImpact.spin_rate(30.0, Vector3(0.8, 0.0, -1.8), Vector3.RIGHT)),
+		"a harder hit spins the car faster"
+	)
+	_check(
+		VehicleImpact.speed_retention(30.0) < VehicleImpact.speed_retention(6.0),
+		"a heavier shunt scrubs more forward speed"
+	)
+	_check(
+		VehicleImpact.MIN_CLOSING_SPEED < VehicleDamage.MAX_DAMAGE,
+		"the crash gate and the damage cap stay independent"
+	)
+
+
 func _check_dynamics_scaling() -> void:
 	var healthy_drive := Drivetrain.new()
 	var healthy := VehicleDynamics.new()
@@ -372,6 +452,154 @@ func _check_live_wear() -> void:
 	if car.engine_smoke_node() != null:
 		_check(not car.engine_smoke_node().is_emitting(), "a wreck stops the bonnet plume")
 	car.queue_free()
+	await _wait_physics(3)
+
+
+## E4-9 live impact. A driven car shunts a still car in an isolated physics
+## pocket; both bodies must take panel damage, exchange a separation impulse,
+## and throw sparks. The struck car then coasts itself to rest without a driver,
+## and a direct hard hit stays inside the spin and push caps.
+func _check_car_to_car_crash() -> void:
+	var world := Node3D.new()
+	world.name = "CarCrashFixture"
+	world.position = Vector3(1600.0, 0.0, 1600.0)
+	add_child(world)
+	_add_test_static_box(world, Vector3(0.0, -0.1, 0.0), Vector3(60.0, 0.2, 40.0))
+	var striker := CarScene.instantiate() as Car
+	var target := CarScene.instantiate() as Car
+	if striker == null or target == null:
+		world.queue_free()
+		_fail("the car-to-car fixture could not build its cars")
+		return
+	world.add_child(striker)
+	world.add_child(target)
+	striker.position = Vector3(0.0, 0.2, 13.0)
+	striker.rotation.y = 0.0
+	target.position = Vector3(0.0, 0.2, 0.0)
+	# The target faces the striker so the contact is a nose-to-nose shunt.
+	target.rotation.y = PI
+	for probe in [striker, target]:
+		probe.condition = Vehicle.MAX_CONDITION
+		probe.crashes = 0
+		probe.speed = 0.0
+		probe.velocity = Vector3.ZERO
+	striker.set_driver(true)
+	Input.action_press("accelerate")
+	var hit := false
+	for _index in 240:
+		await get_tree().physics_frame
+		if striker.crashes > 0 or target.crashes > 0:
+			hit = true
+			break
+	Input.action_release("accelerate")
+	_check(hit, "a driven car shunts a still car above the crash gate")
+	if not hit:
+		world.queue_free()
+		return
+
+	_check(striker.crashes == 1, "the striking car registers the shunt once")
+	_check(target.crashes == 1, "the struck car registers the same shunt")
+	_check(
+		striker.condition < Vehicle.MAX_CONDITION,
+		"the striking car loses condition in the shunt"
+	)
+	_check(
+		target.condition < Vehicle.MAX_CONDITION,
+		"the struck car loses condition in the shunt"
+	)
+	var struck_zone := target.worst_damage_zone()
+	_check(
+		struck_zone == "front" or struck_zone == "left" or struck_zone == "right",
+		"the struck nose or corner is the damaged panel"
+	)
+	_check(striker._crash_cooldown > 0.0, "the shunt starts the shared crash cooldown")
+	_check(target._crash_cooldown > 0.0, "both cars share the crash cooldown")
+	_check(
+		target.crash_push.length_squared() > 0.01,
+		"the struck car takes a separation impulse"
+	)
+	_check(
+		target.crash_push.z < -0.1,
+		"the struck car is pushed away from the striker"
+	)
+	_check(target.crash_stun > 0.0, "the struck car loses control for a moment")
+	_check(target.is_crashing(), "the struck car enters its crash motion")
+	_check(
+		absf(target.crash_yaw_rate) > 0.0,
+		"an off-centre shunt kicks the target's nose"
+	)
+	var sparks := get_tree().get_nodes_in_group("vehicle_fx").filter(
+		func(node: Node) -> bool: return node.get_parent() == world
+	)
+	_check(sparks.size() >= 3, "the shunt throws a spark burst")
+
+	# Move the striker clear so a second contact cannot extend the probe, then
+	# let the struck car coast on its own. It has no driver and no AI.
+	var target_start := target.global_position
+	striker.speed = 0.0
+	striker.velocity = Vector3.ZERO
+	striker.crash_stun = 0.0
+	striker.crash_push = Vector3.ZERO
+	striker.crash_yaw_rate = 0.0
+	striker.position = Vector3(0.0, 0.2, 22.0)
+	await _wait_physics(90)
+	_check(
+		target.global_position.z < target_start.z - 0.3,
+		"the struck car slides away under the impulse"
+	)
+	_check(not target.is_crashing(), "the struck car settles itself")
+	_check(target.crashes == 1, "one contact cannot damage the same car twice")
+
+	# A direct hard hit exercises the caps and the garage reset without physics.
+	var probe := CarScene.instantiate() as Car
+	if probe != null:
+		world.add_child(probe)
+		probe.position = Vector3(0.0, 0.2, 34.0)
+		probe.condition = Vehicle.MAX_CONDITION
+		probe.crashes = 0
+		probe.receive_car_crash(
+			14.0, probe.global_position + Vector3(-0.9, 0.6, -1.8), Vector3.RIGHT
+		)
+		_check(probe.crashes == 1, "the direct shunt counts as one crash")
+		_check(probe.condition < Vehicle.MAX_CONDITION, "the direct shunt removes condition")
+		_check(probe.crash_stun > 0.0, "the direct shunt stuns the car")
+		_check(probe.is_crashing(), "the direct shunt starts crash motion")
+		probe.repair_vehicle()
+		_check(
+			is_equal_approx(probe.condition, Vehicle.MAX_CONDITION),
+			"a garage repair clears the shunt damage"
+		)
+		_check(not probe.is_crashing(), "a garage repair clears the shunt motion")
+
+		probe.receive_car_crash(
+			90.0, probe.global_position + Vector3(0.9, 0.6, -1.8), Vector3.LEFT
+		)
+		_check(
+			probe.crash_push.length() <= VehicleImpact.MAX_PUSH_SPEED + 0.001,
+			"the separation impulse stays capped"
+		)
+		_check(
+			absf(probe.crash_yaw_rate) <= VehicleImpact.MAX_SPIN_RATE + 0.001,
+			"the spin rate stays capped"
+		)
+		await _wait_physics(150)
+		_check(not probe.is_crashing(), "a hard shunt recovers without input")
+		_check(absf(probe.speed) < 0.05, "the crashed car comes to rest")
+
+	# The traffic subclass releases its signal/detour claim on the same hit so a
+	# spun car cannot hold an intersection while it coasts.
+	var traffic := TrafficCar.new()
+	traffic.condition = Vehicle.MAX_CONDITION
+	traffic.crashes = 0
+	traffic._waiting = true
+	traffic.receive_car_crash(18.0, Vector3(0.0, 0.6, -2.0), Vector3.RIGHT)
+	_check(traffic.crashes == 1, "a traffic car takes the shared shunt response")
+	_check(traffic.condition < Vehicle.MAX_CONDITION, "a traffic car loses condition too")
+	_check(traffic.is_crashing(), "a traffic car starts crash coasting")
+	_check(not traffic._waiting, "a shunted traffic car drops its stop-line wait")
+	traffic.free()
+
+	world.queue_free()
 	await _wait_physics(3)
 
 
@@ -548,6 +776,20 @@ func _spawn_car(position: Vector3) -> Car:
 	scene.add_child(spawned)
 	spawned.global_position = position
 	return spawned
+
+
+## Flat collision plate for the isolated crash fixture.
+func _add_test_static_box(parent: Node3D, position: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.position = position
+	body.collision_layer = 1
+	body.collision_mask = 0
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	parent.add_child(body)
 
 
 func _send_interact() -> void:

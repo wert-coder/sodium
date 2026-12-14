@@ -506,6 +506,18 @@ func play_crash(strength: float, wetness := 0.0) -> void:
 		play("tyre_screech", lerpf(-18.0, -8.0, crash), 0.92)
 
 
+## Positional version for an ambient shunt the player may not be part of. The
+## three layers share the impact point and fade with distance.
+func play_crash_at(strength: float, wetness: float, position: Vector3) -> void:
+	var crash := clampf(strength / 25.0, 0.0, 1.0)
+	var wet := clampf(wetness, 0.0, 1.0)
+	var pitch := lerpf(1.12, 0.86, crash) - wet * 0.04
+	play_at("car_crash", position, lerpf(-14.0, -2.0, crash), pitch, 80.0, 10.0)
+	play_at("impact", position, lerpf(-18.0, -6.0, crash), lerpf(0.98, 0.78, crash), 60.0, 8.0)
+	if crash > 0.28:
+		play_at("tyre_screech", position, lerpf(-18.0, -8.0, crash), 0.92, 70.0, 9.0)
+
+
 func stop_all() -> void:
 	for player in _ambient_loops:
 		if is_instance_valid(player):

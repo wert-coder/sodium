@@ -167,6 +167,7 @@ from the gameplay dependency map above.
 | `drivetrain.gd` | Pure torque curve, five-speed automatic ratios, shift hysteresis, engine braking, reverse gating, rpm and wheel force | Own nodes, input, or world state |
 | `vehicle_dynamics.gd` | Pure bicycle tyre model, friction circle, load transfer, wet grip, speed-sensitive steering, handbrake and stability clamps | Own nodes, raycasts, or audio |
 | `vehicle_damage.gd` | Pure impact-zone classification, damage curve, per-zone accumulation, severity, and patch sizing | Own nodes, vehicle state, or audio |
+| `vehicle_impact.gd` | Pure car-to-car closing speed, crash gate, separation push, stun window, yaw kick, and speed retention | Own nodes, physics bodies, or audio |
 | `player.gd` | Movement, camera input, enter/exit door glide, doorway camera tuck, health, death hold, safehouse respawn | Know about missions or money |
 | `punch_animator.gd` | Procedural shoulder/fist poses driven by melee phases | Own combat state or input |
 | `melee_controller.gd` | Combo/block/grab/throw state, hit arc, strike query | Own target health or UI |
@@ -180,7 +181,7 @@ from the gameplay dependency map above.
 | `training_dummy.gd` | Melee/firearm-target health, stagger, grab/throw response, reset | Handle input or global combat rules |
 | `pedestrian.gd` | Sidewalk routing, avoidance, melee/firearm-target health/reactions | Handle input or global combat rules |
 | `camera_rig.gd` | Yaw/pitch, spring arm behaviour, doorway tuck, drive FOV/arm stretch, impact shake | Move the player |
-| `vehicle.gd` | Driven-car loop: action mapping, pure drivetrain/dynamics step, collision-checked velocity, rpm engine/tyre/skid audio, directional condition damage, crash feedback | Spawn itself, run AI, or charge the player |
+| `vehicle.gd` | Driven-car loop: action mapping, pure drivetrain/dynamics step, collision-checked velocity, rpm engine/tyre/skid audio, directional condition damage, car-to-car push/spin/stun, crash feedback | Spawn itself, run AI, or charge the player |
 | `car.gd` | Parked paint, `cars` registration, built-on-entry `DrivenRig`, four suspension rays, wheel steer/spin, body heave/pitch/roll, dent patches, light dimming, skid FX | Spawn itself; manage traffic; move the collision shape with the cosmetic body |
 | `skid_fx.gd` | World-space tyre-mark ring buffer and capped billboard smoke pool | Own vehicle state or audio |
 | `city_generator.gd` | 31 × 31 immutable block specs, districts, global ground/paint, ambient spawns, cell planning API, hashed browse/break errands, and bounded street-vendor staffing | Hold gameplay state or build cells directly |

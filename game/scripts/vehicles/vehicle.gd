@@ -24,7 +24,10 @@ const WEATHER_SAMPLE_INTERVAL := 0.4
 ## Below this closing speed a bumper touch is a nudge, not a crash. This is
 ## what keeps a parked or stopped car from hurting someone who walks into it.
 const PEDESTRIAN_IMPACT_SPEED := 3.2
-const VEHICLE_CRASH_SPEED := 5.0
+## One car-to-car contact is resolved once by the first body to see it. Both
+## cars receive the shared cooldown so the other body's post-move check cannot
+## apply the same hit twice.
+const CAR_CRASH_COOLDOWN := 0.7
 ## A wall or curb hit needs real closing speed. The vertical curb lip is a
 ## static body, so this is also what stops a car from taking damage while it
 ## rolls over the marked service driveway.
@@ -103,6 +106,11 @@ var skid_intensity := 0.0
 var engine_stalled := false
 var stall_cooldown := 0.0
 var restart_time_left := 0.0
+## E4-9 crash reaction. A car-to-car hit adds a short coast, a separation
+## velocity, and a yaw kick; all three decay so control returns without input.
+var crash_stun := 0.0
+var crash_push := Vector3.ZERO
+var crash_yaw_rate := 0.0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 ## Sampled from the world clock so handling follows the same rain the player
 ## sees on the road. Ambient traffic samples it too, but only the player car
@@ -282,13 +290,17 @@ func halt() -> void:
 	skid_intensity = 0.0
 	drivetrain.reset()
 	dynamics.reset()
+	reset_crash_motion()
 
 
 func _physics_process(delta: float) -> void:
 	_tick_weather(delta)
-	if not driver or destroyed:
+	if destroyed:
 		return
-	_drive(delta)
+	if driver:
+		_drive(delta)
+	else:
+		_coast_crash(delta)
 
 
 ## Binds once to the city clock, then refreshes slowly. Weather changes are
@@ -327,13 +339,16 @@ func is_wet_handling() -> bool:
 ## model the same frame.
 func _drive(delta: float) -> void:
 	_tick_damage(delta)
+	_tick_crash_motion(delta)
 	var performance := damage_performance()
 	var throttle := Input.get_action_strength("accelerate")
 	var brake := Input.get_action_strength("brake_reverse")
 	var steer := Input.get_action_strength("move_left") - Input.get_action_strength("move_right")
 	var handbrake := Input.is_action_pressed("handbrake")
 	var wet := road_wetness
-	if engine_stalled:
+	# A hard shunt briefly lifts the driver off the throttle. Steering stays
+	# live so the player can catch the spin instead of riding it into a wall.
+	if engine_stalled or crash_stun > 0.0:
 		throttle = 0.0
 	steer = clampf(steer + float(performance["steer_pull"]), -1.0, 1.0)
 	var top_speed := top_speed_for(wet) * float(performance["top_speed"])
@@ -353,10 +368,10 @@ func _drive(delta: float) -> void:
 	# Rotate first, then express the body-frame velocity in the new heading.
 	# Rotating after the move would leave the world velocity pointing along the
 	# old heading and read back as artificial sideways slip every frame.
-	rotation.y += dynamics.yaw_rate * delta
+	rotation.y += (dynamics.yaw_rate + crash_yaw_rate) * delta
 	var forward := -global_transform.basis.z
 	var left := -global_transform.basis.x
-	var planar := forward * dynamics.forward_speed + left * dynamics.lateral_speed
+	var planar := forward * dynamics.forward_speed + left * dynamics.lateral_speed + crash_push
 	velocity.x = planar.x
 	velocity.z = planar.z
 	velocity.y -= gravity * delta
@@ -371,6 +386,80 @@ func _drive(delta: float) -> void:
 	speed = dynamics.forward_speed
 	_after_move(delta)
 	_update_vehicle_audio(throttle, handbrake, top_speed)
+
+
+## True while a car-to-car hit still owns part of the motion. Parked cars use
+## this to fall back into their normal sleeping state once the shove decays.
+func is_crashing() -> bool:
+	return (
+		crash_stun > 0.0
+		or absf(crash_yaw_rate) > 0.01
+		or crash_push.length_squared() > 0.01
+	)
+
+
+func reset_crash_motion() -> void:
+	crash_stun = 0.0
+	crash_push = Vector3.ZERO
+	crash_yaw_rate = 0.0
+	_crash_cooldown = 0.0
+
+
+func _tick_crash_motion(delta: float) -> void:
+	crash_stun = maxf(0.0, crash_stun - delta)
+	crash_yaw_rate = move_toward(crash_yaw_rate, 0.0, VehicleImpact.SPIN_DECAY * delta)
+	crash_push = crash_push.move_toward(Vector3.ZERO, VehicleImpact.PUSH_DRAG * delta)
+
+
+## A hit car without a current driver still needs a few frames of motion so a
+## parked car can be shunted and a spun traffic car can coast to a stop. The
+## forward speed bleeds off quickly; the lateral push and yaw carry the slide.
+func _coast_crash(delta: float) -> void:
+	if destroyed or not is_crashing():
+		return
+	_tick_crash_motion(delta)
+	rotation.y += crash_yaw_rate * delta
+	speed = move_toward(speed, 0.0, 6.0 * delta)
+	var forward := -global_transform.basis.z
+	var planar := forward * speed + crash_push
+	velocity.x = planar.x
+	velocity.z = planar.z
+	velocity.y -= gravity * delta
+	_pre_move_velocity = velocity
+	move_and_slide()
+	_after_move(delta)
+
+
+## Applies the shared side of a car-to-car hit. The caller has already matched
+## the pair, so this sets the cooldown, damages the panel at `point`, and adds
+## an impulse away from the other body. `push_dir` points away from the other
+## car in world space.
+func receive_car_crash(closing: float, point: Vector3, push_dir: Vector3) -> void:
+	if destroyed or closing <= 0.0:
+		return
+	_crash_cooldown = CAR_CRASH_COOLDOWN
+	crashes += 1
+	var damage_speed := VehicleImpact.damage_speed(closing)
+	apply_impact_damage(damage_speed, to_local(point))
+	if destroyed:
+		return
+	var push := Vector3(push_dir.x, 0.0, push_dir.z)
+	if push.length_squared() < 0.001:
+		push = -global_transform.basis.z
+	push = push.normalized()
+	var lever := point - global_position
+	lever.y = 0.0
+	crash_stun = maxf(crash_stun, VehicleImpact.stun_seconds(closing))
+	crash_push = (crash_push + push * VehicleImpact.push_speed(closing)).limit_length(
+		VehicleImpact.MAX_PUSH_SPEED
+	)
+	crash_yaw_rate = clampf(
+		crash_yaw_rate + VehicleImpact.spin_rate(closing, lever, push),
+		-VehicleImpact.MAX_SPIN_RATE,
+		VehicleImpact.MAX_SPIN_RATE
+	)
+	speed *= VehicleImpact.speed_retention(closing)
+	dynamics.forward_speed = speed
 
 
 ## CharacterBody3D cannot climb a ledge on its own, so a curb currently acts as
@@ -507,31 +596,41 @@ func _check_pedestrian_impact() -> void:
 			break
 
 
-## Player-driven collisions with another car are visual and audible events;
-## the simulation itself stays arcade-simple and keeps both bodies on the road.
+## Two-car collisions are resolved once by the first body to reach this check.
+## Both bodies take panel damage, receive opposite separation impulses, and can
+## spin out; the shared cooldown on both cars stops the other body's post-move
+## check from applying the same contact twice. Player-involved hits use the
+## non-positional crash voice, while ambient shunts are positional so a crash
+## across the district does not sound like it happened at the player's door.
 func _check_vehicle_crash() -> void:
 	if _crash_cooldown > 0.0:
 		return
 	for index in get_slide_collision_count():
 		var collision := get_slide_collision(index)
 		var other := collision.get_collider() as Vehicle
-		if other == null or other == self:
+		if other == null or other == self or other.destroyed:
 			continue
-		if not driver and not other.driver:
+		if other._crash_cooldown > 0.0:
 			continue
-		var own_speed := maxf(absf(speed), _pre_move_velocity.length())
-		if own_speed < VEHICLE_CRASH_SPEED and absf(other.speed) < VEHICLE_CRASH_SPEED:
+		var normal := collision.get_normal()
+		normal.y = 0.0
+		if normal.length_squared() < 0.001:
 			continue
-		_crash_cooldown = 0.7
-		crashes += 1
-		var impact_speed := maxf(own_speed, absf(other.speed))
-		if absf(speed) > absf(other.speed):
-			other.speed = minf(other.speed, 3.0)
-		speed = minf(speed, 3.5)
+		normal = normal.normalized()
+		var closing := VehicleImpact.closing_speed(
+			_pre_move_velocity, other._pre_move_velocity, normal
+		)
+		if not VehicleImpact.is_crash(closing):
+			continue
 		var point := collision.get_position()
-		apply_impact_damage(impact_speed, to_local(point))
-		_spawn_crash_fx(point, maxf(absf(speed), VEHICLE_CRASH_SPEED))
-		Sfx.play_crash(impact_speed, road_wetness)
+		var player_involved := driver or other.driver
+		receive_car_crash(closing, point, normal)
+		other.receive_car_crash(closing, point, -normal)
+		_spawn_crash_fx(point, closing)
+		if player_involved:
+			Sfx.play_crash(closing, road_wetness)
+		else:
+			Sfx.play_crash_at(closing, road_wetness, point)
 		break
 
 
@@ -684,6 +783,7 @@ func explode() -> void:
 	drivetrain.reset()
 	dynamics.reset()
 	skid_intensity = 0.0
+	reset_crash_motion()
 	remove_from_group("cars")
 	remove_from_group("traffic")
 	remove_from_group("police_cruisers")
@@ -1110,6 +1210,7 @@ func repair_vehicle() -> void:
 	engine_stalled = false
 	restart_time_left = 0.0
 	stall_cooldown = 0.0
+	reset_crash_motion()
 	_mark_damage_dirty()
 	if driver:
 		Sfx.set_engine_running(true)
@@ -1130,6 +1231,7 @@ func restore_damage_state(saved_condition: float, saved_zones: Dictionary) -> vo
 	engine_stalled = false
 	restart_time_left = 0.0
 	stall_cooldown = 0.0
+	reset_crash_motion()
 	_mark_damage_dirty()
 	_on_damage_restored()
 

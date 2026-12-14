@@ -99,6 +99,7 @@ game/
 │   │   ├── death_penalty.gd   # Medical bill, knockout overlay, respawn autosave
 │   │   ├── drivetrain.gd      # Pure torque curve, five-speed automatic, reverse
 │   │   ├── vehicle_damage.gd  # Pure directional zone mapping and damage curve
+│   │   ├── vehicle_impact.gd  # Pure car-to-car closing speed, push, stun, and spin
 │   │   └── vehicle_dynamics.gd # Pure bicycle tyre model, load transfer, handbrake
 │   ├── world/
 │   │   ├── main.gd            # Composition root
@@ -369,14 +370,25 @@ to keep material count low.
   suspension probes, and a `BodyPivot` under the cosmetic body. Wheels follow the contact height
   and spin/steer; the body takes average heave plus terrain and weight-transfer pitch/roll. The
   collision shape never moves with the cosmetic body.
-- `Vehicle.condition` starts at 100 and is reduced when a driven car hits another car or static
-  world geometry (walls, buildings, and unreached curbs). Collision checks gate on the velocity
-  carried into the move, because `move_and_slide()` clips the body speed to near zero on the
-  impact frame. Car hits scale with the faster velocity; static hits scale with closing speed.
-  Both use 1.2 damage per m/s, clamp to 4–28 per hit, and share a 0.7 s crash cooldown. Floor and
-  driveway-ramp contacts are ignored, and only `StaticBody3D` counts as a world hit, so the player
-  and pedestrians never apply car damage. Only a car with a driver takes condition damage in this
-  pass, so ambient traffic is unaffected.
+- `Vehicle.condition` starts at 100 and is reduced when a car hits another car or static
+  world geometry (walls, buildings, and curbs). Collision checks gate on the velocity carried into
+  the move, because `move_and_slide()` clips the body speed to near zero on the impact frame.
+  Static hits scale with closing speed. Car-to-car hits compare both bodies' pre-move velocity
+  along the contact normal, so two cars travelling together do not damage each other and a head-on
+  arrives with the sum of both speeds. Both paths use 1.2 damage per m/s, clamp to 4–28 per hit,
+  and share a 0.7 s crash cooldown. Floor and driveway-ramp contacts are ignored, and only
+  `StaticBody3D` counts as a world hit, so the player and pedestrians never apply car damage.
+- E4-9 resolves one car-to-car contact through `VehicleImpact` and both bodies. The helper keeps
+  the pure numbers: a 5 m/s gate, closing-speed damage cap, 7 m/s separation push, 0.30–1.05 s
+  stun, 2.2 rad/s spin cap, and heavier-hit speed retention. The first body to reach
+  `_check_vehicle_crash()` sets the shared cooldown, damages the panel at the contact point on
+  both cars, pushes each away from the other, and adds the corner yaw kick. Three short-lived
+  emissive sparks mark the point. A player-involved shunt uses the non-positional crash mix and
+  shakes the chase camera through the existing `impact_registered` signal; an ambient shunt uses
+  positional voices. A hit player car loses throttle for the stun window while steering and brakes
+  stay live. A hit traffic car releases its reservation and detour, coasts through the slide, then
+  resumes AI routing; a driverless parked car takes the same `_coast_crash()` path when shoved.
+  Recycled traffic repairs before returning to the near ring, so ambient damage stays session-only.
 - E4-8 turns condition into performance. `VehicleDamage.engine_power()` stays at 1.0 down to 62%
   and then fades toward 0.55; `top_speed_scale()` fades below 70% toward 0.70, and
   `brake_scale()` below 55% toward 0.70. The power and brake scales are passed into
@@ -793,7 +805,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 | Police | `tests/police_test.tscn` | Per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, officer health/down/revive, HUD, main wiring |
 | Ambient | `tests/ambient_test.tscn` | Deterministic scheduling, race/mugging/breakdown staging, interrupt and reward, cleanup |
 | Radio | `tests/radio_test.tscn` | Station registry, generated audio, Radio bus/send, enter/exit and resume, power persistence, sequencing, HUD, pause, slider, save exclusion, death cleanup |
-| Damage | `tests/damage_test.tscn` | Wear curves and floors, steering pull, live smoke, stall/cooldown/restart, HUD states, stall/restart audio, directional repair, wreck recovery, save round-trip |
+| Damage | `tests/damage_test.tscn` | Wear curves and floors, steering pull, live smoke, stall/cooldown/restart, HUD states, stall/restart audio, directional repair, car-to-car closing speed/push/spin, live two-car shunt, wreck recovery, save round-trip |
 | Economy | `tests/economy_test.tscn` | Ammo packs and cap, repair quotes, garage drive-in and transactions, car/wall crash condition, car purchase and persistence, safehouse rest, prompt precedence, ammo persistence |
 | World | `tests/world_test.tscn` | Clock/weather, layered ambience and street events, schedules, animation state, foot grounding/IK, view modes, injury, furniture, interiors, scale contract, save round-trip |
 | Streaming | `tests/streaming_test.tscn` | Cell coverage, budgets, entity persistence |
@@ -902,13 +914,15 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   track audio, the Radio bus and its send, car enter/exit and cross-car resume, power persistence,
   track/ident sequencing and wrap, the HUD readout, tree pause, the pause-menu slider,
   session-only save exclusion, and death cleanup.
-- The dedicated damage acceptance scene adds 143 checks: damage-curve and zone contracts, power,
+- The dedicated damage acceptance scene adds 189 checks: damage-curve and zone contracts, power,
   top-speed and brake curves with their floors, monotonic wear, steering pull and clamp, smoke
   levels and the heavy band, stall thresholds and cooldown, the performance dictionary, pure
   acceleration and stopping comparisons, generated stall/restart audio, live crash wear, panel
   accumulation, the lazy plume, live stall/restart and HUD states, repair reset, wreck cleanup,
-  owned-car purchase and wreck, the $150 on-foot recovery prompt and transaction, clean respawn,
-  directional damage save/load with dent rebuild, and wrecked-save reload/recovery.
+  car-to-car closing-speed and impulse maths, a live two-car shunt with shared damage and sparks,
+  the traffic subclass response, driverless crash coasting and self-recovery, owned-car purchase
+  and wreck, the $150 on-foot recovery prompt and transaction, clean respawn, directional damage
+  save/load with dent rebuild, and wrecked-save reload/recovery.
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.

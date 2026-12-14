@@ -186,11 +186,11 @@ speed. A sedan is not a sports car; a sports car is not a tank. Surface and weat
 
 - Lane-based, right-hand traffic, intersections with right-of-way.
 - Slice: lane graph with random turns, fixed-time signals, visible masts, and cars that stop at
-  red and clear on green. Traffic wraps at the city edge. Ambient cars collide but do not yet
-  exchange crash impulses or damage; the player's driven car takes condition damage from car,
-  wall, and curb impacts.
-- Full game: demand-actuated lights, jams, pedestrians crossing on signals, police response, and
-  car-to-car crash reactions.
+  red and clear on green. Traffic wraps at the city edge. Cars exchange crash impulses from their
+  closing speed: a shunt pushes both bodies apart, off-centre hits spin the nose, struck panels
+  take condition damage, and a short spark and audio burst marks the contact. The player's car
+  and ambient traffic share the same 5 m/s crash gate, 0.7 s pair cooldown, and 4–28 damage curve.
+- Full game: demand-actuated lights, jams, pedestrians crossing on signals, and police response.
 
 See [AI and traffic](../03-technical/ai-traffic.md).
 
@@ -268,7 +268,7 @@ and a violet shakedown board paying $300 for a three-second gunpoint hold within
 The car's ownership, paint, condition, and directional panel damage are saved; loading returns it
 to the lot, and a wreck must be recovered for $150. An active
 courier, theft, or shakedown run also survives save/load, while expiry or death loses the parcel,
-car, or debtor without pay. Shop menus and traffic crash reactions are next.
+car, or debtor without pay. Shop menus are next.
 Numbers are placeholders for testing feedback and save persistence. See
 [economy.md](economy.md).
 

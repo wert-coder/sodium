@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.4 — Economy and city life (in progress); district-scale city with PBR materials, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, progressive vehicle damage and stall recovery, and repeatable courier, theft, and shakedown work playable
+**Status:** Milestone 0.4 — Economy and city life (in progress); district-scale city with PBR materials, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, and repeatable courier, theft, and shakedown work playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/sodium/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
@@ -74,7 +74,7 @@ The first launch imports assets and may take a few seconds.
 # Radio acceptance (72 checks: station registry, generated ident and tracks, Radio bus/send, enter/exit and cross-car resume, power persistence, track/ident sequencing and wrap, HUD, tree pause, slider, save exclusion, death cleanup)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/radio_test.tscn
 
-# Vehicle damage acceptance (143 checks: wear curves, power/top-speed/brake loss, steering pull, smoke levels, stall/restart, HUD engine states, generated stall/restart audio, directional repair, owned-car wreck recovery, and damage persistence)
+# Vehicle damage acceptance (189 checks: wear curves, power/top-speed/brake loss, steering pull, smoke levels, stall/restart, HUD engine states, generated stall/restart audio, directional repair, car-to-car closing speed/push/spin, a live two-car shunt, traffic-subclass response, driverless crash recovery, owned-car wreck recovery, and damage persistence)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/damage_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries
@@ -370,6 +370,13 @@ the issue tracker, pull requests, CI, and release assets.
   The chase camera widens with speed and shakes on impact; engine, rolling-tyre, and skid loops
   follow the car; hard slides leave two curved world-space tyre trails plus short-lived billboard
   smoke
+- Car-to-car crash reactions: every car compares closing speed along the contact normal, so cars
+  travelling together do not wear each other down while a head-on carries both speeds. A 5 m/s
+  shunt damages both struck panels, pushes the bodies apart, and kicks an off-centre nose into a
+  brief spin-out; the pair shares a 0.7 s cooldown, three sparks mark the contact, and the crash
+  mix is positional for ambient shunts and non-positional for a player hit. Struck traffic releases
+  its intersection and coasts out of the spin before the lane AI resumes, a parked car can be
+  shunted without a driver, and a recycled traffic car returns repaired
 - Ambient traffic that follows the grid, turns at intersections, detours around stopped cars and
   small obstructions when a side is clear, and hits the player instead of braking for them, with
   headlights and brake lights

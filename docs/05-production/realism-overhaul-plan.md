@@ -375,5 +375,5 @@ If a later task reveals a base problem, reopen the base task and fix it before c
 
 1. The manual driving pass is on hold with the rest of playtesting; keep the current throttle,
    steering, curb-step, and chase-camera constants unchanged until it resumes.
-2. E4-6 ambient events and E4-7 radio are complete. Next code work is E4-8 vehicle damage and
-   repair, then E4-9 traffic crash reactions.
+2. E4-6 ambient events, E4-7 radio, E4-8 vehicle damage and repair, and E4-9 traffic crash
+   reactions are complete. The next milestone is Phase 3 (0.5), the production district.

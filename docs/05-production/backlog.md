@@ -46,8 +46,9 @@ respawn, E3-4 cover queries and cover AI, E3-5 police heat, patrols, foot pursui
 combat, E3-6 pursuit cruisers and lockdown roadblocks, and E3-7 combat audio and feedback are
 complete. E4-1 shops, garage, safehouse, and repairs are complete, E4-2 vehicle purchase and
 persistence is complete, E4-3 repeatable delivery is complete, E4-4 repeatable theft is complete,
-and E4-5 intimidation is complete. E4-6 ambient events, E4-7 radio, and E4-8 vehicle damage,
-repair, and wreck recovery are complete; E4-9 traffic crash reactions is next.
+and E4-5 intimidation is complete. E4-6 ambient events, E4-7 radio, E4-8 vehicle damage,
+repair, and wreck recovery, and E4-9 traffic crash reactions are complete. All Epic E4 stories
+are shipped.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -151,7 +152,7 @@ night (A12a–A12c and PL15–PL18 in [the test plan](../07-qa-release/test-plan
 | E4-6 | Ambient events (race, mugging, breakdown) | P1 | L | 0.4 ✅ |
 | E4-7 | Radio framework + one station | P1 | L | 0.4 ✅ |
 | E4-8 | Vehicle damage and repair | P1 | L | 0.4 ✅ |
-| E4-9 | Traffic crash reactions: car-to-car impulse, spin-out, damage, sparks | P1 | M | 0.4 |
+| E4-9 | Traffic crash reactions: car-to-car impulse, spin-out, damage, sparks | P1 | M | 0.4 ✅ |
 
 **E4-1 QA follow-up:** the safehouse plaza now has a walk-up ammo counter ($80 for 24 rounds,
 240-round cap) and a garage repair bay ($1.50 per missing condition point with a $40 minimum,
@@ -162,8 +163,8 @@ drives a car through it from the road into the bay instead of teleporting. The r
 the 567-check economy suite (now including E4-2 through E4-5) plus the 520-check smoke suite. A
 manual pass remains for 1080p sign legibility, whether $80 per pack and $40–$150 repairs feel right
 against the $500 payout, prompt readability at the plaza, whether the service entrance reads from
-the west road, and how easy the repair bay is to drive into. Shop menus, traffic crash reactions
-(E4-9), and shop map icons (E5-4) remain future work.
+the west road, and how easy the repair bay is to drive into. Shop menus and shop map icons
+(E5-4) remain future work.
 
 **E4-2 QA follow-up:** the used-car lot at `(-15.5, 47.5)` sells the Marrow 4-door for $600 to a
 player on foot and spawns it at `(-15.5, 43)`. Ownership, paint, and condition are saved in a root
@@ -263,10 +264,28 @@ self-resolving notice. All four panel totals and a wreck flag now ride the garag
 reload rebuilds dents and lamp wear. A wrecked owned car stays a shell in the street, cannot be
 entered, and no fresh car spawns at the lot until the player reports it on foot at the garage.
 Recovery costs the $150 maximum quote, removes the shell, clears the wreck flag, and returns a
-full-condition car to the lot. Damage and recovery are covered by the 143-check damage acceptance
-suite (new to CI) alongside the smoke, world, and economy gates. A manual pass remains for the
-wear thresholds at speed, smoke and plume readability at 1080p, stall audio and notice frequency,
-steering pull in traffic, and recovery wording (DM1–DM10 in
+full-condition car to the lot. Damage and recovery are covered by the damage acceptance suite
+(now 189 checks with E4-9) alongside the smoke, world, and economy gates. A manual pass remains
+for the wear thresholds at speed, smoke and plume readability at 1080p, stall audio and notice
+frequency, steering pull in traffic, and recovery wording (DM1–DM10 in
+[the test plan](../07-qa-release/test-plan.md)).
+
+**E4-9 QA follow-up:** car-to-car contact now resolves from the closing speed along the contact
+normal, not either car's absolute speed. A pair only reacts at 5 m/s, so two cars travelling
+together do not wear each other down, while a head-on carries the sum. The first body to reach
+the post-move check damages both struck panels with the shared 4–28 curve, gives each body an
+opposite separation impulse capped at 7 m/s, and adds a yaw kick from the contact lever capped at
+2.2 rad/s; both cars share the existing 0.7 s crash cooldown. A square hit tracks straight, a
+corner hit spins the nose away, and the struck car loses control for 0.30–1.05 s. A player hit
+loses throttle for that window while steering, brakes, and chase-camera shake stay live. A struck
+traffic car releases its intersection reservation and detour, coasts out of the spin, then resumes
+the lane AI; a parked car can be shoved with no driver. Three short-lived sparks mark the point,
+the player-involved crash keeps the non-positional mix, and ambient shunts use positional voices.
+Recycled traffic is repaired before it returns to the near ring, so ambient condition remains
+session-only. The damage suite grew 143→189 with pure closing-speed/push/stun/spin checks, a live
+two-car shunt, spark and shared-cooldown checks, driverless recovery, and cap coverage. A manual
+pass remains for shunt feel at low and high speed, whether the spin is catchable, spark and crash
+readability in traffic, and whether ambient wrecking is too frequent (V8 and DM11–DM14 in
 [the test plan](../07-qa-release/test-plan.md)).
 
 ## Epic E5 — Production district (0.5)
