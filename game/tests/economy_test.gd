@@ -27,6 +27,7 @@ var vehicle_garage: VehicleGarage = null
 var delivery_job: DeliveryJob = null
 var theft_job: TheftJob = null
 var intimidation_job: IntimidationJob = null
+var contact_book: ContactBook = null
 var car: Vehicle = null
 var purchased_kind := -1
 var purchased_cost := 0
@@ -70,6 +71,7 @@ func _ready() -> void:
 	delivery_job = scene.get_node_or_null("CourierBoard") as DeliveryJob
 	theft_job = scene.get_node_or_null("ChopShop") as TheftJob
 	intimidation_job = scene.get_node_or_null("ShakedownBoard") as IntimidationJob
+	contact_book = scene.get_node_or_null("ContactBook") as ContactBook
 	if (
 		player == null
 		or hud == null
@@ -85,8 +87,9 @@ func _ready() -> void:
 		or delivery_job == null
 		or theft_job == null
 		or intimidation_job == null
+		or contact_book == null
 	):
-		_fail("main scene did not expose player, HUD, services, safehouse, vehicles, courier board, chop shop, and shakedown board")
+		_fail("main scene did not expose player, HUD, services, safehouse, vehicles, courier board, chop shop, shakedown board, and contacts")
 		_finish()
 		return
 
@@ -126,6 +129,7 @@ func _ready() -> void:
 	await _check_theft_persistence()
 	await _check_intimidation_job()
 	await _check_intimidation_persistence()
+	await _check_contact_persistence()
 	await _check_safehouse()
 	await _check_ammo_persistence()
 	await _cleanup()
@@ -2226,6 +2230,83 @@ func _check_intimidation_persistence() -> void:
 	intimidation_job.load_save_data({})
 	player.teleport_to(PlayerController.SPAWN_POSITION)
 	await _wait_frames(2)
+
+
+func _check_contact_persistence() -> void:
+	# The job signals ran for real above, so the live book should already hold
+	# every delivery, theft, collection, expiry, and failure. The legacy save
+	# checks reset the live book to the state captured mid-run, which is why
+	# the counts stop at the saved values rather than every scripted outcome.
+	_check(
+		contact_book.trust("rosa") == 18,
+		"courier work leaves Rosa at 18 trust"
+	)
+	_check(
+		contact_book.trust("kade") == 15,
+		"theft and shakedown work leave Kade at 15 trust"
+	)
+	_check(contact_book.completed("rosa") == 2, "Rosa counts the two saved deliveries")
+	_check(contact_book.completed("kade") == 3, "Kade counts the saved runs")
+	_check(contact_book.failed("rosa") == 1, "Rosa counts the expired parcel")
+	_check(contact_book.failed("kade") == 5, "Kade counts the expired or failed runs")
+	_check(contact_book.tier("rosa") == "STRANGER", "Rosa is still a stranger")
+	_check(contact_book.tier("kade") == "STRANGER", "Kade is still a stranger")
+	var tier_notes := 0
+	var tier_message := ""
+	for entry in GameState.notifications:
+		if str(entry.get("category", "")) == GameState.CATEGORY_CONTACT:
+			tier_notes += 1
+			tier_message = str(entry.get("message", ""))
+	_check(tier_notes > 0, "job-driven tier changes enter the notification log")
+	_check(tier_message.contains(" is now "), "a tier note names the contact and rank")
+
+	contact_book.adjust("rosa", 10, "Persistence probe")
+	contact_book.adjust("kade", 10, "Persistence probe")
+	_check(contact_book.trust("rosa") == 28, "the relationship probe sets Rosa's trust")
+	_check(contact_book.trust("kade") == 25, "the relationship probe sets Kade's trust")
+	_check(SaveManager.save_game(1), "a save with relationship state writes slot 1")
+	var saved: Dictionary = SaveManager._read_json_file(SaveManager.get_slot_path(1))
+	var contacts_data: Dictionary = saved.get("contacts", {})
+	var rosa_data: Dictionary = contacts_data.get("rosa", {})
+	var kade_data: Dictionary = contacts_data.get("kade", {})
+	_check(int(rosa_data.get("trust", 0)) == 28, "the save records Rosa's trust")
+	_check(int(rosa_data.get("completed", 0)) == 2, "the save records Rosa's completed work")
+	_check(int(rosa_data.get("failed", 0)) == 1, "the save records Rosa's failure")
+	_check(
+		str(rosa_data.get("last", "")) == "Persistence probe",
+		"the save records Rosa's last change"
+	)
+	_check(int(kade_data.get("trust", 0)) == 25, "the save records Kade's trust")
+	_check(int(kade_data.get("completed", 0)) == 3, "the save records Kade's completed work")
+	_check(int(kade_data.get("failed", 0)) == 5, "the save records Kade's failures")
+
+	# A fresh session starts at the authored trust, then the save restores.
+	contact_book.load_save_data({})
+	_check(contact_book.trust("rosa") == 12, "an empty contacts block resets Rosa")
+	_check(contact_book.trust("kade") == 8, "an empty contacts block resets Kade")
+	_check(SaveManager.load_game(1), "the relationship save loads")
+	await _wait_frames(2)
+	_check(contact_book.trust("rosa") == 28, "loading restores Rosa's trust")
+	_check(contact_book.trust("kade") == 25, "loading restores Kade's trust")
+	_check(contact_book.completed("rosa") == 2, "loading restores Rosa's completed work")
+	_check(contact_book.failed("kade") == 5, "loading restores Kade's failures")
+	_check(
+		str(contact_book.contact("rosa")["last"]) == "Persistence probe",
+		"loading restores the last relationship change"
+	)
+
+	# Older saves have no contacts block and must not carry live trust over.
+	var legacy: Dictionary = SaveManager._read_json_file(SaveManager.get_slot_path(1))
+	legacy.erase("contacts")
+	_check(
+		SaveManager._write_slot(1, legacy),
+		"an older save without a contacts block writes slot 1"
+	)
+	_check(SaveManager.load_game(1), "the older relationship save loads")
+	await _wait_frames(2)
+	_check(contact_book.trust("rosa") == 12, "an older save restores Rosa's default")
+	_check(contact_book.trust("kade") == 8, "an older save restores Kade's default")
+	_check(contact_book.completed("rosa") == 0, "an older save clears old work counts")
 
 
 func _check_safehouse() -> void:

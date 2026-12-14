@@ -1,7 +1,7 @@
 # Economy
 
 **Status:** Draft (0.4 slice values active)
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-14
 
 ## Goals
 
@@ -35,6 +35,7 @@ The slice implements **cash only**.
 | Courier run | $200 per delivery | Repeatable side income; three runs buy the used car, one run covers a repair |
 | Shakedown | $300 per debtor | Faster, higher-risk side income that draws police heat |
 | Safehouse rest | Free | Heals to full, clears heat, and autosaves |
+| Contact trust | +4 per delivery, +5 per collected debt, +6 per stolen car, −2 per failure; tiers at 20/50/80 | Saved relationship state with no cash value yet; the contract desk shows it |
 | Shops | 3 walk-up services with paused panels | Ammo counter, garage repair bay, and used-car lot |
 
 The E3-3 medical bill was the first sink. It charges once on respawn, never while the knockout
@@ -58,6 +59,14 @@ panel to all three walk-ups: ammo rows carry a box stepper and a multiplied tota
 offers repair/repaint/recover as applicable, and the lot confirms the Marrow purchase with its
 price. Disabled rows stay visible with the reason, so a full reserve or a short wallet explains
 itself before the player commits.
+
+E5-3 adds two contacts with saved trust. Rosa pays attention to courier work and story missions;
+Kade watches the chop shop and shakedown board. Their scores move only from the job signals that
+already own the outcome, so a payout cannot be counted twice and an expiry cannot be mistaken
+for a delivery. The contract desk's `CONTACTS` tab shows the score, tier, next threshold, and
+lifetime counts; a tier reached during a job is written to the notification log without replacing
+the job's own toast. Trust is a relationship record for now: job tiers, prices, and protection
+will read it in later phases.
 
 E4-3 adds a repeatable courier board on the east side of the plaza. A run pays **$200** for one
 delivery and allows **three minutes**; the board chooses from six sidewalk drops around the centre

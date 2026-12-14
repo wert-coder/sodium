@@ -30,7 +30,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 536 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 586 acceptance checks cover the live clock,
    weather, layered city ambience and scheduled street events, wet-road grip and puddles,
    time-and-weather crowd/traffic schedules, the shared
    idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
@@ -47,7 +47,8 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    rain-shelter lookups, seated offset and blend, foreground hand props, and shelter routing),
    view-mode, crouch, running pace, bleeding/bandage, save round-trip, street-furniture
    interaction (including planned broken and flickering streetlights that stay dark), job/
-   notification log, enterable ground-floor rooms (open doorway, room volume, batched dressing,
+   notification log and the contacts tab, enterable ground-floor rooms (open doorway, room volume,
+   batched dressing,
    practical lighting, solid furniture, walkable floor, distinct shop/office/lobby floor plans,
    and the 0.90 m shop / 0.55 m office entry recess), street commerce (planned café tables,
    paired chairs, umbrellas, and hash-placed vendor carts with a $3 street-snack counter),
@@ -74,12 +75,14 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
     engine states, generated stall/restart audio, directional repair, car-to-car closing-speed
     and impulse maths, a live two-car shunt, the traffic subclass response, driverless crash
     recovery, wreck recovery, and save round-trips.
-13. Runs `res://tests/economy_test.tscn` headlessly; 650 acceptance checks cover E4-1 through
-    E4-5 and the E5-4 shop panel: ammo sales, reserve caps, multi-box quantities, repair quotes, a
+13. Runs `res://tests/economy_test.tscn` headlessly; 683 acceptance checks cover E4-1 through
+    E4-5, the E5-4 shop panel, and E5-3 relationship state: ammo sales, reserve caps, multi-box
+    quantities, repair quotes, a
     real drive through the service driveway into the garage, car/wall crash condition, used-car
     purchase and owned-vehicle persistence, courier runs and payout/persistence, theft spawns,
     alarm heat, lock-up hand-over and persistence, shakedown pressure/payout/persistence,
-    safehouse rest, prompt precedence, and ammo persistence.
+    contact trust from real job signals and save/load, safehouse rest, prompt precedence, and ammo
+    persistence.
 14. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
 15. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
 16. Fails the job if any process exits non-zero.
@@ -539,7 +542,7 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | EC7 | Drive a clean car into the bay | "Vehicle in good condition"; interacting does nothing |
 | EC8 | Step into the safehouse wounded and wanted | Health refills, the health bar fills, heat reaches 0, and "Safehouse — rested, heat cleared" appears |
 | EC9 | Buy ammo, save in slot 1, spend it, then load | The saved magazine and reserve return; a save without a firearm block falls back to 12 / 48 |
-| EC10 | Run `economy_test.tscn` | 650 checks pass; prices, reserve cap, multi-box quantities, the shop panel, refusals, repair quotes, a real drive from the west road through the service driveway into the garage, driveway-clearance damage, wall/curb crash condition, used-car purchase, owned-car persistence, courier runs, theft spawns/alarm/lock-up/persistence, shakedown pressure/payout/persistence, missing-garage fallback, prompt precedence, safehouse rest, and ammo persistence are covered |
+| EC10 | Run `economy_test.tscn` | 683 checks pass; prices, reserve cap, multi-box quantities, the shop panel, refusals, repair quotes, a real drive from the west road through the service driveway into the garage, driveway-clearance damage, wall/curb crash condition, used-car purchase, owned-car persistence, courier runs, theft spawns/alarm/lock-up/persistence, shakedown pressure/payout/persistence, contact trust changes and persistence, missing-garage fallback, prompt precedence, safehouse rest, and ammo persistence are covered |
 | EC11 | Review `docs/media/screenshot-economy.png` | The ammo prompt, both signs, garage bay, and safehouse ring read at 1080p; report sign legibility |
 | EC11a | Review `docs/media/screenshot-driveway.png` | The lit service entrance sign, painted arrow, car on the curb cut, garage bay, and used-car lot read at 1080p; report whether the entrance is findable from the west road |
 | EC11b | Open the minimap near the plaza and the full map from the pause menu | The minimap shows gold ammo, blue garage, and orange car-lot glyphs only while nearby; the full map always shows all three and the legend names them |
@@ -574,6 +577,18 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | EC40 | Interact at the board while a shakedown is active, off the debtor, or during a courier/theft run | Duplicate, off-debtor, and courier/theft interactions are refused with the right toast and no payout; the courier and chop-shop boards likewise refuse during a shakedown |
 | EC41 | Save during an active shakedown, quit, and load; also load a save without the `intimidation` block | The same debtor, timer, pressure, objective, and marker return, and the hold still pays once; the legacy save leaves the board idle without errors |
 | EC42 | Review `docs/media/screenshot-intimidation.png` | The shakedown board, debtor, violet marker, draw-pistol prompt, and hold-at-gunpoint objective read at 1080p; report sign legibility |
+
+### Contacts
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| CO1 | Press `J` and choose the `CONTACTS` filter | Two cards appear, Rosa (Fixer) and Kade (Fence), each with a trust score out of 100, tier, next-tier threshold, completed/failed counts, and the last recorded reason |
+| CO2 | Deliver a parcel, hand over a stolen car, and collect a debt, then reopen the contacts tab | Rosa gains 4 trust per parcel and Kade gains 6 per car and 5 per debt; a matching `LAST` reason appears on each card, and the contract list stays exactly the mission plus three side jobs |
+| CO3 | Let a parcel expire, lose a theft car, or fail a shakedown, then reopen the tab | The contact loses 2 trust and the failure count rises; the job's own failure toast is not replaced by a tier message |
+| CO4 | Cross 20, 50, and 80 trust | The card and detail panel read `KNOWN`, `TRUSTED`, and `INNER CIRCLE`; a direct tier change shows "Rosa is now KNOWN" and a job-driven tier change is recorded in the notification log without replacing the payout toast |
+| CO5 | Save with trust and counters, reset the contacts, then load; also load a save without a `contacts` block | The saved trust, completed/failed counts, and last reason return; the legacy save restores the authored starting trust and zero counters |
+| CO6 | Run `world_test.tscn` and `economy_test.tscn` | 586 and 683 checks pass, including the contact book, tier math, live job-signal wiring, contacts tab, and save round-trip |
+| CO7 | Review the contacts tab at 1080p with keyboard and gamepad | Five filter buttons, both cards, and the detail card fit without clipping; focus order reaches the cards; the map button is disabled for a contact because a person has no world marker |
 
 ### Vehicles
 

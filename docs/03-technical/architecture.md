@@ -304,6 +304,13 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
   panel on first use, pauses the tree, releases the mouse, and refuses to open over the pause
   menu, map screen, or contract desk; those layers check `shop_menu` before opening in turn. The
   minimap and full map read `service_points` for their glyphs and do not own shop state.
+- `JobLog` is the read-only contract desk `CanvasLayer` (layer 16). It reads the mission runner,
+  the three side jobs, the contact book, and `GameState.notifications`; it never accepts work or
+  mutates run state. `J` opens it during play and the pause menu exposes the same panel.
+- `ContactBook` is a plain node in group `contact_book`. It listens to `mission_completed` and the
+  side-job delivered/collected/expired/failed signals, owns the two saved trust scores, and emits
+  `relationship_changed` for UI. It pays no money and starts no work; the job boards remain the
+  authority for those.
 - Ambient traffic is not shown on either map; only drivable cars in group `cars` are icons.
 - Signal masts, pedestrians, and the debug overlay are owned by `CityGenerator` or its children.
   Masts are decorative and have no collision; the overlay is hidden and does no work until `F3`
