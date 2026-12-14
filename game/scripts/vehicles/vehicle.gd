@@ -534,13 +534,18 @@ func _after_move(delta: float) -> void:
 	_crash_cooldown = maxf(0.0, _crash_cooldown - delta)
 	_prune_pedestrian_hits()
 	# move_and_slide clips the velocity into the obstacle, and the chassis sync
-	# then reports a near-zero speed on the impact frame. Gate the collision
-	# checks on the velocity the car carried into the move, or a wall hit would
-	# silently skip damage in the same frame that stopped the car.
-	var impact_speed := maxf(absf(speed), _pre_move_velocity.length())
+	# then reports a near-zero speed on the impact frame. Use the planar
+	# velocity the car carried into the move for both the gate and the hit:
+	# reading clipped `speed` after the move under-damaged a fast bumper and
+	# made signf(0) point the probe at the car's own origin.
+	var impact_velocity := Vector3(_pre_move_velocity.x, 0.0, _pre_move_velocity.z)
+	var impact_speed := impact_velocity.length()
+	if impact_speed < absf(speed):
+		impact_velocity = -global_transform.basis.z * speed
+		impact_speed = absf(speed)
 	if impact_speed < PEDESTRIAN_IMPACT_SPEED:
 		return
-	_check_pedestrian_impact()
+	_check_pedestrian_impact(impact_speed, impact_velocity)
 	_check_vehicle_crash()
 	_check_world_crash()
 
@@ -557,8 +562,8 @@ func _prune_pedestrian_hits() -> void:
 ## A short body-sized probe at the front bumper. Pedestrians are deliberately
 ## not in the car's collision mask (they should never stop a vehicle), so this
 ## is what turns a fast bumper into a knockdown.
-func _check_pedestrian_impact() -> void:
-	var forward := -global_transform.basis.z * signf(speed)
+func _check_pedestrian_impact(impact_speed: float, travel: Vector3) -> void:
+	var forward := travel.normalized()
 	var center := global_position + forward * 2.35 + Vector3.UP * 0.8
 	if _ped_query == null:
 		_ped_shape = BoxShape3D.new()
@@ -581,9 +586,8 @@ func _check_pedestrian_impact() -> void:
 		if to_ped.dot(forward) < 0.8:
 			continue
 		_pedestrian_hits[pedestrian.get_instance_id()] = now + PEDESTRIAN_HIT_COOLDOWN_MS
-		var impact_speed := absf(speed)
 		var damage := clampf(impact_speed * 1.9, 8.0, 42.0)
-		var impulse := forward.normalized() * (3.5 + impact_speed * 0.55)
+		var impulse := forward * (3.5 + impact_speed * 0.55)
 		impulse.y = 0.0
 		if bool(pedestrian.call("take_vehicle_hit", damage, impulse, pedestrian.global_position)):
 			pedestrians_hit += 1

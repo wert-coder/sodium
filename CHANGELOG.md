@@ -85,6 +85,17 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Fixed
 
+- Audit-review safety fixes. A save taken while seated now stores the stand point instead of the
+  seat; a save taken while riding stores a clear exit point beside the car; and loading cancels an
+  active door glide so it cannot overwrite the restored position. A grabbed officer ignores
+  investigation, pursuit, and recall broadcasts instead of standing up armed and re-entering the
+  chase. A pooled pedestrian clears its errand, bench, and shelter target when relocated, so a
+  recycled walker follows its fresh route instead of heading back to the old shop. Vehicle
+  pedestrian impacts now use the planar travel vector carried into the move, so a reverse hit
+  probes the correct side and a clipped post-move speed no longer under-damages the bumper. A view
+  toggle while seated updates body visibility, and the jog arm layer is applied when no combat pose
+  owns the arms. The smoke, police, and world suites gained regression checks for the save/seat,
+  grab-guard, and relocation cases.
 - Full-lock cornering no longer washes wide. Dry grip rose to 1.65 g with a mild front
   grip bias, a softer load-transfer penalty, and a little more rear slip before ESC fully
   damps it, and holding full steering input now keeps drive capped at 20% of rear grip instead

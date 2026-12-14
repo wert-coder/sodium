@@ -1312,6 +1312,10 @@ func relocate_to_node(node: int) -> void:
 	_flee_time = 0.0
 	_down_time = 0.0
 	_respawn_time = 0.0
+	# A pooled walker may have been walking to an errand when it was recycled.
+	# Clear that stale world target or it heads back to the old shop instead of
+	# following the fresh route from its new node.
+	_reset_activity_state()
 	_anim_amount = 0.0
 	_population_active = true
 	_population_visible = true

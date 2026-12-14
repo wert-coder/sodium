@@ -1086,6 +1086,35 @@ func _check_pedestrian_trips() -> void:
 	)
 	_check(labels.size() >= 2, "trip labels name the errand or commute")
 	_check(errands > 0, "the planner sends some walkers on real errands")
+
+	# A pooled walker can be recycled mid-errand. The fresh route must not keep
+	# steering toward the old shop, bench, or shelter target.
+	walker._set_activity(PedestrianActivity.Kind.BROWSE)
+	walker._local_target = Vector3(999.0, 0.0, 999.0)
+	walker._pending_activity = PedestrianActivity.Kind.SIT
+	walker._pending_bench = {"position": Vector3.ZERO}
+	walker._seeking_shelter = true
+	walker._shelter_node = start
+	walker.health = 1.0
+	walker.call("relocate_to_node", start)
+	_check(
+		walker.activity == PedestrianActivity.Kind.NONE,
+		"relocating a pooled walker clears its activity pose"
+	)
+	_check(
+		walker._local_target == Vector3.ZERO,
+		"relocating clears a stale errand target"
+	)
+	_check(
+		walker._pending_activity == PedestrianActivity.Kind.NONE,
+		"relocating clears a pending activity"
+	)
+	_check(walker._pending_bench.is_empty(), "relocating clears a pending bench")
+	_check(not walker._seeking_shelter, "relocating clears the shelter errand")
+	_check(
+		walker.health == Pedestrian.MAX_HEALTH,
+		"relocating a pooled walker restores its health"
+	)
 	walker.rescue_to_sidewalk(start)
 
 
