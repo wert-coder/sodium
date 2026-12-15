@@ -247,7 +247,69 @@ func interior_anchor(anchor: String) -> Vector3:
 			var entry := raw as Dictionary
 			if bool(entry.get("focus", false)):
 				return entry["room_center"] as Vector3
+	var match_entry := _anchor_building(anchor)
+	if not match_entry.is_empty():
+		return match_entry["room_center"] as Vector3
 	return Vector3.ZERO
+
+
+## Named interiors for authored missions. Each anchor picks the nearest
+## matching building to the safehouse plaza so a fixed seed still produces the
+## same location without baking coordinates into mission JSON.
+func _anchor_building(anchor: String) -> Dictionary:
+	var archetype := ""
+	var layout := ""
+	var side := ""
+	match anchor:
+		"office_reception_north":
+			archetype = "office"
+			layout = "reception"
+			side = "north"
+		"office_open_east":
+			archetype = "office"
+			layout = "open"
+			side = "east"
+		"shop_market_east":
+			archetype = "shop"
+			layout = "market"
+			side = "east"
+		"shop_boutique_south":
+			archetype = "shop"
+			layout = "boutique"
+			side = "south"
+		"shop_cafe_east":
+			archetype = "shop"
+			layout = "cafe"
+			side = "east"
+		"shop_cafe_west":
+			archetype = "shop"
+			layout = "cafe"
+			side = "west"
+		_:
+			return {}
+	var origin := Vector3(0.0, 0.0, 36.0)
+	var best := {}
+	var best_distance := INF
+	for raw in enterable_buildings:
+		var entry := raw as Dictionary
+		if String(entry.get("archetype", "")) != archetype:
+			continue
+		if String(entry.get("layout", "")) != layout:
+			continue
+		var center: Vector3 = entry["center"]
+		if side == "north" and center.z >= -20.0:
+			continue
+		if side == "south" and center.z >= 0.0:
+			continue
+		if side == "east" and center.x <= 0.0:
+			continue
+		if side == "west" and center.x >= 0.0:
+			continue
+		var distance := center.distance_squared_to(origin)
+		if distance < best_distance:
+			best_distance = distance
+			best = entry
+	return best
 
 
 func generate() -> void:

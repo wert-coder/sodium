@@ -47,6 +47,7 @@ extends Node
 ##   Godot --path game -- --screenshot=interior|storefront
 ##   Godot --path game -- --screenshot=interior_boutique|interior_cafe|interior_home|interior_office|interior_pickup|interior_service
 ##   Godot --path game -- --screenshot=interior_upper|interior_upper_room|interior_apartment
+##   Godot --path game -- --screenshot=phone
 ##
 ## Output: user://sodium_screenshot_<scenario>.png
 
@@ -650,6 +651,21 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 		"phone":
 			var phone := player.get_parent().get_node_or_null("Phone") as Phone
 			if phone != null:
+				# Stage the reachable moment after First Job: completed, next
+				# contract available, later contracts locked. This uses the same
+				# save data the runner and catalog restore in play.
+				var mission := player.get_parent().get_node_or_null("Mission") as MissionManager
+				var catalog := player.get_parent().get_node_or_null("MissionCatalog") as MissionCatalog
+				if (
+					mission != null
+					and catalog != null
+					and mission.definition != null
+					and mission.definition.id == "first_job"
+				):
+					var done := mission.get_save_data()
+					done["state"] = "done"
+					mission.load_save_data(done)
+					catalog.reconcile()
 				phone.open()
 			else:
 				push_warning("[Screenshot] Phone not found")

@@ -97,7 +97,7 @@ superhero. They get tired, bleed, and can be talked out of a job.
 | Block | ✅ hold | Directional guard, parry |
 | Firearms | ✅ pistol aim/fire/reload; cover drill | Multiple guns, enemy fire, player cover snapping |
 | Stealth | — | Crouch, takedown, visibility meter |
-| Phone | ✅ read-only jobs, contacts, messages, map shortcut | Contacts, jobs, map, camera |
+| Phone | ✅ authored contracts, jobs, contacts, messages, map shortcut | Contacts, jobs, map, camera |
 | Inventory | — | Small, diegetic (pockets, trunk) |
 
 The player, crowd, and police share one animation state machine: idle, walk, run, aim, hit, and
@@ -230,6 +230,13 @@ The complete specification is in [mission-design.md](mission-design.md). Summary
 package from a corner, deliver it across the neighbourhood, earn $500. It validates objective
 tracking, interaction, markers, money, and save/load.
 
+The 0.5 arc adds five authored contracts behind First Job: **The Short Straw**, **Heavy Weather**,
+**The Quiet Part**, **Rain Check**, and **Last Light**. The phone's `CONTRACTS` tab offers the next
+available contract, only a finished contract unlocks its successor, and the completed set plus the
+active contract save with the game. The contracts use named office, market, boutique, and café
+interiors, step timers, a vehicle leg, and heat reports, but the runner and schema are unchanged
+apart from `arrive` and `heat` step fields.
+
 ### 8.4 Wanted / police
 
 - Heat is a per-district meter, not a universal star count.
@@ -293,7 +300,8 @@ authored values. Gating job tiers, prices, or protection on these scores is futu
 - Full map (`M`) with pan, zoom, mission objective, drivable cars, and safehouse; the map pauses
   the world and never stacks with the pause menu.
 - Contract desk (`J`) with mission and side-job cards, a contacts tab, and the notification log;
-  it is read-only and never accepts work.
+  it is read-only and never accepts work. The phone (`P`) adds a `CONTRACTS` tab that can start the
+  next available authored contract; side jobs still start only at their world boards.
 - Full rules in [ui-ux.md](ui-ux.md).
 
 ## 11. Audio

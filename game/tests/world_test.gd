@@ -67,6 +67,7 @@ func _ready() -> void:
 	await _check_injury_and_bandage()
 	await _check_job_log()
 	await _check_contacts()
+	await _check_mission_catalog()
 	await _check_phone()
 	await _check_street_furniture()
 	await _check_vehicle_prompt()
@@ -79,6 +80,7 @@ func _ready() -> void:
 	await _check_vehicle_wreck()
 	await _check_scale_metrics()
 	await _check_save_round_trip()
+	await _check_mission_progression()
 	_finish()
 
 
@@ -2215,6 +2217,75 @@ func _check_contacts() -> void:
 	_check(not job_log.is_open(), "the contact check closes the desk")
 
 
+func _check_mission_catalog() -> void:
+	var catalog := main.get("mission_catalog") as MissionCatalog
+	_check(catalog != null, "main scene owns the mission catalog")
+	if catalog == null:
+		return
+	var entries := catalog.entries()
+	_check(entries.size() == 6, "the catalog holds six authored missions")
+	if entries.size() != 6:
+		return
+	var seen := {}
+	for entry in entries:
+		var mission_id := str(entry.get("id", ""))
+		_check(not mission_id.is_empty(), "a catalog mission keeps its id")
+		_check(not seen.has(mission_id), "catalog mission ids are unique")
+		seen[mission_id] = true
+		_check(
+			FileAccess.file_exists(str(entry.get("path", ""))),
+			"catalog mission %s has a file" % mission_id
+		)
+		_check(not str(entry.get("title", "")).is_empty(), "catalog mission has a title")
+		_check(int(entry.get("steps", 0)) >= 2, "catalog mission has authored beats")
+		_check(str(entry.get("brief", "")).length() > 20, "catalog mission has a brief")
+	_check(str(entries[0].get("id", "")) == "first_job", "First Job opens the catalog")
+	_check(str(entries[0].get("status", "")) == "ACTIVE", "the first contract starts active")
+	for index in range(1, entries.size()):
+		_check(
+			str(entries[index].get("status", "")) == "LOCKED",
+			"later contract %d waits for the previous one" % index
+		)
+	_check(not catalog.can_start("first_job"), "the active contract cannot be restarted")
+	_check(not catalog.can_start("the_short_straw"), "a locked contract cannot be started")
+	_check(catalog.completed_count() == 0, "a new run has no completed contracts")
+	_check(str(catalog.get_save_data().get("active", "")) == "first_job", "the catalog saves its active contract")
+
+	var short := MissionDefinition.load_file(catalog.path_for("the_short_straw"))
+	_check(short != null, "the second contract parses")
+	if short != null:
+		_check(short.title == "The Short Straw", "the second contract keeps its title")
+		var vanish := short.steps[short.find_step_index("vanish")]
+		_check(bool(vanish.get("arrive", false)), "an escape beat can complete on arrival")
+		var counter := short.steps[short.find_step_index("counter")]
+		_check(float(counter.get("heat", 0.0)) == 12.0, "a delivery beat can raise heat")
+		_check(float(counter.get("time_limit", 0.0)) == 150.0, "a delivery beat can be timed")
+
+	var heavy := MissionDefinition.load_file(catalog.path_for("heavy_weather"))
+	_check(heavy != null, "the third contract parses")
+	if heavy != null:
+		var deliver := heavy.steps[heavy.find_step_index("deliver")]
+		_check(bool(deliver.get("in_vehicle", false)), "a drive beat requires a vehicle")
+		_check(bool(deliver.get("vehicle_required", false)), "a drive beat fails on foot")
+		_check(float(deliver.get("radius", 0.0)) == 7.0, "the lock-up beat uses the lock-up radius")
+
+	var city := main.get("city") as CityGenerator
+	_check(city != null, "mission anchors resolve against the city")
+	if city != null:
+		for anchor in [
+			"office_reception_north",
+			"office_open_east",
+			"shop_market_east",
+			"shop_boutique_south",
+			"shop_cafe_east",
+			"shop_cafe_west",
+		]:
+			_check(
+				city.interior_anchor(anchor) != Vector3.ZERO,
+				"mission anchor %s resolves" % anchor
+			)
+
+
 func _check_phone() -> void:
 	var phone := main.get("phone") as Phone
 	_check(phone != null, "main scene owns a phone")
@@ -2236,9 +2307,31 @@ func _check_phone() -> void:
 	job_log.close()
 	phone.open()
 	_check(phone.is_open() and get_tree().paused, "phone opens and pauses the tree")
-	_check(phone.tab() == Phone.TAB_JOBS, "phone starts on jobs")
+	_check(phone.tab() == Phone.TAB_CONTRACTS, "phone starts on authored contracts")
+	var contracts := phone.contract_entries()
+	_check(contracts.size() == 6, "phone lists six authored contracts")
+	if contracts.size() == 6:
+		_check(
+			str(contracts[0].get("status", "")) == "ACTIVE",
+			"phone marks the active contract"
+		)
+		_check(
+			str(contracts[1].get("status", "")) == "LOCKED",
+			"phone locks the next contract until the active one closes"
+		)
+		_check(
+			str(contracts[5].get("status", "")) == "LOCKED",
+			"phone locks the finale behind earlier work"
+		)
+	_check(
+		phone.get_node("Root").find_children("*", "Button", true, false).size() >= 6,
+		"phone keeps its tabs and footer"
+	)
+	phone.set_tab(Phone.TAB_JOBS)
+	_check(phone.tab() == Phone.TAB_JOBS, "phone switches to side jobs")
 	var jobs := phone.job_entries()
-	_check(jobs.size() == 4, "phone lists the mission and three side jobs")
+	_check(jobs.size() == 4, "the contract desk still sees the mission and three side jobs")
+	_check(phone.side_job_entries().size() == 3, "the jobs tab shows the three side jobs")
 	var categories := {}
 	for job in jobs:
 		categories[str(job.get("category", ""))] = true
@@ -3412,6 +3505,175 @@ func _check_save_round_trip() -> void:
 	player.camera_rig.clear_view_override()
 	player.crouched = false
 	player.camera_rig.set_crouch(0.0)
+
+
+## End-to-end progression: close First Job through the runner, watch the next
+## contract unlock, start it from the catalog, round-trip the save, then restore
+## the completed run and confirm it is not reactivated.
+func _check_mission_progression() -> void:
+	var mission := get_tree().get_first_node_in_group("mission") as MissionManager
+	var catalog := main.get("mission_catalog") as MissionCatalog
+	_check(mission != null and catalog != null, "progression has a runner and catalog")
+	if mission == null or catalog == null:
+		return
+	_check(
+		mission.definition != null and mission.definition.id == "first_job",
+		"First Job is still the active definition"
+	)
+	_check(not mission.failed, "the First Job delivery is not failed")
+	_check(mission.state == "deliver", "progression starts from the delivery beat")
+	var deliver := mission.current_step()
+	_check(not deliver.is_empty(), "the delivery beat is live")
+	if deliver.is_empty():
+		return
+
+	player.teleport_to((deliver["position"] as Vector3) + Vector3.UP * 0.2)
+	await _wait_physics(8)
+	var event := InputEventAction.new()
+	event.action = "interact"
+	event.pressed = true
+	get_viewport().push_input(event)
+	await _wait_physics(4)
+	_check(mission.state == "done", "the final First Job beat closes the contract")
+	_check(catalog.completed_count() == 1, "completion is recorded in the catalog")
+	_check(catalog.can_start("the_short_straw"), "the next contract unlocks")
+	var done_mission := mission.get_save_data()
+	var done_catalog := catalog.get_save_data()
+	var entries := catalog.entries()
+	_check(
+		str(entries[0].get("status", "")) == "COMPLETE",
+		"the catalog marks First Job complete"
+	)
+	_check(
+		str(entries[1].get("status", "")) == "AVAILABLE",
+		"the catalog offers The Short Straw"
+	)
+	_check(
+		str(entries[2].get("status", "")) == "LOCKED",
+		"the third contract waits for The Short Straw"
+	)
+
+	_check(catalog.start("the_short_straw"), "the catalog starts the next contract")
+	_check(
+		mission.definition != null and mission.definition.id == "the_short_straw",
+		"the runner switches to The Short Straw"
+	)
+	_check(mission.state == "envelope", "The Short Straw begins at its first beat")
+	_check(
+		str(catalog.entry_for("the_short_straw").get("status", "")) == "ACTIVE",
+		"the catalog tracks the new active contract"
+	)
+	_check(
+		hud.objective_label.text.contains("The Short Straw"),
+		"the HUD follows the new contract"
+	)
+
+	var slot := 3
+	_check(SaveManager.save_game(slot, true), "progression writes a save slot")
+	var save_text := FileAccess.get_file_as_string(SaveManager.get_slot_path(slot))
+	var parsed: Variant = JSON.parse_string(save_text)
+	_check(typeof(parsed) == TYPE_DICTIONARY, "the progression save parses")
+	if typeof(parsed) == TYPE_DICTIONARY:
+		var data := parsed as Dictionary
+		var missions_value: Variant = data.get("missions", {})
+		_check(typeof(missions_value) == TYPE_DICTIONARY, "the save carries a missions block")
+		if typeof(missions_value) == TYPE_DICTIONARY:
+			var missions := missions_value as Dictionary
+			_check(
+				str(missions.get("active", "")) == "the_short_straw",
+				"the save records the active contract"
+			)
+			_check(
+				(missions.get("completed", []) as Array).has("first_job"),
+				"the save records the completed contract"
+			)
+	_check(SaveManager.load_game(slot), "the progression save loads")
+	_check(catalog.completed_count() == 1, "the loaded catalog keeps one completion")
+	_check(
+		not catalog.can_start("the_short_straw"),
+		"the restored active contract cannot be started twice"
+	)
+	_check(
+		mission.definition != null and mission.definition.id == "the_short_straw",
+		"the load restores the active contract"
+	)
+	_check(mission.state == "envelope", "the load restores the contract step")
+	_check(
+		str(catalog.entry_for("the_short_straw").get("status", "")) == "ACTIVE",
+		"the loaded catalog marks the restored contract active"
+	)
+
+	# Loading a finished contract must not turn it back into active work.
+	catalog.load_save_data(done_catalog)
+	catalog.prepare_load("first_job")
+	mission.load_save_data(done_mission)
+	catalog.reconcile()
+	_check(catalog.completed_count() == 1, "the finished run keeps its completion")
+	_check(
+		str(catalog.get_save_data().get("active", "")) == "",
+		"a finished contract is not restored as active"
+	)
+	_check(
+		str(catalog.entry_for("first_job").get("status", "")) == "COMPLETE",
+		"the finished contract stays complete"
+	)
+	_check(
+		str(catalog.entry_for("the_short_straw").get("status", "")) == "AVAILABLE",
+		"the next contract stays available after the finished load"
+	)
+
+	# Exercise the two new step modes through real runner state: the café
+	# counter raises heat, the safehouse escape advances on arrival, and the
+	# Heavy Weather lock-up waits for a vehicle.
+	_check(catalog.start("the_short_straw"), "the finished load can start the next contract")
+	var envelope := mission.current_step()
+	if not envelope.is_empty():
+		player.teleport_to((envelope["position"] as Vector3) + Vector3.UP * 0.2)
+		await _wait_physics(6)
+		get_viewport().push_input(event)
+		await _wait_physics(3)
+	_check(mission.state == "counter", "the envelope beat advances to the café counter")
+	var counter := mission.current_step()
+	if not counter.is_empty():
+		player.teleport_to((counter["position"] as Vector3) + Vector3.UP * 0.2)
+		await _wait_physics(6)
+		get_viewport().push_input(event)
+		await _wait_physics(3)
+	_check(mission.state == "vanish", "the café beat opens the escape")
+	var police := get_tree().get_first_node_in_group("police_director") as PoliceDirector
+	if police != null:
+		_check(police.total_heat() > 0.0, "the café beat reports heat")
+		police.clear_heat()
+	var vanish := mission.current_step()
+	if not vanish.is_empty():
+		player.teleport_to((vanish["position"] as Vector3) + Vector3.UP * 0.2)
+		await _wait_physics(8)
+	_check(mission.state == "done", "the escape advances on arrival without a keypress")
+	_check(catalog.completed_count() == 2, "the second completion is recorded")
+	_check(catalog.can_start("heavy_weather"), "Heavy Weather unlocks after The Short Straw")
+
+	_check(catalog.start("heavy_weather"), "the catalog starts Heavy Weather")
+	var meet := mission.current_step()
+	if not meet.is_empty():
+		player.teleport_to((meet["position"] as Vector3) + Vector3.UP * 0.2)
+		await _wait_physics(6)
+		get_viewport().push_input(event)
+		await _wait_physics(3)
+	_check(mission.state == "wheels", "the chop-shop meet opens the garage run")
+	var wheels := mission.current_step()
+	if not wheels.is_empty():
+		player.teleport_to((wheels["position"] as Vector3) + Vector3.UP * 0.2)
+		await _wait_physics(8)
+	_check(mission.state == "deliver", "the garage bay advances on arrival")
+	var lock_up := mission.current_step()
+	if not lock_up.is_empty():
+		player.teleport_to((lock_up["position"] as Vector3) + Vector3.UP * 0.2)
+		await _wait_physics(8)
+	_check(mission.state == "deliver", "the lock-up waits for a vehicle on foot")
+	_check(
+		hud.prompt_label.text.is_empty(),
+		"the lock-up withholds its prompt outside a vehicle"
+	)
 
 
 func _dispatch_action(action: String) -> void:

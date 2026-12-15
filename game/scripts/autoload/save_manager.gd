@@ -112,6 +112,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 	var theft := get_tree().get_first_node_in_group("theft_job")
 	var intimidation := get_tree().get_first_node_in_group("intimidation_job")
 	var contacts := get_tree().get_first_node_in_group("contact_book")
+	var mission_catalog := get_tree().get_first_node_in_group("mission_catalog")
 	var world_clock := get_tree().get_first_node_in_group("world_clock")
 	var data := {
 		"version": SAVE_VERSION,
@@ -120,6 +121,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 		"playtime_seconds": playtime_seconds,
 		"money": GameState.money,
 		"mission": mission.get_save_data() if mission else {},
+		"missions": mission_catalog.get_save_data() if mission_catalog else {},
 		"player": player.get_save_data() if player else {},
 		"garage": garage.get_save_data() if garage else {},
 		"delivery": delivery.get_save_data() if delivery else {},
@@ -191,10 +193,25 @@ func load_game(slot: int = -1) -> bool:
 		_repair_slot(target)
 
 	var mission := get_tree().get_first_node_in_group("mission")
+	var mission_data: Dictionary = {}
 	if mission:
-		var mission_data: Variant = data.get("mission", {})
-		if typeof(mission_data) == TYPE_DICTIONARY:
-			mission.load_save_data(mission_data as Dictionary)
+		var mission_value: Variant = data.get("mission", {})
+		if typeof(mission_value) == TYPE_DICTIONARY:
+			mission_data = mission_value as Dictionary
+
+	# Restore the unlocked contract set first, then switch the runner to the
+	# saved definition before applying its step and checkpoint. Older saves
+	# without a missions block simply leave the catalog empty.
+	var mission_catalog := get_tree().get_first_node_in_group("mission_catalog")
+	if mission_catalog:
+		var catalog_value: Variant = data.get("missions", {})
+		if typeof(catalog_value) == TYPE_DICTIONARY:
+			mission_catalog.load_save_data(catalog_value as Dictionary)
+		mission_catalog.prepare_load(str(mission_data.get("mission_id", "")))
+	if mission:
+		mission.load_save_data(mission_data)
+	if mission_catalog:
+		mission_catalog.reconcile()
 
 	GameState.set_money(int(data.get("money", GameState.STARTING_MONEY)))
 

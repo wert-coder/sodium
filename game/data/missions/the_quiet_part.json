@@ -1,0 +1,57 @@
+{
+  "id": "the_quiet_part",
+  "title": "The Quiet Part",
+  "reward": 800,
+  "complete_objective": "Contract closed\nThe collection board is quiet again.",
+  "start_step": 0,
+  "steps": [
+    {
+      "id": "watch",
+      "objective": "Watch the collection board from the east sidewalk",
+      "prompt": "{interact} — Keep watching",
+      "toast": "The collector is moving",
+      "sound": "ui_confirm",
+      "position": [-13.5, 0.2, 60.0],
+      "radius": 3.5,
+      "time_limit": 45.0,
+      "arrive": true,
+      "marker_color": "#C07CFF"
+    },
+    {
+      "id": "follow",
+      "objective": "Follow the collector to the west café",
+      "prompt": "{interact} — Keep following",
+      "toast": "He went inside",
+      "sound": "ui_confirm",
+      "position": [-170.5, 0.2, -145.0],
+      "radius": 3.0,
+      "time_limit": 150.0,
+      "arrive": true,
+      "marker_color": "#C07CFF"
+    },
+    {
+      "id": "press",
+      "objective": "Confront the collector inside",
+      "prompt": "{interact} — Make him talk",
+      "toast": "He talked — the ledger is yours",
+      "sound": "ui_confirm",
+      "position": [-170.5, 0.2, -150.4],
+      "anchor": "shop_cafe_west",
+      "radius": 3.0,
+      "heat": 20.0,
+      "marker_color": "#FF6B72"
+    },
+    {
+      "id": "leave",
+      "objective": "Leave the district — reach the safehouse",
+      "prompt": "{interact} — Enter safehouse",
+      "toast": "The board is quiet again",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 60.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

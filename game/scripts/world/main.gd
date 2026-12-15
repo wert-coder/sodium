@@ -25,6 +25,7 @@ const MinimapScript := preload("res://scripts/ui/minimap.gd")
 const MapScreenScript := preload("res://scripts/ui/map_screen.gd")
 const JobLogScript := preload("res://scripts/ui/job_log.gd")
 const PhoneScript := preload("res://scripts/ui/phone.gd")
+const MissionCatalogScript := preload("res://scripts/missions/mission_catalog.gd")
 const ShopMenuScript := preload("res://scripts/ui/shop_menu.gd")
 const ContactBookScript := preload("res://scripts/world/contact_book.gd")
 const StreetInteractorScript := preload("res://scripts/world/street_interactor.gd")
@@ -60,6 +61,7 @@ var theft_job: TheftJob = null
 var intimidation_job: IntimidationJob = null
 var job_log: JobLog = null
 var phone: Phone = null
+var mission_catalog: MissionCatalog = null
 var shop_menu: ShopMenu = null
 var contact_book: ContactBook = null
 var street_interactor: StreetInteractor = null
@@ -270,6 +272,14 @@ func _ready() -> void:
 	add_child(contact_book)
 	contact_book.setup(mission, delivery_job, theft_job, intimidation_job)
 
+	# Ordered authored contracts. The runner still owns the active definition;
+	# the catalog owns unlock order and per-mission completion so the phone can
+	# offer the next available contract without touching run state itself.
+	mission_catalog = MissionCatalogScript.new()
+	mission_catalog.name = "MissionCatalog"
+	add_child(mission_catalog)
+	mission_catalog.setup(mission)
+
 	# The contract desk reads the mission and all three side jobs. It is built
 	# after them so its first refresh sees real run state.
 	job_log = JobLogScript.new()
@@ -278,12 +288,12 @@ func _ready() -> void:
 	job_log.setup(player, mission, contact_book)
 
 	# The phone is a second read-only view over the contract desk, contact
-	# book, and notification feed. It is built after the desk so opening it
-	# always sees current run state.
+	# book, and notification feed, plus the only place an authored contract is
+	# accepted. It is built after the desk so opening it sees current run state.
 	phone = PhoneScript.new()
 	phone.name = "Phone"
 	add_child(phone)
-	phone.setup(player, job_log, contact_book)
+	phone.setup(player, job_log, contact_book, mission_catalog)
 
 	# Benches and streetlights are batched per cell; one global interactor
 	# queries those caches and yields to boards, services, and mission prompts.

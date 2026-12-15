@@ -1,16 +1,18 @@
 class_name Phone
 extends CanvasLayer
-## Read-only in-world phone: jobs, contacts, messages, and a map shortcut.
+## In-world phone: authored contracts, active work, contacts, messages, and a
+## map shortcut.
 ##
-## The phone is a view over the same mission, side-job, contact, and notification
-## data the contract desk already owns. It never accepts work, pays money, or
-## starts a run, so opening it cannot change a timer or bypass a job board.
-## `P` opens it during play; the pause menu exposes it for controller use.
+## The phone is a view over the mission catalog, side jobs, contact book, and
+## notification feed. It can start an available authored contract, but it never
+## accepts side jobs, pays money, or changes a run by itself. `P` opens it
+## during play; the pause menu exposes it for controller use.
 
+const TAB_CONTRACTS := "CONTRACTS"
 const TAB_JOBS := "JOBS"
 const TAB_CONTACTS := "CONTACTS"
 const TAB_MESSAGES := "MESSAGES"
-const TAB_ORDER := [TAB_JOBS, TAB_CONTACTS, TAB_MESSAGES]
+const TAB_ORDER := [TAB_CONTRACTS, TAB_JOBS, TAB_CONTACTS, TAB_MESSAGES]
 const REFRESH_SECONDS := 0.5
 
 const CATEGORY_COLORS := {
@@ -25,9 +27,11 @@ const CATEGORY_COLORS := {
 }
 const STATUS_COLORS := {
 	"ACTIVE": Color("#6FE3C1"),
+	"AVAILABLE": Color("#8FD3FF"),
 	"READY": Color("#8FD3FF"),
 	"FAILED": Color("#FF6B72"),
 	"COMPLETE": Color("#93A4B1"),
+	"LOCKED": Color("#6F7E8B"),
 	"STRANGER": Color("#93A4B1"),
 	"KNOWN": Color("#8FD3FF"),
 	"TRUSTED": Color("#6FE3C1"),
@@ -37,6 +41,7 @@ const STATUS_COLORS := {
 var player: PlayerController = null
 var job_log: JobLog = null
 var contacts: ContactBook = null
+var catalog: MissionCatalog = null
 
 var _root: Control = null
 var _clock_label: Label = null
@@ -46,8 +51,9 @@ var _subtitle: Label = null
 var _tab_buttons: Dictionary = {}
 var _content: VBoxContainer = null
 var _scroll: ScrollContainer = null
-var _tab := TAB_JOBS
+var _tab := TAB_CONTRACTS
 var _job_entries: Array[Dictionary] = []
+var _contract_entries: Array[Dictionary] = []
 var _contact_entries: Array[Dictionary] = []
 var _messages: Array[Dictionary] = []
 var _refresh_timer := 0.0
@@ -64,11 +70,13 @@ func _ready() -> void:
 func setup(
 	player_ref: PlayerController,
 	job_log_ref: JobLog,
-	contacts_ref: ContactBook = null
+	contacts_ref: ContactBook = null,
+	catalog_ref: MissionCatalog = null
 ) -> void:
 	player = player_ref
 	job_log = job_log_ref
 	contacts = contacts_ref
+	catalog = catalog_ref
 
 
 func _process(delta: float) -> void:
@@ -172,12 +180,25 @@ func job_entries() -> Array[Dictionary]:
 	return _job_entries
 
 
+func contract_entries() -> Array[Dictionary]:
+	return _contract_entries
+
+
 func contact_entries() -> Array[Dictionary]:
 	return _contact_entries
 
 
 func messages() -> Array[Dictionary]:
 	return _messages
+
+
+## The mission is presented in CONTRACTS; JOBS is the three repeatable boards.
+func side_job_entries() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for entry in _job_entries:
+		if str(entry.get("category", "")) != "MISSION":
+			result.append(entry)
+	return result
 
 
 func _refresh() -> void:
@@ -190,6 +211,7 @@ func _refresh() -> void:
 	else:
 		_job_entries = []
 		_contact_entries = []
+	_contract_entries = catalog.entries() if catalog != null else []
 	_messages.clear()
 	for index in range(GameState.notifications.size() - 1, -1, -1):
 		_messages.append(GameState.notifications[index])
@@ -208,7 +230,7 @@ func _update_header() -> void:
 		_weather_label.text = "NO SIGNAL"
 	_cash_label.text = "$%d" % GameState.money
 	_subtitle.text = "%s · %s · %s" % [
-		_plural(_job_entries.size(), "JOB", "JOBS"),
+		_plural(_contract_entries.size(), "CONTRACT", "CONTRACTS"),
 		_plural(_contact_entries.size(), "CONTACT", "CONTACTS"),
 		_plural(_messages.size(), "MESSAGE", "MESSAGES"),
 	]
@@ -220,7 +242,8 @@ func _plural(count: int, singular: String, plural: String) -> String:
 
 func _update_tabs() -> void:
 	var counts := {
-		TAB_JOBS: _job_entries.size(),
+		TAB_CONTRACTS: _contract_entries.size(),
+		TAB_JOBS: side_job_entries().size(),
 		TAB_CONTACTS: _contact_entries.size(),
 		TAB_MESSAGES: _messages.size(),
 	}
@@ -245,6 +268,8 @@ func _rebuild_content() -> void:
 		_content.remove_child(child)
 		child.queue_free()
 	match _tab:
+		TAB_CONTRACTS:
+			_build_contracts()
 		TAB_JOBS:
 			_build_jobs()
 		TAB_CONTACTS:
@@ -255,12 +280,88 @@ func _rebuild_content() -> void:
 		_scroll.scroll_vertical = 0
 
 
-func _build_jobs() -> void:
-	_add_heading("WORK", "%d CONTRACTS" % _job_entries.size())
-	if _job_entries.is_empty():
-		_add_empty("No work on the board.")
+func _build_contracts() -> void:
+	_add_heading("AUTHORED WORK", "%d CONTRACTS" % _contract_entries.size())
+	if _contract_entries.is_empty():
+		_add_empty("No contracts loaded.")
 		return
-	for entry in _job_entries:
+	for entry in _contract_entries:
+		var status := String(entry.get("status", "LOCKED"))
+		var color := _status_color(status)
+		var box := _add_card(color)
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 8)
+		box.add_child(top)
+		var title := Label.new()
+		title.text = String(entry.get("title", "Contract"))
+		title.add_theme_font_size_override("font_size", 16)
+		title.add_theme_color_override("font_color", Color("#F2F0EA"))
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(title)
+		var status_label := Label.new()
+		status_label.text = status
+		status_label.add_theme_font_size_override("font_size", 9)
+		status_label.add_theme_color_override("font_color", color)
+		top.add_child(status_label)
+		var giver := Label.new()
+		giver.text = "%s · %d steps · $%d" % [
+			String(entry.get("giver", "Fixer")),
+			int(entry.get("steps", 0)),
+			int(entry.get("reward", 0)),
+		]
+		giver.add_theme_font_size_override("font_size", 10)
+		giver.add_theme_color_override("font_color", Color("#8B9AA7"))
+		box.add_child(giver)
+		var brief := Label.new()
+		brief.text = String(entry.get("brief", ""))
+		brief.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		brief.add_theme_font_size_override("font_size", 11)
+		brief.add_theme_color_override("font_color", Color("#B7C4D0"))
+		box.add_child(brief)
+		match status:
+			"AVAILABLE":
+				var start := Button.new()
+				start.text = "START CONTRACT"
+				start.custom_minimum_size = Vector2(0.0, 30.0)
+				_style_action(start, true)
+				start.pressed.connect(_on_start_contract.bind(String(entry.get("id", ""))))
+				box.add_child(start)
+			"ACTIVE":
+				_add_note(box, "TRACKED — close the phone to continue", color)
+			"FAILED":
+				_add_note(box, "FAILED — retry from the HUD", color)
+			"LOCKED":
+				_add_note(box, "LOCKED — finish the previous contract", color)
+			"COMPLETE":
+				_add_note(box, "COMPLETE", color)
+
+
+func _add_note(box: VBoxContainer, text: String, color: Color) -> void:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 9)
+	label.add_theme_color_override("font_color", color)
+	box.add_child(label)
+
+
+func _on_start_contract(mission_id: String) -> void:
+	if catalog == null or mission_id.is_empty():
+		return
+	if catalog.start(mission_id):
+		Sfx.play("ui_confirm", -6.0)
+		GameState.show_toast("Contract started — %s" % catalog.title_for(mission_id))
+		close()
+	else:
+		Sfx.play("error", -8.0)
+
+
+func _build_jobs() -> void:
+	var side_jobs := side_job_entries()
+	_add_heading("SIDE JOBS", "%d ACTIVE" % side_jobs.size())
+	if side_jobs.is_empty():
+		_add_empty("No side work on the board.")
+		return
+	for entry in side_jobs:
 		var box := _add_card(_entry_color(entry, Color("#6FE3C1")))
 		var top := HBoxContainer.new()
 		top.add_theme_constant_override("separation", 8)
@@ -471,7 +572,7 @@ func _build_ui() -> void:
 	_root.add_child(center)
 
 	var body := PanelContainer.new()
-	body.custom_minimum_size = Vector2(430.0, 660.0)
+	body.custom_minimum_size = Vector2(460.0, 660.0)
 	var body_style := StyleBoxFlat.new()
 	body_style.bg_color = Color(0.028, 0.038, 0.050, 0.995)
 	body_style.border_color = Color(0.27, 0.85, 0.75, 0.58)
@@ -598,6 +699,7 @@ func _on_tab_pressed(key: String) -> void:
 
 
 func _style_tab(button: Button) -> void:
+	button.add_theme_font_size_override("font_size", 10)
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = Color(0.035, 0.050, 0.060, 0.86)
 	normal.border_color = Color(0.15, 0.23, 0.28, 0.75)

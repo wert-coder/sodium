@@ -67,7 +67,7 @@ game/
 │   ├── main.tscn              # Entry scene; builds world and wires systems
 │   ├── player/player.tscn     # CharacterBody3D + camera rig + visual
 │   └── vehicles/car.tscn      # Drivable raycast-chassis sedan
-├── data/missions/            # JSON mission definitions (first_job, test_run)
+├── data/missions/            # JSON definitions and the six-contract catalog
 ├── scripts/
 │   ├── autoload/
 │   │   ├── input_setup.gd     # Keyboard + gamepad action registration
@@ -118,6 +118,7 @@ game/
 │   │   └── pedestrian.gd      # Graph-navigating sidewalk walkers
 │   ├── missions/
 │   │   ├── mission_definition.gd # JSON schema and validation
+│   │   ├── mission_catalog.gd    # Ordered contracts, unlocks, completion state
 │   │   └── mission_manager.gd    # Data-driven objective runner
 │   └── ui/
 │       ├── hud.gd             # HUD constructed in code
@@ -126,7 +127,7 @@ game/
 │       ├── map_screen.gd      # Full map with pan/zoom
 │       ├── shop_menu.gd       # Paused walk-up shop panel and ammo count
 │       ├── job_log.gd         # Contract desk, contacts tab, and notification log
-│       ├── phone.gd            # Read-only phone with jobs, contacts, messages, and map
+│       ├── phone.gd            # Contracts, jobs, contacts, messages, and map device
 │       └── pause_menu.gd      # Pause, settings, save slots, quit
 ├── tests/
 │   ├── smoke_test.gd          # Headless integration checks
@@ -509,25 +510,37 @@ definition → step 0 → step 1 → … → done
 ```
 
 - Definitions live in `game/data/missions/*.json`; `MissionDefinition` parses and validates them.
-- `start_mission(path)` can switch definitions at runtime; `first_job.json` is the default.
+- `data/missions/catalog.json` orders the six authored contracts. `MissionCatalog` owns the
+  unlocked/completed set and the active catalog id; it listens to the runner's started/completed
+  signals and never pays or runs a step itself.
+- `start_mission(path)` can switch definitions at runtime; `first_job.json` is the default and the
+  first catalog entry. The phone's `CONTRACTS` tab starts an available entry through the catalog.
 - The runner creates one marker per step from data and shows only the active step.
 - Each frame, updates the objective distance in the HUD from the step radius.
-- `E` inside the active step radius advances exactly once; the final step pays `reward`.
+- `E` inside the active step radius advances exactly once; an `arrive` step advances on entry
+  without a second press; `in_vehicle` withholds the prompt and advance until the player is in a
+  car. The final step pays `reward`.
 - Each completed objective becomes a checkpoint (active step plus resume position); mission start
   also records the player's position.
 - Death (`PlayerController.died`), leaving a `vehicle_required` step after entering a vehicle, or a
   `time_limit` step reaching zero fails the run.
+- A step `heat` value calls `PoliceDirector.report_crime()` at the completed position before the
+  next beat starts. The response is real district pressure, not a scripted chase.
 - Failure hides markers and shows the reason with `{retry_mission} — Retry mission`.
 - `R` or D-pad Up restores the checkpoint position, full health, the active step, and a fresh
   step timer.
 - A `reward_paid` flag prevents retries or reloads from paying the completion reward twice.
 - Save state is `mission_id`, title, active step id, checkpoint, timer, failure state, and reward
-  flag. Legacy saves without `mission_id` load normally.
+  flag, plus a `missions` block with completed ids and the active contract. Legacy saves without
+  either block load normally; the catalog reconciles a finished runner state into the completed set.
 - Mission start and completion request an autosave; load, retry, and failure do not.
-- Invalid definitions log every schema error and never start.
+- Invalid definitions log every schema error and never start. The catalog rejects duplicate ids,
+  missing paths, and an id that disagrees with its definition.
 
 `test_run.json` proves a second one-step mission runs through the same code. `checkpoint_run.json`
-adds a vehicle-required step and a timed step for failure/retry coverage.
+adds a vehicle-required step and a timed step for failure/retry coverage. The five E5-2 contracts
+add `arrive` escape beats, a timed vehicle leg, and heat reports; all six resolve named interior
+anchors through `CityGenerator.interior_anchor()`.
 
 ### 8.8 HUD and maps
 
@@ -824,7 +837,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 | Radio | `tests/radio_test.tscn` | Station registry, generated audio, Radio bus/send, enter/exit and resume, power persistence, sequencing, HUD, pause, slider, save exclusion, death cleanup |
 | Damage | `tests/damage_test.tscn` | Wear curves and floors, steering pull, live smoke, stall/cooldown/restart, HUD states, stall/restart audio, directional repair, car-to-car closing speed/push/spin, live two-car shunt, wreck recovery, save round-trip |
 | Economy | `tests/economy_test.tscn` | Ammo packs, multi-box quantities and cap, shop panel rows/refusals, repair quotes, garage drive-in and transactions, car/wall crash condition, car purchase and persistence, safehouse rest, prompt precedence, contact trust changes and save/load, ammo persistence |
-| World | `tests/world_test.tscn` | Clock/weather, layered ambience and street events, schedules, animation state, foot grounding/IK, view modes, injury, furniture, interiors, scale contract, contracts/contacts/phone tabs, save round-trip |
+| World | `tests/world_test.tscn` | Clock/weather, layered ambience and street events, schedules, animation state, foot grounding/IK, view modes, injury, furniture, interiors, scale contract, contract catalog/progression/phone tabs, save round-trip |
 | Streaming | `tests/streaming_test.tscn` | Cell coverage, budgets, entity persistence |
 | Traffic soak | `tests/traffic_soak.tscn` | Traffic deadlock/stall soak |
 
@@ -856,7 +869,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
   mission fixtures, plus a simulated gamepad-only First Job run (549 checks).
-- The dedicated world acceptance scene adds 621 checks: clock/weather state, day/night/rain/site
+- The dedicated world acceptance scene adds 736 checks: clock/weather state, day/night/rain/site
   bed mixing, street-event selection and pacing, deterministic puddle
   and wet-grip behaviour, `CitySchedule` crowd/traffic rules, the shared animation state on the
   player/crowd/police, toe-based player stance planting with slope tilt, crowd and police curb
@@ -875,8 +888,9 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   rain priority, street-bench and doorway queries, seated offset/blend, foreground phone prop, and
   shelter routing), view-mode and crouch switching, running pace, bleeding/bandaging,
   street-furniture interaction, enterable ground-floor and upper-floor rooms, interior services
-  and mission anchors, the contract desk's four job cards and contacts tab, the phone's jobs,
-  contacts, messages, modal, and map-shortcut checks, relationship tier math
+  and mission anchors, the contract desk's four job cards and contacts tab, the six-contract
+  catalog with sequential unlock, phone contract start, arrival and heat steps, save/load progression, the phone's
+  contracts, jobs, contacts, messages, modal, and map-shortcut checks, relationship tier math
   and signal wiring, the scale/texel contract, and the save round-trip.
 - The dedicated melee acceptance scene adds 143 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,

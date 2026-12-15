@@ -12,8 +12,9 @@ extends Node
 const DEFAULT_MISSION_PATH := "res://data/missions/first_job.json"
 const RETRY_HEIGHT := 0.2
 
-## Emitted once when the final step pays out. Contacts and future story systems
-## listen here instead of polling the mission state every frame.
+## Emitted when a definition begins, whether from the catalog, a test, or the
+## default start. Only completion pays out.
+signal mission_started(definition: MissionDefinition)
 signal mission_completed(definition: MissionDefinition)
 
 var definition: MissionDefinition = null
@@ -55,8 +56,9 @@ func setup(
 
 
 ## Loads a definition and starts it from its declared first step. The player's
-## current position becomes the initial checkpoint.
-func start_mission(path: String) -> bool:
+## current position becomes the initial checkpoint. `quiet` suppresses the
+## start autosave while a save is being restored.
+func start_mission(path: String, quiet := false) -> bool:
 	var loaded := MissionDefinition.load_file(path)
 	if loaded == null:
 		push_error("[Mission] Could not start mission from %s" % path)
@@ -75,7 +77,9 @@ func start_mission(path: String) -> bool:
 	_build_markers()
 	_refresh_markers()
 	_refresh_objective()
-	SaveManager.autosave("mission start")
+	mission_started.emit(definition)
+	if not quiet:
+		SaveManager.autosave("mission start")
 	return true
 
 
@@ -102,7 +106,31 @@ func _process(delta: float) -> void:
 	_update_failure_conditions(delta)
 	if failed:
 		return
+	if _try_arrive_step():
+		return
 	_refresh_objective()
+
+
+## Arrival steps advance as soon as the player is inside the marker, so an
+## escape or drive leg does not ask for a second interact press.
+func _try_arrive_step() -> bool:
+	var step := current_step()
+	if step.is_empty() or not bool(step.get("arrive", false)) or player == null:
+		return false
+	if not _step_ready(step):
+		return false
+	if player.global_position.distance_to(step["position"]) > float(step["radius"]):
+		return false
+	_advance(step)
+	return true
+
+
+## Some steps only count from inside a vehicle. The runner checks this before
+## showing the prompt or advancing, so a drive leg cannot be walked through.
+func _step_ready(step: Dictionary) -> bool:
+	if bool(step.get("in_vehicle", false)) and (player == null or not player.in_vehicle):
+		return false
+	return true
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -116,6 +144,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var step := current_step()
 	if step.is_empty():
+		return
+	if bool(step.get("arrive", false)) or not _step_ready(step):
 		return
 	if player.global_position.distance_to(step["position"]) <= float(step["radius"]):
 		_advance(step)
@@ -287,6 +317,14 @@ func _advance(step: Dictionary) -> void:
 	if not toast.is_empty():
 		GameState.show_toast(toast)
 
+	# Authored steps may raise the district heat. The response is real pressure
+	# for the escape beat that follows; it never gates completion by itself.
+	var heat := float(step.get("heat", 0.0))
+	if heat > 0.0 and player != null:
+		var police := get_tree().get_first_node_in_group("police_director")
+		if police != null and police.has_method("report_crime"):
+			police.report_crime(player.global_position, heat)
+
 	if step_index + 1 >= definition.steps.size():
 		_complete()
 		return
@@ -337,9 +375,16 @@ func _refresh_objective() -> void:
 	var objective := "%s\n%s — %d m" % [definition.title, step["objective"], distance]
 	if _current_step_limit() > 0.0:
 		objective += "\n%d s left" % int(ceilf(step_time_left))
+	if bool(step.get("in_vehicle", false)) and not player.in_vehicle:
+		objective += "\nGet in a vehicle"
 	hud.set_objective(objective)
 	var radius := float(step["radius"])
-	hud.set_prompt(str(step["prompt"]) if distance <= radius else "")
+	var show_prompt := (
+		distance <= radius
+		and not bool(step.get("arrive", false))
+		and _step_ready(step)
+	)
+	hud.set_prompt(str(step["prompt"]) if show_prompt else "")
 
 
 func _failure_text() -> String:

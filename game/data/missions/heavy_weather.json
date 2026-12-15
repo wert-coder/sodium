@@ -1,0 +1,57 @@
+{
+  "id": "heavy_weather",
+  "title": "Heavy Weather",
+  "reward": 700,
+  "complete_objective": "Contract closed\nKade's sweep missed.",
+  "start_step": 0,
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Kade at the chop shop",
+      "prompt": "{interact} — Talk to Kade",
+      "toast": "Kade: move the car before the sweep",
+      "sound": "ui_confirm",
+      "position": [18.5, 0.2, 56.5],
+      "radius": 3.0,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "wheels",
+      "objective": "Reach the garage bay",
+      "prompt": "{interact} — Take the keys",
+      "toast": "Keys in hand",
+      "sound": "ui_confirm",
+      "position": [-8.0, 0.2, 41.5],
+      "radius": 4.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "deliver",
+      "objective": "Drive the car into the lock-up",
+      "prompt": "{interact} — Hand over the car",
+      "toast": "Car handed over — Kade owes you",
+      "sound": "ui_confirm",
+      "position": [18.5, 0.2, 56.0],
+      "radius": 7.0,
+      "time_limit": 100.0,
+      "vehicle_required": true,
+      "in_vehicle": true,
+      "heat": 15.0,
+      "marker_color": "#F5C451"
+    },
+    {
+      "id": "cool",
+      "objective": "Walk away — reach the safehouse",
+      "prompt": "{interact} — Enter safehouse",
+      "toast": "Sweep missed",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 60.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

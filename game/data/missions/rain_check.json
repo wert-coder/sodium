@@ -1,0 +1,45 @@
+{
+  "id": "rain_check",
+  "title": "Rain Check",
+  "reward": 900,
+  "complete_objective": "Contract closed\nDry and done.",
+  "start_step": 0,
+  "steps": [
+    {
+      "id": "case",
+      "objective": "Collect the waterproof case from the east market",
+      "prompt": "{interact} — Take case",
+      "toast": "Case secured — keep it dry",
+      "sound": "ui_confirm",
+      "position": [150.2, 0.2, 62.5],
+      "anchor": "shop_market_east",
+      "radius": 3.0,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "buyer",
+      "objective": "Deliver the case to the south boutique",
+      "prompt": "{interact} — Hand over case",
+      "toast": "Buyer satisfied",
+      "sound": "ui_confirm",
+      "position": [119.2, 0.2, -170.5],
+      "anchor": "shop_boutique_south",
+      "radius": 3.0,
+      "time_limit": 180.0,
+      "heat": 10.0,
+      "marker_color": "#F5C451"
+    },
+    {
+      "id": "storm",
+      "objective": "Beat the storm — reach the safehouse",
+      "prompt": "{interact} — Enter safehouse",
+      "toast": "Dry and done",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

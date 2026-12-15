@@ -155,6 +155,11 @@ jobs:
           test -f game/scripts/ui/job_log.gd
           test -f game/scripts/ui/phone.gd
           test -f game/scripts/world/contact_book.gd
+          test -f game/scripts/missions/mission_catalog.gd
+          test -f game/data/missions/catalog.json
+          for mission in first_job the_short_straw heavy_weather the_quiet_part rain_check last_light; do
+            test -f "game/data/missions/$mission.json"
+          done
           test -f game/assets/audio/engine_stall.wav
           test -f game/assets/audio/engine_restart.wav
           test -f README.md

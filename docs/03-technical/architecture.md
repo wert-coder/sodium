@@ -43,6 +43,7 @@ flowchart LR
         DUMMY[training_dummy.gd]
         MISSION[mission_manager.gd]
         MDEF[mission_definition.gd]
+        MCAT[mission_catalog.gd]
     end
 
     subgraph World
@@ -201,6 +202,7 @@ from the gameplay dependency map above.
 | `pedestrian_pose_modifier.gd` | Additive phone/smoke/talk/lean/sit/shelter/vendor/browse bone poses on the imported skeleton, weighted by activity blend | Own walk state or spawn props |
 | `mission_manager.gd` | Active definition, checkpoints, failure/retry, markers, rewards, autosave requests | Hardcode mission content |
 | `mission_definition.gd` | JSON parsing and schema validation | Run missions or touch the HUD |
+| `mission_catalog.gd` | Ordered authored contracts, unlock/completion state, active catalog id | Run a step, pay a reward, or own the runner |
 | `hud.gd` | Presentation of state | Own game state |
 | `city_map.gd` | Shared map projection, city grid, and icon drawing | Read game state or handle input |
 | `minimap.gd` | 10 Hz north-up minimap above the health bar | Pause the tree or own mission state |
@@ -307,11 +309,16 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
 - `JobLog` is the read-only contract desk `CanvasLayer` (layer 16). It reads the mission runner,
   the three side jobs, the contact book, and `GameState.notifications`; it never accepts work or
   mutates run state. `J` opens it during play and the pause menu exposes the same panel.
-- `Phone` is the read-only phone `CanvasLayer` (layer 18). It reuses `JobLog`'s contract and
-  contact snapshots plus `GameState.notifications`, adds a jobs/contacts/messages device frame and
-  a map shortcut, and never accepts work, pays money, or starts a run. `P` opens it during play,
-  the pause menu exposes it for controller users, and it refuses to stack on the other paused
-  layers.
+- `Phone` is the phone `CanvasLayer` (layer 18). It reuses `JobLog`'s job and contact snapshots,
+  the mission catalog, and `GameState.notifications`, and adds a contracts/jobs/contacts/messages
+  device frame plus a map shortcut. `CONTRACTS` may start an available authored contract through
+  `MissionCatalog`; it never accepts a side job, pays money, or mutates a run directly. `P` opens
+  it during play, the pause menu exposes it for controller users, and it refuses to stack on the
+  other paused layers.
+- `MissionCatalog` is a plain node in group `mission_catalog`. It loads
+  `data/missions/catalog.json`, owns the ordered unlock set and completed ids, listens to the
+  runner's started/completed signals, and saves a `missions` block. It calls the runner's existing
+  `start_mission(path)` entry point; it does not own steps, timers, markers, or rewards.
 - `ContactBook` is a plain node in group `contact_book`. It listens to `mission_completed` and the
   side-job delivered/collected/expired/failed signals, owns the two saved trust scores, and emits
   `relationship_changed` for UI. It pays no money and starts no work; the job boards remain the
@@ -333,8 +340,9 @@ func load_save_data(data: Dictionary) -> void
 
 `SaveManager` composes the root dictionary and owns versioning, slot files, atomic replacement,
 backup recovery, and migration. Systems never write files. Mission saves include the checkpoint,
-active step, timer, failure state, and reward-paid flag; legacy saves without those fields still
-load. Saves live in `user://saves/slot_0.json` (autosave) and `slot_1.json`–`slot_3.json` (manual),
+active step, timer, failure state, and reward-paid flag; the catalog adds a `missions` block with
+completed ids and the active contract. Legacy saves without those fields still load. Saves live in
+`user://saves/slot_0.json` (autosave) and `slot_1.json`–`slot_3.json` (manual),
 with a `.bak` beside each slot. Mission start/completion and safehouse entry request an autosave;
 the runner and the safehouse never touch the filesystem. See
 [save-system.md](save-system.md).
@@ -350,7 +358,7 @@ the runner and the safehouse never touch the filesystem. See
 
 | Need | Extension point |
 | --- | --- |
-| New mission | Add `game/data/missions/<id>.json`; call `start_mission(path)` — no runner edits |
+| New mission | Add `game/data/missions/<id>.json` and list it in `catalog.json`; the runner and phone read the catalog — no runner edits |
 | New vehicle class | `VehicleSpec` Resource (mass, speed, grip, model) |
 | Streaming | `WorldChunk` scenes + `StreamingManager` in `main` |
 | Combat | `melee_controller.gd` + `firearm_controller.gd` over the duck-typed `melee_targets` contract |

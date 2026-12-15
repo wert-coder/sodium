@@ -100,7 +100,7 @@ a shared theme resource.
 | Settings | Audio, video, controls, accessibility | Partial: audio and camera (0.2) |
 | Map | City grid, player, objective, drivable cars, safehouse, shops, pan/zoom | Built (0.2, E2-7; shops E5-4) |
 | Shop | Ammo boxes with quantity, repair/repaint/recover, used-car purchase, cash | Built (E5-4) |
-| Phone | Contacts, jobs, messages, map shortcut | Built (E5-6) |
+| Phone | Authored contracts, side jobs, contacts, messages, map shortcut | Built (E5-6; contracts E5-2) |
 | Garage | Vehicle list, repair, customise | Repair bay and shop panel built (E4-1, E5-4); list/customise pending |
 
 ## Map and minimap (E2-7)
@@ -147,6 +147,18 @@ another repaint) and closes it when the service has nothing left to sell. Repair
 recoveries, and car purchases are still instant transactions; the panel only adds the confirmation
 and quantity step.
 
+## Phone (E5-6, contracts E5-2)
+
+`P` opens a paused device with four tabs. `CONTRACTS` lists the six authored contracts in order
+with giver, step count, pay, brief, and derived status; only an `AVAILABLE` contract shows the
+`START CONTRACT` action, and starting it closes the phone and hands the definition to the mission
+runner. `JOBS` is the three repeatable side jobs only, with live status, distance, and pay.
+`CONTACTS` shows Rosa and Kade's tier, trust bar, next threshold, lifetime counts, and last reason.
+`MESSAGES` lists the notification feed newest first with category colour and time. A city-map
+shortcut closes the phone into the full map. The phone never starts a side job, moves money, or
+changes the active contract except through the explicit start action, and it refuses to stack on
+the pause menu, contract desk, shop panel, or map.
+
 ## Interaction flow (slice)
 
 1. Launch → city fades in → HUD objective appears.
@@ -156,8 +168,8 @@ and quantity step.
 5. Travel to green marker → prompt "`E` / `X` Deliver package".
 6. Press `E` or `X` → toast "+$500", objective becomes "Mission complete — explore the city."
 7. Walk into the safehouse plaza services → the prompt becomes "`E` Buy 24 rounds ($80)" at the
-   ammo counter or "`E` Repair (62%) $60" in the garage bay. Interact transacts instantly; leaving
-   the radius restores the mission prompt.
+   ammo counter or "`E` Repair (62%) $60" in the garage bay. Interact opens the paused shop panel,
+   where the priced action is confirmed; leaving the radius restores the mission prompt.
 8. Death, timeout, or leaving a required vehicle → objective panel shows the failure and
    "Press `R` / D-pad Up to retry"; that input returns to the checkpoint.
 9. Step into the cyan safehouse ring near spawn → health refills, heat clears, and the game
@@ -183,5 +195,6 @@ See [controls.md](controls.md) for the full list. UI-specific commitments:
    after 20 seconds or first mission pickup.
 2. ~~Is a minimap necessary in the sandbox phase?~~ **Resolved (E2-7):** yes, a north-up minimap
    with a rotating player arrow and an `N` indicator.
-3. How much diegetic UI (phone, in-world markers) vs screen UI? **Lean:** phone for jobs and map;
-   screen HUD for immediate state only.
+3. ~~How much diegetic UI (phone, in-world markers) vs screen UI?~~ **Resolved (E5-6):** the phone
+   carries contracts, jobs, contacts, messages, and the map shortcut; the screen HUD keeps only
+   immediate state.

@@ -716,7 +716,7 @@ func _build_ui() -> void:
 	sidebar.add_child(sidebar_spacer)
 
 	var tip := Label.new()
-	tip.text = "The log is read-only. Accept work at its board in the city."
+	tip.text = "The log is read-only. Start contracts on the phone; accept side work at its board."
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip.add_theme_font_size_override("font_size", 9)
 	tip.add_theme_color_override("font_color", Color("#64737F"))

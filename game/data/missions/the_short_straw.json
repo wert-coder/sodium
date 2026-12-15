@@ -1,0 +1,45 @@
+{
+  "id": "the_short_straw",
+  "title": "The Short Straw",
+  "reward": 650,
+  "complete_objective": "Contract closed\nRosa owes you one.",
+  "start_step": 0,
+  "steps": [
+    {
+      "id": "envelope",
+      "objective": "Collect the envelope from the north office",
+      "prompt": "{interact} — Take envelope",
+      "toast": "Envelope secured",
+      "sound": "ui_confirm",
+      "position": [41.9, 0.2, -54.0],
+      "anchor": "office_reception_north",
+      "radius": 3.0,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "counter",
+      "objective": "Leave it at the east café counter",
+      "prompt": "{interact} — Drop envelope",
+      "toast": "Envelope delivered — the room went quiet",
+      "sound": "ui_confirm",
+      "position": [204.7, 0.2, 45.5],
+      "anchor": "shop_cafe_east",
+      "radius": 3.0,
+      "time_limit": 150.0,
+      "heat": 12.0,
+      "marker_color": "#F5C451"
+    },
+    {
+      "id": "vanish",
+      "objective": "Lose the tail — reach the safehouse",
+      "prompt": "{interact} — Enter safehouse",
+      "toast": "Tail lost",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 60.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}
