@@ -17,11 +17,12 @@ warning, while signing and notarisation stay a release-time decision.
 | `Windows` | Windows Desktop | x86_64 | `Sodium.exe` |
 | `macOS` | macOS | universal (Intel + Apple silicon) | `Sodium.app` |
 
-All three embed the PCK, use Forward+, and exclude `tests/*` plus the two mission fixtures that only
-exist for the test suites. The macOS preset uses the testing distribution type with signing and
-notarisation disabled, so Gatekeeper warns on first launch. Universal and arm64 macOS exports require
-ETC2/ASTC texture import, so `rendering/textures/vram_compression/import_etc2_astc` is enabled in
-`game/project.godot`; disabling it fails the macOS preset with a configuration error.
+All three use Forward+ and exclude `tests/*` plus the two mission fixtures that only exist for the
+test suites. Linux and Windows embed the PCK; macOS ships `Sodium.pck` inside the app bundle because
+Godot does not support embedded PCKs there. The macOS preset uses the testing distribution type with
+signing and notarisation disabled, so Gatekeeper warns on first launch. Universal and arm64 macOS
+exports require ETC2/ASTC texture import, so `rendering/textures/vram_compression/import_etc2_astc`
+is enabled in `game/project.godot`; disabling it fails the macOS preset with a configuration error.
 
 ## Version
 
