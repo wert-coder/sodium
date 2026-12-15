@@ -22,7 +22,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
 
 1. Caches or downloads Godot 4.7.2 headless for Linux.
 2. Imports `game/` with `--editor --quit`.
-3. Runs `res://tests/smoke_test.tscn` headlessly (549 checks); the test quits non-zero on any
+3. Runs `res://tests/smoke_test.tscn` headlessly (551 checks); the test quits non-zero on any
    failed check.
 4. Runs `res://tests/melee_test.tscn` headlessly; 143 acceptance checks cover the full E3-1 and
    E3-1a contract.
@@ -89,6 +89,9 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
 15. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
 16. Fails the job if any process exits non-zero.
 17. Uploads the import and test logs as the `test-logs` workflow artifact.
+
+The separate `Demo build` workflow runs on a manual dispatch or a `v*` tag, exports the three
+desktop presets, and uploads the archives; see [demo-build.md](../05-production/demo-build.md).
 
 This catches syntax errors, missing resources, broken scene references, import failures, and
 regressions in the mission/economy/save/vehicle spine. It does **not** replace visual and feel
@@ -313,7 +316,7 @@ Run from the editor with F5.
 | PD4 | Park a car across the crosswalk ahead of a walker | The walker cannot pass through it; it stops or steps around |
 | PD5 | Watch several walkers for 30 s | Some pause at corners and destinations; idle walkers face slightly different directions and mix look-arounds with talk, phone, smoke, lean, or a bench sit |
 | PD6 | Walk into a building, then check a nearby pedestrian's route | No pedestrian enters a building footprint; routes stay on sidewalks and crossings |
-| PD7 | Run the smoke test | 549 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
+| PD7 | Run the smoke test | 551 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
 | PD8 | Launch `--screenshot=pedestrians` | Five walkers appear on a zebra crossing with the sidewalk graph and cyan routes visible |
 | PD9 | Load the game and look around the spawn and safehouse | At least six walkers start within 55 m; the opening street is not empty |
 | PD10 | Travel from the centre to the outer ring, then return | Walkers near the player stay simulated, distant walkers sleep and hide, and hidden walkers recycle into the local ring; the destination street refills without an empty district or a visible pop at the 220 m draw edge |
@@ -403,7 +406,7 @@ Run from the editor with F5.
 | CT9 | While a mission prompt is visible, press a key, then a controller button | The prompt and hint swap between `E` and `X` (or Square) immediately without restarting |
 | CT10 | Test on both an Xbox pad and a DualSense | Xbox shows A/X/Y/B letters; DualSense shows Cross/Square/Triangle/Circle |
 | CT11 | Launch `--screenshot=gamepad` | Pickup prompt shows the controller face button and the footer shows stick/trigger/d-pad glyphs |
-| CT12 | Run the smoke test | 549 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
+| CT12 | Run the smoke test | 551 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
 
 ### Melee (E3-1)
 
@@ -425,7 +428,7 @@ The training dummy stands on the east sidewalk of the south road at `(7, 36)`.
 | ME12 | Try to attack while driving | No swing; the vehicle controls stay responsive |
 | ME13 | Pause mid-swing, resume, then spam attack | The swing completes or cancels cleanly; the player returns to idle and can act |
 | ME14 | Run `melee_test.tscn` | 143 checks pass; strike query stays under 2 ms |
-| ME15 | Run the smoke test | 549 checks pass, including melee controller/HUD/input wiring, economy/courier/chop-shop/shakedown wiring, and the hand rig |
+| ME15 | Run the smoke test | 551 checks pass, including melee controller/HUD/input wiring, economy/courier/chop-shop/shakedown wiring, and the hand rig |
 | ME16 | Punch a walking pedestrian | They flash, lose 12 health, turn and flee; HUD reads `Civilian` |
 | ME17 | Grab, carry, then throw a pedestrian | They leave the ground, land, take impact damage, and flee when they recover |
 | ME18 | Punch a pedestrian until they are knocked out | Health reaches zero, collision turns off, they tip over, and respawn after 12 s |
@@ -691,6 +694,17 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | MD6 | Add `assets/audio/vo/rosa_first_job_start.wav`, then launch | The cue plays through the mission Voice player; removing the file returns to subtitle-only with no error |
 | MD7 | Break a definition's `dialogue` (unknown `at`, duplicate `at`, empty speaker, bad cue) | The console lists the validation error and the mission does not start |
 
+### Demo build (E5-8)
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| DB1 | Run `tools/build_demo.sh` with the 4.7.2 templates installed | Linux, Windows, and macOS archives appear under `build/demo/<version>/` with `SHA256SUMS`; the script prints each size |
+| DB2 | Launch the host-platform package from a path with spaces | The game reaches `[Main] Sodium ready`; the pause menu shows the same version as `project.godot` |
+| DB3 | Inspect an archive | It contains the build, `LICENSE`, `CREDITS.md`, and `README.md`; no `tests/` scene, `test_run.json`, or `checkpoint_run.json` is present |
+| DB4 | Launch an unsigned macOS or Windows package | Gatekeeper/SmartScreen warns once; the packaged README explains how to open it and does not claim the build is signed |
+| DB5 | Run the `Demo build` workflow manually or push a `v*` tag | The workflow installs the editor and templates, exports all three presets, and uploads `sodium-demo` |
+| DB6 | Bump `application/config/version`, rebuild | The archive names, packaged README, and pause-menu label all show the new version |
+
 ### Save/load
 
 See [save-system.md](../03-technical/save-system.md) tests S1–S33. All must pass. The v1 migration
@@ -733,6 +747,10 @@ On a clean machine or account:
 3. Open `game/project.godot`.
 4. Press F5.
 5. Complete the mission and save/load.
+
+For a packaged demo, run the DB1–DB6 checks above on each host platform: launch from a path with
+spaces, confirm the version in the pause menu, complete First Job, start a second contract, and
+save/load. The archives are unsigned, so record the Gatekeeper/SmartScreen warning as expected.
 
 For exported builds, also test:
 

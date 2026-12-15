@@ -163,6 +163,12 @@ jobs:
           test -f game/assets/audio/vo/README.md
           test -f game/assets/audio/engine_stall.wav
           test -f game/assets/audio/engine_restart.wav
+          test -f game/export_presets.cfg
+          test -f tools/build_demo.sh
+          test -f .github/workflows/demo-build.yml
+          test -f docs/07-qa-release/demo-readme.md
+          test -f docs/05-production/demo-build.md
+          test -f CREDITS.md
           test -f README.md
           test -f CHANGELOG.md
           echo "Required files present."

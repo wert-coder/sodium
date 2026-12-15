@@ -1,0 +1,80 @@
+name: Demo build
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+  pull_request:
+    paths:
+      - "game/export_presets.cfg"
+      - "game/project.godot"
+      - "tools/build_demo.sh"
+      - "docs/07-qa-release/demo-readme.md"
+      - "docs/05-production/demo-build.md"
+      - ".github/workflows/demo-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Export Linux, Windows, and macOS
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install Godot and export templates
+        run: |
+          set -euo pipefail
+          GODOT_VERSION=4.7.2
+          curl -L --fail --retry 3 -o godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          chmod +x "Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          echo "GODOT_BIN=$PWD/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+          curl -L --fail --retry 3 -o templates.tpz \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          mkdir -p templates
+          unzip -q templates.tpz -d templates
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          mv templates/templates "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+
+      - name: Build demo packages
+        run: tools/build_demo.sh
+
+      - name: Verify packages
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^config\/version="\(.*\)"$/\1/p' game/project.godot | head -1)"
+          test -n "$version"
+          test -f build/demo/*/SHA256SUMS
+          (cd build/demo/*/ && sha256sum -c SHA256SUMS)
+          for archive in build/demo/*/sodium-*.zip; do
+            unzip -l "$archive" | grep -q "LICENSE"
+            unzip -l "$archive" | grep -q "CREDITS.md"
+            unzip -l "$archive" | grep -q "README.md"
+            unzip -p "$archive" README.md | grep -q "Version $version"
+            if unzip -l "$archive" | grep -qE "tests/(smoke|world)_test\.(gd|tscn)"; then
+              echo "Test content leaked into $archive" >&2
+              exit 1
+            fi
+          done
+
+      - name: Run the Linux package headlessly
+        run: |
+          set -euo pipefail
+          binary="$(find build/demo -path "*/linux/Sodium.x86_64" -type f -print -quit)"
+          timeout 60 "$binary" --headless --quit 2>&1 | tee demo-linux.log
+          grep -q "\[Main\] Sodium ready" demo-linux.log
+
+      - name: Upload demo artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sodium-demo
+          path: |
+            build/demo/*/sodium-*.zip
+            build/demo/*/SHA256SUMS
+          if-no-files-found: error

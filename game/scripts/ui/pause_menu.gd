@@ -25,6 +25,7 @@ var phone_button: Button
 var quit_button: Button
 var status_label: Label
 var hint_label: Label
+var version_label: Label
 var _value_labels: Dictionary = {}
 var _controls_rows: Array[Dictionary] = []
 var _syncing := false
@@ -213,6 +214,17 @@ func _build_ui() -> void:
 	hint_label.add_theme_color_override("font_color", Color("#7A8996"))
 	rail.add_child(hint_label)
 	_refresh_hint()
+
+	# Demo builds need a reportable identity; the value comes from the project
+	# settings so the pause menu and the exported package cannot drift apart.
+	version_label = Label.new()
+	version_label.name = "VersionLabel"
+	version_label.text = "SODIUM %s" % str(
+		ProjectSettings.get_setting("application/config/version", "dev")
+	)
+	version_label.add_theme_font_size_override("font_size", 10)
+	version_label.add_theme_color_override("font_color", Color("#55636E"))
+	rail.add_child(version_label)
 
 	# ---- Settings and saves ----------------------------------------------
 	var content := VBoxContainer.new()

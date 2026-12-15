@@ -10,6 +10,14 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Demo build pipeline (E5-8): `game/export_presets.cfg` exports Linux x86_64, Windows x86_64, and
+  a universal macOS app from one project, excluding test scenes and fixtures. `tools/build_demo.sh`
+  reads the project version, renders the player README, bundles `LICENSE` and the new `CREDITS.md`,
+  writes three archives plus `SHA256SUMS`, and supports single-platform builds. The manual/tag
+  `demo-build.yml` workflow downloads the Godot 4.7.2 templates and uploads the archives. The pause
+  menu now shows the build version, and the smoke suite grew from 549 to 551 checks to cover it.
+  Packages are unsigned; signing, notarisation, and platform smoke launches remain release-time
+  work.
 - Mission dialogue (E5-2 follow-up): every authored contract now carries contact dialogue at its
   opening, key beats, and close. `MissionDefinition` parses and validates a `dialogue` array
   (`at`, `speaker`, `text`, optional `voice`); unknown beats, duplicate lines, empty text, and

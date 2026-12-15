@@ -50,8 +50,9 @@ and E4-5 intimidation is complete. E4-6 ambient events, E4-7 radio, E4-8 vehicle
 repair, and wreck recovery, and E4-9 traffic crash reactions are complete. All Epic E4 stories
 are shipped. E5-2 six authored missions, progression, dialogue, and VO cue hooks are complete,
 E5-4 walk-up shop panels and shop map icons are complete, E5-3 contacts and relationship state are
-complete, E5-6's phone UI is built, and E5-7 rain weather and wet materials are complete; the wider
-HUD/UI art pass, production-district art, recorded VO, characters, and demo build remain.
+complete, E5-6's phone UI is built, E5-7 rain weather and wet materials are complete, and E5-8's
+unsigned three-platform demo pipeline is complete; the wider HUD/UI art pass, production-district
+art, recorded VO, characters, signing/notarisation, and the public release remain.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -349,6 +350,16 @@ a side job or a direct money change. The wider HUD/UI art pass remains open.
 street and puddle materials, reduced vehicle grip and braking, an ambience rain bed, fog, and
 pedestrian shelter routing, all covered by the world and ambient suites.
 
+**E5-8:** the three-platform demo pipeline is built. `game/export_presets.cfg` exports Linux
+x86_64, Windows x86_64, and a universal macOS app, with test scenes and fixtures excluded and the
+PCK embedded. `tools/build_demo.sh` reads `application/config/version`, renders the player README,
+bundles `LICENSE` and `CREDITS.md`, zips each platform, and writes `SHA256SUMS`; it also supports a
+single-platform build. The manual/tag `demo-build.yml` workflow downloads the Godot 4.7.2 editor and
+templates, builds all three archives, and uploads them as one artifact. The pause menu shows the
+same version string. The packages are unsigned, so Gatekeeper and SmartScreen warn on first launch;
+signing, notarisation, a Windows/Linux launch pass, and attaching the archives to a public release
+remain.
+
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
 | E5-1 | Art-pass Lowline district with kits | P0 | XL | 0.5 |
@@ -358,7 +369,7 @@ pedestrian shelter routing, all covered by the world and ambient suites.
 | E5-5 | Character base mesh + NPC variants | P0 | XL | 0.5 |
 | E5-6 | Full HUD/UI art pass + phone | P0 | L | 0.5 |
 | E5-7 | Rain weather + wet materials | P1 | L | 0.5 ✅ |
-| E5-8 | Public demo build | P0 | M | 0.5 |
+| E5-8 | Public demo build | P0 | M | 0.5 ✅ |
 
 ## Epic E6 — Content build (0.6–0.9)
 

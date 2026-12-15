@@ -1581,6 +1581,14 @@ func _check_pause_menu(menu: PauseMenu) -> void:
 	_check(menu.slot_meta_label != null, "pause menu has a slot metadata label")
 	_check(menu.slot_thumbnail != null, "pause menu has a thumbnail preview")
 	_check(menu.autosave_load_button != null, "pause menu has a load-autosave button")
+	_check(menu.version_label != null, "pause menu has a version label")
+	if menu.version_label != null:
+		_check(
+			menu.version_label.text.contains(
+				str(ProjectSettings.get_setting("application/config/version", "dev"))
+			),
+			"pause menu names the build version"
+		)
 	_check(menu.resume_button != null, "pause menu has a resume button")
 	_check(menu.quit_button != null, "pause menu has a quit button")
 	_check(menu.status_label != null, "pause menu has a status label")

@@ -31,8 +31,9 @@ build, changelog, tag, and release notes.
 
 ## 4. Build
 
-- [ ] Export presets committed (once introduced).
-- [ ] macOS build exported, signed/notarised if distributing outside the App Store.
+- [x] Export presets committed (`game/export_presets.cfg`).
+- [ ] `tools/build_demo.sh` run for the release commit; archive sizes and checksums recorded.
+- [ ] macOS build exported, signed/notarised if distributing outside the App Store. *(unsigned demo packages are built by `tools/build_demo.sh`)*
 - [ ] Windows build exported and tested on Windows.
 - [ ] Linux build exported and tested (if shipping).
 - [ ] Build launched from a path with spaces/non-ASCII.
