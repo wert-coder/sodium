@@ -105,6 +105,7 @@ var _pending_responses: Dictionary = {}
 
 
 func setup(city_ref: CityGenerator, player_ref: Node3D) -> void:
+	add_to_group("police_director")
 	city = city_ref
 	player = player_ref
 	if city == null or player == null:

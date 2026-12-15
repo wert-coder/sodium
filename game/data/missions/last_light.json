@@ -1,0 +1,45 @@
+{
+  "id": "last_light",
+  "title": "Last Light",
+  "reward": 1200,
+  "complete_objective": "Contract closed\nThe ledger burns. Rosa goes quiet.",
+  "start_step": 0,
+  "steps": [
+    {
+      "id": "contact",
+      "objective": "Meet Rosa's contact at the north office",
+      "prompt": "{interact} — Talk to the contact",
+      "toast": "The ledger is in the east office",
+      "sound": "ui_confirm",
+      "position": [41.9, 0.2, -54.0],
+      "anchor": "office_reception_north",
+      "radius": 3.0,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "ledger",
+      "objective": "Take the ledger from the east office",
+      "prompt": "{interact} — Take ledger",
+      "toast": "Ledger secured — they know",
+      "sound": "ui_confirm",
+      "position": [108.0, 0.2, -44.9],
+      "anchor": "office_open_east",
+      "radius": 3.0,
+      "time_limit": 120.0,
+      "heat": 35.0,
+      "marker_color": "#FF6B72"
+    },
+    {
+      "id": "burn",
+      "objective": "Reach the safehouse and burn it",
+      "prompt": "{interact} — Enter safehouse",
+      "toast": "The ledger burns",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 90.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

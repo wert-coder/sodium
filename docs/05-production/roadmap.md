@@ -124,11 +124,12 @@ vehicles and world state. Playtest with 5 people outside the project.
 **Goal:** prove the visual and narrative quality bar.
 
 - Art-pass one district (Lowline recommended) with kits, signage, props, interiors
-- Six authored missions with dialogue, VO placeholders, and branching approaches
+- Six authored missions with dialogue, VO placeholders, and branching approaches (six-contract
+  catalog, sequential unlocks, phone start, and save progression done; VO placeholders remain)
 - Two contacts with relationship state (Rosa and Kade, saved trust tiers, contract-desk
   contacts tab done)
 - One safehouse, one garage, three shops (safehouse, garage, shops, panels, and map icons done)
-- Full HUD art pass, map polish, phone UI
+- Full HUD art pass, map polish, phone UI (phone built; art pass remains)
 - Dynamic weather (rain) and reflections
 - Character base mesh and 8–10 NPC variants
 - Performance pass and memory budget validation
@@ -193,7 +194,8 @@ heat and foot response, E3-6 pursuit cruisers and roadblocks, E3-7 combat audio 
 shops, garage, safehouse, and repairs, E4-2 vehicle purchase and owned-vehicle persistence,
 E4-3 repeatable courier delivery, E4-4 repeatable car theft, E4-5 intimidation, E4-6 ambient
 street events, E4-7 radio, E4-8 vehicle damage and recovery, and E4-9 traffic crash reactions are
-complete. Epic E4 is shipped. Phase 3 (0.5) is in progress: E5-4 shop panels and map icons are
-complete, E5-3 contacts and relationship state are complete, the E5-6 phone UI is built, and
-E5-7 rain weather and wet materials are complete. The production-district art, authored missions,
-characters, remaining HUD/UI art, and public demo build remain.
+complete. Epic E4 is shipped. Phase 3 (0.5) is in progress: E5-2 six authored missions and
+progression are complete, E5-4 shop panels and map icons are complete, E5-3 contacts and
+relationship state are complete, the E5-6 phone UI is built, and E5-7 rain weather and wet
+materials are complete. The production-district art, mission dialogue/VO, characters, remaining
+HUD/UI art, and public demo build remain.

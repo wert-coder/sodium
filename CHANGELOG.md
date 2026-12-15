@@ -10,6 +10,21 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Six authored missions (E5-2): the phone's new `CONTRACTS` tab lists **First Job**, **The Short
+  Straw**, **Heavy Weather**, **The Quiet Part**, **Rain Check**, and **Last Light** in a fixed
+  order. Finishing a contract records it and unlocks the next; a locked, active, failed, or
+  completed contract cannot be restarted, and a failed contract still retries from the HUD. A
+  `MissionCatalog` owns the unlock and completion set while `MissionManager` keeps the live step,
+  timer, checkpoint, markers, failure, retry, and payout. The five new contracts use named office,
+  market, boutique, and café anchors, real step timers, a vehicle leg that refuses to advance on
+  foot, and heat reports through `PoliceDirector.report_crime()`; escape beats use a new `arrive`
+  step field, and `heat` is applied once when its step closes. The catalog saves separately as a
+  `missions` block, restores the completed set and active contract before the runner applies its
+  checkpoint, and reconciles a finished contract so a completed run is never reactivated. Older
+  saves without the block still load. The phone now opens on `CONTRACTS`, while `JOBS` is the three
+  repeatable side jobs; the phone still never accepts a side job or moves money by itself. The
+  world suite grew from 621 to 736 checks with catalog order, unlock, start, refusal, anchor,
+  `arrive`/`heat`, and save/load progression coverage, and the phone screenshot was refreshed.
 - Phone UI (E5-6): `P` opens a paused phone over the live session with `JOBS`, `CONTACTS`, and
   `MESSAGES` tabs and a city-map shortcut. Jobs reuse the contract desk's mission and three side-job
   entries with live status, distance, and pay; contacts show Rosa and Kade's tier, trust bar, next

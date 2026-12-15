@@ -48,10 +48,10 @@ complete. E4-1 shops, garage, safehouse, and repairs are complete, E4-2 vehicle 
 persistence is complete, E4-3 repeatable delivery is complete, E4-4 repeatable theft is complete,
 and E4-5 intimidation is complete. E4-6 ambient events, E4-7 radio, E4-8 vehicle damage,
 repair, and wreck recovery, and E4-9 traffic crash reactions are complete. All Epic E4 stories
-are shipped. E5-4 walk-up shop panels and shop map icons are complete, E5-3 contacts and
-relationship state are complete, E5-6's phone UI is built, and E5-7 rain weather and wet materials
-are complete; the wider HUD/UI art pass, production-district art, authored missions, characters,
-and demo build remain.
+are shipped. E5-2 six authored missions are complete, E5-4 walk-up shop panels and shop map icons
+are complete, E5-3 contacts and relationship state are complete, E5-6's phone UI is built, and
+E5-7 rain weather and wet materials are complete; the wider HUD/UI art pass, production-district
+art, characters, and demo build remain.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -328,10 +328,19 @@ reads as intentional (CO1–CO7 in
 
 ## Epic E5 — Production district (0.5)
 
-**E5-6:** the phone is built. `P` opens a paused, read-only device with `JOBS`, `CONTACTS`, and
+**E5-2:** six authored missions are built. `catalog.json` orders First Job, The Short Straw, Heavy
+Weather, The Quiet Part, Rain Check, and Last Light; each completion unlocks the next, and the
+phone's `CONTRACTS` tab starts an available contract. The five new missions use named office,
+market, boutique, and café anchors, step timers, a vehicle leg, and heat reports. The catalog saves
+its completed set and active id separately from the runner's step/checkpoint state, and a finished
+contract is never restored as active. The world suite covers the catalog, unlocking, starting,
+phone refusal states, and save/load progression.
+
+**E5-6:** the phone is built. `P` opens a paused device with `CONTRACTS`, `JOBS`, `CONTACTS`, and
 `MESSAGES` tabs plus a city-map shortcut; the pause menu exposes it for controller users. It reuses
-the contract desk's job and contact snapshots and the notification feed, refuses to stack on the
-other paused layers, and never accepts work or moves money. The wider HUD/UI art pass remains open.
+the contract desk's job and contact snapshots, the mission catalog, and the notification feed,
+refuses to stack on the other paused layers, and starts only an available authored contract — never
+a side job or a direct money change. The wider HUD/UI art pass remains open.
 
 **E5-7:** rain weather and wet materials are built. The clock drives a rain particle field, wet
 street and puddle materials, reduced vehicle grip and braking, an ambience rain bed, fog, and
@@ -340,7 +349,7 @@ pedestrian shelter routing, all covered by the world and ambient suites.
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
 | E5-1 | Art-pass Lowline district with kits | P0 | XL | 0.5 |
-| E5-2 | Six authored missions | P0 | XL | 0.5 |
+| E5-2 | Six authored missions | P0 | XL | 0.5 ✅ |
 | E5-3 | Two contacts + relationship state | P0 | L | 0.5 ✅ |
 | E5-4 | Safehouse, garage, three shops | P0 | L | 0.5 ✅ |
 | E5-5 | Character base mesh + NPC variants | P0 | XL | 0.5 |

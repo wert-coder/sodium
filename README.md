@@ -47,7 +47,7 @@ The first launch imports assets and may take a few seconds.
 # Headless integration test (549 checks: missions, checkpoints, save slots, autosave, minimap/map, shop map glyphs, signals, economy, vehicles, directional damage and skid audio, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, radio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# World acceptance (621 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors, street furniture, contract desk, contacts, phone, and the save round-trip)
+# World acceptance (736 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors, street furniture, contract desk, contacts, six-contract catalog/progression, phone, and the save round-trip)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
 
 # Economy acceptance (684 checks: shop panel rows/refusals, multi-box ammo quantities and reserve cap, repair/repaint/recovery rows, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, contact trust changes/save/load, safehouse rest, prompt precedence, ammo save/load)
@@ -260,9 +260,9 @@ for deadzones, sensitivity, and the full binding table.
 | --- | --- |
 | ![Pause menu with audio, camera settings, save slots, and quit](docs/media/screenshot-pause.png) | ![Mission failed HUD with retry prompt](docs/media/screenshot-failed.png) |
 
-| Phone jobs |
+| Phone contracts |
 | --- |
-| ![Phone panel showing four jobs with status, distance, and pay above city map and close actions](docs/media/screenshot-phone.png) |
+| ![Phone panel showing the six-contract catalog with one complete, the next available to start, and the remaining contracts locked, above the four tabs and city-map and close actions](docs/media/screenshot-phone.png) |
 
 | Traffic lights and the F3 debug overlay | Pedestrians on the sidewalk graph |
 | --- | --- |
@@ -337,11 +337,12 @@ the issue tracker, pull requests, CI, and release assets.
   `CONTACTS` tab shows both scores, the next threshold, lifetime completed/failed counts, and the
   last reason; a tier reached during a job is recorded in the notification log without replacing
   the job's own payout or failure toast
-- Phone (`P`): a paused, read-only device over the same run state, with `JOBS`, `CONTACTS`, and
-  `MESSAGES` tabs. Jobs mirror the contract desk's mission and three side jobs with status,
-  distance, and pay; contacts show each trust bar, tier, next threshold, lifetime counts, and last
-  reason; messages list the notification feed newest first. A city-map shortcut closes the phone
-  into the full map, and the pause menu exposes the phone for controller users
+- Phone (`P`): a paused device with `CONTRACTS`, `JOBS`, `CONTACTS`, and `MESSAGES` tabs. Contracts
+  list the six authored missions in order with status, giver, steps, and pay; an available contract
+  starts from the phone. Jobs mirror the three side jobs with status, distance, and pay; contacts
+  show each trust bar, tier, next threshold, lifetime counts, and last reason; messages list the
+  notification feed newest first. A city-map shortcut closes the phone into the full map, and the
+  pause menu exposes the phone for controller users
 - Per-district police heat: gunshots and pedestrian assaults raise a local meter that holds for
   8 s, then decays at 3/s. Six visible foot patrols walk the sidewalk graph with articulated rigs
   dressed as patrol, hi-vis traffic, or white-shirt sergeant officers, each with a badge, radio,
@@ -420,10 +421,12 @@ the issue tracker, pull requests, CI, and release assets.
 - Original synthesized footsteps, speed-following engine loop, UI/mission/impact sounds, cruiser
   sirens, and reproducible city ambience beds and street cues
 - Data-driven mission runner: JSON definitions, schema validation, one marker per step, checkpoints,
-  death/timeout/vehicle failure, and `R` retry
-- One complete mission, **First Job** (pickup → delivery → cash reward), a repeatable courier run,
-  a repeatable car theft at the chop shop, a repeatable shakedown at the collection board, and a
-  second test definition
+  death/timeout/vehicle failure, arrival steps, heat reports, and `R` retry
+- Six authored contracts with sequential unlocks: **First Job**, **The Short Straw**,
+  **Heavy Weather**, **The Quiet Part**, **Rain Check**, and **Last Light**. The phone's
+  `CONTRACTS` tab starts the next available contract, and the completed set plus active contract
+  save with the game. A repeatable courier run, car theft at the chop shop, and shakedown at the
+  collection board remain available from their world boards
 - HUD with money, health, objective, prompts, target health, and speed
 - North-up minimap with objective, courier-drop, theft-target, and shakedown-debtor markers,
   drivable cars, safehouse, and a rotating player arrow
@@ -433,8 +436,8 @@ the issue tracker, pull requests, CI, and release assets.
 
 ### What is intentionally not here yet
 
-Production art, authored furniture kits, arrests, shop menus, vehicle breakdowns, progression,
-radio, a story campaign, and everything else a full game needs. Enterable ground-floor shops,
+Production art, authored furniture kits, arrests, vehicle breakdowns, mission dialogue/VO,
+a branching story campaign, and everything else a full game needs. Enterable ground-floor shops,
 offices, and lobbies, real stairs, and furnished apartment/workroom upper floors are in; the
 city still uses procedural geometry and props rather than authored kits. See
 [`docs/05-production/roadmap.md`](docs/05-production/roadmap.md).
@@ -448,7 +451,7 @@ sodium/
 ├── docs/               # The production bible (start with docs/00-start-here.md)
 ├── game/               # Godot project (open this folder in Godot)
 │   ├── scenes/         # Reusable scenes: player, vehicles, main
-│   ├── data/missions/  # JSON mission definitions
+│   ├── data/missions/  # JSON mission definitions and catalog
 │   ├── scripts/        # GDScript, grouped by domain
 │   ├── tests/          # Headless acceptance suites (smoke, combat, economy, streaming)
 │   ├── tools/          # Dev-only screenshot and demo capture harness

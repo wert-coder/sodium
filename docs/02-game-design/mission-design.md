@@ -1,7 +1,7 @@
 # Mission Design
 
 **Status:** Active
-**Last updated:** 2026-12-05
+**Last updated:** 2026-12-15
 
 ## Philosophy
 
@@ -35,9 +35,62 @@ Every mission document uses this template:
 | Content needs | Art, audio, animation, VO, scripting |
 | Test plan | How QA proves it works |
 
+## Authored contract catalog — E5-2
+
+**Status:** Implemented (data-driven catalog and six contracts)
+**Selection:** Phone → `CONTRACTS`
+**Progression:** Sequential; finishing a contract unlocks the next
+**Save:** `missions.completed` and `missions.active`; the `mission` block still owns the live run
+
+Six contracts form the 0.5 arc. They are fixed authored situations, not procedural jobs: every
+location resolves from the generated city through a named interior anchor, and the same seed
+produces the same rooms, doors, and counters.
+
+| # | Contract | Giver | Goal | Pressure | Reward |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **First Job** | Rosa | Collect a package and deliver it across the block | Tutorial pace; traffic is the only hazard | $500 |
+| 2 | **The Short Straw** | Rosa | Leave a sealed envelope at a café counter, then vanish | 150 s delivery, 12 heat, 60 s escape | $650 |
+| 3 | **Heavy Weather** | Kade | Move a hot car through the lock-up before a police sweep | 75 s to the bay, 100 s in the car, 15 heat | $700 |
+| 4 | **The Quiet Part** | Rosa | Watch a skimming collector, follow him, and make him talk | 45 s watch, 150 s tail, 20 heat | $800 |
+| 5 | **Rain Check** | Kade | Carry a waterproof case to a nervous buyer | 180 s delivery, 10 heat, 75 s escape | $900 |
+| 6 | **Last Light** | Rosa | Recover the ledger before the city gets louder | 120 s pickup, 35 heat, 90 s escape | $1,200 |
+
+### Contract beats
+
+| Contract | Beats |
+| --- | --- |
+| The Short Straw | North office reception → east café counter → safehouse |
+| Heavy Weather | Chop-shop meet → garage bay → lock-up in a vehicle → safehouse |
+| The Quiet Part | East-side watch of the collection board → west café tail → confrontation inside → safehouse |
+| Rain Check | East market case → south boutique buyer → safehouse |
+| Last Light | North office contact → east open office ledger → safehouse |
+
+The catalog is ordered. Only the first contract starts active; each completion writes the finished
+id and unlocks the next entry. `LOCKED`, `AVAILABLE`, `ACTIVE`, `FAILED`, and `COMPLETE` are derived
+from the runner and the saved completion set, so the phone can never offer work that is already
+running, failed, or finished. A failed contract is retried from the HUD, not restarted from the
+phone.
+
+`MissionCatalog` owns unlock order, completion state, and the active catalog id. `MissionManager`
+still owns the active definition, step, timer, checkpoint, markers, failure, retry, and payout.
+Starting from the phone changes the definition through the same `start_mission(path)` entry point
+the runner already used, so there is no second mission system.
+
+### Methods and pressure
+
+Each contract uses real interiors and at least two approaches. The Short Straw can be walked or
+driven; Heavy Weather needs a car for its final leg but the player chooses which car and route; The
+Quiet Part can be tailed on foot or by car; Rain Check rewards a fast route through traffic; Last
+Light turns a short interior pickup into a district-wide escape.
+
+`heat` is a report to `PoliceDirector.report_crime()`, not a scripted chase. It raises the local
+meter and lets the existing patrol, wanted, and lockdown response react. A player can still finish
+the escape by breaking line of sight, changing vehicle, or reaching the safehouse; heat never gates
+completion by itself.
+
 ## Slice mission — "First Job"
 
-**Status:** Implemented (data-driven; checkpoints/retry; marker occlusion open)
+**Status:** Implemented (first catalog entry; data-driven; checkpoints/retry; marker occlusion open)
 **Type:** Delivery / tutorial
 **Pillar:** Crime is a toolkit; every trip is a story
 **Length:** 1–3 minutes
@@ -96,10 +149,18 @@ The slice remains forgiving: there is no scripted enemy and no mission-specific 
 ### Technical hooks
 
 - Definitions: `game/data/missions/*.json`, parsed by `MissionDefinition`.
-- Runner: `MissionManager.start_mission(path)` loads and runs any valid definition.
+- Catalog: `game/data/missions/catalog.json`, loaded by `MissionCatalog`; ordered ids, paths,
+  givers, and briefs. Completion and the active catalog id save under `missions`.
+- Runner: `MissionManager.start_mission(path)` loads and runs any valid definition. The phone's
+  `START CONTRACT` action calls the catalog, which calls the same runner entry point.
 - Markers: one per step, created from the step `position` and `marker_color`; only the active step
   is visible.
-- Interaction: `E` within the step `radius` (default 3 m) advances exactly once.
+- Interaction: `E` within the step `radius` (default 3 m) advances exactly once. An `arrive` step
+  advances on entry instead, so escape and drive legs do not ask for a second keypress.
+- Vehicle legs: `in_vehicle` blocks the prompt and advance until the player is inside a car;
+  `vehicle_required` fails the step if the player exits after entering.
+- Pressure: `time_limit` fails the step at zero; `heat` reports a one-off crime at the completed
+  step's position and is applied before the next beat begins.
 - Checkpoints: the mission-start position, then each completed objective. The checkpoint stores the
   active step id and the position used by retry.
 - Failure: player death, leaving a vehicle-required step, or a step timeout. Progress freezes and
@@ -109,7 +170,8 @@ The slice remains forgiving: there is no scripted enemy and no mission-specific 
   reason, and retry prompt.
 - Audio: each step names a sound from the `Sfx` library; unknown names warn without blocking.
 - Save keys: `mission.mission_id`, `mission.state`, `mission.checkpoint`, `mission.reward_paid`,
-  `mission.failed`, `mission.failure_reason`, and `mission.time_left`.
+  `mission.failed`, `mission.failure_reason`, `mission.time_left`, `missions.completed`, and
+  `missions.active`.
 
 ### Definition schema
 
@@ -133,6 +195,27 @@ Missions are plain JSON so content can be edited without touching GDScript:
       "anchor": "focus_reception",
       "radius": 3.0,
       "marker_color": "#FFC857"
+    },
+    {
+      "id": "deliver",
+      "objective": "Deliver the package",
+      "prompt": "{interact} — Deliver package",
+      "toast": "+$500 — job complete",
+      "sound": "cash",
+      "position": [72.0, 0.13, 18.0],
+      "radius": 3.0,
+      "time_limit": 150.0,
+      "heat": 12.0,
+      "marker_color": "#45E0D0"
+    },
+    {
+      "id": "vanish",
+      "objective": "Reach the safehouse",
+      "prompt": "{interact} — Enter safehouse",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
     }
   ]
 }
@@ -152,26 +235,33 @@ Missions are plain JSON so content can be edited without touching GDScript:
 | `steps[].toast` | no | Toast shown when the step completes |
 | `steps[].sound` | no | Name from the `Sfx` library |
 | `steps[].position` | yes | `[x, y, z]` fallback world position; an anchor replaces it when it resolves |
-| `steps[].anchor` | no | Semantic interior anchor resolved against the generated city. `focus_reception` targets the forced spawn-office reception; unknown anchors keep the authored position |
+| `steps[].anchor` | no | Semantic interior anchor resolved against the generated city. `focus_reception` targets the forced spawn-office reception. Other named anchors select the nearest matching building to the plaza: `office_reception_north`, `office_open_east`, `shop_market_east`, `shop_boutique_south`, `shop_cafe_east`, and `shop_cafe_west`. Unknown anchors keep the authored position |
 | `steps[].radius` | no | Positive interaction radius; default 3 m |
 | `steps[].time_limit` | no | Seconds allowed for the step; omitted/0 disables the timer |
 | `steps[].vehicle_required` | no | Boolean. Once the player enters a vehicle, exiting fails the step; default false |
+| `steps[].in_vehicle` | no | Boolean. The step only prompts or advances while the player is inside a vehicle; default false |
+| `steps[].arrive` | no | Boolean. The step advances automatically on entering the radius, with no `E` press; default false |
+| `steps[].heat` | no | Zero or positive float. Reports that much heat at the completed step position; default 0 |
 | `steps[].marker_color` | no | HTML colour; default gold |
 
 `MissionDefinition.validate()` rejects malformed definitions and logs every error with the file
-path; the runner refuses to start an invalid mission instead of crashing. `test_run.json` is a
-one-step example used by the smoke test to prove a second mission runs through the same code;
+path; the runner refuses to start an invalid mission instead of crashing. `catalog.json` lists the
+six authored contracts in order and validates that each id matches its definition. `test_run.json`
+is a one-step example used by the smoke test to prove a second mission runs through the same code;
 `checkpoint_run.json` adds a vehicle-required step, a timed step, and a reward for the
 failure/retry checks.
 
-Anchors keep mission content independent of the city layout: the First Job pickup asks for
-`focus_reception`, and the runner resolves it to the reception room centre before building markers
+Anchors keep mission content independent of the city layout. The First Job pickup asks for
+`focus_reception`; the five authored contracts use the named office, market, boutique, and café
+anchors above. The runner resolves each anchor to the nearest matching room before building markers
 or checkpoints. An unknown anchor leaves the authored fallback in place.
 
 Each mission starts with a checkpoint at the player's position. Completing an objective moves the
 checkpoint to that objective and records the next active step. Death, leaving a vehicle-required
 step, or a timeout fails the run; `R` retries from the checkpoint with full health. The save file
-stores the checkpoint, timer, failure state, and reward-paid flag.
+stores the checkpoint, timer, failure state, and reward-paid flag. The catalog separately stores
+which contracts are finished and which one is active, so loading a save restores the same unlocked
+set and the same live contract.
 
 ### Acceptance criteria
 
@@ -191,6 +281,14 @@ stores the checkpoint, timer, failure state, and reward-paid flag.
 - [x] A `time_limit` step fails when its timer reaches zero.
 - [x] A mid-mission save restores the active step and checkpoint.
 - [x] Failing and retrying never duplicates markers or pays the reward twice.
+- [x] The catalog holds six contracts in a fixed unlock order.
+- [x] Completing a contract records it, unlocks the next, and offers it in the phone.
+- [x] Starting an available contract switches the runner to its definition and first beat.
+- [x] The phone refuses to start a locked, active, failed, or completed contract.
+- [x] Save/load restores the completed set and the active contract, including its step.
+- [x] A finished contract is not restored as active work.
+- [x] `arrive` steps advance on entry; `in_vehicle` steps wait for a car; `heat` reports once.
+- [x] All six contracts resolve their named interior anchors and pass the same validator.
 - [ ] Marker is readable from 30 m and does not clip through buildings. *(issue #23)*
 
 ## Repeatable side job — Courier Board

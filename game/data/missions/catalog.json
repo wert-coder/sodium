@@ -1,0 +1,40 @@
+{
+  "missions": [
+    {
+      "id": "first_job",
+      "path": "res://data/missions/first_job.json",
+      "giver": "Rosa",
+      "brief": "Rosa's first package. Collect it from the office and deliver it across the block."
+    },
+    {
+      "id": "the_short_straw",
+      "path": "res://data/missions/the_short_straw.json",
+      "giver": "Rosa",
+      "brief": "A sealed envelope for a café owner who has stopped listening. Drop it and vanish."
+    },
+    {
+      "id": "heavy_weather",
+      "path": "res://data/missions/heavy_weather.json",
+      "giver": "Kade",
+      "brief": "A hot car, a police sweep, and one narrow window to move it through the lock-up."
+    },
+    {
+      "id": "the_quiet_part",
+      "path": "res://data/missions/the_quiet_part.json",
+      "giver": "Rosa",
+      "brief": "Someone is skimming the collection board. Watch, follow, and make him stop."
+    },
+    {
+      "id": "rain_check",
+      "path": "res://data/missions/rain_check.json",
+      "giver": "Kade",
+      "brief": "A waterproof case, a nervous buyer, and a storm rolling in from the coast."
+    },
+    {
+      "id": "last_light",
+      "path": "res://data/missions/last_light.json",
+      "giver": "Rosa",
+      "brief": "The ledger names everyone. Get it back before the city gets louder."
+    }
+  ]
+}

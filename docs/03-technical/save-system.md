@@ -1,7 +1,7 @@
 # Save System
 
-**Status:** Active (v2 implemented; firearm ammo, owned vehicle and its panel damage/wreck state, and active courier/theft/shakedown runs)
-**Last updated:** 2026-12-13
+**Status:** Active (v2 implemented; firearm ammo, owned vehicle and its panel damage/wreck state, active courier/theft/shakedown runs, and the authored-contract catalog)
+**Last updated:** 2026-12-15
 
 ## Goals
 
@@ -57,6 +57,10 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
     "failed": false,
     "failure_reason": "",
     "time_left": 0.0
+  },
+  "missions": {
+    "completed": [],
+    "active": "first_job"
   },
   "player": {
     "position": [12.5, 0.2, 18.0],
@@ -119,6 +123,9 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
 | `mission.failed` | bool | True if the save was taken while failed. Load restores the failure HUD. |
 | `mission.failure_reason` | string | Display text for a failed save. Ignored when `failed` is false. |
 | `mission.time_left` | float | ≥ 0. Remaining seconds on a timed step; 0 when the step has no timer. |
+| `missions` | object | Optional; a missing block derives the catalog from the live mission, so older saves still load. |
+| `missions.completed` | string[] | Catalog ids already finished. Unknown ids are ignored; order is not significant. |
+| `missions.active` | string | Catalog id the runner is on, or empty when the contract is finished. A stale id is cleared. |
 | `player.position` | [x, y, z] | Floats; clamped to world bounds; y ≥ 0. |
 | `player.rotation_y` | float | Radians. |
 | `player.health` | float | 0–100. |
@@ -166,10 +173,10 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
 
 ## Write procedure (v2)
 
-1. Gather data from the player (group `player`), mission (group `mission`), vehicle garage
-   (group `vehicle_garage`), courier board (group `delivery_job`), chop shop (group `theft_job`),
-   shakedown board (group `intimidation_job`), contact book (group `contact_book`), and
-   `GameState`.
+1. Gather data from the player (group `player`), mission (group `mission`), mission catalog
+   (group `mission_catalog`), vehicle garage (group `vehicle_garage`), courier board
+   (group `delivery_job`), chop shop (group `theft_job`), shakedown board
+   (group `intimidation_job`), contact book (group `contact_book`), and `GameState`.
 2. Capture a thumbnail when possible. Quick saves grab the viewport directly; the pause menu
    caches one before freezing the tree. Headless runs skip thumbnails.
 3. Build the `meta` mirror, then serialise with `JSON.stringify(data, "\t")`.
@@ -199,13 +206,14 @@ that the old slot still loads.
    autosave slot.
 2. Parse JSON with `JSON.new()`. On failure, try `slot_N.bak`.
 3. Reject unknown versions. Use defaults for missing optional fields.
-4. Apply in order: money → mission state → player transform, health, and firearm → owned
-   vehicle state → courier run state → theft run state → shakedown run state → contact trust →
-   world time and weather. The player load exits
-   any vehicle first, then the garage returns the owned car to its lot, the courier board resumes a
-   valid in-progress run, the chop shop respawns a valid stolen car, the shakedown board
-   respawns a valid debtor, and the contact book restores saved trust without re-paying or
-   re-counting any job.
+4. Apply in order: money → mission catalog completion set → mission definition and state → player
+   transform, health, and firearm → owned vehicle state → courier run state → theft run state →
+   shakedown run state → contact trust → world time and weather. The catalog switches the runner
+   to the saved definition before the step and checkpoint are applied, then reconciles a finished
+   state. The player load exits any vehicle first, then the garage returns the owned car to its
+   lot, the courier board resumes a valid in-progress run, the chop shop respawns a valid stolen
+   car, the shakedown board respawns a valid debtor, and the contact book restores saved trust
+   without re-paying or re-counting any job.
 5. Clear velocity, exit any vehicle, close menus, and show "Game loaded from slot N".
 6. If the slot was corrupt, repair it from the backup after a successful read.
 
@@ -386,3 +394,5 @@ state dictionary, not scene paths. See [world-streaming.md](world-streaming.md).
 | S29 | Save while driving the owned car, reload | The player is on foot at the saved position; the car is back at the lot |
 | S30 | Wreck the owned car, save, reload | No shell spawns at the lot; the garage reports recovery, and paying $150 returns a clean car |
 | S31 | Load a garage block without `damage` or `wrecked` | The car restores at the saved condition with straight panels and is not treated as a wreck |
+| S32 | Complete First Job, start The Short Straw, save, reload | The completed set keeps First Job, The Short Straw restores at its active step, and the phone refuses to restart either one |
+| S33 | Load a save without a `missions` block, with a finished mission | The catalog derives the completion from the runner, leaves the finished contract complete, and unlocks the next |

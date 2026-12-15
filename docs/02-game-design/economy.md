@@ -1,7 +1,7 @@
 # Economy
 
-**Status:** Draft (0.4 slice values active)
-**Last updated:** 2026-12-14
+**Status:** Draft (0.5 slice values active)
+**Last updated:** 2026-12-15
 
 ## Goals
 
@@ -26,6 +26,7 @@ The slice implements **cash only**.
 | --- | --- | --- |
 | Starting cash | $250 | Enough to feel like something, not enough to buy comfort |
 | "First Job" payout | $500 | A clear, memorable first reward |
+| Authored contract arc | $650–$1,200 for the five later contracts | Rising payouts for longer, hotter work; First Job remains the tutorial reward |
 | Cash after first mission | $750 | Seed for the next phase |
 | Death penalty | 10% of cash, capped at $500 | Damage exists; a knockout costs money without wiping progress |
 | Ammo pack | $80 for 24 rounds | A small, repeatable sink that rewards preparation |
@@ -40,6 +41,12 @@ The slice implements **cash only**.
 
 The E3-3 medical bill was the first sink. It charges once on respawn, never while the knockout
 screen is up, and the $500 mission payout still proves reward feedback and save persistence.
+
+E5-2 adds five authored contracts after First Job: The Short Straw ($650), Heavy Weather ($700),
+The Quiet Part ($800), Rain Check ($900), and Last Light ($1,200). Each pays once on completion,
+the catalog unlocks the next, and the payout plus completed set save with the game. The later
+payouts make the $600 used car and a full repair comfortably reachable while leaving the repeatable
+courier, theft, and shakedown boards as the steady income between contracts.
 
 E4-1 adds two walk-up sinks in the safehouse plaza. The ammo counter sells only whole 24-round
 packs, so a reserve with fewer than 24 free slots reports "nearly full" rather than selling a
@@ -74,8 +81,8 @@ so the trip varies without sending the player into a building. The board immedia
 another run after a delivery, but refuses to open a second one while a parcel is held. Expiry or
 death loses the parcel and pays nothing, and the timer and active drop are saved so quitting
 mid-run does not silently cancel or pay it. Three runs buy the used car; one run covers a typical
-repair. The $200 payout is a slice number and should be retuned once authored missions raise
-income in 0.5.
+repair. The $200 payout remains a slice value to retune against the larger authored-contract
+payouts.
 
 E4-4 adds a repeatable chop-shop job on the east sidewalk at `(18.5, 60)`. The shutter pays **$350**
 for a marked **Vulture GT** delivered to its 7 m lock-up within **four minutes**. Six curb spawns
@@ -85,7 +92,7 @@ The shutter refuses a second theft and refuses while a courier run is active (th
 likewise refuses during a theft). Expiry, a lost car, or a knockout pays nothing. The active target,
 timer, alarm, condition, position, and counters are saved, so quitting mid-run does not silently
 cancel or pay it. Two thefts cover the $600 used car. Like the courier payout, $350 and four
-minutes are slice values to retune when authored missions raise income in 0.5.
+minutes remain slice values to retune against the larger contract payouts.
 
 E4-5 adds a repeatable shakedown board on the west sidewalk at `(-18.5, 60)`. The board pays **$300**
 to hold one of six sidewalk debtors at gunpoint for **three seconds** within **5 m**, with a

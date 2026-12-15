@@ -26,7 +26,8 @@ Godot reads `.tscn` files (scenes) and `.gd` files (scripts) and turns them into
 
 Inside Godot, a **scene** is a tree of **nodes**. A node is a small object with one job: a mesh
 node draws a shape, a collision node makes it solid, a camera node defines the view, a script
-node runs code. The `Main` scene builds the city, spawns the player, and starts the mission.
+node runs code. The `Main` scene builds the city, spawns the player, and starts the first
+authored contract, First Job.
 
 ## Playing the current slice
 
@@ -44,6 +45,7 @@ node runs code. The `Main` scene builds the city, spawns the player, and starts 
 | `Space` / `A` | Jump |
 | `F` / `Y` | Get in / out of a car |
 | `E` / `X` | Interact with the mission marker |
+| `P` / pause menu **PHONE** | Open the phone: contracts, jobs, contacts, messages, map shortcut |
 | `R` / D-pad Up | Retry from the checkpoint after a mission failure |
 | `M` / View | Open the city map; drag to pan, scroll to zoom, `M`/`Esc`/`B` to close |
 | `F3` | Show or hide the developer AI overlay (lanes, paths, signals, sidewalks, pedestrians) |
@@ -55,8 +57,10 @@ glyphs as soon as you press a key or move a stick.
 
 Follow the yellow marker. Pick up the package with `E`, then follow the green marker and deliver
 it with `E`. You earn $500. If traffic knocks you out, the mission fails; press `R` to retry from
-the last checkpoint. Step into the cyan ring on the sidewalk near spawn to autosave; the pause
-menu shows three manual slots with their mission, cash, playtime, timestamp, and thumbnail.
+the last checkpoint. After First Job, press `P` and open `CONTRACTS` to start the next available
+contract; later contracts unlock as you finish each one. Step into the cyan ring on the sidewalk
+near spawn to autosave; the pause menu shows three manual slots with their mission, cash, playtime,
+timestamp, and thumbnail.
 
 Traffic obeys fixed-time lights at every intersection. On each mast the top lamp is the
 north-south state and the bottom lamp is the east-west state; cars stop at red and go on green.

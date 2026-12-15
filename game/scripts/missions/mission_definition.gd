@@ -66,6 +66,9 @@ static func from_dictionary(data: Dictionary, source := "mission") -> MissionDef
 			"radius": float(step.get("radius", DEFAULT_RADIUS)),
 			"time_limit": float(step.get("time_limit", 0.0)),
 			"vehicle_required": bool(step.get("vehicle_required", false)),
+			"in_vehicle": bool(step.get("in_vehicle", false)),
+			"arrive": bool(step.get("arrive", false)),
+			"heat": float(step.get("heat", 0.0)),
 			"marker_color": Color.from_string(
 				str(step.get("marker_color", DEFAULT_MARKER_COLOR)), Color(DEFAULT_MARKER_COLOR)
 			),
@@ -128,6 +131,12 @@ static func validate(data: Dictionary) -> PackedStringArray:
 			errors.append("steps[%d].time_limit must be zero or positive" % index)
 		if step.has("vehicle_required") and typeof(step["vehicle_required"]) != TYPE_BOOL:
 			errors.append("steps[%d].vehicle_required must be a boolean" % index)
+		if step.has("in_vehicle") and typeof(step["in_vehicle"]) != TYPE_BOOL:
+			errors.append("steps[%d].in_vehicle must be a boolean" % index)
+		if step.has("arrive") and typeof(step["arrive"]) != TYPE_BOOL:
+			errors.append("steps[%d].arrive must be a boolean" % index)
+		if float(step.get("heat", 0.0)) < 0.0:
+			errors.append("steps[%d].heat must be zero or positive" % index)
 		if step.has("marker_color") and not Color.html_is_valid(str(step["marker_color"])):
 			errors.append("steps[%d].marker_color must be an HTML colour" % index)
 	return errors
