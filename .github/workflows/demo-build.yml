@@ -48,11 +48,15 @@ jobs:
       - name: Verify packages
         run: |
           set -euo pipefail
+          version="$(sed -n 's/^config\/version="\(.*\)"$/\1/p' game/project.godot | head -1)"
+          test -n "$version"
           test -f build/demo/*/SHA256SUMS
+          (cd build/demo/*/ && sha256sum -c SHA256SUMS)
           for archive in build/demo/*/sodium-*.zip; do
             unzip -l "$archive" | grep -q "LICENSE"
             unzip -l "$archive" | grep -q "CREDITS.md"
             unzip -l "$archive" | grep -q "README.md"
+            unzip -p "$archive" README.md | grep -q "Version $version"
             if unzip -l "$archive" | grep -qE "tests/(smoke|world)_test\.(gd|tscn)"; then
               echo "Test content leaked into $archive" >&2
               exit 1
