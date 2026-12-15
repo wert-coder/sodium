@@ -127,6 +127,12 @@ jobs:
           set -o pipefail
           godot --headless --path game res://tests/streaming_test.tscn 2>&1 | tee "$RUNNER_TEMP/streaming.log"
 
+      - name: Traffic soak
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path game res://tests/traffic_soak.tscn 2>&1 | tee "$RUNNER_TEMP/traffic_soak.log"
+
       - name: Check required files
         shell: bash
         run: |
@@ -141,6 +147,7 @@ jobs:
           test -f game/tests/ambient_test.tscn
           test -f game/tests/radio_test.tscn
           test -f game/tests/damage_test.tscn
+          test -f game/tests/traffic_soak.tscn
           test -f game/tests/economy_test.tscn
           test -f game/scripts/vehicles/engine_smoke.gd
           test -f game/scripts/core/vehicle_impact.gd
