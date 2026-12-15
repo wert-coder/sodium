@@ -992,8 +992,9 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 | Linux | `Linux` | x86_64 unsigned demo package; launch pass open |
 | Web | Compatibility renderer | Evaluated later |
 
-`game/export_presets.cfg` is committed. All presets embed the PCK, use Forward+, and exclude
-`tests/*` plus the two test-only mission fixtures. `game/project.godot` owns
+`game/export_presets.cfg` is committed. The Linux and Windows presets embed the PCK, macOS ships
+`Sodium.pck` inside the app bundle (Godot does not embed on macOS); all three use Forward+ and
+exclude `tests/*` plus the two test-only mission fixtures. `game/project.godot` owns
 `application/config/version`; the pause menu and the packaged README read the same value.
 
 `tools/build_demo.sh` exports to `build/demo/<version>/`, bundles `LICENSE`, `CREDITS.md`, and the

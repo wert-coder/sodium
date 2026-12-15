@@ -351,8 +351,9 @@ street and puddle materials, reduced vehicle grip and braking, an ambience rain 
 pedestrian shelter routing, all covered by the world and ambient suites.
 
 **E5-8:** the three-platform demo pipeline is built. `game/export_presets.cfg` exports Linux
-x86_64, Windows x86_64, and a universal macOS app, with test scenes and fixtures excluded and the
-PCK embedded. `tools/build_demo.sh` reads `application/config/version`, renders the player README,
+x86_64, Windows x86_64, and a universal macOS app, with test scenes and fixtures excluded; Linux and
+Windows embed the PCK and macOS ships it in the bundle. `tools/build_demo.sh` reads
+`application/config/version`, renders the player README,
 bundles `LICENSE` and `CREDITS.md`, zips each platform, and writes `SHA256SUMS`; it also supports a
 single-platform build. The manual/tag `demo-build.yml` workflow downloads the Godot 4.7.2 editor and
 templates, builds all three archives, and uploads them as one artifact. The pause menu shows the
