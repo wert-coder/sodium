@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.4 — Economy and city life (in progress); district-scale city with PBR materials, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and two contacts with saved trust playable
+**Status:** Milestone 0.5 — Production district (in progress); six authored contracts with dialogue, district-scale city with PBR materials, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and two contacts with saved trust playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/sodium/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
@@ -38,13 +38,27 @@ Or from a terminal:
 
 The first launch imports assets and may take a few seconds.
 
+### Build a demo package
+
+The demo pipeline exports Linux, Windows, and macOS packages with the project version, license,
+credits, and a player-facing README:
+
+```bash
+# Requires the Godot 4.7.2 export templates (Editor → Manage Export Templates)
+tools/build_demo.sh
+```
+
+Archives land in `build/demo/<version>/` with `SHA256SUMS`. The CI [demo build](.github/workflows/demo-build.yml)
+runs the same script on a manual dispatch or a `v*` tag. The packages are unsigned; signing and
+notarisation remain release-time work. See [demo-build.md](docs/05-production/demo-build.md).
+
 ### Validate and test
 
 ```bash
 # Import/parse validation
 ./tools/verify_project.sh
 
-# Headless integration test (549 checks: missions, checkpoints, save slots, autosave, minimap/map, shop map glyphs, signals, economy, vehicles, directional damage and skid audio, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, radio, settings, controller input and glyphs)
+# Headless integration test (551 checks: missions, checkpoints, save slots, autosave, minimap/map, shop map glyphs, signals, economy, vehicles, directional damage and skid audio, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, radio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
 # World acceptance (757 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors, street furniture, contract desk, contacts, six-contract catalog/progression, mission dialogue, phone, and the save round-trip)
@@ -258,7 +272,7 @@ for deadzones, sensitivity, and the full binding table.
 
 | Pause and audio settings | Mission failure and retry |
 | --- | --- |
-| ![Pause menu with audio, camera settings, save slots, and quit](docs/media/screenshot-pause.png) | ![Mission failed HUD with retry prompt](docs/media/screenshot-failed.png) |
+| ![Pause menu with audio, camera settings, save slots, quit, and the 0.5.0-dev build tag](docs/media/screenshot-pause.png) | ![Mission failed HUD with retry prompt](docs/media/screenshot-failed.png) |
 
 | Phone contracts |
 | --- |

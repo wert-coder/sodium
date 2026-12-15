@@ -109,7 +109,8 @@ changelog, CI, pushed.
 - **Versioning:** SemVer. `0.x` during development; `1.0.0` at release.
 - **Tags:** `v0.1.0`, annotated, pushed with the release commit.
 - **Release notes:** from `CHANGELOG.md`, with a demo capture and known issues.
-- **Artifacts:** exported builds attached to a GitHub Release (once export presets exist).
+- **Artifacts:** exported builds attached to a GitHub Release (once export presets exist). The
+  three-platform demo pipeline is documented in [demo-build.md](demo-build.md).
 - **Checklist:** [release-checklist.md](../07-qa-release/release-checklist.md).
 
 ## 8. Weekly rhythm

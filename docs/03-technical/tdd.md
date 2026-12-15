@@ -836,7 +836,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 
 | Suite | Scene | Covers |
 | --- | --- | --- |
-| Smoke | `tests/smoke_test.tscn` | Boot, world, traffic, missions, save, melee/firearm/police wiring, economy wiring |
+| Smoke | `tests/smoke_test.tscn` | Boot, world, traffic, missions, save, pause menu and build version, melee/firearm/police wiring, economy wiring |
 | Melee | `tests/melee_test.tscn` | Combo, block, grab/throw, target reactions, audio |
 | Firearm | `tests/firearm_test.tscn` | Bindings, equip/aim, fire rate, damage, headshots, reload, reactions, walls, vehicle lockout |
 | Death | `tests/death_test.tscn` | Lethal/non-lethal damage, death hold, bill cap/floor, safehouse respawn, invulnerability, mission retry, save snapshot |
@@ -877,7 +877,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (549 checks).
+  mission fixtures, plus a simulated gamepad-only First Job run (551 checks).
 - The dedicated world acceptance scene adds 757 checks: clock/weather state, day/night/rain/site
   bed mixing, street-event selection and pacing, deterministic puddle
   and wet-grip behaviour, `CitySchedule` crowd/traffic rules, the shared animation state on the
@@ -987,13 +987,21 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 
 | Target | Preset | Status |
 | --- | --- | --- |
-| macOS | Universal | Manual export tested; preset to be added |
-| Windows | x86_64 | Planned |
-| Linux | x86_64 | Planned |
+| macOS | `macOS` | Universal unsigned demo package; signing/notarisation open |
+| Windows | `Windows` | x86_64 unsigned demo package; launch pass open |
+| Linux | `Linux` | x86_64 unsigned demo package; launch pass open |
 | Web | Compatibility renderer | Evaluated later |
 
-Exports are not committed. Release builds are produced from tagged commits and attached to
-GitHub Releases. See the [release checklist](../07-qa-release/release-checklist.md).
+`game/export_presets.cfg` is committed. All presets embed the PCK, use Forward+, and exclude
+`tests/*` plus the two test-only mission fixtures. `game/project.godot` owns
+`application/config/version`; the pause menu and the packaged README read the same value.
+
+`tools/build_demo.sh` exports to `build/demo/<version>/`, bundles `LICENSE`, `CREDITS.md`, and the
+rendered player README, zips each platform, and writes `SHA256SUMS`. The `Demo build` workflow runs
+the script on a manual dispatch or a `v*` tag and uploads the archives. Exports are not committed.
+Release builds are produced from tagged commits and attached to GitHub Releases. See
+[demo-build.md](../05-production/demo-build.md) and the
+[release checklist](../07-qa-release/release-checklist.md).
 
 ## 14. Risks
 

@@ -134,6 +134,7 @@ vehicles and world state. Playtest with 5 people outside the project.
 - Dynamic weather (rain) and reflections
 - Character base mesh and 8–10 NPC variants
 - Performance pass and memory budget validation
+- ✅ Three-platform demo export pipeline (unsigned archives, checksums, CI artifact)
 
 **Exit:** a 30-minute vertical slice of the *final* game that can be shown publicly. This is the
 first good trailer moment.
@@ -197,6 +198,7 @@ E4-3 repeatable courier delivery, E4-4 repeatable car theft, E4-5 intimidation, 
 street events, E4-7 radio, E4-8 vehicle damage and recovery, and E4-9 traffic crash reactions are
 complete. Epic E4 is shipped. Phase 3 (0.5) is in progress: E5-2 six authored missions,
 progression, dialogue, and VO cue hooks are complete, E5-4 shop panels and map icons are complete,
-E5-3 contacts and relationship state are complete, the E5-6 phone UI is built, and E5-7 rain
-weather and wet materials are complete. The production-district art, recorded mission VO,
-characters, remaining HUD/UI art, and public demo build remain.
+E5-3 contacts and relationship state are complete, the E5-6 phone UI is built, E5-7 rain weather and
+wet materials are complete, and the E5-8 demo pipeline exports unsigned Linux, Windows, and macOS
+packages. The production-district art, recorded mission VO, characters, remaining HUD/UI art,
+signing/notarisation, platform launch checks, and the public release remain.
