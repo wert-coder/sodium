@@ -311,7 +311,7 @@ Run from the editor with F5.
 | PD4 | Park a car across the crosswalk ahead of a walker | The walker cannot pass through it; it stops or steps around |
 | PD5 | Watch several walkers for 30 s | Some pause at corners and destinations; idle walkers face slightly different directions and mix look-arounds with talk, phone, smoke, lean, or a bench sit |
 | PD6 | Walk into a building, then check a nearby pedestrian's route | No pedestrian enters a building footprint; routes stay on sidewalks and crossings |
-| PD7 | Run the smoke test | 541 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
+| PD7 | Run the smoke test | 549 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
 | PD8 | Launch `--screenshot=pedestrians` | Five walkers appear on a zebra crossing with the sidewalk graph and cyan routes visible |
 | PD9 | Load the game and look around the spawn and safehouse | At least six walkers start within 55 m; the opening street is not empty |
 | PD10 | Travel from the centre to the outer ring, then return | Walkers near the player stay simulated, distant walkers sleep and hide, and hidden walkers recycle into the local ring; the destination street refills without an empty district or a visible pop at the 220 m draw edge |
@@ -401,7 +401,7 @@ Run from the editor with F5.
 | CT9 | While a mission prompt is visible, press a key, then a controller button | The prompt and hint swap between `E` and `X` (or Square) immediately without restarting |
 | CT10 | Test on both an Xbox pad and a DualSense | Xbox shows A/X/Y/B letters; DualSense shows Cross/Square/Triangle/Circle |
 | CT11 | Launch `--screenshot=gamepad` | Pickup prompt shows the controller face button and the footer shows stick/trigger/d-pad glyphs |
-| CT12 | Run the smoke test | 541 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
+| CT12 | Run the smoke test | 549 checks pass, including bindings, deadzones, glyph switching, stick look, a simulated gamepad-only First Job, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
 
 ### Melee (E3-1)
 
@@ -423,7 +423,7 @@ The training dummy stands on the east sidewalk of the south road at `(7, 36)`.
 | ME12 | Try to attack while driving | No swing; the vehicle controls stay responsive |
 | ME13 | Pause mid-swing, resume, then spam attack | The swing completes or cancels cleanly; the player returns to idle and can act |
 | ME14 | Run `melee_test.tscn` | 143 checks pass; strike query stays under 2 ms |
-| ME15 | Run the smoke test | 541 checks pass, including melee controller/HUD/input wiring, economy/courier/chop-shop/shakedown wiring, and the hand rig |
+| ME15 | Run the smoke test | 549 checks pass, including melee controller/HUD/input wiring, economy/courier/chop-shop/shakedown wiring, and the hand rig |
 | ME16 | Punch a walking pedestrian | They flash, lose 12 health, turn and flee; HUD reads `Civilian` |
 | ME17 | Grab, carry, then throw a pedestrian | They leave the ground, land, take impact damage, and flee when they recover |
 | ME18 | Punch a pedestrian until they are knocked out | Health reaches zero, collision turns off, they tip over, and respawn after 12 s |
@@ -511,7 +511,7 @@ manoeuvres, tactical squads, and wanted persistence are not.
 | PL9 | Stop committing crimes and wait in the district | Heat holds for 8 s, then falls at about 3/s until the panel returns to `CALM` and officers recall |
 | PL10 | Build heat, then step into the safehouse | Heat clears immediately, the HUD returns to `CALM`, and the matching safehouse summary toast appears |
 | PL11 | Build heat, then die | Respawning at the safehouse clears heat before the next crime |
-| PL12 | Run `police_test.tscn` | 234 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, the shared walker body, the three liveries and duty kit, two-handed aim with the pistol on the sight line, aim wind-up, accuracy falloff, forced misses/hits, cover blocking, baton/pistol damage, officer health/down/revive with an authored directional fall, loot drops, cruiser composition, lane spawning, signal bypass, siren lifecycle, roadblock physics and yaw, fleet retirement, HUD filtering, and main wiring are covered |
+| PL12 | Run `police_test.tscn` | 245 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, the shared walker body, the three liveries and duty kit, two-handed aim with the pistol on the sight line, aim wind-up, accuracy falloff, forced misses/hits, cover blocking, baton/pistol damage, officer health/down/revive with an authored directional fall, loot drops, cruiser composition, lane spawning, signal bypass, siren lifecycle, roadblock physics and yaw, fleet retirement, HUD filtering, and main wiring are covered |
 | PL13 | Stand still at close range under police fire, then sprint at long range | Close, slow targets are hit most of the time; a sprinting target at range sees more misses, and every miss traces visibly past the player |
 | PL14 | Break line of sight for a second while an officer is winding up | The officer's aim decays and the shot is lost; staying behind cover prevents damage even when the officer had a clear chest-level check before the player moved |
 | PL15 | Commit crimes until heat reaches 50, then look down the street | A black-and-white cruiser with a flashing roof bar enters the lane within a few seconds and closes on the player instead of stopping at red lights |
@@ -542,7 +542,7 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | EC7 | Drive a clean car into the bay | "Vehicle in good condition"; interacting does nothing |
 | EC8 | Step into the safehouse wounded and wanted | Health refills, the health bar fills, heat reaches 0, and "Safehouse — rested, heat cleared" appears |
 | EC9 | Buy ammo, save in slot 1, spend it, then load | The saved magazine and reserve return; a save without a firearm block falls back to 12 / 48 |
-| EC10 | Run `economy_test.tscn` | 683 checks pass; prices, reserve cap, multi-box quantities, the shop panel, refusals, repair quotes, a real drive from the west road through the service driveway into the garage, driveway-clearance damage, wall/curb crash condition, used-car purchase, owned-car persistence, courier runs, theft spawns/alarm/lock-up/persistence, shakedown pressure/payout/persistence, contact trust changes and persistence, missing-garage fallback, prompt precedence, safehouse rest, and ammo persistence are covered |
+| EC10 | Run `economy_test.tscn` | 684 checks pass; prices, reserve cap, multi-box quantities, the shop panel, refusals, repair quotes, a real drive from the west road through the service driveway into the garage, driveway-clearance damage, wall/curb crash condition, used-car purchase, owned-car persistence, courier runs, theft spawns/alarm/lock-up/persistence, shakedown pressure/payout/persistence, contact trust changes and persistence, missing-garage fallback, prompt precedence, safehouse rest, and ammo persistence are covered |
 | EC11 | Review `docs/media/screenshot-economy.png` | The ammo prompt, both signs, garage bay, and safehouse ring read at 1080p; report sign legibility |
 | EC11a | Review `docs/media/screenshot-driveway.png` | The lit service entrance sign, painted arrow, car on the curb cut, garage bay, and used-car lot read at 1080p; report whether the entrance is findable from the west road |
 | EC11b | Open the minimap near the plaza and the full map from the pause menu | The minimap shows gold ammo, blue garage, and orange car-lot glyphs only while nearby; the full map always shows all three and the legend names them |
@@ -587,7 +587,7 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | CO3 | Let a parcel expire, lose a theft car, or fail a shakedown, then reopen the tab | The contact loses 2 trust and the failure count rises; the job's own failure toast is not replaced by a tier message |
 | CO4 | Cross 20, 50, and 80 trust | The card and detail panel read `KNOWN`, `TRUSTED`, and `INNER CIRCLE`; a direct tier change shows "Rosa is now KNOWN" and a job-driven tier change is recorded in the notification log without replacing the payout toast |
 | CO5 | Save with trust and counters, reset the contacts, then load; also load a save without a `contacts` block | The saved trust, completed/failed counts, and last reason return; the legacy save restores the authored starting trust and zero counters |
-| CO6 | Run `world_test.tscn` and `economy_test.tscn` | 586 and 683 checks pass, including the contact book, tier math, live job-signal wiring, contacts tab, and save round-trip |
+| CO6 | Run `world_test.tscn` and `economy_test.tscn` | 592 and 684 checks pass, including the contact book, tier math, live job-signal wiring, contacts tab, and save round-trip |
 | CO7 | Review the contacts tab at 1080p with keyboard and gamepad | Five filter buttons, both cards, and the detail card fit without clipping; focus order reaches the cards; the map button is disabled for a contact because a person has no world marker |
 
 ### Vehicles

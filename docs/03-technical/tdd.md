@@ -854,8 +854,8 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   node/memory bounds), melee wiring (controller, HUD, input, dummy damage), pedestrian target
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
-  mission fixtures, plus a simulated gamepad-only First Job run (541 checks).
-- The dedicated world acceptance scene adds 586 checks: clock/weather state, day/night/rain/site
+  mission fixtures, plus a simulated gamepad-only First Job run (549 checks).
+- The dedicated world acceptance scene adds 592 checks: clock/weather state, day/night/rain/site
   bed mixing, street-event selection and pacing, deterministic puddle
   and wet-grip behaviour, `CitySchedule` crowd/traffic rules, the shared animation state on the
   player/crowd/police, toe-based player stance planting with slope tilt, crowd and police curb
@@ -899,7 +899,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   protection, result cap, score ordering, dedupe, floor and body clearance, direction changes,
   the 2.5 m threat buffer, the 4 ms query budget, agent alert/movement/crouch/arrival/signals,
   pinned fallback with no cover, return home, and main-scene drill/barrier/trainee/shot wiring.
-- The dedicated police acceptance scene adds 234 checks: tier math and names, world-to-block
+- The dedicated police acceptance scene adds 245 checks: tier math and names, world-to-block
   clamping, six patrol spawns and shared graph, the shared walker body, the three liveries and full
   duty kit, heat accumulation/cap/cross-district routing, quiet delay and decay, dispatch counts
   and signals, patrol/investigate/search/return states, chase movement, two-handed aim with the
@@ -911,7 +911,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   cue, roadblock parking and cross-lane yaw, fleet retirement, clear/recall, HUD district
   filtering, and main-scene gunshot, pedestrian-assault, officer-assault, officer-down,
   player-damage, safehouse, and HUD wiring.
-- The dedicated economy acceptance scene adds 683 checks: walk-up range and prompt precedence,
+- The dedicated economy acceptance scene adds 684 checks: walk-up range and prompt precedence,
   source-keyed override ownership, the shop panel opening/closing and pause state, per-service
   rows and disabled reasons, multi-box ammo totals and caps, whole-pack ammo pricing and reserve
   cap, insufficient-cash refusal, HUD ammo/toast feedback, scaled and rounded repair quotes, a
