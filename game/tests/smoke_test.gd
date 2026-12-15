@@ -4,6 +4,7 @@ extends Node
 ## Exits non-zero on failure so CI can gate on it.
 
 var failures := 0
+var check_count := 0
 var scene: Node = null
 var player: PlayerController = null
 var mission: MissionManager = null
@@ -20,7 +21,7 @@ func _ready() -> void:
 	SaveManager.use_test_storage()
 	await _run()
 	if failures == 0:
-		print("[SMOKE] All checks passed.")
+		print("[SMOKE] %d checks passed." % check_count)
 		get_tree().quit(0)
 	else:
 		push_error("[SMOKE] %d check(s) failed." % failures)
@@ -2674,6 +2675,7 @@ func _wait_physics(count: int) -> void:
 
 
 func _check(condition: bool, label: String) -> void:
+	check_count += 1
 	if condition:
 		print("[PASS] %s" % label)
 	else:

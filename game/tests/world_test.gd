@@ -8,6 +8,7 @@ extends Node3D
 ## Exits non-zero on failure.
 
 var failures := 0
+var check_count := 0
 var main: Node = null
 var clock: WorldClock = null
 var ambience: AmbientDirector = null
@@ -3360,6 +3361,7 @@ func _settle_weather() -> void:
 
 
 func _check(condition: bool, label: String) -> void:
+	check_count += 1
 	if condition:
 		print("[PASS] %s" % label)
 	else:
@@ -3373,7 +3375,7 @@ func _fail(label: String) -> void:
 
 func _finish() -> void:
 	if failures == 0:
-		print("[WORLD] All checks passed.")
+		print("[WORLD] %d checks passed." % check_count)
 		get_tree().quit(0)
 	else:
 		push_error("[WORLD] %d check(s) failed." % failures)

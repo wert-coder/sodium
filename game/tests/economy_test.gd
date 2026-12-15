@@ -11,6 +11,7 @@ extends Node
 const CarScene := preload("res://scenes/vehicles/car.tscn")
 
 var failures := 0
+var check_count := 0
 var scene: Node = null
 var player: PlayerController = null
 var hud: HUD = null
@@ -2485,6 +2486,7 @@ func _wait_frames(count: int) -> void:
 
 
 func _check(condition: bool, label: String) -> void:
+	check_count += 1
 	if condition:
 		print("[PASS] %s" % label)
 	else:
@@ -2498,7 +2500,7 @@ func _fail(label: String) -> void:
 
 func _finish() -> void:
 	if failures == 0:
-		print("[ECONOMY] All checks passed.")
+		print("[ECONOMY] %d checks passed." % check_count)
 		get_tree().quit(0)
 	else:
 		push_error("[ECONOMY] %d check(s) failed." % failures)

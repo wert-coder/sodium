@@ -9,6 +9,7 @@ extends Node3D
 ## Exits non-zero on failure so CI can gate on it.
 
 var failures := 0
+var check_count := 0
 var city: CityGenerator = null
 var director: PoliceDirector = null
 var actor: Node3D = null
@@ -1247,6 +1248,7 @@ func _wait_physics(count: int) -> void:
 
 
 func _check(condition: bool, label: String) -> void:
+	check_count += 1
 	if condition:
 		print("[PASS] %s" % label)
 	else:
@@ -1260,7 +1262,7 @@ func _fail(label: String) -> void:
 
 func _finish() -> void:
 	if failures == 0:
-		print("[POLICE] All checks passed.")
+		print("[POLICE] %d checks passed." % check_count)
 		get_tree().quit(0)
 	else:
 		push_error("[POLICE] %d check(s) failed." % failures)
