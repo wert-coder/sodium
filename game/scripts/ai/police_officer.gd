@@ -302,7 +302,7 @@ func _physics_process(delta: float) -> void:
 
 
 func investigate(world_position: Vector3) -> void:
-	if graph == null or state == State.DOWN:
+	if graph == null or state == State.DOWN or state == State.GRABBED:
 		return
 	var target := graph.nearest_node(world_position)
 	if target < 0:
@@ -326,7 +326,9 @@ func investigate(world_position: Vector3) -> void:
 ## Starts or refreshes a foot pursuit. `tier` decides whether the officer uses
 ## a baton (alert) or a pistol (wanted and lockdown).
 func pursue(target_ref: Node3D, tier: int) -> void:
-	if graph == null or target_ref == null or state == State.DOWN:
+	# A grabbed officer is held by the player; the director must not re-task it
+	# into a chase or it would stand up already drawing a weapon.
+	if graph == null or target_ref == null or state == State.DOWN or state == State.GRABBED:
 		return
 	engagement_tier = maxi(1, tier)
 	target_node = target_ref
@@ -352,7 +354,7 @@ func pursue(target_ref: Node3D, tier: int) -> void:
 
 ## Drops an investigation or pursuit and walks back to the home corner.
 func recall() -> void:
-	if graph == null or state == State.DOWN:
+	if graph == null or state == State.DOWN or state == State.GRABBED:
 		return
 	_clear_engagement()
 	path.clear()

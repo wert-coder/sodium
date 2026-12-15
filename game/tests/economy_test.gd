@@ -11,6 +11,7 @@ extends Node
 const CarScene := preload("res://scenes/vehicles/car.tscn")
 
 var failures := 0
+var check_count := 0
 var scene: Node = null
 var player: PlayerController = null
 var hud: HUD = null
@@ -1715,7 +1716,14 @@ func _check_theft_persistence() -> void:
 		loaded_target.global_position = theft_job.global_position + Vector3(4.0, 0.05, 0.0)
 		loaded_target.rotation = Vector3.ZERO
 		loaded_target.speed = 0.0
-		await _wait_physics(4)
+		# A restored save stands the player beside the car at its saved position.
+		# Let the enter glide finish at the lock-up before handing the car over;
+		# the hand-over requires the player inside the drop radius.
+		await _wait_physics(45)
+		_check(
+			player.global_position.distance_to(theft_job.global_position) <= TheftJob.DROP_RADIUS,
+			"the restored theft reaches the lock-up"
+		)
 		await _wait_frames(3)
 		_send_interact()
 		await _wait_frames(3)
@@ -2478,6 +2486,7 @@ func _wait_frames(count: int) -> void:
 
 
 func _check(condition: bool, label: String) -> void:
+	check_count += 1
 	if condition:
 		print("[PASS] %s" % label)
 	else:
@@ -2491,7 +2500,7 @@ func _fail(label: String) -> void:
 
 func _finish() -> void:
 	if failures == 0:
-		print("[ECONOMY] All checks passed.")
+		print("[ECONOMY] %d checks passed." % check_count)
 		get_tree().quit(0)
 	else:
 		push_error("[ECONOMY] %d check(s) failed." % failures)

@@ -2,7 +2,7 @@
 
 **Status:** Active
 **Version:** 0.4-dev
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-15
 
 ## Test levels
 
@@ -22,7 +22,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
 
 1. Caches or downloads Godot 4.7.2 headless for Linux.
 2. Imports `game/` with `--editor --quit`.
-3. Runs `res://tests/smoke_test.tscn` headlessly (541 checks); the test quits non-zero on any
+3. Runs `res://tests/smoke_test.tscn` headlessly (549 checks); the test quits non-zero on any
    failed check.
 4. Runs `res://tests/melee_test.tscn` headlessly; 143 acceptance checks cover the full E3-1 and
    E3-1a contract.
@@ -30,7 +30,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 586 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 592 acceptance checks cover the live clock,
    weather, layered city ambience and scheduled street events, wet-road grip and puddles,
    time-and-weather crowd/traffic schedules, the shared
    idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
@@ -60,7 +60,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    lane/curb/sidewalk heights, sedan GLB bounds, and shared material tile sizes), and the terrain
    and building contracts (R1-8, R1-9, R2-11–R2-15, R3-2–R3-7, R4-4, R4-5, R4-10, R4-12,
    R4-13, R4-14, R7-7, R9-2, R9-3).
-9. Runs `res://tests/police_test.tscn` headlessly; 234 acceptance checks cover E3-5 through E3-7,
+9. Runs `res://tests/police_test.tscn` headlessly; 245 acceptance checks cover E3-5 through E3-7,
    including the three officer liveries, duty kit, aim wind-up, accuracy model, pursuit cruisers,
    siren lifecycle, and roadblock.
 10. Runs `res://tests/ambient_test.tscn` headlessly; 54 acceptance checks cover E4-6, including
@@ -75,7 +75,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
     engine states, generated stall/restart audio, directional repair, car-to-car closing-speed
     and impulse maths, a live two-car shunt, the traffic subclass response, driverless crash
     recovery, wreck recovery, and save round-trips.
-13. Runs `res://tests/economy_test.tscn` headlessly; 683 acceptance checks cover E4-1 through
+13. Runs `res://tests/economy_test.tscn` headlessly; 684 acceptance checks cover E4-1 through
     E4-5, the E5-4 shop panel, and E5-3 relationship state: ammo sales, reserve caps, multi-box
     quantities, repair quotes, a
     real drive through the service driveway into the garage, car/wall crash condition, used-car

@@ -257,6 +257,9 @@ func _physics_process(delta: float) -> void:
 				hud.set_health(health)
 		if Input.is_action_just_pressed("jump") or Input.is_action_just_pressed("crouch"):
 			stand_up()
+		# The bench path returns before the normal locomotion blocker update, so
+		# a view toggle while seated left the body stuck in the old visibility.
+		_update_visual_visibility()
 		return
 
 	if _knockback_time > 0.0:
@@ -1090,9 +1093,7 @@ func respawn() -> void:
 
 func get_save_data() -> Dictionary:
 	# A manual save during the death hold must not persist a dead body.
-	var saved_position := RESPAWN_POSITION if dead else (
-		_seat_stand_position if seated else global_position
-	)
+	var saved_position := RESPAWN_POSITION if dead else _save_position()
 	var saved_health := MAX_HEALTH if dead else health
 	return {
 		"position": [saved_position.x, saved_position.y, saved_position.z],
@@ -1107,9 +1108,29 @@ func get_save_data() -> Dictionary:
 	}
 
 
+## Stable on-foot point for a save taken while riding or mid-door-glide.
+## Persisting the seat or a mid-glide point put the loaded body inside the car,
+## and the resumed glide then overwrote the restored position.
+func _save_position() -> Vector3:
+	if seated:
+		return _seat_stand_position
+	if in_vehicle and is_instance_valid(current_car):
+		return _find_exit_point(current_car, _side_for(current_car, global_position))
+	if _ride_transition == RideTransition.EXITING:
+		return _ride_exit
+	return global_position
+
+
 func load_save_data(data: Dictionary) -> void:
 	if in_vehicle:
 		exit_vehicle()
+	# Loading during a door glide must stop the glide; otherwise it keeps
+	# advancing and replaces the position restored below.
+	_cancel_ride_transition()
+	if seated:
+		# The save stores the stand point. Drop the seat pose and stale bench
+		# reference before applying it, or the next stand-up teleports back.
+		stand_up()
 	if dead:
 		dead = false
 		_death_time_left = 0.0

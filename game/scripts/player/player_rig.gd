@@ -547,6 +547,8 @@ func _apply_combat_arms(delta: float) -> void:
 	)
 	if _arm_blend > 0.001:
 		_pose_combat(attacking, blocking, holding, armed, delta)
+	elif _run_arm_blend > 0.001:
+		_pose_run_arms()
 	elif _tilt != null and absf(_tilt.position.y) > 0.0005:
 		_tilt.position.y = move_toward(_tilt.position.y, 0.0, delta * 1.4)
 

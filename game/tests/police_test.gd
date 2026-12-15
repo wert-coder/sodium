@@ -9,6 +9,7 @@ extends Node3D
 ## Exits non-zero on failure so CI can gate on it.
 
 var failures := 0
+var check_count := 0
 var city: CityGenerator = null
 var director: PoliceDirector = null
 var actor: Node3D = null
@@ -41,6 +42,7 @@ func _ready() -> void:
 	await _check_cruisers()
 	await _check_cruiser_damage()
 	await _check_officer_states()
+	await _check_grab_guards()
 	await _check_combat()
 	await _check_pursuit()
 	await _check_accuracy()
@@ -631,6 +633,73 @@ func _check_officer_states() -> void:
 	await _wait_physics(1)
 
 
+func _check_grab_guards() -> void:
+	director.set_process(false)
+	director.clear_heat()
+	var officer := director.officers[3]
+	if officer.state == PoliceOfficer.State.DOWN:
+		officer.revive()
+	officer.set_physics_process(false)
+	officer.global_position = city.sidewalk_graph.point(officer.home_node)
+	officer.current_node = officer.home_node
+	await _wait_physics(1)
+
+	_check(officer.is_grabbable(), "a standing officer can be grabbed")
+	officer.begin_grab(actor)
+	_check(
+		officer.state == PoliceOfficer.State.GRABBED,
+		"a grabbed officer enters the grabbed state"
+	)
+	_check(officer.collision_mask == 0, "a grabbed officer stops colliding")
+	var path_before := officer.path.size()
+	var tier_before := officer.engagement_tier
+
+	# The director keeps broadcasting tasks while an officer is held. None of
+	# them may pull the body out of the player's grab.
+	officer.investigate(city.block_center(3, 3))
+	_check(
+		officer.state == PoliceOfficer.State.GRABBED,
+		"a grabbed officer ignores an investigation call"
+	)
+	_check(
+		officer.path.size() == path_before,
+		"a grabbed officer keeps its cleared path"
+	)
+	officer.pursue(actor, 3)
+	_check(
+		officer.state == PoliceOfficer.State.GRABBED,
+		"a grabbed officer ignores a pursuit call"
+	)
+	_check(
+		officer.engagement_tier == tier_before,
+		"a grabbed officer keeps its engagement tier"
+	)
+	officer.recall()
+	_check(
+		officer.state == PoliceOfficer.State.GRABBED,
+		"a grabbed officer ignores a recall call"
+	)
+
+	officer.release_from_grab(Vector3.ZERO)
+	_check(
+		officer.state == PoliceOfficer.State.STAGGER,
+		"releasing a grabbed officer staggers it"
+	)
+	_check(
+		officer.collision_mask == PoliceOfficer.SOLID_MASK,
+		"a released officer blocks the world again"
+	)
+	officer.set_physics_process(true)
+	await _wait_physics(30)
+	_check(
+		officer.state != PoliceOfficer.State.GRABBED,
+		"a released officer leaves the grabbed state"
+	)
+	director.set_process(true)
+	director.clear_heat()
+	await _wait_physics(1)
+
+
 func _check_combat() -> void:
 	director.set_process(false)
 	director.clear_heat()
@@ -1179,6 +1248,7 @@ func _wait_physics(count: int) -> void:
 
 
 func _check(condition: bool, label: String) -> void:
+	check_count += 1
 	if condition:
 		print("[PASS] %s" % label)
 	else:
@@ -1192,7 +1262,7 @@ func _fail(label: String) -> void:
 
 func _finish() -> void:
 	if failures == 0:
-		print("[POLICE] All checks passed.")
+		print("[POLICE] %d checks passed." % check_count)
 		get_tree().quit(0)
 	else:
 		push_error("[POLICE] %d check(s) failed." % failures)

@@ -8,6 +8,7 @@ extends Node3D
 ## Exits non-zero on failure.
 
 var failures := 0
+var check_count := 0
 var main: Node = null
 var clock: WorldClock = null
 var ambience: AmbientDirector = null
@@ -1087,6 +1088,35 @@ func _check_pedestrian_trips() -> void:
 	)
 	_check(labels.size() >= 2, "trip labels name the errand or commute")
 	_check(errands > 0, "the planner sends some walkers on real errands")
+
+	# A pooled walker can be recycled mid-errand. The fresh route must not keep
+	# steering toward the old shop, bench, or shelter target.
+	walker._set_activity(PedestrianActivity.Kind.BROWSE)
+	walker._local_target = Vector3(999.0, 0.0, 999.0)
+	walker._pending_activity = PedestrianActivity.Kind.SIT
+	walker._pending_bench = {"position": Vector3.ZERO}
+	walker._seeking_shelter = true
+	walker._shelter_node = start
+	walker.health = 1.0
+	walker.call("relocate_to_node", start)
+	_check(
+		walker.activity == PedestrianActivity.Kind.NONE,
+		"relocating a pooled walker clears its activity pose"
+	)
+	_check(
+		walker._local_target == Vector3.ZERO,
+		"relocating clears a stale errand target"
+	)
+	_check(
+		walker._pending_activity == PedestrianActivity.Kind.NONE,
+		"relocating clears a pending activity"
+	)
+	_check(walker._pending_bench.is_empty(), "relocating clears a pending bench")
+	_check(not walker._seeking_shelter, "relocating clears the shelter errand")
+	_check(
+		walker.health == Pedestrian.MAX_HEALTH,
+		"relocating a pooled walker restores its health"
+	)
 	walker.rescue_to_sidewalk(start)
 
 
@@ -3331,6 +3361,7 @@ func _settle_weather() -> void:
 
 
 func _check(condition: bool, label: String) -> void:
+	check_count += 1
 	if condition:
 		print("[PASS] %s" % label)
 	else:
@@ -3344,7 +3375,7 @@ func _fail(label: String) -> void:
 
 func _finish() -> void:
 	if failures == 0:
-		print("[WORLD] All checks passed.")
+		print("[WORLD] %d checks passed." % check_count)
 		get_tree().quit(0)
 	else:
 		push_error("[WORLD] %d check(s) failed." % failures)

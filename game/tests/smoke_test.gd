@@ -4,6 +4,7 @@ extends Node
 ## Exits non-zero on failure so CI can gate on it.
 
 var failures := 0
+var check_count := 0
 var scene: Node = null
 var player: PlayerController = null
 var mission: MissionManager = null
@@ -20,7 +21,7 @@ func _ready() -> void:
 	SaveManager.use_test_storage()
 	await _run()
 	if failures == 0:
-		print("[SMOKE] All checks passed.")
+		print("[SMOKE] %d checks passed." % check_count)
 		get_tree().quit(0)
 	else:
 		push_error("[SMOKE] %d check(s) failed." % failures)
@@ -168,12 +169,59 @@ func _run() -> void:
 
 	# Saving while driving should not trap the player on load.
 	if not cars.is_empty():
-		player.enter_vehicle(cars[0] as Vehicle)
+		var saved_car := cars[0] as Vehicle
+		player.enter_vehicle(saved_car)
 		await _wait_frames(2)
+		var driving_save := player.get_save_data()
+		var driving_position: Array = driving_save["position"]
+		var expected_stand := Vector3(
+			driving_position[0], driving_position[1], driving_position[2]
+		)
 		save_manager.save_game()
 		save_manager.load_game()
-		await _wait_frames(2)
+		await _wait_physics(30)
 		_check(not player.in_vehicle, "loading a driving save restores on foot")
+		_check(
+			not player.is_vehicle_transition_active(),
+			"loading a driving save cancels the door glide"
+		)
+		_check(
+			player.get_node("Visual").visible,
+			"loading a driving save restores the body"
+		)
+		_check(
+			player.global_position.distance_to(expected_stand) < 0.5,
+			"loading a driving save keeps the saved stand point"
+		)
+		if is_instance_valid(saved_car):
+			_check(
+				player.global_position.distance_to(saved_car.global_position) > 1.5,
+				"loading a driving save stands the player clear of the car"
+			)
+
+	# Saving while seated should store the stand point, not the seat.
+	var bench_stand := player.global_position
+	var bench_seat := bench_stand + Vector3(0.45, 0.0, 0.0)
+	_check(
+		player.sit_at(bench_seat, 0.0, bench_stand),
+		"the player can sit on a bench"
+	)
+	var seated_save := player.get_save_data()
+	var seated_position: Array = seated_save["position"]
+	_check(
+		Vector3(
+			seated_position[0], seated_position[1], seated_position[2]
+		).distance_to(bench_stand) < 0.05,
+		"a seated save records the stand point, not the seat"
+	)
+	player.global_position = bench_seat
+	player.load_save_data(seated_save)
+	await _wait_frames(2)
+	_check(not player.is_seated(), "loading a seated save stands the player up")
+	_check(
+		player.global_position.distance_to(bench_stand) < 0.3,
+		"loading a seated save restores the stand point"
+	)
 
 	# Traffic must be solid and must brake for what is in front of it.
 	var traffic := get_tree().get_nodes_in_group("traffic")
@@ -2627,6 +2675,7 @@ func _wait_physics(count: int) -> void:
 
 
 func _check(condition: bool, label: String) -> void:
+	check_count += 1
 	if condition:
 		print("[PASS] %s" % label)
 	else:
