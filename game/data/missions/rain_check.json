@@ -4,6 +4,32 @@
   "reward": 900,
   "complete_objective": "Contract closed\nDry and done.",
   "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Kade",
+      "text": "Storm's coming in fast. The case at the east market can't get wet, and neither can the buyer's patience.",
+      "voice": "kade_rain_check_start"
+    },
+    {
+      "at": "buyer",
+      "speaker": "Kade",
+      "text": "South boutique. He'll check the seal. Let him.",
+      "voice": "kade_rain_check_buyer"
+    },
+    {
+      "at": "storm",
+      "speaker": "Kade",
+      "text": "Rain's early. Get to the safehouse before the streets turn into a river.",
+      "voice": "kade_rain_check_storm"
+    },
+    {
+      "at": "complete",
+      "speaker": "Kade",
+      "text": "Dry and done. I owe you a drink and maybe a roof.",
+      "voice": "kade_rain_check_complete"
+    }
+  ],
   "steps": [
     {
       "id": "case",

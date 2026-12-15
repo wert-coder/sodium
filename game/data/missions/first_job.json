@@ -4,6 +4,26 @@
   "reward": 500,
   "complete_objective": "Mission complete\nExplore Nightfall City.",
   "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Rosa",
+      "text": "Package's at the front desk. Don't open it, don't chat, and don't make me come find you.",
+      "voice": "rosa_first_job_start"
+    },
+    {
+      "at": "deliver",
+      "speaker": "Rosa",
+      "text": "That's the drop. Hand it to the man in the grey jacket and walk.",
+      "voice": "rosa_first_job_deliver"
+    },
+    {
+      "at": "complete",
+      "speaker": "Rosa",
+      "text": "Clean work. $500 is yours. Maybe you'll last the week.",
+      "voice": "rosa_first_job_complete"
+    }
+  ],
   "steps": [
     {
       "id": "pickup",

@@ -76,6 +76,11 @@ still owns the active definition, step, timer, checkpoint, markers, failure, ret
 Starting from the phone changes the definition through the same `start_mission(path)` entry point
 the runner already used, so there is no second mission system.
 
+Every contract carries contact dialogue at its opening, key beats, and close. Rosa and Kade speak
+through the same sub-title band, and each line names a logical VO cue (`rosa_short_straw_counter`,
+`kade_heavy_weather_deliver`) so recorded audio can be dropped into `assets/audio/vo/` later
+without editing mission JSON.
+
 ### Methods and pressure
 
 Each contract uses real interiors and at least two approaches. The Short Straw can be walked or
@@ -98,8 +103,8 @@ completion by itself.
 ### Story
 
 A contact named **Rosa** texts the player: a package is waiting on the corner of Vane and 8th.
-Deliver it across the neighbourhood to a lock-up. No questions. The slice has no dialogue UI; the
-HUD objective carries the fiction.
+Deliver it across the neighbourhood to a lock-up. No questions. Rosa calls the beats over a secure
+line; subtitles carry the fiction while recorded VO is still a placeholder.
 
 ### Goal
 
@@ -166,12 +171,17 @@ The slice remains forgiving: there is no scripted enemy and no mission-specific 
 - Failure: player death, leaving a vehicle-required step, or a step timeout. Progress freezes and
   markers hide until retry.
 - Retry: `R` restores the checkpoint position, full health, the active step, and the step timer.
-- HUD: definition title, step objective, live distance, prompt, toast, completion text, failure
-  reason, and retry prompt.
+- Dialogue: a mission may author lines for `start`, any step id, and `complete`. The runner emits
+  `dialogue_line(speaker, text, voice)` at the beat and the HUD shows a speaker/line band above the
+  interact prompt. A step without a line clears the previous band; loading a save clears it too.
+- Voice: the optional `voice` cue resolves to `assets/audio/vo/<cue>.wav`, then `.ogg`. A missing
+  file is a silent placeholder, not an error; the subtitle is always the fallback.
+- HUD: definition title, step objective, live distance, prompt, toast, dialogue subtitle, completion
+  text, failure reason, and retry prompt.
 - Audio: each step names a sound from the `Sfx` library; unknown names warn without blocking.
 - Save keys: `mission.mission_id`, `mission.state`, `mission.checkpoint`, `mission.reward_paid`,
   `mission.failed`, `mission.failure_reason`, `mission.time_left`, `missions.completed`, and
-  `missions.active`.
+  `missions.active`. Dialogue itself is transient and is not saved.
 
 ### Definition schema
 
@@ -184,6 +194,20 @@ Missions are plain JSON so content can be edited without touching GDScript:
   "reward": 500,
   "complete_objective": "Mission complete\nExplore Nightfall City.",
   "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Rosa",
+      "text": "Package's at the front desk. Don't open it.",
+      "voice": "rosa_first_job_start"
+    },
+    {
+      "at": "complete",
+      "speaker": "Rosa",
+      "text": "Clean work. $500 is yours.",
+      "voice": "rosa_first_job_complete"
+    }
+  ],
   "steps": [
     {
       "id": "pickup",
@@ -228,6 +252,11 @@ Missions are plain JSON so content can be edited without touching GDScript:
 | `reward` | no | Cash added on the final step; default 0 |
 | `complete_objective` | no | HUD text after completion; default "Mission complete" |
 | `start_step` | no | Index into `steps`; default 0 |
+| `dialogue` | no | Array of authored lines; omitted/empty means the mission says nothing |
+| `dialogue[].at` | yes | `start`, `complete`, or a step id. Each beat may appear once |
+| `dialogue[].speaker` | yes | Name shown in the subtitle tag (for example `Rosa`) |
+| `dialogue[].text` | yes | Subtitle line; held for 5.5 s and replaced by the next beat |
+| `dialogue[].voice` | no | Lowercase cue name. The runner tries `assets/audio/vo/<cue>.wav` then `.ogg`; a missing file is a silent placeholder |
 | `steps` | yes | Non-empty array of step objects |
 | `steps[].id` | yes | Unique within the mission; saved as the state |
 | `steps[].objective` | yes | HUD objective after the title |
@@ -245,7 +274,9 @@ Missions are plain JSON so content can be edited without touching GDScript:
 | `steps[].marker_color` | no | HTML colour; default gold |
 
 `MissionDefinition.validate()` rejects malformed definitions and logs every error with the file
-path; the runner refuses to start an invalid mission instead of crashing. `catalog.json` lists the
+path; the runner refuses to start an invalid mission instead of crashing. The validator also rejects
+an unknown `dialogue[].at`, two lines on the same beat, an empty speaker or text, and a voice cue
+that is not a lowercase identifier. `catalog.json` lists the
 six authored contracts in order and validates that each id matches its definition. `test_run.json`
 is a one-step example used by the smoke test to prove a second mission runs through the same code;
 `checkpoint_run.json` adds a vehicle-required step, a timed step, and a reward for the
@@ -289,6 +320,9 @@ set and the same live contract.
 - [x] A finished contract is not restored as active work.
 - [x] `arrive` steps advance on entry; `in_vehicle` steps wait for a car; `heat` reports once.
 - [x] All six contracts resolve their named interior anchors and pass the same validator.
+- [x] Each contract opens and closes with dialogue; every line names a speaker and a VO cue.
+- [x] Dialogue shows on the beat, clears on a line-less beat and on load, and never captures input.
+- [x] Unknown beats, duplicate lines, and malformed voice cues are rejected by the validator.
 - [ ] Marker is readable from 30 m and does not clip through buildings. *(issue #23)*
 
 ## Repeatable side job — Courier Board

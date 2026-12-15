@@ -234,8 +234,8 @@ The 0.5 arc adds five authored contracts behind First Job: **The Short Straw**, 
 **The Quiet Part**, **Rain Check**, and **Last Light**. The phone's `CONTRACTS` tab offers the next
 available contract, only a finished contract unlocks its successor, and the completed set plus the
 active contract save with the game. The contracts use named office, market, boutique, and café
-interiors, step timers, a vehicle leg, and heat reports, but the runner and schema are unchanged
-apart from `arrive` and `heat` step fields.
+interiors, step timers, a vehicle leg, heat reports, and Rosa/Kade dialogue with VO cue hooks. The
+runner and schema gained `arrive`, `heat`, and `dialogue` fields; the core step model is unchanged.
 
 ### 8.4 Wanted / police
 

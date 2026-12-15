@@ -4,6 +4,32 @@
   "reward": 1200,
   "complete_objective": "Contract closed\nThe ledger burns. Rosa goes quiet.",
   "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Rosa",
+      "text": "The ledger names everyone. My contact at the north office knows where it's kept. After that, you're on your own.",
+      "voice": "rosa_last_light_start"
+    },
+    {
+      "at": "ledger",
+      "speaker": "Rosa",
+      "text": "East office, top drawer. They know you're coming, so move like it.",
+      "voice": "rosa_last_light_ledger"
+    },
+    {
+      "at": "burn",
+      "speaker": "Rosa",
+      "text": "Bring it to the safehouse. We burn it together, then we go quiet.",
+      "voice": "rosa_last_light_burn"
+    },
+    {
+      "at": "complete",
+      "speaker": "Rosa",
+      "text": "Last light, courier. The city can keep its noise. We're done.",
+      "voice": "rosa_last_light_complete"
+    }
+  ],
   "steps": [
     {
       "id": "contact",

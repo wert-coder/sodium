@@ -11,11 +11,17 @@ extends Node
 
 const DEFAULT_MISSION_PATH := "res://data/missions/first_job.json"
 const RETRY_HEIGHT := 0.2
+## Recorded voice lines live beside the other original audio. A cue that has
+## not been recorded yet leaves the subtitle in place and plays nothing.
+const VOICE_DIR := "res://assets/audio/vo/"
 
 ## Emitted when a definition begins, whether from the catalog, a test, or the
 ## default start. Only completion pays out.
 signal mission_started(definition: MissionDefinition)
 signal mission_completed(definition: MissionDefinition)
+## One authored line reached a beat. `voice` is the optional cue name; the HUD
+## subtitle is already visible when this fires.
+signal dialogue_line(speaker: String, text: String, voice: String)
 
 var definition: MissionDefinition = null
 var state := ""
@@ -31,12 +37,20 @@ var checkpoint_step := ""
 var checkpoint_position := Vector3.ZERO
 var reward_paid := false
 var step_time_left := 0.0
+## Last line the runner published, kept for tests and for systems that attach
+## after start. Empty when the current beat has no authored dialogue.
+var last_dialogue: Dictionary = {}
 
 var _step_had_vehicle := false
+var _voice_player: AudioStreamPlayer = null
 
 
 func _ready() -> void:
 	add_to_group("mission")
+	_voice_player = AudioStreamPlayer.new()
+	_voice_player.name = "Voice"
+	_voice_player.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+	add_child(_voice_player)
 
 
 func setup(
@@ -57,7 +71,7 @@ func setup(
 
 ## Loads a definition and starts it from its declared first step. The player's
 ## current position becomes the initial checkpoint. `quiet` suppresses the
-## start autosave while a save is being restored.
+## start autosave and opening line while a save is being restored.
 func start_mission(path: String, quiet := false) -> bool:
 	var loaded := MissionDefinition.load_file(path)
 	if loaded == null:
@@ -77,6 +91,11 @@ func start_mission(path: String, quiet := false) -> bool:
 	_build_markers()
 	_refresh_markers()
 	_refresh_objective()
+	last_dialogue = {}
+	if hud:
+		hud.clear_dialogue()
+	if not quiet:
+		_play_dialogue("start")
 	mission_started.emit(definition)
 	if not quiet:
 		SaveManager.autosave("mission start")
@@ -238,6 +257,7 @@ func fail_mission(reason: String) -> void:
 	failure_reason = reason
 	_refresh_markers()
 	if hud:
+		hud.clear_dialogue()
 		hud.set_objective(_failure_text())
 		hud.set_prompt("{retry_mission} — Retry mission")
 	Sfx.play("error", -5.0)
@@ -333,6 +353,7 @@ func _advance(step: Dictionary) -> void:
 	_begin_step(step_index + 1, step["position"])
 	_refresh_markers()
 	_refresh_objective()
+	_play_dialogue(state)
 
 
 func _complete() -> void:
@@ -350,6 +371,7 @@ func _complete() -> void:
 	if hud:
 		hud.set_prompt("")
 		hud.set_objective(definition.complete_objective)
+	_play_dialogue("complete")
 	mission_completed.emit(definition)
 	SaveManager.autosave("mission complete")
 
@@ -389,6 +411,52 @@ func _refresh_objective() -> void:
 
 func _failure_text() -> String:
 	return "%s\nMission failed — %s\nPress {retry_mission} to retry" % [definition.title, failure_reason]
+
+
+## Publishes the authored line for a beat. A missing line clears any previous
+## subtitle so stale instructions never linger into the next beat.
+func _play_dialogue(at: String) -> void:
+	last_dialogue = {}
+	if definition == null:
+		if hud:
+			hud.clear_dialogue()
+		return
+	var line := definition.dialogue_for(at)
+	if line.is_empty():
+		if hud:
+			hud.clear_dialogue()
+		return
+	last_dialogue = {
+		"at": at,
+		"speaker": str(line["speaker"]),
+		"text": str(line["text"]),
+		"voice": str(line["voice"]),
+	}
+	if hud:
+		hud.show_dialogue(str(line["speaker"]), str(line["text"]))
+	_play_voice(str(line["voice"]))
+	dialogue_line.emit(str(line["speaker"]), str(line["text"]), str(line["voice"]))
+
+
+## Recorded cues are optional during production. The subtitle is the source of
+## truth; a missing file is a silent placeholder, not an error.
+func _play_voice(cue: String) -> void:
+	if cue.is_empty() or _voice_player == null:
+		return
+	for extension in ["wav", "ogg"]:
+		var path: String = VOICE_DIR + cue + "." + str(extension)
+		if not ResourceLoader.exists(path):
+			continue
+		var stream := load(path) as AudioStream
+		if stream == null:
+			continue
+		_voice_player.stream = stream
+		_voice_player.play()
+		return
+
+
+static func voice_path(cue: String) -> String:
+	return VOICE_DIR + cue + ".wav"
 
 
 func _current_step_limit() -> float:
@@ -481,6 +549,11 @@ func get_save_data() -> Dictionary:
 
 
 func load_save_data(data: Dictionary) -> void:
+	# Restoring is not a story beat: clear any line left by the live session so
+	# a loaded save never shows dialogue from a run the player just replaced.
+	last_dialogue = {}
+	if hud:
+		hud.clear_dialogue()
 	if definition == null:
 		return
 

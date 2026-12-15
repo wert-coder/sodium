@@ -48,10 +48,10 @@ complete. E4-1 shops, garage, safehouse, and repairs are complete, E4-2 vehicle 
 persistence is complete, E4-3 repeatable delivery is complete, E4-4 repeatable theft is complete,
 and E4-5 intimidation is complete. E4-6 ambient events, E4-7 radio, E4-8 vehicle damage,
 repair, and wreck recovery, and E4-9 traffic crash reactions are complete. All Epic E4 stories
-are shipped. E5-2 six authored missions are complete, E5-4 walk-up shop panels and shop map icons
-are complete, E5-3 contacts and relationship state are complete, E5-6's phone UI is built, and
-E5-7 rain weather and wet materials are complete; the wider HUD/UI art pass, production-district
-art, characters, and demo build remain.
+are shipped. E5-2 six authored missions, progression, dialogue, and VO cue hooks are complete,
+E5-4 walk-up shop panels and shop map icons are complete, E5-3 contacts and relationship state are
+complete, E5-6's phone UI is built, and E5-7 rain weather and wet materials are complete; the wider
+HUD/UI art pass, production-district art, recorded VO, characters, and demo build remain.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -331,10 +331,13 @@ reads as intentional (CO1–CO7 in
 **E5-2:** six authored missions are built. `catalog.json` orders First Job, The Short Straw, Heavy
 Weather, The Quiet Part, Rain Check, and Last Light; each completion unlocks the next, and the
 phone's `CONTRACTS` tab starts an available contract. The five new missions use named office,
-market, boutique, and café anchors, step timers, a vehicle leg, and heat reports. The catalog saves
-its completed set and active id separately from the runner's step/checkpoint state, and a finished
+market, boutique, and café anchors, step timers, a vehicle leg, and heat reports. Every contract
+also carries Rosa or Kade dialogue at its opening, key beats, and close, with a logical VO cue per
+line; a missing recording is a silent placeholder behind the subtitle. The catalog saves its
+completed set and active id separately from the runner's step/checkpoint state, and a finished
 contract is never restored as active. The world suite covers the catalog, unlocking, starting,
-phone refusal states, and save/load progression.
+phone refusal states, dialogue beats, and save/load progression. Recorded VO and branching
+approaches remain.
 
 **E5-6:** the phone is built. `P` opens a paused device with `CONTRACTS`, `JOBS`, `CONTACTS`, and
 `MESSAGES` tabs plus a city-map shortcut; the pause menu exposes it for controller users. It reuses

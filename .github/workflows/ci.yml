@@ -160,6 +160,7 @@ jobs:
           for mission in first_job the_short_straw heavy_weather the_quiet_part rain_check last_light; do
             test -f "game/data/missions/$mission.json"
           done
+          test -f game/assets/audio/vo/README.md
           test -f game/assets/audio/engine_stall.wav
           test -f game/assets/audio/engine_restart.wav
           test -f README.md

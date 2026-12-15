@@ -174,6 +174,13 @@ When the active mission fails (death, leaving a vehicle-required step, or a time
 the reason and markers hide. `R` or D-pad Up retries from the last checkpoint with full health and
 the same step; it does nothing when no mission is failed. The input is ignored after completion.
 
+## Mission dialogue
+
+Contact lines appear automatically as subtitles above the interact prompt; there is no dialogue
+key and no choice prompt. A line holds for about 5.5 s, is replaced by the next authored beat, and
+clears when a beat has nothing to say, when the mission fails, or when a save loads. Recorded VO is
+optional: a missing cue leaves the subtitle and never interrupts play.
+
 ## Saving
 
 `F5` writes the slot selected in the pause menu. `F9` loads that slot, or the autosave if the slot

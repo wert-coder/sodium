@@ -10,6 +10,15 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Mission dialogue (E5-2 follow-up): every authored contract now carries contact dialogue at its
+  opening, key beats, and close. `MissionDefinition` parses and validates a `dialogue` array
+  (`at`, `speaker`, `text`, optional `voice`); unknown beats, duplicate lines, empty text, and
+  malformed cues are rejected. `MissionManager` emits `dialogue_line` when a beat opens, shows a
+  subtitle band above the interact prompt, and tries the cue at `assets/audio/vo/<cue>.wav` or
+  `.ogg`; a missing recording leaves the subtitle and never errors. A beat with no line clears the
+  band, failure and save load clear it too, and loading a save never replays an old beat. The world
+  suite grew from 736 to 757 checks with schema, HUD, beat emission, cue-path, and clear-on-load
+  coverage. Recorded VO and branching approaches remain.
 - Six authored missions (E5-2): the phone's new `CONTRACTS` tab lists **First Job**, **The Short
   Straw**, **Heavy Weather**, **The Quiet Part**, **Rain Check**, and **Last Light** in a fixed
   order. Finishing a contract records it and unlocks the next; a locked, active, failed, or
