@@ -153,6 +153,7 @@ jobs:
           test -f game/scripts/core/vehicle_impact.gd
           test -f game/scripts/ui/shop_menu.gd
           test -f game/scripts/ui/job_log.gd
+          test -f game/scripts/ui/phone.gd
           test -f game/scripts/world/contact_book.gd
           test -f game/assets/audio/engine_stall.wav
           test -f game/assets/audio/engine_restart.wav

@@ -1,7 +1,7 @@
 # Backlog
 
 **Status:** Active
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-15
 
 The backlog is ordered by value, not by ease. Priority: **P0** blocks the current milestone,
 **P1** required for the next milestone, **P2** valuable but deferrable, **P3** idea parking lot.
@@ -48,8 +48,10 @@ complete. E4-1 shops, garage, safehouse, and repairs are complete, E4-2 vehicle 
 persistence is complete, E4-3 repeatable delivery is complete, E4-4 repeatable theft is complete,
 and E4-5 intimidation is complete. E4-6 ambient events, E4-7 radio, E4-8 vehicle damage,
 repair, and wreck recovery, and E4-9 traffic crash reactions are complete. All Epic E4 stories
-are shipped. E5-4 walk-up shop panels and shop map icons are complete; the rest of Epic E5 is the
-production district.
+are shipped. E5-4 walk-up shop panels and shop map icons are complete, E5-3 contacts and
+relationship state are complete, E5-6's phone UI is built, and E5-7 rain weather and wet materials
+are complete; the wider HUD/UI art pass, production-district art, authored missions, characters,
+and demo build remain.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -326,6 +328,15 @@ reads as intentional (CO1–CO7 in
 
 ## Epic E5 — Production district (0.5)
 
+**E5-6:** the phone is built. `P` opens a paused, read-only device with `JOBS`, `CONTACTS`, and
+`MESSAGES` tabs plus a city-map shortcut; the pause menu exposes it for controller users. It reuses
+the contract desk's job and contact snapshots and the notification feed, refuses to stack on the
+other paused layers, and never accepts work or moves money. The wider HUD/UI art pass remains open.
+
+**E5-7:** rain weather and wet materials are built. The clock drives a rain particle field, wet
+street and puddle materials, reduced vehicle grip and braking, an ambience rain bed, fog, and
+pedestrian shelter routing, all covered by the world and ambient suites.
+
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
 | E5-1 | Art-pass Lowline district with kits | P0 | XL | 0.5 |
@@ -334,7 +345,7 @@ reads as intentional (CO1–CO7 in
 | E5-4 | Safehouse, garage, three shops | P0 | L | 0.5 ✅ |
 | E5-5 | Character base mesh + NPC variants | P0 | XL | 0.5 |
 | E5-6 | Full HUD/UI art pass + phone | P0 | L | 0.5 |
-| E5-7 | Rain weather + wet materials | P1 | L | 0.5 |
+| E5-7 | Rain weather + wet materials | P1 | L | 0.5 ✅ |
 | E5-8 | Public demo build | P0 | M | 0.5 |
 
 ## Epic E6 — Content build (0.6–0.9)

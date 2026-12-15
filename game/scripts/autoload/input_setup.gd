@@ -31,6 +31,7 @@ const ACTION_KEYS := {
 	"load_game": [KEY_F9],
 	"toggle_map": [KEY_M],
 	"toggle_jobs": [KEY_J],
+	"toggle_phone": [KEY_P],
 	"map_zoom_in": [KEY_EQUAL, KEY_KP_ADD],
 	"map_zoom_out": [KEY_MINUS, KEY_KP_SUBTRACT],
 	"toggle_traffic_debug": [KEY_F3],

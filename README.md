@@ -47,7 +47,7 @@ The first launch imports assets and may take a few seconds.
 # Headless integration test (549 checks: missions, checkpoints, save slots, autosave, minimap/map, shop map glyphs, signals, economy, vehicles, directional damage and skid audio, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, radio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# World acceptance (592 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors, street furniture, contract desk and contacts, and the save round-trip)
+# World acceptance (621 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors, street furniture, contract desk, contacts, phone, and the save round-trip)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
 
 # Economy acceptance (684 checks: shop panel rows/refusals, multi-box ammo quantities and reserve cap, repair/repaint/recovery rows, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, contact trust changes/save/load, safehouse rest, prompt precedence, ammo save/load)
@@ -105,7 +105,7 @@ The first launch imports assets and may take a few seconds.
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
 `traffic`, `pedestrians`, `pedestrian_activity`, `street_commerce`, `street_vendor`, `street_activity`, `gamepad`, `punch`, `shoot`, `police`, `officers`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
 `economy`, `carlot`, `courier`, `theft`, `intimidation`, `dawn`, `day`, `dusk`, `rain`, `storm`,
-`first_person`, `crouch`, `jobs`, `bench`, `facade`, `edge`, `coast`, `interior`,
+`first_person`, `crouch`, `jobs`, `phone`, `bench`, `facade`, `edge`, `coast`, `interior`,
 `interior_apartment`, `interior_boutique`, `interior_cafe`, `interior_home`, `interior_office`,
 `interior_pickup`, `interior_service`, `interior_upper`, `interior_upper_room`, `night_street`,
 `storefront`, `vehicle_prompt`, `vehicle_exit`, `vehicle_drive`, `vehicle_damage`, and
@@ -140,7 +140,8 @@ commands and rules.
 | Jump | `Space` | `A` / Cross |
 | Crouch | `C` | L3 |
 | Cycle camera | `V` | R3 |
-| Jobs & log | `J` | Pause menu → Jobs & Log | Categorised contracts, contacts, and notification history |
+| Jobs & log | `J` | Pause menu → Jobs & Log |
+| Phone | `P` | Pause menu → Phone |
 | Bandage a wound | `H` | D-pad Up |
 | Enter / exit vehicle | `F` | `Y` / Triangle |
 | Handbrake (driving) | `Space` | `LB` / `L1` |
@@ -259,6 +260,10 @@ for deadzones, sensitivity, and the full binding table.
 | --- | --- |
 | ![Pause menu with audio, camera settings, save slots, and quit](docs/media/screenshot-pause.png) | ![Mission failed HUD with retry prompt](docs/media/screenshot-failed.png) |
 
+| Phone jobs |
+| --- |
+| ![Phone panel showing four jobs with status, distance, and pay above city map and close actions](docs/media/screenshot-phone.png) |
+
 | Traffic lights and the F3 debug overlay | Pedestrians on the sidewalk graph |
 | --- | --- |
 | ![Signal masts at an intersection with the lane and light debug overlay](docs/media/screenshot-traffic.png) | ![Pedestrians crossing at a zebra crossing with the sidewalk graph and route overlay](docs/media/screenshot-pedestrians.png) |
@@ -332,6 +337,11 @@ the issue tracker, pull requests, CI, and release assets.
   `CONTACTS` tab shows both scores, the next threshold, lifetime completed/failed counts, and the
   last reason; a tier reached during a job is recorded in the notification log without replacing
   the job's own payout or failure toast
+- Phone (`P`): a paused, read-only device over the same run state, with `JOBS`, `CONTACTS`, and
+  `MESSAGES` tabs. Jobs mirror the contract desk's mission and three side jobs with status,
+  distance, and pay; contacts show each trust bar, tier, next threshold, lifetime counts, and last
+  reason; messages list the notification feed newest first. A city-map shortcut closes the phone
+  into the full map, and the pause menu exposes the phone for controller users
 - Per-district police heat: gunshots and pedestrian assaults raise a local meter that holds for
   8 s, then decays at 3/s. Six visible foot patrols walk the sidewalk graph with articulated rigs
   dressed as patrol, hi-vis traffic, or white-shirt sergeant officers, each with a badge, radio,

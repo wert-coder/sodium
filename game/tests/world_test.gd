@@ -67,6 +67,7 @@ func _ready() -> void:
 	await _check_injury_and_bandage()
 	await _check_job_log()
 	await _check_contacts()
+	await _check_phone()
 	await _check_street_furniture()
 	await _check_vehicle_prompt()
 	await _check_vehicle_transition()
@@ -2212,6 +2213,78 @@ func _check_contacts() -> void:
 	job_log.set_filter(JobLog.FILTER_ALL)
 	job_log.close()
 	_check(not job_log.is_open(), "the contact check closes the desk")
+
+
+func _check_phone() -> void:
+	var phone := main.get("phone") as Phone
+	_check(phone != null, "main scene owns a phone")
+	if phone == null:
+		return
+	_check(not phone.is_open(), "phone starts closed")
+	_check(InputMap.has_action("toggle_phone"), "phone has an input action")
+	_check(
+		InputSetup.has_keyboard_binding("toggle_phone"),
+		"phone has a keyboard binding"
+	)
+	var job_log := main.get_node_or_null("JobLog") as JobLog
+	_check(job_log != null, "phone reads the contract desk")
+	if job_log == null:
+		return
+	job_log.open()
+	phone.open()
+	_check(not phone.is_open(), "phone refuses to stack on the contract desk")
+	job_log.close()
+	phone.open()
+	_check(phone.is_open() and get_tree().paused, "phone opens and pauses the tree")
+	_check(phone.tab() == Phone.TAB_JOBS, "phone starts on jobs")
+	var jobs := phone.job_entries()
+	_check(jobs.size() == 4, "phone lists the mission and three side jobs")
+	var categories := {}
+	for job in jobs:
+		categories[str(job.get("category", ""))] = true
+	for category in ["MISSION", "DELIVERY", "THEFT", "SHAKEDOWN"]:
+		_check(categories.has(category), "phone categorises %s" % category)
+	phone.set_tab(Phone.TAB_CONTACTS)
+	_check(phone.tab() == Phone.TAB_CONTACTS, "phone switches to contacts")
+	var people := phone.contact_entries()
+	_check(people.size() == 2, "phone shows both contacts")
+	var names := []
+	for person in people:
+		names.append(str(person.get("title", "")))
+		_check(
+			int(person.get("trust", -1)) >= 0 and int(person.get("trust", 101)) <= 100,
+			"a phone contact keeps a clamped trust score"
+		)
+		_check(not str(person.get("last", "")).is_empty(), "a phone contact keeps its history")
+	_check(names.has("Rosa") and names.has("Kade"), "phone names both contacts")
+	phone.set_tab(Phone.TAB_MESSAGES)
+	_check(phone.tab() == Phone.TAB_MESSAGES, "phone switches to messages")
+	var messages := phone.messages()
+	_check(not messages.is_empty(), "phone lists recorded messages")
+	if not messages.is_empty():
+		_check(
+			str(messages[0].get("message", "")) == str(GameState.notifications[-1].get("message", "")),
+			"phone shows the newest message first"
+		)
+	_check(
+		phone.get_node("Root").find_children("*", "Button", true, false).size() >= 5,
+		"phone keeps its tabs and footer actions"
+	)
+	phone.show_map()
+	_check(not phone.is_open(), "the map shortcut closes the phone")
+	var map_screen := get_tree().get_first_node_in_group("map_screen") as MapScreen
+	_check(map_screen != null and map_screen.is_open(), "the map shortcut opens the city map")
+	if map_screen != null:
+		map_screen.close()
+	phone.open()
+	_check(phone.is_open() and get_tree().paused, "phone reopens after the map")
+	phone.close()
+	_check(not phone.is_open() and not get_tree().paused, "phone closes and resumes")
+	var pause_menu := main.get_node_or_null("PauseMenu")
+	_check(
+		pause_menu != null and pause_menu.get("phone_button") != null,
+		"the pause menu exposes the phone"
+	)
 
 
 func _check_street_furniture() -> void:

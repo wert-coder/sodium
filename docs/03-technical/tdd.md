@@ -3,7 +3,7 @@
 **Status:** Active
 **Version:** 0.1
 **Engine:** Godot 4.7.2 (standard, GDScript)
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-15
 
 This document describes how the game is built. Gameplay intent lives in the
 [GDD](../02-game-design/gdd.md). Decisions with long-term consequences are recorded as
@@ -126,6 +126,7 @@ game/
 │       ├── map_screen.gd      # Full map with pan/zoom
 │       ├── shop_menu.gd       # Paused walk-up shop panel and ammo count
 │       ├── job_log.gd         # Contract desk, contacts tab, and notification log
+│       ├── phone.gd            # Read-only phone with jobs, contacts, messages, and map
 │       └── pause_menu.gd      # Pause, settings, save slots, quit
 ├── tests/
 │   ├── smoke_test.gd          # Headless integration checks
@@ -823,7 +824,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 | Radio | `tests/radio_test.tscn` | Station registry, generated audio, Radio bus/send, enter/exit and resume, power persistence, sequencing, HUD, pause, slider, save exclusion, death cleanup |
 | Damage | `tests/damage_test.tscn` | Wear curves and floors, steering pull, live smoke, stall/cooldown/restart, HUD states, stall/restart audio, directional repair, car-to-car closing speed/push/spin, live two-car shunt, wreck recovery, save round-trip |
 | Economy | `tests/economy_test.tscn` | Ammo packs, multi-box quantities and cap, shop panel rows/refusals, repair quotes, garage drive-in and transactions, car/wall crash condition, car purchase and persistence, safehouse rest, prompt precedence, contact trust changes and save/load, ammo persistence |
-| World | `tests/world_test.tscn` | Clock/weather, layered ambience and street events, schedules, animation state, foot grounding/IK, view modes, injury, furniture, interiors, scale contract, contracts/contacts tabs, save round-trip |
+| World | `tests/world_test.tscn` | Clock/weather, layered ambience and street events, schedules, animation state, foot grounding/IK, view modes, injury, furniture, interiors, scale contract, contracts/contacts/phone tabs, save round-trip |
 | Streaming | `tests/streaming_test.tscn` | Cell coverage, budgets, entity persistence |
 | Traffic soak | `tests/traffic_soak.tscn` | Traffic deadlock/stall soak |
 
@@ -855,7 +856,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
   mission fixtures, plus a simulated gamepad-only First Job run (549 checks).
-- The dedicated world acceptance scene adds 592 checks: clock/weather state, day/night/rain/site
+- The dedicated world acceptance scene adds 621 checks: clock/weather state, day/night/rain/site
   bed mixing, street-event selection and pacing, deterministic puddle
   and wet-grip behaviour, `CitySchedule` crowd/traffic rules, the shared animation state on the
   player/crowd/police, toe-based player stance planting with slope tilt, crowd and police curb
@@ -874,7 +875,8 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   rain priority, street-bench and doorway queries, seated offset/blend, foreground phone prop, and
   shelter routing), view-mode and crouch switching, running pace, bleeding/bandaging,
   street-furniture interaction, enterable ground-floor and upper-floor rooms, interior services
-  and mission anchors, the contract desk's four job cards and contacts tab, relationship tier math
+  and mission anchors, the contract desk's four job cards and contacts tab, the phone's jobs,
+  contacts, messages, modal, and map-shortcut checks, relationship tier math
   and signal wiring, the scale/texel contract, and the save round-trip.
 - The dedicated melee acceptance scene adds 143 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,

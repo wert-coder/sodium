@@ -24,6 +24,7 @@ const PauseMenuScript := preload("res://scripts/ui/pause_menu.gd")
 const MinimapScript := preload("res://scripts/ui/minimap.gd")
 const MapScreenScript := preload("res://scripts/ui/map_screen.gd")
 const JobLogScript := preload("res://scripts/ui/job_log.gd")
+const PhoneScript := preload("res://scripts/ui/phone.gd")
 const ShopMenuScript := preload("res://scripts/ui/shop_menu.gd")
 const ContactBookScript := preload("res://scripts/world/contact_book.gd")
 const StreetInteractorScript := preload("res://scripts/world/street_interactor.gd")
@@ -58,6 +59,7 @@ var delivery_job: DeliveryJob = null
 var theft_job: TheftJob = null
 var intimidation_job: IntimidationJob = null
 var job_log: JobLog = null
+var phone: Phone = null
 var shop_menu: ShopMenu = null
 var contact_book: ContactBook = null
 var street_interactor: StreetInteractor = null
@@ -274,6 +276,14 @@ func _ready() -> void:
 	job_log.name = "JobLog"
 	add_child(job_log)
 	job_log.setup(player, mission, contact_book)
+
+	# The phone is a second read-only view over the contract desk, contact
+	# book, and notification feed. It is built after the desk so opening it
+	# always sees current run state.
+	phone = PhoneScript.new()
+	phone.name = "Phone"
+	add_child(phone)
+	phone.setup(player, job_log, contact_book)
 
 	# Benches and streetlights are batched per cell; one global interactor
 	# queries those caches and yields to boards, services, and mission prompts.

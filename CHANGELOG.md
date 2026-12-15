@@ -10,6 +10,15 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Phone UI (E5-6): `P` opens a paused phone over the live session with `JOBS`, `CONTACTS`, and
+  `MESSAGES` tabs and a city-map shortcut. Jobs reuse the contract desk's mission and three side-job
+  entries with live status, distance, and pay; contacts show Rosa and Kade's tier, trust bar, next
+  threshold, lifetime counts, and last reason; messages list the notification feed newest first
+  with category colour and time. The phone is read-only — it never accepts work, pays money, or
+  starts a run — and refuses to stack on the pause menu, contract desk, shop, or map. The pause
+  menu exposes it for controller users, `M` closes it into the full map, and `Esc` or `P` returns
+  to play. The world suite grew from 592 to 621 checks with tab, data, modal, map-shortcut, and
+  pause-menu coverage; a `phone` screenshot and docs are included.
 - Two contacts and relationship state (E5-3): Rosa the fixer and Kade the fence now remember how
   the player works. Rosa starts at 12 trust and gains 4 per delivered parcel and 10 per completed
   mission, losing 2 when a parcel expires. Kade starts at 8 and gains 6 per car handed to the chop
