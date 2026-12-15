@@ -19,7 +19,9 @@ warning, while signing and notarisation stay a release-time decision.
 
 All three embed the PCK, use Forward+, and exclude `tests/*` plus the two mission fixtures that only
 exist for the test suites. The macOS preset uses the testing distribution type with signing and
-notarisation disabled, so Gatekeeper warns on first launch.
+notarisation disabled, so Gatekeeper warns on first launch. Universal and arm64 macOS exports require
+ETC2/ASTC texture import, so `rendering/textures/vram_compression/import_etc2_astc` is enabled in
+`game/project.godot`; disabling it fails the macOS preset with a configuration error.
 
 ## Version
 
@@ -65,10 +67,11 @@ them.
 ## CI
 
 [`demo-build.yml`](../../.github/workflows/demo-build.yml) runs the same script on Ubuntu for a
-manual `workflow_dispatch` or a `v*` tag. It downloads the Linux editor and the export templates,
-exports all three presets, and uploads `sodium-demo` as a workflow artifact. macOS signing still
-requires a macOS runner and project certificates, so the workflow intentionally ships unsigned
-packages.
+manual `workflow_dispatch`, a `v*` tag, or a pull request that changes the demo pipeline. It
+downloads the Linux editor and the export templates, exports all three presets, checks the archive
+contents, boots the Linux package headlessly, and uploads `sodium-demo` as a workflow artifact.
+macOS signing still requires a macOS runner and project certificates, so the workflow intentionally
+ships unsigned packages.
 
 ## Verification
 
