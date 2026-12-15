@@ -1,7 +1,7 @@
 # Architecture
 
 **Status:** Active
-**Last updated:** 2026-12-10
+**Last updated:** 2026-12-15
 
 This is the map of the codebase: what exists, who owns what, and which direction dependencies may
 flow. Keep it current when modules move.
@@ -298,15 +298,20 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
   Pursuit cruisers are children of the same director in group `police_cruisers`; they are pooled
   and retired rather than streamed, and never join `traffic` or `cars`.
 - `MapScreen` is a separate `CanvasLayer` (layer 15) owned by `main`, below the pause menu
-  (layer 20). It pauses the tree while open and refuses to open over the pause menu; the pause
-  menu refuses to open over it.
+  (layer 20). It pauses the tree while open and refuses to open over the pause menu or phone; the
+  pause menu and phone refuse to open over it.
 - `ShopMenu` is a `CanvasLayer` (layer 17) shared by all three walk-up services. It builds its
   panel on first use, pauses the tree, releases the mouse, and refuses to open over the pause
-  menu, map screen, or contract desk; those layers check `shop_menu` before opening in turn. The
-  minimap and full map read `service_points` for their glyphs and do not own shop state.
+  menu, map screen, contract desk, or phone; those layers check `shop_menu` before opening in turn.
+  The minimap and full map read `service_points` for their glyphs and do not own shop state.
 - `JobLog` is the read-only contract desk `CanvasLayer` (layer 16). It reads the mission runner,
   the three side jobs, the contact book, and `GameState.notifications`; it never accepts work or
   mutates run state. `J` opens it during play and the pause menu exposes the same panel.
+- `Phone` is the read-only phone `CanvasLayer` (layer 18). It reuses `JobLog`'s contract and
+  contact snapshots plus `GameState.notifications`, adds a jobs/contacts/messages device frame and
+  a map shortcut, and never accepts work, pays money, or starts a run. `P` opens it during play,
+  the pause menu exposes it for controller users, and it refuses to stack on the other paused
+  layers.
 - `ContactBook` is a plain node in group `contact_book`. It listens to `mission_completed` and the
   side-job delivered/collected/expired/failed signals, owns the two saved trust scores, and emits
   `relationship_changed` for UI. It pays no money and starts no work; the job boards remain the

@@ -30,7 +30,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 592 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 621 acceptance checks cover the live clock,
    weather, layered city ambience and scheduled street events, wet-road grip and puddles,
    time-and-weather crowd/traffic schedules, the shared
    idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
@@ -587,8 +587,21 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | CO3 | Let a parcel expire, lose a theft car, or fail a shakedown, then reopen the tab | The contact loses 2 trust and the failure count rises; the job's own failure toast is not replaced by a tier message |
 | CO4 | Cross 20, 50, and 80 trust | The card and detail panel read `KNOWN`, `TRUSTED`, and `INNER CIRCLE`; a direct tier change shows "Rosa is now KNOWN" and a job-driven tier change is recorded in the notification log without replacing the payout toast |
 | CO5 | Save with trust and counters, reset the contacts, then load; also load a save without a `contacts` block | The saved trust, completed/failed counts, and last reason return; the legacy save restores the authored starting trust and zero counters |
-| CO6 | Run `world_test.tscn` and `economy_test.tscn` | 592 and 684 checks pass, including the contact book, tier math, live job-signal wiring, contacts tab, and save round-trip |
+| CO6 | Run `world_test.tscn` and `economy_test.tscn` | 621 and 684 checks pass, including the contact book, tier math, live job-signal wiring, contacts tab, and save round-trip |
 | CO7 | Review the contacts tab at 1080p with keyboard and gamepad | Five filter buttons, both cards, and the detail card fit without clipping; focus order reaches the cards; the map button is disabled for a contact because a person has no world marker |
+
+### Phone
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| PH1 | Press `P` during play, then `P` again | The phone opens over a paused, dimmed world with `JOBS`, `CONTACTS`, and `MESSAGES` tabs; the second press closes it and resumes |
+| PH2 | Open `JOBS` | The mission and three side jobs appear with live status, distance, and pay; no row starts or accepts work |
+| PH3 | Open `CONTACTS` | Rosa and Kade appear with tier, trust bar, next threshold, lifetime completed/failed counts, and last reason |
+| PH4 | Open `MESSAGES` after a job and a tier change | Notifications appear newest first with category colour and time; the newest message matches the HUD feed |
+| PH5 | Press `M` or the `CITY MAP` button | The phone closes and the full map opens at the player; closing the map resumes play |
+| PH6 | Try to open the phone over the pause menu, contract desk, shop, or map, and vice versa | Only one paused layer opens; the phone refuses to stack and never traps input |
+| PH7 | Open the pause menu with a gamepad | A `PHONE` button appears beside the map and jobs buttons and opens the same device |
+| PH8 | Launch `--screenshot=phone` | Four job cards, the three tabs, the clock/weather/cash header, and the city-map and close actions read at 1280×720 |
 
 ### Vehicles
 

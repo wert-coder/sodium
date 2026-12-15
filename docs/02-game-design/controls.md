@@ -1,7 +1,7 @@
 # Controls
 
 **Status:** Active
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-15
 
 ## Principles
 
@@ -22,6 +22,7 @@
 | Crouch | `C` | L3 | 2.8 m/s, lower camera, quieter footsteps, no jump |
 | Cycle view | `V` | R3 | Third → second (close shoulder) → first; the weapon auto-switch respects the choice |
 | Jobs & log | `J` | Pause menu → Jobs & Log | Read-only contract desk with category filters, live distances, contact trust, and notification history |
+| Phone | `P` | Pause menu → Phone | Read-only jobs, contacts, messages, and a city-map shortcut |
 | Bandage | `H` | D-pad Up | Stops bleeding and clears recordable wounds; two carried |
 | Enter / exit vehicle | `F` | `Y` / Triangle | Within 4.5 m of a car |
 | Interact | `E` | `X` / Square | Mission markers, benches, bins, hydrants, and streetlight switches |
@@ -144,6 +145,16 @@ be open at the same time: whichever is open keeps the close input, and the other
 The minimap above the health bar is always visible during play. It redraws 10 times per second,
 centres on the player, and shows the objective, drivable cars, the safehouse, and a rotating
 player arrow with `N` at the top. Ambient traffic is deliberately not shown.
+
+## Phone
+
+`P` or the pause menu's **PHONE** button opens a read-only phone and pauses the simulation.
+`JOBS` lists the mission and three side jobs with live status, distance, and pay; `CONTACTS`
+shows Rosa and Kade with their tier, trust bar, next threshold, lifetime counts, and last reason;
+`MESSAGES` lists the notification feed newest first. The footer's **CITY MAP** button closes the
+phone and opens the full map, and `M` does the same. `P`, `Esc`, or `B`/Circle closes the phone
+and resumes. The phone never accepts work, pays money, or starts a run, and it refuses to stack on
+the pause menu, contract desk, shop panel, or map.
 
 ## Developer tools
 

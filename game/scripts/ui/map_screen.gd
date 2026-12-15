@@ -96,7 +96,7 @@ func toggle() -> void:
 
 
 func open() -> void:
-	if visible or _pause_menu_open():
+	if visible or _pause_menu_open() or _phone_open():
 		return
 	visible = true
 	center_world = _player_world()
@@ -386,6 +386,11 @@ func _refresh_hint() -> void:
 		]
 	else:
 		hint_label.text = "Drag to pan · Scroll or +/- to zoom · M or Esc to close"
+
+
+func _phone_open() -> bool:
+	var phone := get_tree().get_first_node_in_group("phone")
+	return phone != null and phone.has_method("is_open") and bool(phone.call("is_open"))
 
 
 func _pause_menu_open() -> bool:

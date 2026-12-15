@@ -92,7 +92,7 @@ func is_open() -> bool:
 
 
 func _other_modal_open() -> bool:
-	for group in ["pause_menu", "job_log", "map_screen"]:
+	for group in ["pause_menu", "job_log", "map_screen", "phone"]:
 		var modal := get_tree().get_first_node_in_group(group)
 		if modal == null:
 			continue

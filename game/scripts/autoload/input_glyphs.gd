@@ -44,6 +44,7 @@ const GLYPHS := {
 	"weapon_pistol": ["2", "D-pad Right", "D-pad Right"],
 	"toggle_map": ["M", "View", "Create"],
 	"toggle_jobs": ["J", "Pause menu", "Options"],
+	"toggle_phone": ["P", "Pause menu", "Options"],
 	"release_mouse": ["Esc", "Menu", "Options"],
 	"cancel": ["Esc", "B", "Circle"],
 	"accelerate": ["W", "RT", "R2"],

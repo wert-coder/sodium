@@ -95,7 +95,7 @@ func _input(event: InputEvent) -> void:
 	if get_viewport().is_input_handled():
 		return
 	if event.is_action_pressed("toggle_jobs"):
-		if _pause_menu_open() or _shop_open():
+		if _pause_menu_open() or _shop_open() or _phone_open():
 			return
 		toggle()
 		get_viewport().set_input_as_handled()
@@ -113,6 +113,17 @@ func _pause_menu_open() -> bool:
 func _shop_open() -> bool:
 	var shop := get_tree().get_first_node_in_group("shop_menu")
 	return shop != null and shop.has_method("is_open") and bool(shop.call("is_open"))
+
+
+func _phone_open() -> bool:
+	var phone := get_tree().get_first_node_in_group("phone")
+	return phone != null and phone.has_method("is_open") and bool(phone.call("is_open"))
+
+
+## Test and UI hook: rebuild the contract data without opening the desk. The
+## phone reads the same entries while it is the visible paused layer.
+func refresh_now() -> void:
+	_refresh()
 
 
 func toggle() -> void:
@@ -165,6 +176,9 @@ func contact_entries() -> Array[Dictionary]:
 		var next_text := (
 			"Next tier at %d" % next_tier if next_tier >= 0 else "Top tier"
 		)
+		var last_text := String(person.get("last", ""))
+		if last_text.is_empty():
+			last_text = "No history yet"
 		result.append({
 			"id": "contact_%s" % contact_id,
 			"contact_id": contact_id,
@@ -190,6 +204,8 @@ func contact_entries() -> Array[Dictionary]:
 			"trust": trust,
 			"tier": String(person.get("tier", "STRANGER")),
 			"next_tier": next_text,
+			"role": String(person.get("role", "Contact")),
+			"last": last_text,
 		})
 	return result
 

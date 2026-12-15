@@ -647,6 +647,12 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				job_log.open()
 			else:
 				push_warning("[Screenshot] JobLog not found")
+		"phone":
+			var phone := player.get_parent().get_node_or_null("Phone") as Phone
+			if phone != null:
+				phone.open()
+			else:
+				push_warning("[Screenshot] Phone not found")
 		"night_street":
 			# Stand in the pool of the nearest working practical, looking back
 			# at the lit head. Broken and flickering fixtures are covered by the

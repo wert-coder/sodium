@@ -1,7 +1,7 @@
 # UI / UX
 
 **Status:** Active (slice rules implemented)
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-15
 
 ## UX principles
 
@@ -100,7 +100,7 @@ a shared theme resource.
 | Settings | Audio, video, controls, accessibility | Partial: audio and camera (0.2) |
 | Map | City grid, player, objective, drivable cars, safehouse, shops, pan/zoom | Built (0.2, E2-7; shops E5-4) |
 | Shop | Ammo boxes with quantity, repair/repaint/recover, used-car purchase, cash | Built (E5-4) |
-| Phone | Contacts, jobs, messages | Not built |
+| Phone | Contacts, jobs, messages, map shortcut | Built (E5-6) |
 | Garage | Vehicle list, repair, customise | Repair bay and shop panel built (E4-1, E5-4); list/customise pending |
 
 ## Map and minimap (E2-7)

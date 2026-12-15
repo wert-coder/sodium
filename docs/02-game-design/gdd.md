@@ -3,7 +3,7 @@
 **Status:** Active (living document)
 **Version:** 0.1
 **Owner:** Design
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-15
 
 This is the master design reference. It describes the intended game, not only the current build.
 Where the slice differs, it is called out explicitly. Technical implementation lives in the
@@ -97,7 +97,7 @@ superhero. They get tired, bleed, and can be talked out of a job.
 | Block | ✅ hold | Directional guard, parry |
 | Firearms | ✅ pistol aim/fire/reload; cover drill | Multiple guns, enemy fire, player cover snapping |
 | Stealth | — | Crouch, takedown, visibility meter |
-| Phone | — | Contacts, jobs, map, camera |
+| Phone | ✅ read-only jobs, contacts, messages, map shortcut | Contacts, jobs, map, camera |
 | Inventory | — | Small, diegetic (pockets, trunk) |
 
 The player, crowd, and police share one animation state machine: idle, walk, run, aim, hit, and

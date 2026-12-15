@@ -21,6 +21,7 @@ var autosave_load_button: Button
 var resume_button: Button
 var map_button: Button
 var jobs_button: Button
+var phone_button: Button
 var quit_button: Button
 var status_label: Label
 var hint_label: Label
@@ -108,7 +109,7 @@ func is_open() -> bool:
 
 ## True while a child modal already owns the paused input and mouse.
 func _modal_open() -> bool:
-	for group in ["job_log", "shop_menu"]:
+	for group in ["job_log", "shop_menu", "phone"]:
 		var modal := get_tree().get_first_node_in_group(group)
 		if modal == null:
 			continue
@@ -192,6 +193,10 @@ func _build_ui() -> void:
 	jobs_button = _make_menu_button("JOBS & LOG", "secondary", 42.0)
 	jobs_button.pressed.connect(_on_jobs_pressed)
 	rail.add_child(jobs_button)
+
+	phone_button = _make_menu_button("PHONE", "secondary", 42.0)
+	phone_button.pressed.connect(_on_phone_pressed)
+	rail.add_child(phone_button)
 
 	quit_button = _make_menu_button("QUIT TO DESKTOP", "danger", 42.0)
 	quit_button.pressed.connect(_on_quit_pressed)
@@ -374,6 +379,8 @@ func _build_ui() -> void:
 
 	var system_card := _section_card(controls, "SYSTEM")
 	_add_control_line(system_card, "Map", "toggle_map")
+	_add_control_line(system_card, "Jobs & log", "toggle_jobs")
+	_add_control_line(system_card, "Phone", "toggle_phone")
 	_add_control_line(system_card, "Resume", "release_mouse")
 	_refresh_controls()
 
@@ -536,6 +543,14 @@ func _on_jobs_pressed() -> void:
 	var job_log := get_tree().get_first_node_in_group("job_log") as JobLog
 	if job_log != null:
 		job_log.open()
+
+
+func _on_phone_pressed() -> void:
+	Sfx.play("ui_click", -8.0)
+	close()
+	var phone := get_tree().get_first_node_in_group("phone") as Phone
+	if phone != null:
+		phone.open()
 
 
 func _add_slider_row(box: VBoxContainer, label_text: String, bus_name: String) -> void:
