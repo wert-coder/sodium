@@ -30,7 +30,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 736 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 757 acceptance checks cover the live clock,
    weather, layered city ambience and scheduled street events, wet-road grip and puddles,
    time-and-weather crowd/traffic schedules, the shared
    idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
@@ -48,7 +48,8 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    view-mode, crouch, running pace, bleeding/bandage, save round-trip, street-furniture
    interaction (including planned broken and flickering streetlights that stay dark), job/
    notification log and the contacts tab, the six-contract catalog with sequential unlock, phone
-   contract start, arrival and heat steps, save/load progression, enterable ground-floor rooms (open doorway, room volume,
+   contract start, arrival and heat steps, dialogue beats and voice cues, save/load progression,
+   enterable ground-floor rooms (open doorway, room volume,
    batched dressing,
    practical lighting, solid furniture, walkable floor, distinct shop/office/lobby floor plans,
    and the 0.90 m shop / 0.55 m office entry recess), street commerce (planned café tables,
@@ -588,7 +589,7 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | CO3 | Let a parcel expire, lose a theft car, or fail a shakedown, then reopen the tab | The contact loses 2 trust and the failure count rises; the job's own failure toast is not replaced by a tier message |
 | CO4 | Cross 20, 50, and 80 trust | The card and detail panel read `KNOWN`, `TRUSTED`, and `INNER CIRCLE`; a direct tier change shows "Rosa is now KNOWN" and a job-driven tier change is recorded in the notification log without replacing the payout toast |
 | CO5 | Save with trust and counters, reset the contacts, then load; also load a save without a `contacts` block | The saved trust, completed/failed counts, and last reason return; the legacy save restores the authored starting trust and zero counters |
-| CO6 | Run `world_test.tscn` and `economy_test.tscn` | 736 and 684 checks pass, including the contact book, tier math, live job-signal wiring, contacts tab, contract catalog progression, and save round-trip |
+| CO6 | Run `world_test.tscn` and `economy_test.tscn` | 757 and 684 checks pass, including the contact book, tier math, live job-signal wiring, contacts tab, contract catalog progression, dialogue beats, and save round-trip |
 | CO7 | Review the contacts tab at 1080p with keyboard and gamepad | Five filter buttons, both cards, and the detail card fit without clipping; focus order reaches the cards; the map button is disabled for a contact because a person has no world marker |
 
 ### Phone
@@ -674,7 +675,21 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | CT7 | Fail any catalog contract, then open the phone | The contract reads `FAILED` and cannot be restarted from the phone; the HUD `R` retry resumes its checkpoint |
 | CT8 | Save with The Short Straw active, relaunch, load | The completed set and active contract restore; The Short Straw resumes on its saved step and First Job is not restarted |
 | CT9 | Load a save made after First Job completion | First Job stays complete, The Short Straw stays available, and no finished contract is marked active |
-| CT10 | Run `world_test.tscn` | 736 checks pass, including catalog order, unlock, start, refusal states, anchors, `arrive`/`heat` fields, and save/load progression |
+| CT10 | Run `world_test.tscn` | 757 checks pass, including catalog order, unlock, start, refusal states, anchors, `arrive`/`heat` fields, dialogue beats, and save/load progression |
+| CT11 | Reach any authored beat with a line | The speaker and text match the mission JSON above the interact prompt; the cue name is listed in the definition |
+| CT12 | Save mid-contract, relaunch, load | No stale subtitle appears on load; the next authored beat shows its own line |
+
+### Mission dialogue
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| MD1 | Launch a new run | Rosa's opening line appears above the interact prompt, the objective stays visible, and the band fades after about 5.5 s |
+| MD2 | Collect the package | The delivery beat replaces the line without stacking two subtitles; a beat with no line clears the band |
+| MD3 | Complete First Job | Rosa's closing line appears in the dialogue band while the payout uses the toast slot |
+| MD4 | Fail a contract, then press `R` | Failure clears the subtitle; retry does not replay the previous line |
+| MD5 | Save mid-contract, relaunch, load | No stale subtitle appears; the next beat shows its own line |
+| MD6 | Add `assets/audio/vo/rosa_first_job_start.wav`, then launch | The cue plays through the mission Voice player; removing the file returns to subtitle-only with no error |
+| MD7 | Break a definition's `dialogue` (unknown `at`, duplicate `at`, empty speaker, bad cue) | The console lists the validation error and the mission does not start |
 
 ### Save/load
 

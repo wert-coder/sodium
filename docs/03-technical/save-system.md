@@ -171,6 +171,9 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
 | `contacts.<id>.last` | string | Short reason for the most recent counted change; shown on the contact card. |
 | `meta.*` | object | Informational mirror of the save. Readers derive metadata from the root fields and ignore a stale mirror. |
 
+Mission dialogue is transient and is not written to the save. Loading clears the subtitle band, so
+a restored contract never shows a line left over from the replaced session.
+
 ## Write procedure (v2)
 
 1. Gather data from the player (group `player`), mission (group `mission`), mission catalog

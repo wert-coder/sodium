@@ -526,6 +526,9 @@ definition → step 0 → step 1 → … → done
   `time_limit` step reaching zero fails the run.
 - A step `heat` value calls `PoliceDirector.report_crime()` at the completed position before the
   next beat starts. The response is real district pressure, not a scripted chase.
+- Authored `dialogue` lines fire on `start`, a step id, and `complete`. The runner shows the
+  subtitle and tries the line's optional voice cue; a step without a line clears the previous one.
+  Loading a save clears the band instead of replaying a beat.
 - Failure hides markers and shows the reason with `{retry_mission} — Retry mission`.
 - `R` or D-pad Up restores the checkpoint position, full health, the active step, and a fresh
   step timer.
@@ -539,15 +542,21 @@ definition → step 0 → step 1 → … → done
 
 `test_run.json` proves a second one-step mission runs through the same code. `checkpoint_run.json`
 adds a vehicle-required step and a timed step for failure/retry coverage. The five E5-2 contracts
-add `arrive` escape beats, a timed vehicle leg, and heat reports; all six resolve named interior
-anchors through `CityGenerator.interior_anchor()`.
+add `arrive` escape beats, a timed vehicle leg, heat reports, and authored dialogue at their
+opening, key beats, and close; all six resolve named interior anchors through
+`CityGenerator.interior_anchor()`. Dialogue voice cues are logical names that resolve to
+`assets/audio/vo/<cue>.wav` or `.ogg`; a missing recording is a silent placeholder.
 
 ### 8.8 HUD and maps
 
 Built in code as a `CanvasLayer` with a full-rect `Control`:
 
 - Cash label (top-left), objective panel (top-right), health bar (bottom-left),
-  interaction prompt (bottom-centre), speed (bottom-right), toast (top-centre), controls hint.
+  interaction prompt (bottom-centre), speed (bottom-right), toast (top-centre), mission dialogue
+  (above the prompt), controls hint.
+- Mission dialogue is a separate band from the toast: `show_dialogue(speaker, text)` holds for
+  5.5 s, `clear_dialogue()` hides it, and a missing VO cue leaves the subtitle in place. The band
+  never captures input and clears on a line-less beat, failure, or save load.
 - Police panel under the cash label: current district and tier, a 0–100 heat bar, and numeric heat.
   `set_police_heat()` ignores districts other than the one currently displayed.
 - A full-rect `DamageOverlay` under the HUD labels flashes red for 0.3 s when police fire lands.
@@ -837,7 +846,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
 | Radio | `tests/radio_test.tscn` | Station registry, generated audio, Radio bus/send, enter/exit and resume, power persistence, sequencing, HUD, pause, slider, save exclusion, death cleanup |
 | Damage | `tests/damage_test.tscn` | Wear curves and floors, steering pull, live smoke, stall/cooldown/restart, HUD states, stall/restart audio, directional repair, car-to-car closing speed/push/spin, live two-car shunt, wreck recovery, save round-trip |
 | Economy | `tests/economy_test.tscn` | Ammo packs, multi-box quantities and cap, shop panel rows/refusals, repair quotes, garage drive-in and transactions, car/wall crash condition, car purchase and persistence, safehouse rest, prompt precedence, contact trust changes and save/load, ammo persistence |
-| World | `tests/world_test.tscn` | Clock/weather, layered ambience and street events, schedules, animation state, foot grounding/IK, view modes, injury, furniture, interiors, scale contract, contract catalog/progression/phone tabs, save round-trip |
+| World | `tests/world_test.tscn` | Clock/weather, layered ambience and street events, schedules, animation state, foot grounding/IK, view modes, injury, furniture, interiors, scale contract, contract catalog/progression, dialogue, phone tabs, save round-trip |
 | Streaming | `tests/streaming_test.tscn` | Cell coverage, budgets, entity persistence |
 | Traffic soak | `tests/traffic_soak.tscn` | Traffic deadlock/stall soak |
 
@@ -869,7 +878,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
   mission fixtures, plus a simulated gamepad-only First Job run (549 checks).
-- The dedicated world acceptance scene adds 736 checks: clock/weather state, day/night/rain/site
+- The dedicated world acceptance scene adds 757 checks: clock/weather state, day/night/rain/site
   bed mixing, street-event selection and pacing, deterministic puddle
   and wet-grip behaviour, `CitySchedule` crowd/traffic rules, the shared animation state on the
   player/crowd/police, toe-based player stance planting with slope tilt, crowd and police curb
@@ -889,8 +898,9 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   shelter routing), view-mode and crouch switching, running pace, bleeding/bandaging,
   street-furniture interaction, enterable ground-floor and upper-floor rooms, interior services
   and mission anchors, the contract desk's four job cards and contacts tab, the six-contract
-  catalog with sequential unlock, phone contract start, arrival and heat steps, save/load progression, the phone's
-  contracts, jobs, contacts, messages, modal, and map-shortcut checks, relationship tier math
+  catalog with sequential unlock, phone contract start, arrival and heat steps, dialogue beats and
+  voice cues, save/load progression, the phone's contracts, jobs, contacts, messages, modal, and
+  map-shortcut checks, relationship tier math
   and signal wiring, the scale/texel contract, and the save round-trip.
 - The dedicated melee acceptance scene adds 143 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,

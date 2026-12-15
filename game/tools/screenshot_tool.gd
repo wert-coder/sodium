@@ -48,6 +48,7 @@ extends Node
 ##   Godot --path game -- --screenshot=interior_boutique|interior_cafe|interior_home|interior_office|interior_pickup|interior_service
 ##   Godot --path game -- --screenshot=interior_upper|interior_upper_room|interior_apartment
 ##   Godot --path game -- --screenshot=phone
+##   Godot --path game -- --screenshot=dialogue
 ##
 ## Output: user://sodium_screenshot_<scenario>.png
 
@@ -120,6 +121,14 @@ func _run() -> void:
 		var toast_panel := hud.get("_toast_panel") as Control
 		if toast_panel != null:
 			toast_panel.modulate.a = 0.0
+		# Dialogue is transient too. Only the dedicated dialogue capture stages
+		# a line; every other scenario documents the world without it.
+		var dialogue_tween := hud.get("_dialogue_tween") as Tween
+		if dialogue_tween != null and dialogue_tween.is_valid():
+			dialogue_tween.kill()
+		var dialogue_panel := hud.get("dialogue_panel") as Control
+		if dialogue_panel != null:
+			dialogue_panel.visible = false
 
 	# Combat poses are short, so trigger the punch only a few frames before the
 	# capture instead of letting it finish during warm-up.
@@ -242,6 +251,15 @@ func _run() -> void:
 	if _scenario.begins_with("ambient_"):
 		await _restage_ambient(player)
 		_frame_ambient(scene)
+
+	if _scenario == "dialogue":
+		var capture_hud := scene.get_node_or_null("HUD") as HUD
+		if capture_hud != null:
+			capture_hud.show_dialogue(
+				"Rosa",
+				"Package's at the front desk. Don't open it, don't chat, and don't make me come find you.",
+				30.0
+			)
 
 	# Freeze the composed frame before reading it back. On macOS the window
 	# framebuffer can lag the simulation by a few frames, and a drifting
@@ -465,7 +483,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 					controller.crouched = true
 					controller.camera_rig.set_crouch(1.0)
 					controller.firearm.set_armed(false)
-		"spawn":
+		"spawn", "dialogue":
 			# Hero view of the opening: the player in front of the safehouse,
 			# with the service row and plaza behind. A detached camera keeps the
 			# framing fixed when a connected gamepad drifts.

@@ -200,8 +200,8 @@ from the gameplay dependency map above.
 | `pedestrian.gd` | Graph routing, seeded destinations/idle, secondary activity choice and local bench/doorway approach, permanent vendor posts with panic return, carried props plus foreground hand props, local avoidance, car collision | Leave the sidewalk graph or block cars/player |
 | `pedestrian_activity.gd` | Pure activity kind (including vendor and browse), deterministic roll, rain priority, labels, prop/pose flags, bench and shelter reach | Touch nodes or consume RNG |
 | `pedestrian_pose_modifier.gd` | Additive phone/smoke/talk/lean/sit/shelter/vendor/browse bone poses on the imported skeleton, weighted by activity blend | Own walk state or spawn props |
-| `mission_manager.gd` | Active definition, checkpoints, failure/retry, markers, rewards, autosave requests | Hardcode mission content |
-| `mission_definition.gd` | JSON parsing and schema validation | Run missions or touch the HUD |
+| `mission_manager.gd` | Active definition, checkpoints, failure/retry, markers, rewards, dialogue beats and VO cues, autosave requests | Hardcode mission content |
+| `mission_definition.gd` | JSON parsing and schema validation, including dialogue beats and voice cues | Run missions or touch the HUD |
 | `mission_catalog.gd` | Ordered authored contracts, unlock/completion state, active catalog id | Run a step, pay a reward, or own the runner |
 | `hud.gd` | Presentation of state | Own game state |
 | `city_map.gd` | Shared map projection, city grid, and icon drawing | Read game state or handle input |
@@ -263,6 +263,7 @@ from the gameplay dependency map above.
 | `officer_dispatched` | `PoliceDirector` | Tests, future audio | district, officer |
 | `cruiser_dispatched` / `roadblock_deployed` | `PoliceDirector` | Tests, future audio | district, cruiser |
 | `purchased` / `interaction_denied` | `ServicePoint` | ShopMenu, tests | service kind, total cost; denial reason |
+| `dialogue_line` | `MissionManager` | Tests, future VO routing | speaker, text, cue name |
 | `investigation_started` / `investigation_finished` / `patrol_resumed` | `PoliceOfficer` | Tests, future audio | none |
 | `player_entered` | `Safehouse` | Main (heat clear), tests | none |
 
@@ -295,6 +296,10 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
   neon, café furniture, and vendor carts only; cars, traffic, pedestrians, signals, police
   officers, and markers are global and survive cell unload/reload.
 - HUD is a `CanvasLayer` owned by `main` and persists for the session; the minimap is its child.
+  Mission dialogue is a transient HUD band above the interact prompt: the runner calls
+  `show_dialogue()` with the authored speaker/text, and the optional voice cue plays through the
+  runner's `Voice` player from `assets/audio/vo/`. The band owns no dialogue state and clears on a
+  line-less beat, failure, or save load.
 - `PoliceDirector` and its six `PoliceOfficer` children are global like traffic. They are created
   after the city and player, never streamed, and cleared/reused only through director calls.
   Pursuit cruisers are children of the same director in group `police_cruisers`; they are pooled

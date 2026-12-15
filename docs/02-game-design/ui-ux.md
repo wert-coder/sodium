@@ -42,6 +42,7 @@ three seconds after each landed hit.
 | Bottom-left | Health bar with label | Bottom-left |
 | Bottom-left, above health | Minimap, 200 × 200 px | Bottom-left, 24 px inset |
 | Bottom-centre | Interaction prompt | Centre-bottom |
+| Above the interaction prompt | Mission dialogue: speaker tag and one line, held for about 5.5 s | Centre-bottom |
 | Above the controls hint | Target name and health strip after a melee hit | Centre-bottom |
 | Bottom-right | Vehicle speed (visible only while driving) | Bottom-right |
 | Top-centre | Toast notifications (fade in/out) | Top-centre |
@@ -54,6 +55,10 @@ a shared theme resource.
 ## Feedback rules
 
 - **Interaction:** prompt appears only when the action is valid; it names the key and the verb.
+- **Dialogue:** a contact line uses a separate band above the prompt with the speaker in accent
+  teal and the line in paper white. It never replaces the objective or the toast, fades on its own,
+  clears on a line-less beat, and leaves no stale text after a load. Recorded VO is optional; the
+  subtitle is the source of truth.
 - **Success:** toast + cash pulse + sound (audio planned).
 - **Failure:** error sound + cause text + immediate retry prompt; markers hide. A knockout
   replaces the prompt with a full-screen shade for 2.2 s, then returns to the retry prompt.
@@ -161,11 +166,11 @@ the pause menu, contract desk, shop panel, or map.
 
 ## Interaction flow (slice)
 
-1. Launch → city fades in → HUD objective appears.
+1. Launch → city fades in → HUD objective appears and Rosa's opening line holds above the prompt.
 2. Player walks or drives to the yellow marker.
 3. Within 3 m: prompt "`E` / `X` Pick up package".
 4. Press `E` or `X` → marker disappears, toast "Package secured", objective changes.
-5. Travel to green marker → prompt "`E` / `X` Deliver package".
+5. Travel to green marker → Rosa's drop line appears and the prompt reads "`E` / `X` Deliver package".
 6. Press `E` or `X` → toast "+$500", objective becomes "Mission complete — explore the city."
 7. Walk into the safehouse plaza services → the prompt becomes "`E` Buy 24 rounds ($80)" at the
    ammo counter or "`E` Repair (62%) $60" in the garage bay. Interact opens the paused shop panel,

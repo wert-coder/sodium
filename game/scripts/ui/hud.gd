@@ -31,6 +31,13 @@ var toast_label: Label
 var _toast_panel: PanelContainer = null
 var _toast_tag: Label = null
 var _toast_style: StyleBoxFlat = null
+## Mission dialogue is a transient subtitle card, separate from the toast feed.
+## It sits above the interact prompt and never captures input.
+var dialogue_panel: PanelContainer = null
+var dialogue_speaker_label: Label = null
+var dialogue_text_label: Label = null
+var _dialogue_tween: Tween = null
+const DIALOGUE_SECONDS := 5.5
 var hint_label: Label
 var _driving := false
 var police_panel: PanelContainer
@@ -381,6 +388,8 @@ func _build_ui() -> void:
 	hint_panel.add_child(hint_label)
 	root.add_child(hint_panel)
 
+	_build_dialogue(root)
+
 	speed_label = Label.new()
 	speed_label.anchor_left = 1.0
 	speed_label.anchor_right = 1.0
@@ -555,6 +564,81 @@ func _build_ui() -> void:
 
 	_build_hitmarker(root)
 	_build_death_overlay(root)
+
+
+## A speaker tag and one line of dialogue above the interact prompt. The band
+## stays narrow enough to clear the wallet/heat stack and the objective card at
+## 720p, and fades out on its own so it never blocks play.
+func _build_dialogue(root: Control) -> void:
+	dialogue_panel = PanelContainer.new()
+	dialogue_panel.name = "DialoguePanel"
+	dialogue_panel.anchor_left = 0.5
+	dialogue_panel.anchor_right = 0.5
+	dialogue_panel.anchor_top = 1.0
+	dialogue_panel.anchor_bottom = 1.0
+	dialogue_panel.offset_left = -380.0
+	dialogue_panel.offset_right = 380.0
+	dialogue_panel.offset_top = -186.0
+	dialogue_panel.offset_bottom = -124.0
+	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.024, 0.034, 0.046, 0.93)
+	style.border_color = Color(0.27, 0.85, 0.75, 0.55)
+	style.set_border_width_all(1)
+	style.set_border_width(SIDE_LEFT, 3)
+	style.set_corner_radius_all(7)
+	style.set_content_margin_all(9)
+	style.content_margin_left = 13.0
+	style.content_margin_right = 13.0
+	dialogue_panel.add_theme_stylebox_override("panel", style)
+	dialogue_panel.visible = false
+	root.add_child(dialogue_panel)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	dialogue_panel.add_child(box)
+
+	dialogue_speaker_label = Label.new()
+	dialogue_speaker_label.name = "DialogueSpeaker"
+	dialogue_speaker_label.text = ""
+	dialogue_speaker_label.add_theme_font_size_override("font_size", 10)
+	dialogue_speaker_label.add_theme_color_override("font_color", Color("#6FE3C1"))
+	box.add_child(dialogue_speaker_label)
+
+	dialogue_text_label = Label.new()
+	dialogue_text_label.name = "DialogueText"
+	dialogue_text_label.text = ""
+	dialogue_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialogue_text_label.add_theme_font_size_override("font_size", 17)
+	dialogue_text_label.add_theme_color_override("font_color", Color("#F2F0EA"))
+	box.add_child(dialogue_text_label)
+
+
+## Shows a mission line for a few seconds. Calling again replaces the line and
+## restarts the hold, so rapid beats never stack two subtitles.
+func show_dialogue(speaker: String, text: String, seconds := DIALOGUE_SECONDS) -> void:
+	if dialogue_panel == null:
+		return
+	if _dialogue_tween != null and _dialogue_tween.is_valid():
+		_dialogue_tween.kill()
+	if dialogue_speaker_label != null:
+		dialogue_speaker_label.text = speaker
+	if dialogue_text_label != null:
+		dialogue_text_label.text = text
+	dialogue_panel.modulate.a = 1.0
+	dialogue_panel.visible = true
+	_dialogue_tween = create_tween()
+	_dialogue_tween.tween_interval(maxf(0.5, seconds))
+	_dialogue_tween.tween_property(dialogue_panel, "modulate:a", 0.0, 0.35)
+	_dialogue_tween.tween_callback(func() -> void: dialogue_panel.visible = false)
+
+
+func clear_dialogue() -> void:
+	if _dialogue_tween != null and _dialogue_tween.is_valid():
+		_dialogue_tween.kill()
+	if dialogue_panel != null:
+		dialogue_panel.modulate.a = 1.0
+		dialogue_panel.visible = false
 
 
 ## Four diagonal ticks around the reticle. Body hits are pale and quick;

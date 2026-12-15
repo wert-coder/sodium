@@ -14,6 +14,10 @@ var reward := 0
 var complete_objective := "Mission complete"
 var start_step := 0
 var steps: Array[Dictionary] = []
+## Authored lines keyed by beat: `start`, a step id, or `complete`. A line is a
+## subtitle plus an optional voice cue; the cue is a logical name, not a path,
+## so recorded VO can land in `assets/audio/vo/` without touching mission data.
+var dialogue: Array[Dictionary] = []
 
 
 static func load_file(path: String) -> MissionDefinition:
@@ -49,6 +53,15 @@ static func from_dictionary(data: Dictionary, source := "mission") -> MissionDef
 	definition.reward = int(data.get("reward", 0))
 	definition.complete_objective = str(data.get("complete_objective", "Mission complete"))
 	definition.start_step = int(data.get("start_step", 0))
+
+	for line_data in data.get("dialogue", []):
+		var line := line_data as Dictionary
+		definition.dialogue.append({
+			"at": str(line["at"]).strip_edges(),
+			"speaker": str(line["speaker"]).strip_edges(),
+			"text": str(line["text"]),
+			"voice": str(line.get("voice", "")).strip_edges(),
+		})
 
 	for step_data in data["steps"]:
 		var step := step_data as Dictionary
@@ -139,6 +152,38 @@ static func validate(data: Dictionary) -> PackedStringArray:
 			errors.append("steps[%d].heat must be zero or positive" % index)
 		if step.has("marker_color") and not Color.html_is_valid(str(step["marker_color"])):
 			errors.append("steps[%d].marker_color must be an HTML colour" % index)
+
+	var dialogue_value: Variant = data.get("dialogue", [])
+	if typeof(dialogue_value) != TYPE_ARRAY:
+		errors.append("dialogue must be an array")
+		return errors
+	var seen_beats := {}
+	var dialogue_array := dialogue_value as Array
+	for index in dialogue_array.size():
+		var line_value: Variant = dialogue_array[index]
+		if typeof(line_value) != TYPE_DICTIONARY:
+			errors.append("dialogue[%d] must be an object" % index)
+			continue
+		var line := line_value as Dictionary
+		var at := str(line.get("at", "")).strip_edges()
+		if at.is_empty():
+			errors.append("dialogue[%d].at is required" % index)
+		elif at != "start" and at != "complete" and not seen_ids.has(at):
+			errors.append("dialogue[%d].at '%s' is not a step id, start, or complete" % [index, at])
+		elif seen_beats.has(at):
+			errors.append("dialogue[%d].at '%s' is already used" % [index, at])
+		else:
+			seen_beats[at] = true
+		if str(line.get("speaker", "")).strip_edges().is_empty():
+			errors.append("dialogue[%d].speaker is required" % index)
+		if str(line.get("text", "")).strip_edges().is_empty():
+			errors.append("dialogue[%d].text is required" % index)
+		if line.has("voice"):
+			var voice := str(line["voice"]).strip_edges()
+			if voice.is_empty():
+				errors.append("dialogue[%d].voice must not be empty when present" % index)
+			elif voice != voice.to_lower() or not voice.is_valid_identifier():
+				errors.append("dialogue[%d].voice must be a lowercase cue name" % index)
 	return errors
 
 
@@ -163,6 +208,15 @@ func find_step_index(step_id_value: String) -> int:
 		if str(steps[index]["id"]) == step_id_value:
 			return index
 	return -1
+
+
+## Returns the authored line for `start`, a step id, or `complete`. Missions
+## may omit dialogue entirely; callers treat an empty result as "say nothing".
+func dialogue_for(at: String) -> Dictionary:
+	for line in dialogue:
+		if str(line["at"]) == at:
+			return line
+	return {}
 
 
 static func _is_position(value: Variant) -> bool:

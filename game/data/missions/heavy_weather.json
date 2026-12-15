@@ -4,6 +4,38 @@
   "reward": 700,
   "complete_objective": "Contract closed\nKade's sweep missed.",
   "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Kade",
+      "text": "Sweep's in twenty. I need that car in the lock-up before the blue shirts close the block.",
+      "voice": "kade_heavy_weather_start"
+    },
+    {
+      "at": "wheels",
+      "speaker": "Kade",
+      "text": "Keys are in the bay. Don't stall it, don't scrape it, and don't stop for anyone.",
+      "voice": "kade_heavy_weather_wheels"
+    },
+    {
+      "at": "deliver",
+      "speaker": "Kade",
+      "text": "Bring it inside. Slow. The gate man spooks easy.",
+      "voice": "kade_heavy_weather_deliver"
+    },
+    {
+      "at": "cool",
+      "speaker": "Kade",
+      "text": "That's it. Walk. Don't look back at the garage.",
+      "voice": "kade_heavy_weather_cool"
+    },
+    {
+      "at": "complete",
+      "speaker": "Kade",
+      "text": "Sweep missed us. You're alright, courier.",
+      "voice": "kade_heavy_weather_complete"
+    }
+  ],
   "steps": [
     {
       "id": "meet",

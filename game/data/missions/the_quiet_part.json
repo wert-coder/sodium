@@ -4,6 +4,38 @@
   "reward": 800,
   "complete_objective": "Contract closed\nThe collection board is quiet again.",
   "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Rosa",
+      "text": "Someone's skimming the collection board. Watch the east sidewalk. Don't touch him until I say.",
+      "voice": "rosa_quiet_part_start"
+    },
+    {
+      "at": "follow",
+      "speaker": "Rosa",
+      "text": "He's moving west. Keep your distance and keep your face down.",
+      "voice": "rosa_quiet_part_follow"
+    },
+    {
+      "at": "press",
+      "speaker": "Rosa",
+      "text": "He's inside. Make him understand the board belongs to me.",
+      "voice": "rosa_quiet_part_press"
+    },
+    {
+      "at": "leave",
+      "speaker": "Rosa",
+      "text": "Ledger's yours. Get out before his friends show up.",
+      "voice": "rosa_quiet_part_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Rosa",
+      "text": "Quiet again. That's the part nobody thanks you for.",
+      "voice": "rosa_quiet_part_complete"
+    }
+  ],
   "steps": [
     {
       "id": "watch",

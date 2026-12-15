@@ -4,6 +4,26 @@
   "reward": 650,
   "complete_objective": "Contract closed\nRosa owes you one.",
   "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Rosa",
+      "text": "North office, sealed envelope. The café owner stopped taking my calls, so you're the message.",
+      "voice": "rosa_short_straw_start"
+    },
+    {
+      "at": "counter",
+      "speaker": "Rosa",
+      "text": "Leave it on the counter. If he follows, lose him before the safehouse.",
+      "voice": "rosa_short_straw_counter"
+    },
+    {
+      "at": "complete",
+      "speaker": "Rosa",
+      "text": "He's listening again. Keep the pay and keep your head down.",
+      "voice": "rosa_short_straw_complete"
+    }
+  ],
   "steps": [
     {
       "id": "envelope",

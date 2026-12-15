@@ -68,6 +68,7 @@ func _ready() -> void:
 	await _check_job_log()
 	await _check_contacts()
 	await _check_mission_catalog()
+	await _check_mission_dialogue()
 	await _check_phone()
 	await _check_street_furniture()
 	await _check_vehicle_prompt()
@@ -2286,6 +2287,93 @@ func _check_mission_catalog() -> void:
 			)
 
 
+## Dialogue is content too: every catalog entry opens and closes with a line,
+## every line names a speaker and a VO cue, and the HUD band is separate from
+## the toast feed. The schema rejects unknown beats, duplicate lines, and
+## malformed voice cues.
+func _check_mission_dialogue() -> void:
+	var mission := get_tree().get_first_node_in_group("mission") as MissionManager
+	var catalog := main.get("mission_catalog") as MissionCatalog
+	_check(mission != null and catalog != null, "dialogue has a runner and catalog")
+	if mission == null or catalog == null:
+		return
+	_check(mission.has_signal("dialogue_line"), "the runner exposes a dialogue signal")
+	_check(
+		str(mission.last_dialogue.get("at", "")) == "start",
+		"the first contract publishes its opening line"
+	)
+	_check(str(mission.last_dialogue.get("speaker", "")) == "Rosa", "the opening line names Rosa")
+	_check(
+		str(mission.last_dialogue.get("voice", "")) == "rosa_first_job_start",
+		"the opening line carries its voice cue"
+	)
+	_check(
+		MissionManager.voice_path("rosa_first_job_start").ends_with("/rosa_first_job_start.wav"),
+		"a voice cue resolves to the VO folder"
+	)
+
+	hud.show_dialogue("Rosa", "Probe line", 30.0)
+	_check(hud.dialogue_panel.visible, "the HUD shows a dialogue band")
+	_check(hud.dialogue_speaker_label.text == "Rosa", "the band names the speaker")
+	_check(hud.dialogue_text_label.text == "Probe line", "the band shows the line")
+	hud.clear_dialogue()
+	_check(not hud.dialogue_panel.visible, "the HUD can clear a dialogue line")
+
+	var openings_and_closings := true
+	var all_voiced := true
+	for entry in catalog.entries():
+		var definition := MissionDefinition.load_file(catalog.path_for(str(entry.get("id", ""))))
+		if definition == null:
+			openings_and_closings = false
+			all_voiced = false
+			continue
+		if definition.dialogue_for("start").is_empty() \
+				or definition.dialogue_for("complete").is_empty():
+			openings_and_closings = false
+		for line in definition.dialogue:
+			if str(line.get("voice", "")).is_empty():
+				all_voiced = false
+	_check(openings_and_closings, "every contract has opening and closing dialogue")
+	_check(all_voiced, "every authored line carries a VO cue")
+
+	var probe := {
+		"id": "dialogue_probe",
+		"title": "Dialogue Probe",
+		"steps": [
+			{"id": "one", "objective": "Go", "prompt": "Go", "position": [0, 0, 0]},
+		],
+	}
+	var bad := probe.duplicate(true)
+	bad["dialogue"] = "not an array"
+	_check(
+		", ".join(MissionDefinition.validate(bad)).contains("dialogue must be an array"),
+		"dialogue must be an array"
+	)
+	bad = probe.duplicate(true)
+	bad["dialogue"] = [{"at": "missing", "speaker": "Rosa", "text": "Line"}]
+	_check(
+		", ".join(MissionDefinition.validate(bad)).contains("is not a step id"),
+		"an unknown dialogue beat is rejected"
+	)
+	bad = probe.duplicate(true)
+	bad["dialogue"] = [
+		{"at": "start", "speaker": "Rosa", "text": "One"},
+		{"at": "start", "speaker": "Kade", "text": "Two"},
+	]
+	_check(
+		", ".join(MissionDefinition.validate(bad)).contains("already used"),
+		"a beat cannot carry two lines"
+	)
+	bad = probe.duplicate(true)
+	bad["dialogue"] = [{
+		"at": "start", "speaker": "Rosa", "text": "Line", "voice": "Rosa Start",
+	}]
+	_check(
+		", ".join(MissionDefinition.validate(bad)).contains("lowercase cue name"),
+		"a voice cue must be a lowercase identifier"
+	)
+
+
 func _check_phone() -> void:
 	var phone := main.get("phone") as Phone
 	_check(phone != null, "main scene owns a phone")
@@ -3522,6 +3610,10 @@ func _check_mission_progression() -> void:
 	)
 	_check(not mission.failed, "the First Job delivery is not failed")
 	_check(mission.state == "deliver", "progression starts from the delivery beat")
+	_check(
+		str(mission.last_dialogue.get("at", "")) == "deliver",
+		"the active delivery beat published its line"
+	)
 	var deliver := mission.current_step()
 	_check(not deliver.is_empty(), "the delivery beat is live")
 	if deliver.is_empty():
@@ -3535,6 +3627,10 @@ func _check_mission_progression() -> void:
 	get_viewport().push_input(event)
 	await _wait_physics(4)
 	_check(mission.state == "done", "the final First Job beat closes the contract")
+	_check(
+		str(mission.last_dialogue.get("at", "")) == "complete",
+		"the final beat publishes its closing line"
+	)
 	_check(catalog.completed_count() == 1, "completion is recorded in the catalog")
 	_check(catalog.can_start("the_short_straw"), "the next contract unlocks")
 	var done_mission := mission.get_save_data()
@@ -3554,6 +3650,10 @@ func _check_mission_progression() -> void:
 	)
 
 	_check(catalog.start("the_short_straw"), "the catalog starts the next contract")
+	_check(
+		str(mission.last_dialogue.get("at", "")) == "start",
+		"starting a contract publishes its opening line"
+	)
 	_check(
 		mission.definition != null and mission.definition.id == "the_short_straw",
 		"the runner switches to The Short Straw"
@@ -3588,6 +3688,8 @@ func _check_mission_progression() -> void:
 				"the save records the completed contract"
 			)
 	_check(SaveManager.load_game(slot), "the progression save loads")
+	_check(mission.last_dialogue.is_empty(), "loading a save does not replay dialogue")
+	_check(not hud.dialogue_panel.visible, "loading a save clears the subtitle")
 	_check(catalog.completed_count() == 1, "the loaded catalog keeps one completion")
 	_check(
 		not catalog.can_start("the_short_straw"),

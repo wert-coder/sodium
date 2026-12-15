@@ -56,7 +56,8 @@ The HUD, mission prompts, pause menu, and map footer swap between keyboard and c
 glyphs as soon as you press a key or move a stick.
 
 Follow the yellow marker. Pick up the package with `E`, then follow the green marker and deliver
-it with `E`. You earn $500. If traffic knocks you out, the mission fails; press `R` to retry from
+it with `E`. You earn $500. Rosa's lines appear as subtitles above the prompt at each beat and fade
+on their own. If traffic knocks you out, the mission fails; press `R` to retry from
 the last checkpoint. After First Job, press `P` and open `CONTRACTS` to start the next available
 contract; later contracts unlock as you finish each one. Step into the cyan ring on the sidewalk
 near spawn to autosave; the pause menu shows three manual slots with their mission, cash, playtime,
