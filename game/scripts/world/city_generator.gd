@@ -22,6 +22,9 @@ const ROAD_WIDTH := 14.0
 ## the curb 4 cm proud so its top face cannot z-fight the slab.
 const CURB_HEIGHT := 0.16
 const PITCH := BLOCK_SIZE + ROAD_WIDTH
+## The hand-authored safehouse lot. City plans leave this rectangle clear so a
+## procedural facade, tree, bench, or planter cannot grow through the house.
+const SAFEHOUSE_LOT := Rect2(-3.5, 34.3, 7.0, 9.0)
 ## Block (15, 15) is the centre of the grid and sits at world origin. Keeping
 ## this anchor means the spawn, safehouse, training dummy, and mission markers
 ## from the original slice do not move when the city grows.
@@ -1291,6 +1294,14 @@ func _plan_buildings(
 			height *= 0.72
 		var color: Color = colors[block_rng.randi_range(0, colors.size() - 1)]
 		var foot := Vector3(center.x + offset.x, 0.12, center.z + offset.y)
+		var footprint := Rect2(
+			foot.x - width * 0.5,
+			foot.z - depth * 0.5,
+			width,
+			depth
+		)
+		if footprint.intersects(SAFEHOUSE_LOT):
+			continue
 		var building := _make_building(
 			foot, width, depth, height, color, district, block_rng, false
 		)
@@ -2121,8 +2132,11 @@ func _plan_plaza(
 			continue
 		if block_rng.randf() < 0.2:
 			continue
+		var tree_position := Vector3(center.x + offset.x, 0.14, center.z + offset.y)
+		if SAFEHOUSE_LOT.has_point(Vector2(tree_position.x, tree_position.z)):
+			continue
 		trees.append({
-			"position": Vector3(center.x + offset.x, 0.14, center.z + offset.y),
+			"position": tree_position,
 			"scale": block_rng.randf_range(0.85, 1.2),
 		})
 
@@ -2135,8 +2149,11 @@ func _plan_plaza(
 	]:
 		if clear_north and offset.y < 0.0:
 			continue
+		var bench_position := center + Vector3(offset.x, 0.14, offset.y)
+		if SAFEHOUSE_LOT.has_point(Vector2(bench_position.x, bench_position.z)):
+			continue
 		var yaw := PI if offset.y > 0.0 else 0.0
-		benches.append(_bench(center + Vector3(offset.x, 0.14, offset.y), yaw))
+		benches.append(_bench(bench_position, yaw))
 
 	var planters: Array[Transform3D] = []
 	for offset in [
@@ -2147,9 +2164,12 @@ func _plan_plaza(
 	]:
 		if clear_north and offset.y < 0.0:
 			continue
-		planters.append(Transform3D(Basis.IDENTITY, Vector3(
+		var planter_position := Vector3(
 			center.x + offset.x, 0.14, center.z + offset.y
-		)))
+		)
+		if SAFEHOUSE_LOT.has_point(Vector2(planter_position.x, planter_position.z)):
+			continue
+		planters.append(Transform3D(Basis.IDENTITY, planter_position))
 
 	return {
 		"plaza_rects": plaza_rects,

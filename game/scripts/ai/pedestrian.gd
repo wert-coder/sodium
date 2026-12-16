@@ -199,6 +199,8 @@ var _arm_r: Node3D = null
 var _panic_label: Label3D = null
 var _flash := 0.0
 var _flee_time := 0.0
+var _flee_tangent := Vector3.ZERO
+var _flee_slide_time := 0.0
 var _threat_position := Vector3.ZERO
 var _down_time := 0.0
 var _respawn_time := 0.0
@@ -1055,6 +1057,7 @@ func panic_from(threat: Vector3, duration := FLEE_TIME) -> void:
 		return
 	_threat_position = threat
 	_flee_time = maxf(duration, 0.5)
+	_flee_slide_time = 0.0
 	state = State.FLEE
 	_post_duty = false
 	_clear_trip()
@@ -1100,10 +1103,30 @@ func _tick_flee(delta: float) -> void:
 	if away.length_squared() < 0.01:
 		away = -global_transform.basis.z
 	var direction := away.normalized()
+	# A wall directly behind the runner would otherwise pin them for the whole
+	# panic timer. Once a slide collision is detected, blend along the wall so
+	# they clear the lane instead of standing in front of a responding car.
+	if _flee_slide_time > 0.0:
+		_flee_slide_time = maxf(0.0, _flee_slide_time - delta)
+		direction = (direction * 0.35 + _flee_tangent * 0.94).normalized()
 	velocity.x = direction.x * FLEE_SPEED
 	velocity.z = direction.z * FLEE_SPEED
 	velocity.y = 0.0
 	move_and_slide()
+	if get_slide_collision_count() > 0:
+		var normal := get_slide_collision(0).get_normal()
+		normal.y = 0.0
+		if normal.length_squared() > 0.01:
+			normal = normal.normalized()
+			var tangent := normal.cross(Vector3.UP).normalized()
+			if tangent.dot(direction) < 0.0:
+				tangent = -tangent
+			if _flee_slide_time <= 0.0:
+				_flee_tangent = tangent
+			_flee_slide_time = 0.6
+			velocity.x = tangent.x * FLEE_SPEED
+			velocity.z = tangent.z * FLEE_SPEED
+			direction = tangent
 	if graph != null:
 		global_position.y = move_toward(
 			global_position.y,
@@ -1113,6 +1136,7 @@ func _tick_flee(delta: float) -> void:
 	rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 10.0 * delta)
 	if _flee_time > 0.0:
 		return
+	_flee_slide_time = 0.0
 	collision_mask = WALK_MASK
 	state = State.WALK
 	_set_panic_mark(false)

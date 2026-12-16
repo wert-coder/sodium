@@ -1,6 +1,6 @@
 # Police Heat and Response
 
-**Status:** Implemented (E3-5 and E3-6, 0.3; pursuit and map pass 2026-12-04; shakedown heat 2026-12-05)
+**Status:** Implemented (E3-5 and E3-6, 0.3; pursuit and map pass 2026-12-04; shakedown heat 2026-12-05; cruiser crew deployment 2026-12-16)
 **Scope:** per-district heat, six visible foot patrols, investigate/search, foot pursuit, baton and
 pistol attacks with aim wind-up and distance/speed accuracy, officer health and down/revive, one
 loot drop per down, wanted-level pursuit cruisers, a lockdown roadblock, and the HUD readout.
@@ -220,6 +220,14 @@ one. A 0.5 s refresh retires cars beyond 260 m and tops the fleet back up from a
 pursuit does not stall because one car was left behind. When the highest district tier falls below
 wanted, every cruiser is retired. `clear_heat()` retires the fleet immediately.
 
+A pursuit car that pulls up within 14 m of a stopped suspect brakes to a halt and puts its crew on
+the street: two patrol officers step out at the car's flanks and join the foot pursuit, while the
+cruiser holds the scene with its light bar running. Each car deploys once, and the director caps the
+whole roster at twelve officers, so a long siege cannot grow without bound. A shunted cruiser still
+takes a collision yaw nudge, but the kick is clamped to 0.45 rad/s so a car wedged between bumpers
+cannot pirouette. While a wanted or lockdown chase is active, that district's heat timer is pinned
+instead of decaying; tier-1 investigations still wind down on the normal quiet timer.
+
 Cruisers cost one lane-following body each, no pathfinding threads, and no new draw batches beyond
 the shared car meshes and light bar. The light bar toggles two emissive materials and one
 `OmniLight3D`; it has no shadow.
@@ -270,16 +278,17 @@ rest of the HUD so it tints the scene without hiding labels.
 
 ## Tests
 
-- `game/tests/police_test.tscn` adds 195 checks: tier math, district mapping and clamping, six
+- `game/tests/police_test.tscn` adds 253 checks: tier math, district mapping and clamping, six
   patrol spawns, the three liveries and full duty kit, heat accumulation/cap/cross-district routing,
   decay timing, dispatch counts, patrol/investigate/search/return states, chase movement, aim
   wind-up, distance/speed accuracy falloff, forced hit/miss branches, muzzle-cover blocking,
   `shots_missed`, baton and pistol attacks, officer health/damage, down/revive, health strip, one
   loot drop per down, pickup kind and placement, wanted and lockdown cruiser dispatch, pursuit
-  closing distance, close-range holding and facing, lane spawning, signal bypass, light bar, siren
-  start/stop and carjack silencing, hard-stop tyre cue, roadblock parking and cross-lane yaw, fleet
-  retirement, clear/recall, HUD district filtering, and main-scene gunshot, officer-assault,
-  officer-down, player-damage, safehouse, and HUD wiring.
+  closing distance, close-range holding and facing, crew deployment and the twelve-officer roster
+  cap, shunted-cruiser spin cap, lane spawning, signal bypass, light bar, siren start/stop and
+  carjack silencing, hard-stop tyre cue, roadblock parking and cross-lane yaw, fleet retirement,
+  clear/recall, HUD district filtering, and main-scene gunshot, officer-assault, officer-down,
+  player-damage, safehouse, and HUD wiring.
 - The smoke suite now runs 532 checks with police director, patrol, graph, combat health, melee
   contract, police collision layer, HUD hitmarker, positional combat audio, siren lifecycle,
   minimap/full-map police blips, gunshot-heat, shakedown-heat, clear-heat, and firearm first-person
@@ -296,6 +305,8 @@ rest of the HUD so it tints the scene without hiding labels.
   officer's health strip, and the HUD tier.
 - `--screenshot=pursuit` captures a lockdown roadblock across the lane with two pursuit cruisers
   closing, their minimap blips, and the HUD at 100 heat.
+- `--screenshot=deployment` captures a holding cruiser with its light bar on and its crew of two
+  officers stepping out with pistols drawn while the HUD shows WANTED heat.
 
 ## Tuning notes
 

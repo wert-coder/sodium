@@ -52,6 +52,10 @@ const STATE_NAMES := ["CALM", "INVESTIGATING", "WANTED", "LOCKDOWN"]
 ## uniforms are visible in the opening foot patrol.
 const OFFICER_LIVERIES := [0, 0, 0, 0, 1, 2]
 const RESPONDER_COUNTS := [0, 2, 3, 6]
+## Six patrol officers plus a handful of cruiser crews. The cap keeps a long
+## siege from growing the roster without bound; a cruiser with no slot left
+## still holds the scene with its light bar.
+const MAX_OFFICERS := 12
 ## No pursuit cars at alert; one at wanted; two pursuits plus one roadblock at
 ## lockdown.
 const CRUISER_COUNTS := [0, 0, 1, 3]
@@ -126,6 +130,12 @@ func _process(delta: float) -> void:
 			_cooldown[district] = maxf(0.0, _cooldown[district] - delta)
 			continue
 		if heat[district] <= 0.0:
+			continue
+		# An active chase keeps the district hot. Heat only starts decaying
+		# once every officer and cruiser has lost the suspect, so a wanted car
+		# does not drive away while it still has the player in sight.
+		if _district_is_active(district):
+			_cooldown[district] = DECAY_DELAY
 			continue
 		var previous := heat[district]
 		heat[district] = maxf(0.0, heat[district] - DECAY_RATE * delta)
@@ -690,6 +700,43 @@ func _player_is_suspect() -> bool:
 	return Time.get_ticks_msec() - _last_crime_msec <= int(SUSPICION_SECONDS * 1000.0)
 
 
+## True while police in this district still have the player. Engaged officers
+## within shouting distance or a pursuing cruiser within sight range hold the
+## heat, so the response does not dissolve mid-chase.
+func _district_is_active(district: int) -> bool:
+	if player == null or not is_instance_valid(player):
+		return false
+	# An investigation still winds down on the quiet timer: only a wanted or
+	# lockdown chase pins the district hot. Otherwise responding officers
+	# standing near the suspect would keep a tier-one call alive forever.
+	if tier_for(district) < 2:
+		return false
+	var player_district := district
+	if city != null:
+		player_district = city.district_at_world(player.global_position)
+	for officer in officers:
+		if officer == null or not is_instance_valid(officer):
+			continue
+		if not officer.is_engaged():
+			continue
+		if officer.global_position.distance_to(player.global_position) > 80.0:
+			continue
+		if district == player_district:
+			return true
+		if city != null and city.district_at_world(officer.global_position) == district:
+			return true
+	for cruiser in cruisers:
+		if not is_instance_valid(cruiser) or not cruiser.pursuing:
+			continue
+		if cruiser.global_position.distance_to(player.global_position) > 120.0:
+			continue
+		if district == player_district:
+			return true
+		if city != null and city.district_at_world(cruiser.global_position) == district:
+			return true
+	return false
+
+
 func _player_is_armed() -> bool:
 	if player == null:
 		return false
@@ -742,6 +789,36 @@ func _spawn_officer(index: int) -> void:
 	officer.downed.connect(_on_officer_downed.bind(officer))
 	add_child(officer)
 	officers.append(officer)
+
+
+## Puts a cruiser crew on the street when the car pulls up beside a stopped
+## suspect. Each officer steps out at a rear door and joins the foot pursuit;
+## the car itself keeps its light bar and follows the chase. Returns the number
+## of officers actually deployed.
+func deploy_from_cruiser(cruiser: PoliceCruiser) -> int:
+	if city == null or player == null or cruiser == null:
+		return 0
+	if not is_instance_valid(cruiser):
+		return 0
+	var district := city.district_at_world(cruiser.global_position)
+	var basis := cruiser.global_transform.basis
+	var deployed := 0
+	for side: float in [-1.0, 1.0]:
+		if officers.size() >= MAX_OFFICERS:
+			break
+		var door := (
+			cruiser.global_position
+			+ basis.x * side * 1.45
+			- basis.z * 0.7
+		)
+		var officer := spawn_dismount(door, player)
+		if officer == null:
+			continue
+		officer.pursue(player, 2)
+		dispatched_count += 1
+		officer_dispatched.emit(district, officer)
+		deployed += 1
+	return deployed
 
 
 ## Dismounts a patrol officer at a car door. Used when the player carjacks a

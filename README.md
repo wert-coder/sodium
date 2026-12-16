@@ -79,7 +79,7 @@ notarisation remain release-time work. See [demo-build.md](docs/05-production/de
 # Cover acceptance (48 checks: low/high classification, sight lines, scoring, agent states, drill wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/cover_test.tscn
 
-# Police acceptance (245 checks: per-district heat, thresholds, decay, delayed radio dispatch, patrol/investigate/search/chase, three liveries and duty kit, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, siren lifecycle, lockdown roadblock, persistent cruiser wrecks, capped knockback, HUD, main wiring)
+# Police acceptance (253 checks: per-district heat, thresholds, decay, delayed radio dispatch, patrol/investigate/search/chase, three liveries and duty kit, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, crew deployment and the twelve-officer roster cap, shunted-cruiser spin cap, siren lifecycle, lockdown roadblock, persistent cruiser wrecks, capped knockback, HUD, main wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/police_test.tscn
 
 # Ambient events acceptance (54 checks: deterministic scheduling, road/sidewalk staging, scripted race and breakdown motion, mugging interrupt and reward, single-event gating, actor cleanup)
@@ -180,7 +180,7 @@ for deadzones, sensitivity, and the full binding table.
 
 | Spawn | Pickup |
 | --- | --- |
-| ![Spawn view](docs/media/screenshot-spawn.png) | ![First Job objective and the glowing pickup marker seen through the reception doorway from the street](docs/media/screenshot-pickup.png) |
+| ![The player standing on the avenue below the safehouse porch and ammo kiosk at dusk, with cash, heat, vitals, and the First Job objective on the HUD](docs/media/screenshot-spawn.png) | ![First Job objective and the glowing pickup marker seen through the reception doorway from the street](docs/media/screenshot-pickup.png) |
 
 | Driving | Physical sidewalk and curb |
 | --- | --- |
@@ -192,7 +192,11 @@ for deadzones, sensitivity, and the full binding table.
 
 | Police response | Police pursuit and roadblock | Police loot drop |
 | --- | --- | --- |
-| ![Two officers holding a street at night with two-handed pistol aim while the HUD shows WANTED heat](docs/media/screenshot-police.png) | ![A police cruiser parked across the lane with a red and blue light bar while a second cruiser closes, the minimap shows red/blue police blips, and the HUD shows LOCKDOWN heat](docs/media/screenshot-pursuit.png) | ![A downed officer leaves a glowing pistol pickup on the road while the HUD shows WANTED heat](docs/media/screenshot-loot.png) |
+| ![Two officers in profile holding a two-handed pistol aim across the street at night, one wounded with a health strip, while the HUD shows WANTED heat](docs/media/screenshot-police.png) | ![A police cruiser parked across the lane with a red and blue light bar while a second cruiser closes, the minimap shows red/blue police blips, and the HUD shows LOCKDOWN heat](docs/media/screenshot-pursuit.png) | ![A downed officer leaves a glowing pistol pickup on the road while the HUD shows WANTED heat](docs/media/screenshot-loot.png) |
+
+| Police crew deployment |
+| --- |
+| ![Two officers deployed from a cruiser, both on the near side with sidearms drawn and aimed toward the suspect, the cruiser's light bar glowing blue behind them during a WANTED response at night](docs/media/screenshot-deployment.png) |
 
 | Police uniforms |
 | --- |
@@ -266,9 +270,13 @@ for deadzones, sensitivity, and the full binding table.
 | --- |
 | ![A rainy dusk avenue with wet asphalt reflecting streetlights and shop windows, lane paint, and falling rain](docs/media/screenshot-puddles.png) |
 
+| Safehouse |
+| --- |
+| ![A two-storey brick safehouse with a lit porch, green shutters, sash windows, stone quoins, a gable roof, and a SAFEHOUSE sign on a downtown corner at dusk](docs/media/screenshot-safehouse.png) |
+
 | Safehouse services | Service driveway | Used-car lot | Courier board | Chop shop | Shakedown board |
 | --- | --- | --- | --- | --- | --- |
-| ![Ammo counter with a buy prompt, garage repair bay, and safehouse ring on the plaza](docs/media/screenshot-economy.png) | ![A car on the marked service entrance from the west road, with the entrance sign, garage, and used-car lot beyond](docs/media/screenshot-driveway.png) | ![The orange used-car lot with the Marrow 4-door sign, the purchased car in its stall, the repair bay, and the owned-car prompt](docs/media/screenshot-carlot.png) | ![Amber courier board in the safehouse plaza with its start-run prompt and the First Job objective on the HUD](docs/media/screenshot-courier.png) | ![Gold chop-shop shutter with its sign, a marked Vulture GT, the target marker, and the live theft objective](docs/media/screenshot-theft.png) | ![Violet shakedown board on the west sidewalk with its sign, a debtor under a violet marker, and the live hold-at-gunpoint objective](docs/media/screenshot-intimidation.png) |
+| ![A lit ammo kiosk on the night sidewalk with a Buy 24 rounds prompt, the safehouse porch and sign to the left, and office towers behind](docs/media/screenshot-economy.png) | ![A car on the marked service entrance from the west road, with the entrance sign, garage, and used-car lot beyond](docs/media/screenshot-driveway.png) | ![The orange used-car lot with the Marrow 4-door sign, the purchased car in its stall, the repair bay, and the owned-car prompt](docs/media/screenshot-carlot.png) | ![Amber courier board in the safehouse plaza with its start-run prompt and the First Job objective on the HUD](docs/media/screenshot-courier.png) | ![Gold chop-shop shutter with its sign, a marked Vulture GT, the target marker, and the live theft objective](docs/media/screenshot-theft.png) | ![Violet shakedown board on the west sidewalk with its sign, a debtor under a violet marker, and the live hold-at-gunpoint objective](docs/media/screenshot-intimidation.png) |
 
 | Pause and audio settings | Mission failure and retry |
 | --- | --- |

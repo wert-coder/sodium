@@ -16,6 +16,14 @@ const DRIVER_COLOR := Color("#1b2d4d")
 const PURSUIT_SPEED := 17.5
 const PURSUIT_APPROACH_DISTANCE := 13.0
 const PURSUIT_HOLD_DISTANCE := 6.0
+## A cruiser that reaches a suspect on foot stops and puts its officers on the
+## street instead of circling the block. The car stays as a command post with
+## its light bar running; the foot pursuit belongs to the officers.
+const DEPLOY_RANGE := 14.0
+const DEPLOY_MAX_SPEED := 1.5
+## A shunted police chassis is heavy and resists the spin a civilian compact
+## takes. Without the cap a cruiser wedged between two cars can pirouette.
+const POLICE_MAX_SPIN := 0.45
 const SIREN_PERIOD := 0.45
 const SIREN_RED := Color(1.0, 0.08, 0.06)
 const SIREN_BLUE := Color(0.08, 0.28, 1.0)
@@ -27,6 +35,9 @@ var siren_on := true
 var pursuit_turns := 0
 var pursuit_holds := 0
 var holding := false
+## Set once the cruiser has put its crew on the street. The car keeps its siren
+## and follows the chase, but it never spawns a second crew.
+var officers_deployed := false
 ## A cruiser released from a scene does not blink out of existence. It turns
 ## back into the lane, switches the light bar off, and drives away as ordinary
 ## traffic, freeing itself only once it is well out of sight.
@@ -37,9 +48,7 @@ var _light_blue: StandardMaterial3D = null
 var _beacon: OmniLight3D = null
 var _siren_phase := 0.0
 var _roadblock_yaw := 0.0
-var _release_turn := 0.0
 var _release_life := 0.0
-var _release_lane_yaw := 0.0
 var _vehicle_health := 100.0
 
 
@@ -116,11 +125,10 @@ func set_pursuit_target(target_ref: Node3D) -> void:
 	pursuing = target_ref != null
 
 
-## Releases a cruiser from police duty without deleting it mid-street. A
-## roadblock first turns back into the lane, then the shared traffic driver
-## carries it away; a pursuit car simply eases off and keeps driving. The
-## director drops it from the fleet, so the retreat never counts against the
-## response budget.
+## Releases a cruiser from police duty without deleting it mid-street. The
+## shared traffic driver carries it away from a standstill: the car pulls
+## forward along its lane instead of pivoting on the spot. The director drops
+## it from the fleet, so the retreat never counts against the response budget.
 func depart() -> void:
 	if retiring or destroyed:
 		return
@@ -139,15 +147,13 @@ func depart() -> void:
 		_beacon.visible = false
 	cruise_speed = 11.0
 	_release_life = 45.0
-	_release_lane_yaw = atan2(-direction.x, -direction.z)
+	# A parked roadblock left its physics off. Wake the body so the lane
+	# follower can accelerate away under its own steering.
+	set_physics_process(true)
 	if speed < 1.0:
-		_release_turn = 0.65
-		set_physics_process(false)
 		speed = 0.0
 		velocity = Vector3.ZERO
-	else:
-		_release_turn = 0.0
-		set_physics_process(true)
+		_plan_next_leg()
 
 
 func is_retiring() -> bool:
@@ -324,22 +330,21 @@ func _physics_process(delta: float) -> void:
 		holding = false
 		return
 	var distance := global_position.distance_to(pursuit_target.global_position)
-	if absf(speed) > 1.2 or distance > 22.0:
+	# A suspect who is still moving keeps the chase alive. Once the car can
+	# pull up beside a stopped suspect, it holds and puts the crew out.
+	if distance > DEPLOY_RANGE or _target_speed() > 1.5 \
+		or absf(speed) > DEPLOY_MAX_SPEED:
 		holding = false
 		return
-	var to_target := pursuit_target.global_position - global_position
-	to_target.y = 0.0
-	if to_target.length_squared() < 0.01:
-		return
-	rotation.y = lerp_angle(
-		rotation.y,
-		atan2(-to_target.x, -to_target.z),
-		minf(1.0, 5.0 * delta)
-	)
 	if not holding:
 		holding = true
 		pursuit_holds += 1
 		Sfx.play_at("tyre_screech", global_position, -10.0, 1.0, 45.0)
+	if not officers_deployed:
+		var director := get_parent() as PoliceDirector
+		if director != null:
+			director.deploy_from_cruiser(self)
+		officers_deployed = true
 
 
 func _process(delta: float) -> void:
@@ -360,13 +365,6 @@ func _process(delta: float) -> void:
 
 func _tick_retirement(delta: float) -> void:
 	_release_life = maxf(0.0, _release_life - delta)
-	if _release_turn > 0.0:
-		_release_turn = maxf(0.0, _release_turn - delta)
-		rotation.y = lerp_angle(rotation.y, _release_lane_yaw, minf(1.0, 9.0 * delta))
-		if _release_turn <= 0.0:
-			rotation.y = _release_lane_yaw
-			_plan_next_leg()
-			set_physics_process(true)
 	if _release_life > 0.0:
 		return
 	var player := get_tree().get_first_node_in_group("player") as Node3D
@@ -384,6 +382,23 @@ func _signal_state_for_approach() -> int:
 	if pursuing:
 		return TrafficDirector.LIGHT_GREEN
 	return super._signal_state_for_approach()
+
+
+## A police chassis is heavy. The shared crash response still adds panel damage
+## and a separation push, but the yaw kick is capped so a cruiser squeezed
+## between two cars cannot spin like a top.
+func receive_car_crash(closing: float, point: Vector3, push_dir: Vector3) -> void:
+	super.receive_car_crash(closing, point, push_dir)
+	crash_yaw_rate = clampf(crash_yaw_rate, -POLICE_MAX_SPIN, POLICE_MAX_SPIN)
+
+
+## A pursuit or a roadblock never teleports across the map at the city edge.
+## The director retires it once it falls out of range; letting it drive off the
+## grid is better than a visible jump.
+func _wrap_at_bounds() -> bool:
+	if pursuing or roadblock_mode or retiring:
+		return false
+	return super._wrap_at_bounds()
 
 
 func _update_reservation(_along: float, _hold_for_light: bool) -> void:
