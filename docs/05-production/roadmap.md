@@ -126,8 +126,8 @@ vehicles and world state. Playtest with 5 people outside the project.
 - Art-pass one district (Lowline) with kits, signage, props, and interiors (street kit landed:
   district palettes, neon bands, and blade signs; club/hotel interiors and the landmark remain)
 - Six authored missions with dialogue, VO placeholders, and branching approaches (six-contract
-  catalog, sequential unlocks, phone start, save progression, dialogue, and VO cue hooks done;
-  recorded VO and branching approaches remain)
+  catalog, sequential unlocks, phone start, save progression, dialogue, VO cue hooks, and
+  foot/car and counter/kerb branches done; recorded VO remains)
 - Two contacts with relationship state (Rosa and Kade, saved trust tiers, contract-desk
   contacts tab done)
 - One safehouse, one garage, three shops (safehouse, garage, shops, panels, and map icons done)
@@ -205,5 +205,7 @@ Linux, Windows, and macOS packages. E5-1's Lowline street kit landed: the commer
 Lowline and carries district awning/sign palettes, a neon band over the shopfronts, and projecting
 blade signs. E5-5's character base mesh and NPC variants are complete: five pedestrian
 silhouettes with eight jacket tints and per-walker height, three officer liveries with per-officer
-height, and the player body. Club and hotel interiors, the landmark sign, recorded mission VO,
-signing/notarisation, platform launch checks, and the public release remain.
+height, and the player body. E5-2's branching approaches are built: counter/kerb hand-offs,
+foot/car tails and escapes, a timed café-block route in Last Light, and per-approach heat and
+dialogue. Club and hotel interiors, the landmark sign, recorded mission VO, signing/notarisation,
+platform launch checks, and the public release remain.

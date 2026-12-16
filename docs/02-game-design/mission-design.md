@@ -1,7 +1,7 @@
 # Mission Design
 
 **Status:** Active
-**Last updated:** 2026-12-15
+**Last updated:** 2026-12-16
 
 ## Philosophy
 
@@ -37,7 +37,7 @@ Every mission document uses this template:
 
 ## Authored contract catalog — E5-2
 
-**Status:** Implemented (data-driven catalog and six contracts)
+**Status:** Implemented (data-driven catalog, six contracts, branching approaches)
 **Selection:** Phone → `CONTRACTS`
 **Progression:** Sequential; finishing a contract unlocks the next
 **Save:** `missions.completed` and `missions.active`; the `mission` block still owns the live run
@@ -79,7 +79,8 @@ the runner already used, so there is no second mission system.
 Every contract carries contact dialogue at its opening, key beats, and close. Rosa and Kade speak
 through the same sub-title band, and each line names a logical VO cue (`rosa_short_straw_counter`,
 `kade_heavy_weather_deliver`) so recorded audio can be dropped into `assets/audio/vo/` later
-without editing mission JSON.
+without editing mission JSON. Recorded VO is still a production task; the subtitle is the source
+of truth, and a missing recording plays nothing.
 
 ### Methods and pressure
 
@@ -87,6 +88,25 @@ Each contract uses real interiors and at least two approaches. The Short Straw c
 driven; Heavy Weather needs a car for its final leg but the player chooses which car and route; The
 Quiet Part can be tailed on foot or by car; Rain Check rewards a fast route through traffic; Last
 Light turns a short interior pickup into a district-wide escape.
+
+Approaches are data, not a scripted choice. A step can declare an `approaches` array; each entry
+has its own `id`, target (`position`, optionally an `anchor`), and may override the prompt,
+objective, toast, radius, timer, heat, marker colour, and `next` beat. An optional
+`when: {"in_vehicle": true|false}` limits an approach to that player state. The runner tracks the
+nearest approach whose condition matches, shows that target on the HUD and map, and accepts a
+completion at any of them. Completing an approach follows its `next` id, so a branch can run its
+own beats and dialogue before rejoining the shared tail; `next: "complete"` closes the contract
+directly.
+
+The shipped branches:
+
+| Contract | Approach A | Approach B | Consequence |
+| --- | --- | --- | --- |
+| The Short Straw | Café counter inside (12 heat) | Kerbside drop outside the café (4 heat) | The escape objective also switches between on foot (60 s) and by car (50 s) |
+| Heavy Weather | Reach the garage on foot | Pull up at the garage by car | The lock-up leg still requires a vehicle; the walk-away beat switches between foot and car |
+| The Quiet Part | Tail on foot (150 s) | Shadow by car (90 s) | Confront inside the café (20 heat) or cut him off at the kerb (12 heat) |
+| Rain Check | Hand the case over at the boutique counter (10 heat) | Pass it off at the boutique kerb (5 heat) | The storm escape runs 75 s on foot or 60 s by car |
+| Last Light | Reach the safehouse directly (75 s) | Cut through the west café block (60 s), then reach the safehouse | The long route has its own dialogue and a fresh 75 s final leg |
 
 `heat` is a report to `PoliceDirector.report_crime()`, not a scripted chase. It raises the local
 meter and lets the existing patrol, wanted, and lockdown response react. A player can still finish

@@ -296,6 +296,16 @@ func interior_anchor(anchor: String) -> Vector3:
 			var entry := raw as Dictionary
 			if bool(entry.get("focus", false)):
 				return entry["room_center"] as Vector3
+	# A `_kerb` anchor is the pavement outside the same frontage, so a mission
+	# can offer an indoor counter and a kerbside hand-off as two approaches.
+	if anchor.ends_with("_kerb"):
+		var kerb_entry := _anchor_building(anchor.trim_suffix("_kerb"))
+		if not kerb_entry.is_empty():
+			var door: Vector3 = kerb_entry["door"]
+			var outward: Vector3 = kerb_entry["outward"]
+			return Vector3(
+				door.x + outward.x * 2.2, door.y, door.z + outward.z * 2.2
+			)
 	var match_entry := _anchor_building(anchor)
 	if not match_entry.is_empty():
 		return match_entry["room_center"] as Vector3
@@ -2672,7 +2682,7 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 	var facing: Vector3 = building.get("outward", Vector3(0.0, 0.0, 1.0))
 	var facing_x := absf(facing.x) > 0.5
 	var facing_z := absf(facing.z) > 0.5
-	var outward := Vector3.ZERO
+	var outward := facing
 	var door_span := 0.0
 	if not enterable.is_empty():
 		outward = enterable["outward"]
@@ -2714,21 +2724,23 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 				"color": band_color,
 			})
 		# A lit sign board over the recessed entrance. The door itself stays
-		# clear of glazing, awnings, and sign boxes.
-		plan.shop_signs.append({
-			"transform": Transform3D(
-				_scaled_basis(
-					Basis(Vector3.UP, _outward_yaw(outward)),
-					Vector3(2.4, 0.5, 0.14)
+		# clear of glazing, awnings, and sign boxes. Buildings without a
+		# street-level room still get the band, but no entrance board.
+		if not enterable.is_empty():
+			plan.shop_signs.append({
+				"transform": Transform3D(
+					_scaled_basis(
+						Basis(Vector3.UP, _outward_yaw(outward)),
+						Vector3(2.4, 0.5, 0.14)
+					),
+					Vector3(
+						(base.x + outward.x * (size.x * 0.5 + 0.34)),
+						base.y + float(enterable["door_height"]) + 0.32,
+						(base.z + outward.z * (size.z * 0.5 + 0.34))
+					)
 				),
-				Vector3(
-					(base.x + outward.x * (size.x * 0.5 + 0.34)),
-					base.y + float(enterable["door_height"]) + 0.32,
-					(base.z + outward.z * (size.z * 0.5 + 0.34))
-				)
-			),
-			"color": (enterable["accent"] as Color).lightened(0.10),
-		})
+				"color": (enterable["accent"] as Color).lightened(0.10),
+			})
 
 	# Two to four windows per face, sized like shop glazing rather than rooms.
 	var cols_x := maxi(2, int(size.x / 4.2))

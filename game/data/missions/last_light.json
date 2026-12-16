@@ -28,16 +28,26 @@
       "speaker": "Rosa",
       "text": "Last light, courier. The city can keep its noise. We're done.",
       "voice": "rosa_last_light_complete"
+    },
+    {
+      "at": "burn_final",
+      "speaker": "Rosa",
+      "text": "Bring it inside. We burn it together, then we go quiet.",
+      "voice": "rosa_last_light_burn_final"
     }
   ],
   "steps": [
     {
       "id": "contact",
       "objective": "Meet Rosa's contact at the north office",
-      "prompt": "{interact} — Talk to the contact",
+      "prompt": "{interact} \u2014 Talk to the contact",
       "toast": "The ledger is in the east office",
       "sound": "ui_confirm",
-      "position": [41.9, 0.2, -54.0],
+      "position": [
+        41.9,
+        0.2,
+        -54.0
+      ],
       "anchor": "office_reception_north",
       "radius": 3.0,
       "marker_color": "#8FD3FF"
@@ -45,10 +55,14 @@
     {
       "id": "ledger",
       "objective": "Take the ledger from the east office",
-      "prompt": "{interact} — Take ledger",
-      "toast": "Ledger secured — they know",
+      "prompt": "{interact} \u2014 Take ledger",
+      "toast": "Ledger secured \u2014 they know",
       "sound": "ui_confirm",
-      "position": [108.0, 0.2, -44.9],
+      "position": [
+        108.0,
+        0.2,
+        -44.9
+      ],
       "anchor": "office_open_east",
       "radius": 3.0,
       "time_limit": 120.0,
@@ -58,12 +72,64 @@
     {
       "id": "burn",
       "objective": "Reach the safehouse and burn it",
-      "prompt": "{interact} — Enter safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
       "toast": "The ledger burns",
       "sound": "ui_confirm",
-      "position": [0.0, 0.2, 34.5],
+      "position": [
+        0.0,
+        0.2,
+        34.5
+      ],
       "radius": 3.0,
       "time_limit": 90.0,
+      "arrive": true,
+      "marker_color": "#45E0D0",
+      "next": "burn_final",
+      "approaches": [
+        {
+          "id": "burn_direct",
+          "next": "complete",
+          "objective": "Reach the safehouse and burn the ledger",
+          "position": [
+            0.0,
+            0.2,
+            34.5
+          ],
+          "radius": 3.0,
+          "arrive": true,
+          "time_limit": 75.0,
+          "marker_color": "#45E0D0"
+        },
+        {
+          "id": "burn_alley",
+          "next": "burn_final",
+          "objective": "Cut through the west caf\u00e9 block to shake pursuit",
+          "position": [
+            -170.5,
+            0.2,
+            -143.0
+          ],
+          "anchor": "shop_cafe_west_kerb",
+          "radius": 4.0,
+          "arrive": true,
+          "time_limit": 60.0,
+          "marker_color": "#8FD3FF"
+        }
+      ]
+    },
+    {
+      "id": "burn_final",
+      "objective": "Reach the safehouse and burn the ledger",
+      "prompt": "{interact} \u2014 Enter safehouse",
+      "toast": "The ledger burns",
+      "sound": "ui_confirm",
+      "position": [
+        0.0,
+        0.2,
+        34.5
+      ],
+      "radius": 3.0,
+      "time_limit": 75.0,
       "arrive": true,
       "marker_color": "#45E0D0"
     }

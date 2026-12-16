@@ -8,7 +8,7 @@
     {
       "at": "start",
       "speaker": "Rosa",
-      "text": "North office, sealed envelope. The café owner stopped taking my calls, so you're the message.",
+      "text": "North office, sealed envelope. The caf\u00e9 owner stopped taking my calls, so you're the message.",
       "voice": "rosa_short_straw_start"
     },
     {
@@ -28,38 +28,112 @@
     {
       "id": "envelope",
       "objective": "Collect the envelope from the north office",
-      "prompt": "{interact} — Take envelope",
+      "prompt": "{interact} \u2014 Take envelope",
       "toast": "Envelope secured",
       "sound": "ui_confirm",
-      "position": [41.9, 0.2, -54.0],
+      "position": [
+        41.9,
+        0.2,
+        -54.0
+      ],
       "anchor": "office_reception_north",
       "radius": 3.0,
       "marker_color": "#8FD3FF"
     },
     {
       "id": "counter",
-      "objective": "Leave it at the east café counter",
-      "prompt": "{interact} — Drop envelope",
-      "toast": "Envelope delivered — the room went quiet",
+      "objective": "Leave it at the east caf\u00e9 counter",
+      "prompt": "{interact} \u2014 Drop envelope",
+      "toast": "Envelope delivered \u2014 the room went quiet",
       "sound": "ui_confirm",
-      "position": [204.7, 0.2, 45.5],
+      "position": [
+        204.7,
+        0.2,
+        45.5
+      ],
       "anchor": "shop_cafe_east",
       "radius": 3.0,
       "time_limit": 150.0,
       "heat": 12.0,
-      "marker_color": "#F5C451"
+      "marker_color": "#F5C451",
+      "approaches": [
+        {
+          "id": "counter_inside",
+          "objective": "Leave it at the east caf\u00e9 counter",
+          "prompt": "{interact} \u2014 Drop envelope",
+          "toast": "Envelope delivered \u2014 the room went quiet",
+          "position": [
+            204.7,
+            0.2,
+            45.5
+          ],
+          "anchor": "shop_cafe_east",
+          "radius": 3.0,
+          "heat": 12.0
+        },
+        {
+          "id": "counter_kerb",
+          "objective": "Leave the envelope at the east caf\u00e9 kerb drop",
+          "prompt": "{interact} \u2014 Drop envelope at the kerb",
+          "toast": "Envelope left at the kerb \u2014 keep walking",
+          "position": [
+            204.7,
+            0.2,
+            49.5
+          ],
+          "anchor": "shop_cafe_east_kerb",
+          "radius": 3.0,
+          "heat": 4.0
+        }
+      ]
     },
     {
       "id": "vanish",
-      "objective": "Lose the tail — reach the safehouse",
-      "prompt": "{interact} — Enter safehouse",
+      "objective": "Lose the tail \u2014 reach the safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
       "toast": "Tail lost",
       "sound": "ui_confirm",
-      "position": [0.0, 0.2, 34.5],
+      "position": [
+        0.0,
+        0.2,
+        34.5
+      ],
       "radius": 3.0,
       "time_limit": 60.0,
       "arrive": true,
-      "marker_color": "#45E0D0"
+      "marker_color": "#45E0D0",
+      "approaches": [
+        {
+          "id": "vanish_foot",
+          "when": {
+            "in_vehicle": false
+          },
+          "objective": "Lose the tail on foot \u2014 reach the safehouse",
+          "position": [
+            0.0,
+            0.2,
+            34.5
+          ],
+          "radius": 3.0,
+          "arrive": true,
+          "time_limit": 60.0
+        },
+        {
+          "id": "vanish_drive",
+          "when": {
+            "in_vehicle": true
+          },
+          "objective": "Lose the tail by car \u2014 park and reach the safehouse",
+          "position": [
+            0.0,
+            0.2,
+            34.5
+          ],
+          "radius": 3.0,
+          "arrive": true,
+          "time_limit": 50.0
+        }
+      ]
     }
   ]
 }

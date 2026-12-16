@@ -40,32 +40,73 @@
     {
       "id": "meet",
       "objective": "Meet Kade at the chop shop",
-      "prompt": "{interact} — Talk to Kade",
+      "prompt": "{interact} \u2014 Talk to Kade",
       "toast": "Kade: move the car before the sweep",
       "sound": "ui_confirm",
-      "position": [18.5, 0.2, 56.5],
+      "position": [
+        18.5,
+        0.2,
+        56.5
+      ],
       "radius": 3.0,
       "marker_color": "#8FD3FF"
     },
     {
       "id": "wheels",
       "objective": "Reach the garage bay",
-      "prompt": "{interact} — Take the keys",
+      "prompt": "{interact} \u2014 Take the keys",
       "toast": "Keys in hand",
       "sound": "ui_confirm",
-      "position": [-8.0, 0.2, 41.5],
+      "position": [
+        -8.0,
+        0.2,
+        41.5
+      ],
       "radius": 4.0,
       "time_limit": 75.0,
       "arrive": true,
-      "marker_color": "#8FD3FF"
+      "marker_color": "#8FD3FF",
+      "approaches": [
+        {
+          "id": "wheels_foot",
+          "when": {
+            "in_vehicle": false
+          },
+          "objective": "Reach the garage bay on foot",
+          "position": [
+            -8.0,
+            0.2,
+            41.5
+          ],
+          "radius": 4.0
+        },
+        {
+          "id": "wheels_drive",
+          "when": {
+            "in_vehicle": true
+          },
+          "objective": "Pull up at the garage bay",
+          "position": [
+            -8.0,
+            0.2,
+            41.5
+          ],
+          "radius": 6.0,
+          "time_limit": 60.0
+        }
+      ]
     },
     {
       "id": "deliver",
       "objective": "Drive the car into the lock-up",
-      "prompt": "{interact} — Hand over the car",
-      "toast": "Car handed over — Kade owes you",
+      "prompt": "{interact} \u2014 Hand over the car",
+      "toast": "Car handed over \u2014 Kade owes you",
       "sound": "ui_confirm",
-      "position": [18.5, 0.2, 56.0],
+      "position": [
+        18.5,
+        0.2,
+        56.0
+      ],
       "radius": 7.0,
       "time_limit": 100.0,
       "vehicle_required": true,
@@ -75,15 +116,48 @@
     },
     {
       "id": "cool",
-      "objective": "Walk away — reach the safehouse",
-      "prompt": "{interact} — Enter safehouse",
+      "objective": "Walk away \u2014 reach the safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
       "toast": "Sweep missed",
       "sound": "ui_confirm",
-      "position": [0.0, 0.2, 34.5],
+      "position": [
+        0.0,
+        0.2,
+        34.5
+      ],
       "radius": 3.0,
       "time_limit": 60.0,
       "arrive": true,
-      "marker_color": "#45E0D0"
+      "marker_color": "#45E0D0",
+      "approaches": [
+        {
+          "id": "cool_foot",
+          "when": {
+            "in_vehicle": false
+          },
+          "objective": "Walk away \u2014 reach the safehouse",
+          "position": [
+            0.0,
+            0.2,
+            34.5
+          ],
+          "radius": 3.0
+        },
+        {
+          "id": "cool_drive",
+          "when": {
+            "in_vehicle": true
+          },
+          "objective": "Drive away \u2014 park at the safehouse",
+          "position": [
+            0.0,
+            0.2,
+            34.5
+          ],
+          "radius": 3.0,
+          "time_limit": 45.0
+        }
+      ]
     }
   ]
 }
