@@ -384,6 +384,7 @@ Run from the editor with F5.
 | WT4u | Launch `--screenshot=puddles` | A rainy dusk avenue reflects streetlights and shop windows in the wet asphalt, with lane paint and falling rain, and no pedestrian blocks the camera |
 | WT4v | Launch `--screenshot=traffic` | A detached aerial view of a night junction with the lane/lane-light debug overlay, crosswalk stripes, signals, and a passing car |
 | WT4w | Launch `--screenshot=walk` | The player is caught mid-stride in profile with one leg extended, the opposite arm swung forward, and the stance foot planted on the road |
+| WT4x | Launch `--screenshot=lowline` at 1920x1080 | A rainy Lowline street shows the HUD and police panel labelled LOWLINE, a continuous neon band above the shopfronts, awnings and lit shop windows, and the minimap |
 | WT4x | Launch `--screenshot=officers` | Patrol, traffic, and sergeant officers stand side by side with human proportions, readable `POLICE` tabs, badges, radios, duty belts, holsters, and black boots |
 | WT4y | Launch `--screenshot=officers_aim` | All three officers hold a two-handed aim at chest height with both hands on the pistol and the barrels pointed forward |
 | WT4z | Launch `--screenshot=punch` | The player's right cross extends the attacking arm toward the training dummy, the guard hand stays at the jaw, and a target card with a segmented health bar is visible |

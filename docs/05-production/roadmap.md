@@ -123,7 +123,8 @@ vehicles and world state. Playtest with 5 people outside the project.
 
 **Goal:** prove the visual and narrative quality bar.
 
-- Art-pass one district (Lowline recommended) with kits, signage, props, interiors
+- Art-pass one district (Lowline) with kits, signage, props, and interiors (street kit landed:
+  district palettes, neon bands, and blade signs; club/hotel interiors and the landmark remain)
 - Six authored missions with dialogue, VO placeholders, and branching approaches (six-contract
   catalog, sequential unlocks, phone start, save progression, dialogue, and VO cue hooks done;
   recorded VO and branching approaches remain)
@@ -200,5 +201,7 @@ complete. Epic E4 is shipped. Phase 3 (0.5) is in progress: E5-2 six authored mi
 progression, dialogue, and VO cue hooks are complete, E5-4 shop panels and map icons are complete,
 E5-3 contacts and relationship state are complete, the E5-6 HUD/UI art pass and phone are complete,
 E5-7 rain weather and wet materials are complete, and the E5-8 demo pipeline exports unsigned
-Linux, Windows, and macOS packages. The production-district art, recorded mission VO, characters,
+Linux, Windows, and macOS packages. E5-1's Lowline street kit landed: the commercial ring is named
+Lowline and carries district awning/sign palettes, a neon band over the shopfronts, and projecting
+blade signs. Club and hotel interiors, the landmark sign, recorded mission VO, characters,
 signing/notarisation, platform launch checks, and the public release remain.

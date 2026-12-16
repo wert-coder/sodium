@@ -266,6 +266,10 @@ for deadzones, sensitivity, and the full binding table.
 | --- |
 | ![A working sodium streetlight pools warm light on a downtown corner at night, with lit windows, pedestrians, and a marked crossing](docs/media/screenshot-night-street.png) |
 
+| Lowline at night |
+| --- |
+| ![A rainy Lowline street at night with a teal neon band above the shopfronts, awnings, a lit shop, and the HUD and police panel labelled LOWLINE](docs/media/screenshot-lowline.png) |
+
 | Rain puddles and wet asphalt |
 | --- |
 | ![A rainy dusk avenue with wet asphalt reflecting streetlights and shop windows, lane paint, and falling rain](docs/media/screenshot-puddles.png) |
@@ -292,7 +296,7 @@ for deadzones, sensitivity, and the full binding table.
 
 | Traffic lights and the F3 debug overlay | Pedestrians on the sidewalk graph |
 | --- | --- |
-| ![Signal masts at an intersection with the lane and light debug overlay](docs/media/screenshot-traffic.png) | ![Pedestrians crossing at a zebra crossing with the sidewalk graph and route overlay](docs/media/screenshot-pedestrians.png) |
+| ![A night intersection from above with the lane and light debug overlay, crosswalk stripes, signal poles, and the HUD](docs/media/screenshot-traffic.png) | ![Pedestrians crossing at a zebra crossing with the sidewalk graph and route overlay](docs/media/screenshot-pedestrians.png) |
 
 | Street bench and secondary idles |
 | --- |

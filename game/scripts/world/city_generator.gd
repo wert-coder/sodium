@@ -119,6 +119,50 @@ const AWNING_COLORS := [
 	Color("#3B263E"),
 ]
 
+## Street dressing per district: awning and sign palettes, how often a bay gets
+## one, and the neon colours. Only colours and thresholds live here, so the
+## block RNG keeps the same draw count and the city layout stays stable.
+const DISTRICT_STREET_STYLE := {
+	District.DOWNTOWN: {
+		"awning_colors": [Color("#26364F"), Color("#203E36"), Color("#3B263E")],
+		"sign_colors": [Color("#7C9CFF"), Color("#45E0D0"), Color("#FFB25E")],
+		"awning_chance": 0.42,
+		"sign_chance": 0.62,
+		"blade_chance": 0.0,
+		"neon_colors": [Color("#7C9CFF"), Color("#45E0D0"), Color("#FFB25E")],
+	},
+	District.COMMERCIAL: {
+		"awning_colors": [
+			Color("#6C2620"), Color("#3B263E"), Color("#26364F"), Color("#5A2140"),
+		],
+		"sign_colors": [
+			Color("#FF4FA3"), Color("#45E0D0"), Color("#FFB25E"), Color("#B06CFF"),
+		],
+		"awning_chance": 0.66,
+		"sign_chance": 0.74,
+		"blade_chance": 0.50,
+		"neon_colors": [
+			Color("#FF4FA3"), Color("#45E0D0"), Color("#B06CFF"), Color("#FFB25E"),
+		],
+	},
+	District.RESIDENTIAL: {
+		"awning_colors": [Color("#203E36"), Color("#59451D"), Color("#3B263E")],
+		"sign_colors": [Color("#FFB25E"), Color("#45E0D0"), Color("#D8A05A")],
+		"awning_chance": 0.48,
+		"sign_chance": 0.46,
+		"blade_chance": 0.0,
+		"neon_colors": [Color("#FFB25E"), Color("#45E0D0")],
+	},
+	District.INDUSTRIAL: {
+		"awning_colors": [Color("#26364F"), Color("#203E36")],
+		"sign_colors": [Color("#FFB25E"), Color("#7C9CFF")],
+		"awning_chance": 0.24,
+		"sign_chance": 0.30,
+		"blade_chance": 0.0,
+		"neon_colors": [Color("#FFB25E"), Color("#7C9CFF")],
+	},
+}
+
 const BUILDING_COLORS := [
 	Color(0.34, 0.35, 0.39),
 	Color(0.28, 0.30, 0.35),
@@ -158,7 +202,6 @@ const INDUSTRIAL_COLORS := [
 	Color("#94886F"),
 	Color("#5E6462"),
 ]
-const NEON_COLORS := [Color("#45E0D0"), Color("#FF4FA3"), Color("#FFB25E"), Color("#7C9CFF")]
 const TRAFFIC_COLORS := [
 	Color(0.55, 0.55, 0.58),
 	Color(0.30, 0.33, 0.40),
@@ -655,6 +698,12 @@ func _district_for(i: int, j: int) -> int:
 	if distance <= 14.0:
 		return District.RESIDENTIAL
 	return District.INDUSTRIAL
+
+
+## Street dressing for a district. Unknown values fall back to the Lowline
+## palette, which is the mixed-use ring that carries most of the storefronts.
+func _street_style(district: int) -> Dictionary:
+	return DISTRICT_STREET_STYLE.get(district, DISTRICT_STREET_STYLE[District.COMMERCIAL])
 
 
 func _district_colors(district: int) -> Array:
@@ -1907,6 +1956,7 @@ func _make_building(
 		"roof": roof,
 		"windows": windows,
 		"storefront": storefront,
+		"district": district,
 		"landmark": landmark,
 	}
 
@@ -2249,7 +2299,8 @@ func _plan_neon(
 
 	var building_size: Vector3 = tallest["size"]
 	var center: Vector3 = tallest["center"]
-	var color: Color = NEON_COLORS[block_rng.randi_range(0, NEON_COLORS.size() - 1)]
+	var neon_palette: Array = _street_style(district)["neon_colors"]
+	var color: Color = neon_palette[block_rng.randi_range(0, neon_palette.size() - 1)]
 	var bands: Array[Dictionary] = [{
 		"center": center + Vector3(0, building_size.y - 0.8, 0),
 		"size": Vector3(building_size.x + 0.3, 0.4, building_size.z + 0.3),
@@ -2613,6 +2664,7 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 	var y := base.y + band_height * 0.56
 	var half_w := size.x * 0.5
 	var half_d := size.z * 0.5
+	var style := _street_style(int(building.get("district", District.COMMERCIAL)))
 	var enterable: Dictionary = building.get("enterable", {})
 	var facing: Vector3 = building.get("outward", Vector3(0.0, 0.0, 1.0))
 	var facing_x := absf(facing.x) > 0.5
@@ -2622,6 +2674,42 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 	if not enterable.is_empty():
 		outward = enterable["outward"]
 		door_span = float(enterable["door_width"]) * 0.5 + 1.25
+	if float(style.get("blade_chance", 0.0)) > 0.0:
+		# A continuous band above the shop signs, at the height a club or
+		# hotel would run its name. It is the strongest street-level cue that
+		# this is Lowline rather than the downtown core. The gate is hashed
+		# from the footprint so the block RNG keeps its draw sequence.
+		var band_roll := float(
+			absi(hash(Vector3i(
+				roundi(base.x * 10.0),
+				roundi(base.z * 10.0),
+				977
+			))) % 1000
+		) / 1000.0
+		if band_roll < 0.62:
+			var along_x := absf(outward.x) < 0.5
+			var band_length := (size.x if along_x else size.z) * 0.92
+			var band_palette: Array = style["neon_colors"]
+			var band_color: Color = band_palette[
+				absi(hash(Vector3i(
+					roundi(base.x * 10.0),
+					roundi(base.z * 10.0),
+					991
+				))) % band_palette.size()
+			]
+			plan.neon.append({
+				"center": (
+					base
+					+ outward * ((size.z * 0.5 if along_x else size.x * 0.5) + 0.2)
+					+ Vector3(0.0, 4.6, 0.0)
+				),
+				"size": (
+					Vector3(band_length, 0.22, 0.18)
+					if along_x
+					else Vector3(0.18, 0.22, band_length)
+				),
+				"color": band_color,
+			})
 		# A lit sign board over the recessed entrance. The door itself stays
 		# clear of glazing, awnings, and sign boxes.
 		plan.shop_signs.append({
@@ -2670,14 +2758,17 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 				shop_position,
 				Vector3(0.0, 0.0, side),
 				2.1,
+				style,
 				shop_rng
 			)
 			_maybe_add_shop_sign(
 				plan,
 				shop_position,
 				Vector3(0.0, 0.0, side),
+				style,
 				shop_rng
 			)
+			_maybe_add_blade_sign(plan, shop_position, Vector3(0.0, 0.0, side), style)
 	for side: float in [-1.0, 1.0]:
 		if not facing_x or side != signf(facing.x):
 			continue
@@ -2706,14 +2797,17 @@ func _append_shop_windows(plan: CityCellPlan, building: Dictionary) -> void:
 				shop_position,
 				Vector3(side, 0.0, 0.0),
 				2.1,
+				style,
 				shop_rng
 			)
 			_maybe_add_shop_sign(
 				plan,
 				shop_position,
 				Vector3(side, 0.0, 0.0),
+				style,
 				shop_rng
 			)
+			_maybe_add_blade_sign(plan, shop_position, Vector3(side, 0.0, 0.0), style)
 
 
 ## Yaw that maps a facade plane's local X to the street tangent.
@@ -2740,9 +2834,10 @@ func _maybe_add_awning(
 	window_center: Vector3,
 	outward: Vector3,
 	width: float,
+	style: Dictionary,
 	rng: RandomNumberGenerator
 ) -> void:
-	if rng.randf() > 0.55:
+	if rng.randf() > float(style["awning_chance"]):
 		return
 	var yaw := 0.0
 	if absf(outward.z) > 0.5:
@@ -2752,9 +2847,10 @@ func _maybe_add_awning(
 	var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.13)
 	basis = _scaled_basis(basis, Vector3(width + 0.5, 0.09, 1.25))
 	var center := window_center + outward * 0.33 + Vector3(0.0, 0.88, 0.0)
+	var palette: Array = style["awning_colors"]
 	plan.awnings.append({
 		"transform": Transform3D(basis, center),
-		"color": AWNING_COLORS[rng.randi_range(0, AWNING_COLORS.size() - 1)],
+		"color": palette[rng.randi_range(0, palette.size() - 1)],
 	})
 
 
@@ -2765,9 +2861,10 @@ func _maybe_add_shop_sign(
 	plan: CityCellPlan,
 	window_center: Vector3,
 	outward: Vector3,
+	style: Dictionary,
 	rng: RandomNumberGenerator
 ) -> void:
-	if rng.randf() > 0.58:
+	if rng.randf() > float(style["sign_chance"]):
 		return
 	var yaw := 0.0
 	if absf(outward.z) > 0.5:
@@ -2778,9 +2875,55 @@ func _maybe_add_shop_sign(
 		Basis(Vector3.UP, yaw), Vector3(2.0, 0.52, 0.14)
 	)
 	var center := window_center + outward * 0.10 + Vector3(0.0, 1.12, 0.0)
+	var palette: Array = style["sign_colors"]
 	plan.shop_signs.append({
 		"transform": Transform3D(basis, center),
-		"color": AWNING_COLORS[rng.randi_range(0, AWNING_COLORS.size() - 1)].lightened(0.10),
+		"color": palette[rng.randi_range(0, palette.size() - 1)].lightened(0.10),
+	})
+
+
+## Lowline's layered signage: a tall board hung off the facade beside the bay.
+## The decision is hashed from the footprint rather than drawn from the block
+## RNG, so the deterministic city keeps its existing draw sequence.
+func _maybe_add_blade_sign(
+	plan: CityCellPlan,
+	window_center: Vector3,
+	outward: Vector3,
+	style: Dictionary
+) -> void:
+	var chance: float = style.get("blade_chance", 0.0)
+	if chance <= 0.0:
+		return
+	var roll := float(
+		absi(hash(Vector3i(
+			roundi(window_center.x * 10.0),
+			roundi(window_center.y * 10.0),
+			roundi(window_center.z * 10.0) + 613
+		))) % 1000
+	) / 1000.0
+	if roll >= chance:
+		return
+	var tangent := Vector3(-outward.z, 0.0, outward.x)
+	var side := 1.45 if roll < chance * 0.5 else -1.45
+	var center := (
+		window_center
+		+ outward * 0.75
+		+ tangent * side
+		+ Vector3(0.0, 1.55, 0.0)
+	)
+	var palette: Array = style["neon_colors"]
+	var color: Color = palette[absi(hash(center)) % palette.size()]
+	# Neon batches are axis-aligned boxes, so the board's long side follows
+	# the facade it hangs from.
+	var board := (
+		Vector3(0.16, 2.3, 1.25)
+		if absf(outward.z) > 0.5
+		else Vector3(1.25, 2.3, 0.16)
+	)
+	plan.neon.append({
+		"center": center,
+		"size": board,
+		"color": color.lightened(0.16),
 	})
 
 
