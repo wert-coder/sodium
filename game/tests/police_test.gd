@@ -1075,7 +1075,7 @@ func _check_hud() -> void:
 	hud.set_police_district(CityGenerator.District.COMMERCIAL)
 	hud.set_police_heat(CityGenerator.District.COMMERCIAL, 50.0, 2)
 	_check(
-		hud.police_label.text == "COMMERCIAL · WANTED",
+		hud.police_label.text == "LOWLINE · WANTED",
 		"HUD names the current district and state"
 	)
 	_check(hud.police_bar.value == 50.0, "HUD heat bar follows the district heat")

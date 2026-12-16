@@ -37,12 +37,19 @@ the borders from reading as perfect circles.
 | District | Radius (blocks) | Height range | Character |
 | --- | --- | --- | --- |
 | Downtown | ≤ 3.5 | 45–110 m | Towers, deep street canyons, dense lit windows, frequent neon |
-| Commercial | 3.5–8.5 | 18–55 m | Mid-rise offices and shops, brightest storefronts and signage |
+| Lowline (commercial) | 3.5–8.5 | 18–55 m | Mid-rise offices and shops, brightest storefronts, dense signage |
 | Residential | 8.5–14 | 9–28 m | Low apartments, water tanks, more parks, sparse neon |
 | Industrial | > 14 | 8–18 m | Wide sheds, few windows, plain facades, no storefronts |
 
 Each district owns a colour palette (`DOWNTOWN_COLORS`, `COMMERCIAL_COLORS`, and so on). Colours
 are pre-created as shared materials so cells never multiply material resources.
+
+`DISTRICT_STREET_STYLE` adds street dressing per district: awning and sign-box palettes, how often
+a bay gets one, and the neon colours. Lowline runs denser awnings and sign boxes, magenta, cyan,
+violet, and amber neon, a continuous band above the shopfronts, and projecting blade lightboxes.
+The style changes colours and thresholds only, so the block RNG keeps the same draw count and the
+city layout stays stable. The band and blade gates are hashed from the building footprint instead
+of drawn from the block RNG.
 
 ## Block kinds
 

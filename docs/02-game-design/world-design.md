@@ -31,7 +31,9 @@ triangular blocks and memorable intersections.
 | **Sable Point** | Old money, mansions, cliffs | Heists, blackmail | Sable House | Gated, isolated, lethal response |
 
 The slice represents a generic **central block** of Lowline/Ash Row: mixed mid-rise buildings,
-neon signage, and through-traffic. It is a test bed, not canon geography.
+neon signage, and through-traffic. It is a test bed, not canon geography. In game the commercial
+ring carries the Lowline name on the HUD, map, and police panel, plus the street kit: a neon band
+over the shopfronts, projecting blade signs, denser awnings, and rain-slick streets.
 
 ### Map size target
 

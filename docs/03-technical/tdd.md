@@ -334,6 +334,10 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
 - 1–6 tiered buildings per block, 8–150 m tall, with matching static collision, window grids,
   ground-floor storefronts, rooftop props, and optional neon.
 - Neon facade strips on downtown/commercial blocks (emissive material), batched by colour.
+  Lowline adds a continuous neon band above its shopfronts and projecting blade lightboxes.
+- `DISTRICT_STREET_STYLE` owns the per-district awning and sign palettes, their odds, and the neon
+  colours. Bay dressing reads the building's district, and the band and blade gates hash the
+  footprint, so changing the look never consumes an extra block RNG draw.
 - Double-yellow centre lines, white edge lines, and zebra crosswalks as MultiMesh paint.
   Centre and edge paint stops at every intersection; crosswalks occupy the gap. Lane paint is
   global and never streamed.

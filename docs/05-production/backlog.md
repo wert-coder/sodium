@@ -329,6 +329,14 @@ reads as intentional (CO1–CO7 in
 
 ## Epic E5 — Production district (0.5)
 
+**E5-1:** the Lowline street kit is in. The commercial ring is named Lowline in the HUD, city map,
+and police panel. Every district now has a street-dressing style: awning and sign-box palettes, how
+often a bay gets one, and its neon colours. Lowline runs denser awnings and sign boxes, magenta,
+cyan, violet, and amber neon, a continuous band above the shopfronts, and projecting blade
+lightboxes. The band and blade gates are hashed from the footprint so the deterministic block RNG
+keeps its draw sequence. Club and hotel interiors, the Lowline landmark sign, and a wider street
+prop kit remain.
+
 **E5-2:** six authored missions are built. `catalog.json` orders First Job, The Short Straw, Heavy
 Weather, The Quiet Part, Rain Check, and Last Light; each completion unlocks the next, and the
 phone's `CONTRACTS` tab starts an available contract. The five new missions use named office,
@@ -367,7 +375,7 @@ remain.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
-| E5-1 | Art-pass Lowline district with kits | P0 | XL | 0.5 |
+| E5-1 | Art-pass Lowline district with kits (street kit landed) | P0 | XL | 0.5 |
 | E5-2 | Six authored missions | P0 | XL | 0.5 ✅ |
 | E5-3 | Two contacts + relationship state | P0 | L | 0.5 ✅ |
 | E5-4 | Safehouse, garage, three shops | P0 | L | 0.5 ✅ |

@@ -731,6 +731,52 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				phone.open()
 			else:
 				push_warning("[Screenshot] Phone not found")
+		"lowline":
+			# Lowline's identity: a night storefront street in the commercial
+			# ring, with rain, layered awnings, blade signs, and neon. Search
+			# outward from the centre for a commercial block with buildings.
+			var ll_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if ll_clock != null:
+				ll_clock.set_hour(20.2, true)
+				ll_clock.set_weather("rain", true)
+				ll_clock.time_scale = 0.0
+			var ll_city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var ll_block := Vector2i(-1, -1)
+			if ll_city != null:
+				for radius in range(4, 9):
+					for step in radius * 2:
+						var i := CityGenerator.CENTER_INDEX + radius
+						var j := CityGenerator.CENTER_INDEX - radius + step
+						if (
+							ll_city.district_at(i, j) == CityGenerator.District.COMMERCIAL
+							and ll_city.block_kind(i, j) == "buildings"
+						):
+							ll_block = Vector2i(i, j)
+							break
+					if ll_block.x >= 0:
+						break
+			if ll_block.x >= 0:
+				player.global_position = (
+					ll_city.block_center(ll_block.x, ll_block.y)
+					+ Vector3(0.0, 0.2, 26.0)
+				)
+			var ll_pick := _nearest_enterable(ll_city, player.global_position, "shop")
+			if ll_pick.is_empty():
+				push_warning("[Screenshot] No Lowline storefront found")
+				return
+			var ll_outward: Vector3 = ll_pick["outward"]
+			var ll_tangent: Vector3 = ll_pick["tangent"]
+			# Stand back and along the street so the capture shows a run of
+			# frontage rather than a single doorway.
+			player.global_position = (
+				ll_pick["door"]
+				+ ll_outward * 7.0
+				+ ll_tangent * 9.0
+				+ Vector3(0.0, 0.2, 0.0)
+			)
+			if camera_rig != null:
+				camera_rig.rotation.y = atan2(ll_outward.x, ll_outward.z)
+				camera_rig.set_look_pitch(0.04)
 		"night_street":
 			# Stand in the pool of the nearest working practical, looking back
 			# at the lit head. Broken and flickering fixtures are covered by the
