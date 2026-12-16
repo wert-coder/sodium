@@ -133,7 +133,7 @@ vehicles and world state. Playtest with 5 people outside the project.
 - One safehouse, one garage, three shops (safehouse, garage, shops, panels, and map icons done)
 - ✅ Full HUD art pass, map polish, and phone art (shared chamfered panels, segmented bars, and vector glyphs)
 - Dynamic weather (rain) and reflections
-- Character base mesh and 8–10 NPC variants
+- ✅ Character base mesh and 8–10 NPC variants (Tevy walker base, five pedestrian silhouettes, eight jacket tints, three officer liveries, per-actor height variation)
 - Performance pass and memory budget validation
 - ✅ Three-platform demo export pipeline (unsigned archives, checksums, CI artifact)
 
@@ -203,5 +203,7 @@ E5-3 contacts and relationship state are complete, the E5-6 HUD/UI art pass and 
 E5-7 rain weather and wet materials are complete, and the E5-8 demo pipeline exports unsigned
 Linux, Windows, and macOS packages. E5-1's Lowline street kit landed: the commercial ring is named
 Lowline and carries district awning/sign palettes, a neon band over the shopfronts, and projecting
-blade signs. Club and hotel interiors, the landmark sign, recorded mission VO, characters,
+blade signs. E5-5's character base mesh and NPC variants are complete: five pedestrian
+silhouettes with eight jacket tints and per-walker height, three officer liveries with per-officer
+height, and the player body. Club and hotel interiors, the landmark sign, recorded mission VO,
 signing/notarisation, platform launch checks, and the public release remain.

@@ -215,6 +215,9 @@ const JACKET_COLORS := [
 	Color(0.22, 0.32, 0.26),
 	Color(0.42, 0.36, 0.24),
 	Color(0.15, 0.15, 0.18),
+	Color(0.30, 0.34, 0.20),
+	Color(0.18, 0.34, 0.36),
+	Color(0.36, 0.20, 0.34),
 ]
 
 var rng := RandomNumberGenerator.new()
