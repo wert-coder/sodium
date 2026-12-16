@@ -123,8 +123,8 @@ vehicles and world state. Playtest with 5 people outside the project.
 
 **Goal:** prove the visual and narrative quality bar.
 
-- Art-pass one district (Lowline) with kits, signage, props, and interiors (street kit landed:
-  district palettes, neon bands, and blade signs; club/hotel interiors and the landmark remain)
+- Art-pass one district (Lowline) with kits, signage, props, and interiors (street kit, club and
+  hotel interiors, and landmark sign landed; wider street prop kit remains)
 - Six authored missions with dialogue, VO placeholders, and branching approaches (six-contract
   catalog, sequential unlocks, phone start, save progression, dialogue, VO cue hooks, and
   foot/car and counter/kerb branches done; recorded VO remains)
@@ -201,11 +201,13 @@ complete. Epic E4 is shipped. Phase 3 (0.5) is in progress: E5-2 six authored mi
 progression, dialogue, and VO cue hooks are complete, E5-4 shop panels and map icons are complete,
 E5-3 contacts and relationship state are complete, the E5-6 HUD/UI art pass and phone are complete,
 E5-7 rain weather and wet materials are complete, and the E5-8 demo pipeline exports unsigned
-Linux, Windows, and macOS packages. E5-1's Lowline street kit landed: the commercial ring is named
-Lowline and carries district awning/sign palettes, a neon band over the shopfronts, and projecting
-blade signs. E5-5's character base mesh and NPC variants are complete: five pedestrian
-silhouettes with eight jacket tints and per-walker height, three officer liveries with per-officer
+Linux, Windows, and macOS packages. E5-1's Lowline pass landed: the commercial ring is named
+Lowline and carries district awning/sign palettes, a neon band over the shopfronts, projecting
+blade signs, a club and a hotel lobby among its enterable frontages, and a landmark tower with
+oversized lit boards and a neon crown. E5-5's character base mesh and NPC variants are complete:
+five pedestrian silhouettes with eight jacket tints and per-walker height, three officer liveries
+with per-officer
 height, and the player body. E5-2's branching approaches are built: counter/kerb hand-offs,
 foot/car tails and escapes, a timed café-block route in Last Light, and per-approach heat and
-dialogue. Club and hotel interiors, the landmark sign, recorded mission VO, signing/notarisation,
-platform launch checks, and the public release remain.
+dialogue. Recorded mission VO, the wider Lowline street prop kit, signing/notarisation, platform
+launch checks, and the public release remain.

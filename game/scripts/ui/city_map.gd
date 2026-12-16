@@ -246,7 +246,12 @@ static func interior_service_points(city: CityGenerator) -> Array[Vector3]:
 	for raw in city.enterable_buildings:
 		var entry := raw as Dictionary
 		var layout := String(entry.get("layout", ""))
-		if layout != "cafe" and layout != "market" and layout != "reception":
+		if (
+			layout != "cafe"
+			and layout != "market"
+			and layout != "reception"
+			and layout != "club"
+		):
 			continue
 		points.append(entry["room_center"] as Vector3)
 	return points

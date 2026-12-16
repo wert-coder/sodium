@@ -1667,6 +1667,14 @@ func _attach_interior(
 		layout = "reception" if is_focus else ["reception", "open"][interior_seed % 2]
 	else:
 		layout = "lobby" if is_focus else ["lobby", "home"][interior_seed % 2]
+	# A slice of Lowline's market frontages becomes a nightclub or a hotel.
+	# The roll reuses the interior seed, so no extra RNG draw moves the city.
+	if archetype == "shop" and district == District.COMMERCIAL and layout == "market":
+		var lowline_roll := interior_seed % 13
+		if lowline_roll == 0:
+			layout = "club"
+		elif lowline_roll == 12:
+			layout = "hotel"
 	# A subset of wide frontages gets a real upper floor. The first tier must
 	# carry a stair rise plus a room and its top slab; home halls are skipped
 	# because their rear furniture already occupies the stair strip.
@@ -2510,6 +2518,8 @@ func plan_cell(coord: Vector2i) -> CityCellPlan:
 			if plan.rect.has_point(Vector2(base.x, base.z)):
 				plan.buildings.append(building)
 				_append_windows(plan, building)
+				if bool(building.get("landmark", false)):
+					_append_landmark_sign(plan, building)
 
 		for streetlight in block["streetlights"]:
 			var light_position: Vector3 = streetlight["position"]
@@ -2598,6 +2608,79 @@ func _clip_furniture(
 		var transform: Transform3D = raw_transform
 		if clip.has_point(Vector2(transform.origin.x, transform.origin.z)):
 			target.append(transform)
+
+
+## The Lowline landmark is the tower the skyline reads from the spawn plaza.
+## Two oversized boards on the faces that overlook the plaza, plus a neon crown
+## band, give it an identity without a texture or a font. The sign shader draws
+## the frame and letter rhythm procedurally, so the whole tower still batches.
+func _append_landmark_sign(plan: CityCellPlan, building: Dictionary) -> void:
+	var tiers: Array = building.get("tiers", [])
+	if tiers.is_empty():
+		return
+	# The board sits on the first tower tier, above the podium and below the
+	# crown, so the low-rise frontage across the road cannot hide it.
+	var tier: Dictionary = tiers[mini(1, tiers.size() - 1)]
+	var tier_center: Vector3 = tier["center"]
+	var tier_size: Vector3 = tier["size"]
+	var sign_y := tier_center.y - tier_size.y * 0.5 + 18.0
+	var gold := Color("#E8B04A")
+	var teal := Color("#5AD7C0")
+	for facing in [Vector3(0.0, 0.0, 1.0), Vector3(-1.0, 0.0, 0.0)]:
+		var outward: Vector3 = facing
+		var along_x := absf(outward.z) > 0.5
+		var half_depth := (tier_size.z if along_x else tier_size.x) * 0.5
+		var board_color := gold if along_x else teal
+		plan.shop_signs.append({
+			"transform": Transform3D(
+				_scaled_basis(
+					Basis(Vector3.UP, _outward_yaw(outward)),
+					Vector3(14.0, 3.4, 0.30)
+				),
+				Vector3(
+					tier_center.x + outward.x * (half_depth + 0.20),
+					sign_y,
+					tier_center.z + outward.z * (half_depth + 0.20)
+				)
+			),
+			"color": board_color,
+		})
+		# A neon underline makes the lit board read at night, when the painted
+		# face sits in shadow and only the lettering glows.
+		plan.neon.append({
+			"center": Vector3(
+				tier_center.x + outward.x * (half_depth + 0.24),
+				sign_y - 1.95,
+				tier_center.z + outward.z * (half_depth + 0.24)
+			),
+			"size": (
+				Vector3(13.6, 0.20, 0.14) if along_x else Vector3(0.14, 0.20, 13.6)
+			),
+			"color": board_color,
+		})
+	# A crown band: four thin neon runs around the top of the tower.
+	var top_tier: Dictionary = tiers[tiers.size() - 1]
+	var top_center: Vector3 = top_tier["center"]
+	var top_size: Vector3 = top_tier["size"]
+	var crown_y := top_center.y + top_size.y * 0.5 - 3.0
+	for axis in 4:
+		var along_x := axis < 2
+		var side := 1.0 if axis % 2 == 0 else -1.0
+		var offset := Vector3.ZERO
+		var band_size := Vector3.ZERO
+		if along_x:
+			offset = Vector3(0.0, 0.0, side * (top_size.z * 0.5 + 0.18))
+			band_size = Vector3(top_size.x * 0.94, 0.36, 0.22)
+		else:
+			offset = Vector3(side * (top_size.x * 0.5 + 0.18), 0.0, 0.0)
+			band_size = Vector3(0.22, 0.36, top_size.z * 0.94)
+		plan.neon.append({
+			"center": Vector3(
+				top_center.x + offset.x, crown_y, top_center.z + offset.z
+			),
+			"size": band_size,
+			"color": gold,
+		})
 
 
 func _append_windows(plan: CityCellPlan, building: Dictionary) -> void:

@@ -10,6 +10,15 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Lowline interiors and landmark (E5-1): a deterministic slice of the commercial ring's market
+  frontages becomes a nightclub (underlit bar, back-bar bottle row, dance floor, DJ booth and
+  speaker towers, booth seating) or a hotel lobby (reception desk and bell, key cubbies, luggage
+  cart, waiting bench, plant, elevator), chosen from the stored interior seed so the city layout
+  is unchanged. The fixed landmark tower gains two 14 m lit boards on its first tier — gold facing
+  south, teal facing west — each with a neon underline, plus a four-band neon crown. The club bar
+  is a coffee service and the full map marks it with the other interior services. The world suite
+  grew from 783 to 786 checks, and new `interior_club`, `interior_hotel`, and `landmark` captures
+  document the work.
 - Demo build pipeline (E5-8): `game/export_presets.cfg` exports Linux x86_64, Windows x86_64, and
   a universal macOS app from one project, excluding test scenes and fixtures. `tools/build_demo.sh`
   reads the project version, renders the player README, bundles `LICENSE` and the new `CREDITS.md`,

@@ -634,12 +634,16 @@ func _create_enterable_ground_floor(
 	# One practical per room: warm for shops and homes, cool for offices.
 	var light_v := front_v - room_d * 0.5
 	var light_color := Color(1.0, 0.88, 0.72)
+	var light_energy := 2.0
 	if archetype == "office":
 		light_color = Color(0.82, 0.90, 1.0)
+	elif layout == "club":
+		light_color = Color(0.92, 0.42, 0.78)
+		light_energy = 1.35
 	_int_lights.append({
 		"position": base + basis * Vector3(0.0, ceil_h - 0.22, light_v),
 		"color": light_color,
-		"energy": 2.0,
+		"energy": light_energy,
 	})
 	for offset_v in [-1.1, 1.1]:
 		_int_emissive.append(_interior_box(
@@ -665,7 +669,7 @@ func _create_enterable_ground_floor(
 				accent, layout, rng, stair
 			)
 	_add_interior_blockers(
-		body, base, basis, room_w, room_d, front_v, archetype, layout
+		body, base, basis, room_w, room_d, front_v, archetype, layout, stair
 	)
 	if not upper.is_empty():
 		_create_upper_floor(
@@ -685,8 +689,10 @@ func _add_interior_blockers(
 	room_d: float,
 	front_v: float,
 	archetype: String,
-	layout: String
+	layout: String,
+	stair := false
 ) -> void:
+	var back_v := front_v - room_d
 	match archetype:
 		"office":
 			if layout == "open":
@@ -751,6 +757,39 @@ func _add_interior_blockers(
 							body, base, basis, table_u,
 							front_v - room_d * (0.42 if table_u < 1.5 else 0.66),
 							Vector3(0.95, 0.78, 0.95)
+						)
+				"club":
+					_add_ground_blocker(
+						body, base, basis, -room_w * 0.5 + 1.05,
+						front_v - room_d * 0.50,
+						Vector3(1.00, 1.10, 2.86)
+					)
+					_add_ground_blocker(
+						body, base, basis, room_w * 0.5 - 1.40,
+						back_v + (2.05 if stair else 1.05),
+						Vector3(1.90, 1.02, 0.92)
+					)
+					_add_ground_blocker(
+						body, base, basis, room_w * 0.5 - 0.48,
+						front_v - room_d * 0.30,
+						Vector3(0.60, 0.95, 1.80)
+					)
+				"hotel":
+					_add_ground_blocker(
+						body, base, basis, 0.0,
+						front_v - room_d * 0.50,
+						Vector3(2.76, 1.06, 0.86)
+					)
+					_add_ground_blocker(
+						body, base, basis, room_w * 0.5 - 0.72,
+						front_v - room_d * 0.30,
+						Vector3(0.66, 1.24, 1.12)
+					)
+					if not stair:
+						_add_ground_blocker(
+							body, base, basis, room_w * 0.5 - 0.55,
+							back_v + 0.85,
+							Vector3(0.60, 0.95, 1.90)
 						)
 				_:
 					_add_ground_blocker(
@@ -1315,6 +1354,16 @@ func _dress_shop(
 			base, basis, room_w, room_d, front_v, back_v, accent, rng, stair
 		)
 		return
+	if layout == "club":
+		_dress_club(
+			base, basis, room_w, room_d, front_v, back_v, accent, rng, stair
+		)
+		return
+	if layout == "hotel":
+		_dress_hotel(
+			base, basis, room_w, room_d, front_v, back_v, accent, rng, stair
+		)
+		return
 	var counter_u := -room_w * 0.5 + 1.35
 	var counter_v := front_v - room_d * 0.60
 	_int_wood.append(_interior_box(
@@ -1499,6 +1548,192 @@ func _dress_cafe(
 	_dress_plant(
 		base, basis, room_w * 0.5 - 0.55, back_v + (2.0 if stair else 0.65)
 	)
+
+
+## Lowline's night spot: a lit bar along one wall, a DJ booth at the back, a
+## dance floor, and a booth seat facing it. The room accent tints the bottles
+## and back-bar panel so each club frontage still reads distinctly.
+func _dress_club(
+	base: Vector3,
+	basis: Basis,
+	room_w: float,
+	room_d: float,
+	front_v: float,
+	back_v: float,
+	accent: Color,
+	_rng: RandomNumberGenerator,
+	stair := false
+) -> void:
+	var bar_u := -room_w * 0.5 + 1.05
+	var bar_v := front_v - room_d * 0.50
+	_int_wood.append(_interior_box(
+		base, basis, bar_u, bar_v, 0.54,
+		Vector3(0.95, 1.08, 2.80)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, bar_u, bar_v, 1.11,
+		Vector3(1.08, 0.07, 2.92)
+	))
+	_int_emissive.append(_interior_box(
+		base, basis, bar_u + 0.49, bar_v, 1.02,
+		Vector3(0.03, 0.06, 2.70)
+	))
+	# Back-bar panel and bottle row along the left wall.
+	_add_accent(
+		base, basis, -room_w * 0.5 + 0.06, bar_v, 1.72,
+		Vector3(0.07, 1.45, 2.55), accent.darkened(0.58)
+	)
+	for index in 5:
+		var bottle_v := bar_v - 0.92 + float(index) * 0.46
+		var bottle_color := (
+			accent.lightened(0.20) if index % 2 == 0 else Color(0.90, 0.80, 0.52)
+		)
+		_add_accent(
+			base, basis, -room_w * 0.5 + 0.20, bottle_v, 1.46,
+			Vector3(0.13, 0.34, 0.13), bottle_color
+		)
+	_add_interior_service(
+		base, basis, bar_u + 1.02, bar_v, "coffee", 7, "house pour"
+	)
+	# Dance floor in front of the booth.
+	_add_accent(
+		base, basis, 0.85, front_v - room_d * 0.63, 0.032,
+		Vector3(room_w * 0.44, 0.02, room_d * 0.34), accent.darkened(0.60)
+	)
+	for index in 2:
+		_int_emissive.append(_interior_box(
+			base, basis, 0.85,
+			front_v - room_d * (0.55 + float(index) * 0.10),
+			0.05, Vector3(room_w * 0.36, 0.02, 0.05)
+		))
+	# DJ booth and speaker towers at the back, clear of the stair strip.
+	var dj_u := room_w * 0.5 - 1.40
+	var dj_v := back_v + (2.05 if stair else 1.05)
+	_int_wood.append(_interior_box(
+		base, basis, dj_u, dj_v, 0.48,
+		Vector3(1.80, 0.96, 0.78)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, dj_u, dj_v, 0.99,
+		Vector3(1.92, 0.06, 0.90)
+	))
+	_int_emissive.append(_interior_box(
+		base, basis, dj_u, dj_v + 0.41, 0.84,
+		Vector3(1.50, 0.10, 0.03)
+	))
+	for side: float in [-1.0, 1.0]:
+		_add_accent(
+			base, basis, dj_u + side * 1.12, dj_v, 1.06,
+			Vector3(0.40, 1.08, 0.40), Color(0.08, 0.08, 0.10)
+		)
+	# A booth along the right wall with a low table and two stools.
+	var booth_u := room_w * 0.5 - 0.48
+	var booth_v := front_v - room_d * 0.30
+	_dress_bench(base, basis, booth_u, booth_v, 1.70)
+	var table_u := booth_u - 1.02
+	_int_wood.append(_interior_box(
+		base, basis, table_u, booth_v, 0.72,
+		Vector3(0.78, 0.06, 0.86)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, table_u, booth_v, 0.36,
+		Vector3(0.09, 0.72, 0.09)
+	))
+	for side: float in [-1.0, 1.0]:
+		_int_wood.append(_interior_box(
+			base, basis, table_u, booth_v + side * 0.74, 0.46,
+			Vector3(0.42, 0.06, 0.42)
+		))
+		_int_metal.append(_interior_box(
+			base, basis, table_u, booth_v + side * 0.74, 0.22,
+			Vector3(0.07, 0.44, 0.07)
+		))
+	# A wall wash behind the booths keeps the room readable at night.
+	_int_emissive.append(_interior_box(
+		base, basis, room_w * 0.5 - 0.05, front_v - room_d * 0.42,
+		2.05, Vector3(0.03, 0.07, room_d * 0.44)
+	))
+
+
+## A Lowline hotel lobby: reception desk and key cubbies, a luggage cart, a
+## waiting bench, and the elevator core at the back.
+func _dress_hotel(
+	base: Vector3,
+	basis: Basis,
+	room_w: float,
+	room_d: float,
+	front_v: float,
+	back_v: float,
+	accent: Color,
+	_rng: RandomNumberGenerator,
+	stair := false
+) -> void:
+	var desk_u := 0.0
+	var desk_v := front_v - room_d * 0.50
+	_int_wood.append(_interior_box(
+		base, basis, desk_u, desk_v, 0.50,
+		Vector3(2.60, 1.00, 0.72)
+	))
+	_int_metal.append(_interior_box(
+		base, basis, desk_u, desk_v, 1.04,
+		Vector3(2.76, 0.07, 0.84)
+	))
+	_add_accent(
+		base, basis, desk_u, desk_v + 0.39, 0.56,
+		Vector3(2.30, 0.48, 0.03), accent.darkened(0.24)
+	)
+	_add_accent(
+		base, basis, 0.62, desk_v + 0.02, 1.12,
+		Vector3(0.12, 0.10, 0.12), Color(0.92, 0.86, 0.66)
+	)
+	# Key cubbies: a dark board on the left wall with two rows of brass slots,
+	# clear of the desk and, on stair frontages, the side elevator.
+	var cubby_u := -room_w * 0.5 + 0.08
+	var cubby_v := (
+		(front_v - room_d * 0.30) if stair else (front_v - room_d * 0.50)
+	)
+	_add_accent(
+		base, basis, cubby_u, cubby_v, 1.72,
+		Vector3(0.07, 1.10, 1.55), Color(0.13, 0.10, 0.08)
+	)
+	for row in 2:
+		for column in 4:
+			_add_accent(
+				base, basis, cubby_u + 0.065,
+				cubby_v - 0.57 + float(column) * 0.38,
+				1.32 + float(row) * 0.42,
+				Vector3(0.05, 0.24, 0.20), accent.lightened(0.22)
+			)
+	# Luggage cart by the right wall.
+	var cart_u := room_w * 0.5 - 0.72
+	var cart_v := front_v - room_d * 0.30
+	_int_metal.append(_interior_box(
+		base, basis, cart_u, cart_v, 0.16,
+		Vector3(0.62, 0.07, 1.05)
+	))
+	for side: float in [-1.0, 1.0]:
+		_int_metal.append(_interior_box(
+			base, basis, cart_u, cart_v + side * 0.48, 0.72,
+			Vector3(0.05, 1.05, 0.05)
+		))
+	_int_metal.append(_interior_box(
+		base, basis, cart_u, cart_v + 0.48, 1.20,
+		Vector3(0.05, 0.05, 0.92)
+	))
+	_add_accent(
+		base, basis, cart_u, cart_v, 0.44,
+		Vector3(0.48, 0.42, 0.62), Color(0.24, 0.20, 0.16)
+	)
+	_add_accent(
+		base, basis, cart_u, cart_v, 0.84,
+		Vector3(0.42, 0.30, 0.54), accent.darkened(0.20)
+	)
+	if not stair:
+		_dress_bench(base, basis, room_w * 0.5 - 0.55, back_v + 0.85, 1.80)
+		_dress_elevator(base, basis, back_v, accent)
+	else:
+		_dress_elevator_side(base, basis, -room_w * 0.5 + 0.07, back_v + 2.2)
+	_dress_plant(base, basis, -room_w * 0.5 + 0.52, front_v - 0.62)
 
 
 func _dress_cafe_table(

@@ -3123,7 +3123,30 @@ func _check_interiors() -> void:
 		"interiors cover more than one archetype"
 	)
 	_check(shop_layouts.size() >= 2, "shops use more than one floor plan")
+	_check(
+		shop_layouts.has("club") and shop_layouts.has("hotel"),
+		"Lowline shops include a club and a hotel"
+	)
 	_check(has_home_lobby, "residential buildings include a home-style lobby")
+
+	var landmark_center := city.block_center(
+		CityGenerator.CENTER_INDEX + 1, CityGenerator.CENTER_INDEX
+	)
+	var landmark_plan := city.plan_cell(city.cell_coord_at(landmark_center))
+	var big_signs := 0
+	for raw in landmark_plan.shop_signs:
+		var sign := raw as Dictionary
+		var sign_transform: Transform3D = sign["transform"]
+		if sign_transform.basis.x.length() >= 10.0:
+			big_signs += 1
+	_check(big_signs >= 2, "the landmark tower carries oversized signs")
+	var crown_bands := 0
+	for raw in landmark_plan.neon:
+		var band := raw as Dictionary
+		var band_center: Vector3 = band["center"]
+		if band_center.y > 120.0:
+			crown_bands += 1
+	_check(crown_bands >= 4, "the landmark crown carries a neon band")
 	if forced.is_empty():
 		return
 	_check(
@@ -3478,8 +3501,11 @@ func _check_interior_services() -> void:
 					layouts[String(entry.get("layout", ""))] = true
 					break
 		_check(
-			layouts.has("cafe") and layouts.has("market") and layouts.has("reception"),
-			"the map marks café, market, and front-desk interiors"
+			layouts.has("cafe")
+			and layouts.has("market")
+			and layouts.has("reception")
+			and layouts.has("club"),
+			"the map marks café, market, club, and front-desk interiors"
 		)
 
 
