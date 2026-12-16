@@ -506,6 +506,11 @@ to keep material count low.
   walk cadence; the officer leans into pursuit, rocks back when staggered, and lies down when
   downed. Aiming while running keeps the run legs and reports AIM, so the upper-body pose never
   stops the feet.
+- The human bodies share the imported Tevy walker base. The crowd picks from five silhouettes
+  (casual, hiker, road worker, race marshal, dog walker), eight jacket tints, and a 0.94–1.04
+  height scale. Officers swap in one of three liveried textures, add the procedural duty kit, and
+  scale the visual body 0.97–1.04 without moving collision or aim. The player uses the casual
+  walker with a cool tint.
 
 ### 8.7 Mission system
 

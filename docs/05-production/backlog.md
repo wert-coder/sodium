@@ -337,6 +337,13 @@ lightboxes. The band and blade gates are hashed from the footprint so the determ
 keeps its draw sequence. Club and hotel interiors, the Lowline landmark sign, and a wider street
 prop kit remain.
 
+**E5-5:** characters are built on the imported Tevy casual walker base. The crowd picks from five
+silhouettes (casual, hiker, road worker, race marshal, dog walker), eight jacket tints, and a
+0.94–1.04 height scale, with LOD1 within 28 m and LOD2 beyond. Officers use three liveried
+textures (patrol, traffic, sergeant), the procedural duty kit, and a 0.97–1.04 visual height
+scale that leaves collision and aim on the shared rig. The player uses the casual walker with a
+cool tint. That gives nine human looks across the player, crowd, and police.
+
 **E5-2:** six authored missions are built. `catalog.json` orders First Job, The Short Straw, Heavy
 Weather, The Quiet Part, Rain Check, and Last Light; each completion unlocks the next, and the
 phone's `CONTRACTS` tab starts an available contract. The five new missions use named office,
@@ -379,7 +386,7 @@ remain.
 | E5-2 | Six authored missions | P0 | XL | 0.5 ✅ |
 | E5-3 | Two contacts + relationship state | P0 | L | 0.5 ✅ |
 | E5-4 | Safehouse, garage, three shops | P0 | L | 0.5 ✅ |
-| E5-5 | Character base mesh + NPC variants | P0 | XL | 0.5 |
+| E5-5 | Character base mesh + NPC variants | P0 | XL | 0.5 ✅ |
 | E5-6 | Full HUD/UI art pass + phone | P0 | L | 0.5 ✅ |
 | E5-7 | Rain weather + wet materials | P1 | L | 0.5 ✅ |
 | E5-8 | Public demo build | P0 | M | 0.5 ✅ |

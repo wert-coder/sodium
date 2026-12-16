@@ -172,6 +172,8 @@ var _anim_clock := 0.0
 var _anim_state := CharacterAnimState.new()
 var _strafe_clock := 0.0
 var _walker: Node3D = null
+## Visual height multiplier only; collision and aim stay on the shared rig.
+var _height_scale := 1.0
 var _walker_skeleton: Skeleton3D = null
 var _walker_anim: AnimationPlayer = null
 var _walker_clip := ""
@@ -205,6 +207,7 @@ func setup(
 	_rng.seed = seed_value
 	accuracy_bias = _rng.randf_range(-0.06, 0.06)
 	livery = _livery_from_seed(seed_value)
+	_height_scale = _rng.randf_range(0.97, 1.04)
 	_skin_tone = SKIN_TONES[_rng.randi_range(0, SKIN_TONES.size() - 1)]
 	if graph != null:
 		position = graph.point(start_node)
@@ -1487,6 +1490,7 @@ func _build_walker_body() -> void:
 		return
 	_walker.name = "OfficerBody"
 	_walker.rotation.y = PI
+	_walker.scale = Vector3.ONE * _height_scale
 	_visual.add_child(_walker)
 	var uniform_texture := _walker_texture()
 	var body_meshes := {}

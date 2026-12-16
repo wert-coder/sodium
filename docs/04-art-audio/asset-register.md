@@ -93,4 +93,4 @@ These sources are acceptable for prototypes and, with registration, for release:
 | Footstep material sets | Core sandbox | Audio | Concrete prototype done; other surfaces pending |
 | Ambience beds (city, traffic, wind) | Core sandbox | Audio | Not started |
 | Radio tracks (4 stations) | Content build | Audio/Music | One station and three tracks done; three stations pending |
-| Character base mesh | Content build | Art | Not started |
+| Character base mesh | Content build | Art | Done: Tevy casual walker base with five pedestrian silhouettes and three officer liveries |
