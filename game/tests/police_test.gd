@@ -874,9 +874,21 @@ func _check_combat() -> void:
 	await _wait_physics(2)
 
 
+## The heading probes fire across the road at the spawn, where a retiring
+## cruiser that resumed civilian driving can sit between muzzle and target.
+## Remove leftover cars so the hit, miss, and cover probes only see the world
+## and the cover wall they place themselves.
+func _clear_lane_traffic() -> void:
+	for node in find_children("*", "", true, false):
+		if node is TrafficCar:
+			node.queue_free()
+	await _wait_physics(2)
+
+
 func _check_pursuit() -> void:
 	director.set_process(false)
 	director.clear_heat()
+	await _clear_lane_traffic()
 	var officer := director.officers[2]
 	officer.set_physics_process(true)
 	officer.global_position = PlayerController.SPAWN_POSITION + Vector3(0.0, 0.0, 6.0)
@@ -961,6 +973,7 @@ func _check_pursuit() -> void:
 func _check_accuracy() -> void:
 	director.set_process(false)
 	director.clear_heat()
+	await _clear_lane_traffic()
 	var officer := director.officers[2]
 	officer.revive()
 	officer.set_physics_process(false)
