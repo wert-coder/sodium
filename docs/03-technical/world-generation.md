@@ -122,6 +122,9 @@ building; the owning cell carves the ground floor when it builds:
 - **Services.** Café and market counters sell coffee and snacks, office front desks open the
   contract desk, and mailbox banks return flavour. The full map marks these interior services
   with amber dots; mission JSON can target a semantic anchor such as `focus_reception`.
+- **Mission anchors.** `CityGenerator.interior_anchor()` resolves named room centres for authored
+  contracts. A `<anchor>_kerb` suffix resolves the pavement outside that same frontage, so a beat
+  can offer an indoor counter and a kerbside hand-off as two real approaches.
 - **No seam.** There is no loading screen, trigger volume, or teleport. The doorway is a real hole
   in the collision shell, the floor is within 5 cm of the sidewalk, and the player walks in under
   the normal movement controller.

@@ -517,7 +517,7 @@ to keep material count low.
 `MissionManager` is a data-driven objective runner:
 
 ```
-definition → step 0 → step 1 → … → done
+definition → step → active approach → next step → … → done
 ```
 
 - Definitions live in `game/data/missions/*.json`; `MissionDefinition` parses and validates them.
@@ -526,7 +526,15 @@ definition → step 0 → step 1 → … → done
   signals and never pays or runs a step itself.
 - `start_mission(path)` can switch definitions at runtime; `first_job.json` is the default and the
   first catalog entry. The phone's `CONTRACTS` tab starts an available entry through the catalog.
-- The runner creates one marker per step from data and shows only the active step.
+- The runner creates one marker per step from data and shows only the active step. A step with
+  `approaches` keeps one marker per beat; the visible marker moves to the tracked approach's
+  target and takes its colour.
+- An approach is an alternate valid method for the same beat: its own target, prompt, objective,
+  radius, timer, heat, toast, and `next`. An optional `when: {"in_vehicle": bool}` restricts it to
+  that state. The runner tracks the nearest matching approach; any approach target completes the
+  beat. The beat's `next` (or the approach's own `next`) selects the following step id, so branches
+  can run their own beats and dialogue before rejoining the shared tail. `next: "complete"` ends
+  the mission directly, and the schema rejects unknown, self-referential, or empty branch targets.
 - Each frame, updates the objective distance in the HUD from the step radius.
 - `E` inside the active step radius advances exactly once; an `arrive` step advances on entry
   without a second press; `in_vehicle` withholds the prompt and advance until the player is in a
@@ -553,10 +561,11 @@ definition → step 0 → step 1 → … → done
 
 `test_run.json` proves a second one-step mission runs through the same code. `checkpoint_run.json`
 adds a vehicle-required step and a timed step for failure/retry coverage. The five E5-2 contracts
-add `arrive` escape beats, a timed vehicle leg, heat reports, and authored dialogue at their
-opening, key beats, and close; all six resolve named interior anchors through
-`CityGenerator.interior_anchor()`. Dialogue voice cues are logical names that resolve to
-`assets/audio/vo/<cue>.wav` or `.ogg`; a missing recording is a silent placeholder.
+add `arrive` escape beats, a timed vehicle leg, heat reports, authored dialogue at their opening,
+key beats, and close, and branching approaches with foot/car and counter/kerb variants. All six
+resolve named interior anchors through `CityGenerator.interior_anchor()`, including `_kerb`
+anchors that resolve the pavement outside a frontage. Dialogue voice cues are logical names that
+resolve to `assets/audio/vo/<cue>.wav` or `.ogg`; a missing recording is a silent placeholder.
 
 ### 8.8 HUD and maps
 
@@ -899,7 +908,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
   mission fixtures, plus a simulated gamepad-only First Job run (551 checks).
-- The dedicated world acceptance scene adds 757 checks: clock/weather state, day/night/rain/site
+- The dedicated world acceptance scene adds 783 checks: clock/weather state, day/night/rain/site
   bed mixing, street-event selection and pacing, deterministic puddle
   and wet-grip behaviour, `CitySchedule` crowd/traffic rules, the shared animation state on the
   player/crowd/police, toe-based player stance planting with slope tilt, crowd and police curb

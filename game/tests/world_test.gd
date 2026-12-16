@@ -69,6 +69,7 @@ func _ready() -> void:
 	await _check_contacts()
 	await _check_mission_catalog()
 	await _check_mission_dialogue()
+	await _check_mission_branching()
 	await _check_phone()
 	await _check_street_furniture()
 	await _check_vehicle_prompt()
@@ -2270,6 +2271,34 @@ func _check_mission_catalog() -> void:
 		_check(bool(deliver.get("vehicle_required", false)), "a drive beat fails on foot")
 		_check(float(deliver.get("radius", 0.0)) == 7.0, "the lock-up beat uses the lock-up radius")
 
+	var branching_ok := true
+	var branches_resolve := true
+	for entry in entries.slice(1):
+		var definition := MissionDefinition.load_file(
+			catalog.path_for(str(entry.get("id", "")))
+		)
+		if definition == null:
+			branching_ok = false
+			branches_resolve = false
+			continue
+		var approach_beats := 0
+		for step in definition.steps:
+			var approaches: Array = step.get("approaches", [])
+			if approaches.size() >= 2:
+				approach_beats += 1
+			for raw in approaches:
+				var next_id := str((raw as Dictionary).get("next", ""))
+				if (
+					not next_id.is_empty()
+					and next_id != "complete"
+					and definition.find_step_index(next_id) < 0
+				):
+					branches_resolve = false
+		if approach_beats < 1:
+			branching_ok = false
+	_check(branching_ok, "every authored contract offers a branching approach")
+	_check(branches_resolve, "every authored branch target resolves")
+
 	var city := main.get("city") as CityGenerator
 	_check(city != null, "mission anchors resolve against the city")
 	if city != null:
@@ -2280,6 +2309,9 @@ func _check_mission_catalog() -> void:
 			"shop_boutique_south",
 			"shop_cafe_east",
 			"shop_cafe_west",
+			"shop_cafe_east_kerb",
+			"shop_cafe_west_kerb",
+			"shop_boutique_south_kerb",
 		]:
 			_check(
 				city.interior_anchor(anchor) != Vector3.ZERO,
@@ -2372,6 +2404,185 @@ func _check_mission_dialogue() -> void:
 		", ".join(MissionDefinition.validate(bad)).contains("lowercase cue name"),
 		"a voice cue must be a lowercase identifier"
 	)
+
+
+## Approaches are alternate valid methods for one beat: the runner tracks the
+## nearest target whose `when` condition matches, completes the beat at any of
+## them, and follows that approach's `next` id into a branch. The schema keeps
+## branch targets honest, and save/load resumes a branch by step id.
+func _check_mission_branching() -> void:
+	var probe := {
+		"id": "branch_probe",
+		"title": "Branch Probe",
+		"reward": 0,
+		"steps": [
+			{
+				"id": "choose",
+				"objective": "Reach the drop",
+				"prompt": "Go",
+				"position": [0.0, 0.0, 0.0],
+				"radius": 3.0,
+				"approaches": [
+					{
+						"id": "front",
+						"objective": "Use the front door",
+						"position": [3.0, 0.0, 0.0],
+						"next": "front_done",
+					},
+					{
+						"id": "side",
+						"objective": "Use the side door",
+						"position": [-3.0, 0.0, 0.0],
+						"next": "side_done",
+					},
+				],
+			},
+			{
+				"id": "front_done",
+				"objective": "Leave by the front",
+				"prompt": "Go",
+				"position": [6.0, 0.0, 0.0],
+				"next": "finish",
+			},
+			{
+				"id": "side_done",
+				"objective": "Leave by the side",
+				"prompt": "Go",
+				"position": [-6.0, 0.0, 0.0],
+				"next": "finish",
+			},
+			{
+				"id": "drive_choice",
+				"objective": "Reach the kerb",
+				"prompt": "Go",
+				"position": [10.0, 0.0, 0.0],
+				"radius": 3.0,
+				"next": "finish",
+				"approaches": [
+					{
+						"id": "walk_in",
+						"when": {"in_vehicle": false},
+						"objective": "Walk to the kerb",
+						"position": [10.0, 0.0, 0.0],
+					},
+					{
+						"id": "drive_in",
+						"when": {"in_vehicle": true},
+						"objective": "Drive to the kerb",
+						"position": [10.0, 0.0, 0.0],
+					},
+				],
+			},
+			{
+				"id": "finish",
+				"objective": "Finish",
+				"prompt": "Go",
+				"position": [9.0, 0.0, 0.0],
+			},
+		],
+	}
+	_check(MissionDefinition.validate(probe).is_empty(), "a branching definition validates")
+
+	var bad := probe.duplicate(true)
+	bad["steps"][0]["next"] = "missing"
+	_check(
+		", ".join(MissionDefinition.validate(bad)).contains("is not a step id or complete"),
+		"an unknown next beat is rejected"
+	)
+	bad = probe.duplicate(true)
+	bad["steps"][0]["next"] = "choose"
+	_check(
+		", ".join(MissionDefinition.validate(bad)).contains("cannot point to itself"),
+		"a beat cannot loop to itself"
+	)
+	bad = probe.duplicate(true)
+	bad["steps"][0]["approaches"] = []
+	_check(
+		", ".join(MissionDefinition.validate(bad)).contains("must not be empty"),
+		"a step cannot declare an empty approach list"
+	)
+	bad = probe.duplicate(true)
+	bad["steps"][0]["approaches"][1]["id"] = "front"
+	_check(
+		", ".join(MissionDefinition.validate(bad)).contains("duplicate approach id"),
+		"approach ids are unique within a beat"
+	)
+	bad = probe.duplicate(true)
+	bad["steps"][0]["approaches"][0].erase("position")
+	_check(
+		", ".join(MissionDefinition.validate(bad)).contains("position must be"),
+		"an approach needs its own target"
+	)
+	bad = probe.duplicate(true)
+	bad["steps"][0]["approaches"][0]["when"] = {"in_vehicle": "yes"}
+	_check(
+		", ".join(MissionDefinition.validate(bad)).contains("when.in_vehicle must be a boolean"),
+		"approach conditions are typed"
+	)
+	bad = probe.duplicate(true)
+	bad["steps"][0]["approaches"][0]["when"] = {"weather": "rain"}
+	_check(
+		", ".join(MissionDefinition.validate(bad)).contains("unknown condition"),
+		"an unknown approach condition is rejected"
+	)
+
+	var definition := MissionDefinition.from_dictionary(probe, "branch probe")
+	_check(definition != null, "the branch probe parses")
+	if definition == null:
+		return
+	_check(definition.step_count() == 5, "the branch probe keeps all five beats")
+
+	var saved_position := player.global_position
+	var saved_vehicle := player.in_vehicle
+	var runner := MissionManager.new()
+	add_child(runner)
+	runner.player = player
+	runner.definition = definition
+	runner._begin_step(0, Vector3.ZERO)
+	runner._build_markers()
+	player.teleport_to(Vector3(2.8, 0.2, 0.0))
+	var front := runner.current_step()
+	_check(str(front.get("id", "")) == "front", "the nearest approach is tracked")
+	_check(
+		str(front.get("objective", "")) == "Use the front door",
+		"the objective follows the tracked approach"
+	)
+	player.teleport_to(Vector3(-2.8, 0.2, 0.0))
+	var side := runner.current_step()
+	_check(str(side.get("id", "")) == "side", "a nearer approach takes over")
+
+	runner._advance(side)
+	_check(runner.state == "side_done", "an approach can branch to its own next beat")
+	var branch_save := runner.get_save_data()
+	_check(str(branch_save.get("state", "")) == "side_done", "a branch beat is saved by id")
+	runner.load_save_data(branch_save)
+	_check(runner.state == "side_done", "a branch beat restores by id")
+	_check(
+		str((branch_save.get("checkpoint", {}) as Dictionary).get("step", "")) == "side_done",
+		"the branch checkpoint names the active branch beat"
+	)
+	runner._advance(runner.current_step())
+	_check(runner.state == "finish", "a branch rejoins the shared tail")
+	runner._advance(runner.current_step())
+	_check(runner.state == "done", "the shared tail closes the contract")
+
+	runner._begin_step(3, Vector3.ZERO)
+	player.teleport_to(Vector3(9.8, 0.2, 0.0))
+	player.in_vehicle = false
+	_check(
+		str(runner.current_step().get("id", "")) == "walk_in",
+		"an on-foot condition selects the walking approach"
+	)
+	player.in_vehicle = true
+	_check(
+		str(runner.current_step().get("id", "")) == "drive_in",
+		"an in-vehicle condition selects the driving approach"
+	)
+	player.in_vehicle = saved_vehicle
+	player.teleport_to(saved_position)
+
+	remove_child(runner)
+	runner.free()
 
 
 func _check_phone() -> void:

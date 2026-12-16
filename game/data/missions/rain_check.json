@@ -34,10 +34,14 @@
     {
       "id": "case",
       "objective": "Collect the waterproof case from the east market",
-      "prompt": "{interact} — Take case",
-      "toast": "Case secured — keep it dry",
+      "prompt": "{interact} \u2014 Take case",
+      "toast": "Case secured \u2014 keep it dry",
       "sound": "ui_confirm",
-      "position": [150.2, 0.2, 62.5],
+      "position": [
+        150.2,
+        0.2,
+        62.5
+      ],
       "anchor": "shop_market_east",
       "radius": 3.0,
       "marker_color": "#8FD3FF"
@@ -45,27 +49,97 @@
     {
       "id": "buyer",
       "objective": "Deliver the case to the south boutique",
-      "prompt": "{interact} — Hand over case",
+      "prompt": "{interact} \u2014 Hand over case",
       "toast": "Buyer satisfied",
       "sound": "ui_confirm",
-      "position": [119.2, 0.2, -170.5],
+      "position": [
+        119.2,
+        0.2,
+        -170.5
+      ],
       "anchor": "shop_boutique_south",
       "radius": 3.0,
       "time_limit": 180.0,
       "heat": 10.0,
-      "marker_color": "#F5C451"
+      "marker_color": "#F5C451",
+      "approaches": [
+        {
+          "id": "buyer_counter",
+          "objective": "Hand the case over at the south boutique counter",
+          "prompt": "{interact} \u2014 Hand over case",
+          "toast": "Buyer satisfied",
+          "position": [
+            119.2,
+            0.2,
+            -170.5
+          ],
+          "anchor": "shop_boutique_south",
+          "radius": 3.0,
+          "heat": 10.0
+        },
+        {
+          "id": "buyer_kerb",
+          "objective": "Pass the case off at the south boutique kerb",
+          "prompt": "{interact} \u2014 Pass off case",
+          "toast": "Case handed off at the kerb",
+          "position": [
+            119.2,
+            0.2,
+            -164.5
+          ],
+          "anchor": "shop_boutique_south_kerb",
+          "radius": 3.0,
+          "heat": 5.0
+        }
+      ]
     },
     {
       "id": "storm",
-      "objective": "Beat the storm — reach the safehouse",
-      "prompt": "{interact} — Enter safehouse",
+      "objective": "Beat the storm \u2014 reach the safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
       "toast": "Dry and done",
       "sound": "ui_confirm",
-      "position": [0.0, 0.2, 34.5],
+      "position": [
+        0.0,
+        0.2,
+        34.5
+      ],
       "radius": 3.0,
       "time_limit": 75.0,
       "arrive": true,
-      "marker_color": "#45E0D0"
+      "marker_color": "#45E0D0",
+      "approaches": [
+        {
+          "id": "storm_foot",
+          "when": {
+            "in_vehicle": false
+          },
+          "objective": "Beat the storm on foot \u2014 reach the safehouse",
+          "position": [
+            0.0,
+            0.2,
+            34.5
+          ],
+          "radius": 3.0,
+          "arrive": true,
+          "time_limit": 75.0
+        },
+        {
+          "id": "storm_drive",
+          "when": {
+            "in_vehicle": true
+          },
+          "objective": "Outrun the storm \u2014 park at the safehouse",
+          "position": [
+            0.0,
+            0.2,
+            34.5
+          ],
+          "radius": 3.0,
+          "arrive": true,
+          "time_limit": 60.0
+        }
+      ]
     }
   ]
 }

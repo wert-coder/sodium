@@ -64,29 +64,68 @@ static func from_dictionary(data: Dictionary, source := "mission") -> MissionDef
 		})
 
 	for step_data in data["steps"]:
-		var step := step_data as Dictionary
-		var position_data := step["position"] as Array
-		definition.steps.append({
-			"id": str(step["id"]).strip_edges(),
-			"objective": str(step["objective"]),
-			"prompt": str(step["prompt"]),
-			"toast": str(step.get("toast", "")),
-			"sound": str(step.get("sound", "")),
-			"position": Vector3(
-				float(position_data[0]), float(position_data[1]), float(position_data[2])
-			),
-			"anchor": str(step.get("anchor", "")).strip_edges(),
-			"radius": float(step.get("radius", DEFAULT_RADIUS)),
-			"time_limit": float(step.get("time_limit", 0.0)),
-			"vehicle_required": bool(step.get("vehicle_required", false)),
-			"in_vehicle": bool(step.get("in_vehicle", false)),
-			"arrive": bool(step.get("arrive", false)),
-			"heat": float(step.get("heat", 0.0)),
-			"marker_color": Color.from_string(
-				str(step.get("marker_color", DEFAULT_MARKER_COLOR)), Color(DEFAULT_MARKER_COLOR)
-			),
-		})
+		definition.steps.append(_parse_step(step_data as Dictionary))
 	return definition
+
+
+## Parses one beat plus any alternative approaches. An approach inherits the
+## beat's fields and overrides only what it names, so a branch can change its
+## target, prompt, heat, timer, or next beat without repeating the whole step.
+static func _parse_step(step_data: Dictionary) -> Dictionary:
+	var step := _parse_step_fields(step_data, {})
+	step["id"] = str(step_data["id"]).strip_edges()
+	step["next"] = str(step_data.get("next", "")).strip_edges()
+	var approaches: Array[Dictionary] = []
+	for raw in step_data.get("approaches", []):
+		var approach_data := raw as Dictionary
+		var approach := _parse_step_fields(approach_data, step)
+		approach["id"] = str(approach_data["id"]).strip_edges()
+		approach["step_id"] = step["id"]
+		approach["when"] = (approach_data.get("when", {}) as Dictionary).duplicate(true)
+		approach["next"] = str(approach_data.get("next", step["next"])).strip_edges()
+		approaches.append(approach)
+	step["approaches"] = approaches
+	return step
+
+
+static func _parse_step_fields(step_data: Dictionary, base: Dictionary) -> Dictionary:
+	var has_position := step_data.has("position")
+	var raw_position: Variant = (
+		step_data["position"] if has_position else base.get("position", [0.0, 0.0, 0.0])
+	)
+	var position := Vector3.ZERO
+	if typeof(raw_position) == TYPE_ARRAY and (raw_position as Array).size() == 3:
+		var position_data := raw_position as Array
+		position = Vector3(
+			float(position_data[0]), float(position_data[1]), float(position_data[2])
+		)
+	var anchor := str(step_data.get("anchor", base.get("anchor", ""))).strip_edges()
+	if has_position and not step_data.has("anchor"):
+		# An approach that overrides its target should not keep the base
+		# step's semantic anchor and snap back to the old room.
+		anchor = ""
+	var marker_color: Color = base.get("marker_color", Color(DEFAULT_MARKER_COLOR))
+	if step_data.has("marker_color"):
+		marker_color = Color.from_string(
+			str(step_data["marker_color"]), Color(DEFAULT_MARKER_COLOR)
+		)
+	return {
+		"objective": str(step_data.get("objective", base.get("objective", ""))),
+		"prompt": str(step_data.get("prompt", base.get("prompt", ""))),
+		"toast": str(step_data.get("toast", base.get("toast", ""))),
+		"sound": str(step_data.get("sound", base.get("sound", ""))),
+		"position": position,
+		"anchor": anchor,
+		"radius": float(step_data.get("radius", base.get("radius", DEFAULT_RADIUS))),
+		"time_limit": float(step_data.get("time_limit", base.get("time_limit", 0.0))),
+		"vehicle_required": bool(
+			step_data.get("vehicle_required", base.get("vehicle_required", false))
+		),
+		"in_vehicle": bool(step_data.get("in_vehicle", base.get("in_vehicle", false))),
+		"arrive": bool(step_data.get("arrive", base.get("arrive", false))),
+		"heat": float(step_data.get("heat", base.get("heat", 0.0))),
+		"marker_color": marker_color,
+	}
 
 
 ## Returns every schema error. Empty means the definition is safe to run.
@@ -122,36 +161,63 @@ static func validate(data: Dictionary) -> PackedStringArray:
 		if typeof(step_value) != TYPE_DICTIONARY:
 			errors.append("steps[%d] must be an object" % index)
 			continue
-		var step := step_value as Dictionary
-		var step_id := str(step.get("id", "")).strip_edges()
+		var step_id := str((step_value as Dictionary).get("id", "")).strip_edges()
 		if step_id.is_empty():
 			errors.append("steps[%d].id is required" % index)
 		elif seen_ids.has(step_id):
 			errors.append("duplicate step id '%s'" % step_id)
 		else:
 			seen_ids[step_id] = true
-		if str(step.get("objective", "")).strip_edges().is_empty():
-			errors.append("steps[%d].objective is required" % index)
-		if str(step.get("prompt", "")).strip_edges().is_empty():
-			errors.append("steps[%d].prompt is required" % index)
-		if step.has("anchor") and typeof(step["anchor"]) != TYPE_STRING:
-			errors.append("steps[%d].anchor must be a string" % index)
-		if not _is_position(step.get("position")):
-			errors.append("steps[%d].position must be [x, y, z]" % index)
-		if float(step.get("radius", DEFAULT_RADIUS)) <= 0.0:
-			errors.append("steps[%d].radius must be positive" % index)
-		if float(step.get("time_limit", 0.0)) < 0.0:
-			errors.append("steps[%d].time_limit must be zero or positive" % index)
-		if step.has("vehicle_required") and typeof(step["vehicle_required"]) != TYPE_BOOL:
-			errors.append("steps[%d].vehicle_required must be a boolean" % index)
-		if step.has("in_vehicle") and typeof(step["in_vehicle"]) != TYPE_BOOL:
-			errors.append("steps[%d].in_vehicle must be a boolean" % index)
-		if step.has("arrive") and typeof(step["arrive"]) != TYPE_BOOL:
-			errors.append("steps[%d].arrive must be a boolean" % index)
-		if float(step.get("heat", 0.0)) < 0.0:
-			errors.append("steps[%d].heat must be zero or positive" % index)
-		if step.has("marker_color") and not Color.html_is_valid(str(step["marker_color"])):
-			errors.append("steps[%d].marker_color must be an HTML colour" % index)
+
+	for index in steps_array.size():
+		var step_value: Variant = steps_array[index]
+		if typeof(step_value) != TYPE_DICTIONARY:
+			continue
+		var step := step_value as Dictionary
+		var step_id := str(step.get("id", "")).strip_edges()
+		_validate_step_fields(step, "steps[%d]" % index, errors)
+		if not step.has("position"):
+			var has_approaches: Variant = step.get("approaches", [])
+			if typeof(has_approaches) != TYPE_ARRAY or (has_approaches as Array).is_empty():
+				errors.append("steps[%d].position must be [x, y, z]" % index)
+		_validate_next(step.get("next"), "steps[%d]" % index, step_id, seen_ids, errors)
+		var approaches_value: Variant = step.get("approaches", [])
+		if typeof(approaches_value) != TYPE_ARRAY:
+			errors.append("steps[%d].approaches must be an array" % index)
+			continue
+		var approaches_array := approaches_value as Array
+		if step.has("approaches") and approaches_array.is_empty():
+			errors.append("steps[%d].approaches must not be empty" % index)
+			continue
+		var seen_approach_ids := {}
+		for approach_index in approaches_array.size():
+			var approach_value: Variant = approaches_array[approach_index]
+			var label := "steps[%d].approaches[%d]" % [index, approach_index]
+			if typeof(approach_value) != TYPE_DICTIONARY:
+				errors.append("%s must be an object" % label)
+				continue
+			var approach := approach_value as Dictionary
+			var approach_id := str(approach.get("id", "")).strip_edges()
+			if approach_id.is_empty():
+				errors.append("%s.id is required" % label)
+			elif seen_approach_ids.has(approach_id):
+				errors.append("%s duplicate approach id '%s'" % [label, approach_id])
+			else:
+				seen_approach_ids[approach_id] = true
+			if not _is_position(approach.get("position")):
+				errors.append("%s.position must be [x, y, z]" % label)
+			_validate_step_fields(approach, label, errors, true)
+			_validate_next(approach.get("next"), label, step_id, seen_ids, errors)
+			if approach.has("when"):
+				var when_value: Variant = approach["when"]
+				if typeof(when_value) != TYPE_DICTIONARY:
+					errors.append("%s.when must be an object" % label)
+				else:
+					for key in (when_value as Dictionary):
+						if str(key) != "in_vehicle":
+							errors.append("%s.when has unknown condition '%s'" % [label, str(key)])
+						elif typeof((when_value as Dictionary)[key]) != TYPE_BOOL:
+							errors.append("%s.when.in_vehicle must be a boolean" % label)
 
 	var dialogue_value: Variant = data.get("dialogue", [])
 	if typeof(dialogue_value) != TYPE_ARRAY:
@@ -185,6 +251,57 @@ static func validate(data: Dictionary) -> PackedStringArray:
 			elif voice != voice.to_lower() or not voice.is_valid_identifier():
 				errors.append("dialogue[%d].voice must be a lowercase cue name" % index)
 	return errors
+
+
+static func _validate_step_fields(
+	step: Dictionary, label: String, errors: PackedStringArray, is_approach := false
+) -> void:
+	if not is_approach and str(step.get("objective", "")).strip_edges().is_empty():
+		errors.append("%s.objective is required" % label)
+	if not is_approach and str(step.get("prompt", "")).strip_edges().is_empty():
+		errors.append("%s.prompt is required" % label)
+	if is_approach and step.has("objective") and str(step["objective"]).strip_edges().is_empty():
+		errors.append("%s.objective must not be empty" % label)
+	if is_approach and step.has("prompt") and str(step["prompt"]).strip_edges().is_empty():
+		errors.append("%s.prompt must not be empty" % label)
+	if step.has("anchor") and typeof(step["anchor"]) != TYPE_STRING:
+		errors.append("%s.anchor must be a string" % label)
+	if not is_approach and not _is_position(step.get("position")) \
+			and not step.has("approaches"):
+		errors.append("%s.position must be [x, y, z]" % label)
+	if is_approach and step.has("position") and not _is_position(step.get("position")):
+		errors.append("%s.position must be [x, y, z]" % label)
+	if float(step.get("radius", DEFAULT_RADIUS)) <= 0.0:
+		errors.append("%s.radius must be positive" % label)
+	if float(step.get("time_limit", 0.0)) < 0.0:
+		errors.append("%s.time_limit must be zero or positive" % label)
+	if step.has("vehicle_required") and typeof(step["vehicle_required"]) != TYPE_BOOL:
+		errors.append("%s.vehicle_required must be a boolean" % label)
+	if step.has("in_vehicle") and typeof(step["in_vehicle"]) != TYPE_BOOL:
+		errors.append("%s.in_vehicle must be a boolean" % label)
+	if step.has("arrive") and typeof(step["arrive"]) != TYPE_BOOL:
+		errors.append("%s.arrive must be a boolean" % label)
+	if float(step.get("heat", 0.0)) < 0.0:
+		errors.append("%s.heat must be zero or positive" % label)
+	if step.has("marker_color") and not Color.html_is_valid(str(step["marker_color"])):
+		errors.append("%s.marker_color must be an HTML colour" % label)
+
+
+static func _validate_next(
+	value: Variant, label: String, step_id: String, step_ids: Dictionary, errors: PackedStringArray
+) -> void:
+	if value == null:
+		return
+	if typeof(value) != TYPE_STRING:
+		errors.append("%s.next must be a string" % label)
+		return
+	var next_id := str(value).strip_edges()
+	if next_id.is_empty() or next_id == "complete":
+		return
+	if next_id == step_id:
+		errors.append("%s.next '%s' cannot point to itself" % [label, next_id])
+	elif not step_ids.has(next_id):
+		errors.append("%s.next '%s' is not a step id or complete" % [label, next_id])
 
 
 func step_count() -> int:

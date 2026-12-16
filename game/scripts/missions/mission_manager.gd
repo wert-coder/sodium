@@ -110,11 +110,18 @@ func _resolve_step_anchors() -> void:
 		return
 	for step in definition.steps:
 		var anchor := String(step.get("anchor", ""))
-		if anchor.is_empty():
-			continue
-		var position := city.interior_anchor(anchor)
-		if position != Vector3.ZERO:
-			step["position"] = position
+		if not anchor.is_empty():
+			var position := city.interior_anchor(anchor)
+			if position != Vector3.ZERO:
+				step["position"] = position
+		for raw in step.get("approaches", []):
+			var approach := raw as Dictionary
+			var approach_anchor := String(approach.get("anchor", ""))
+			if approach_anchor.is_empty():
+				continue
+			var approach_position := city.interior_anchor(approach_anchor)
+			if approach_position != Vector3.ZERO:
+				approach["position"] = approach_position
 
 
 func _process(delta: float) -> void:
@@ -175,7 +182,42 @@ func current_step() -> Dictionary:
 		return {}
 	if step_index < 0 or step_index >= definition.steps.size():
 		return {}
-	return definition.steps[step_index]
+	var step: Dictionary = definition.steps[step_index]
+	var approaches: Array = step.get("approaches", [])
+	if approaches.is_empty():
+		return step
+	var index := _select_approach(step)
+	if index < 0:
+		return step
+	return approaches[index]
+
+
+## Picks the approach the HUD should track: the nearest target whose `when`
+## condition matches the player's state. If every approach is conditional and
+## none match, the nearest target still stays available so a beat can never
+## dead-end. Approaches are alternate valid methods, not a scripted choice.
+func _select_approach(step: Dictionary) -> int:
+	var approaches: Array = step.get("approaches", [])
+	if approaches.is_empty() or player == null:
+		return 0 if not approaches.is_empty() else -1
+	var in_vehicle := player.in_vehicle
+	var best := -1
+	var best_distance := INF
+	var fallback := 0
+	var fallback_distance := INF
+	for index in approaches.size():
+		var approach: Dictionary = approaches[index]
+		var when: Dictionary = approach.get("when", {})
+		var distance := player.global_position.distance_to(approach["position"] as Vector3)
+		if distance < fallback_distance:
+			fallback_distance = distance
+			fallback = index
+		if when.has("in_vehicle") and bool(when["in_vehicle"]) != in_vehicle:
+			continue
+		if distance < best_distance:
+			best_distance = distance
+			best = index
+	return fallback if best < 0 else best
 
 
 func current_target_position() -> Vector3:
@@ -345,12 +387,23 @@ func _advance(step: Dictionary) -> void:
 		if police != null and police.has_method("report_crime"):
 			police.report_crime(player.global_position, heat)
 
-	if step_index + 1 >= definition.steps.size():
+	var next_id := str(step.get("next", ""))
+	if next_id == "complete":
+		_complete()
+		return
+	var next_index := -1
+	if next_id.is_empty():
+		next_index = step_index + 1
+	else:
+		next_index = definition.find_step_index(next_id)
+	if next_index < 0 or next_index >= definition.steps.size():
 		_complete()
 		return
 
-	# The completed objective is the checkpoint for the next step.
-	_begin_step(step_index + 1, step["position"])
+	# The completed objective is the checkpoint for the next step. Branch
+	# targets can skip or reorder the authored beats, so the checkpoint is
+	# always the target the player actually touched.
+	_begin_step(next_index, step["position"])
 	_refresh_markers()
 	_refresh_objective()
 	_play_dialogue(state)
@@ -467,8 +520,25 @@ func _current_step_limit() -> float:
 
 
 func _refresh_markers() -> void:
+	var step := current_step()
 	for index in markers.size():
-		markers[index].visible = not failed and state != "done" and index == step_index
+		var visible := not failed and state != "done" and index == step_index
+		markers[index].visible = visible
+		if visible and not step.is_empty():
+			markers[index].position = step["position"] as Vector3
+			_set_marker_color(markers[index], step.get("marker_color", Color("#FFC857")))
+
+
+func _set_marker_color(marker: Node3D, color: Color) -> void:
+	for child in marker.get_children():
+		var mesh_instance := child as MeshInstance3D
+		if mesh_instance == null:
+			continue
+		var material := mesh_instance.material_override as StandardMaterial3D
+		if material == null:
+			continue
+		material.albedo_color = color
+		material.emission = color
 
 
 func _animate_marker(marker: Node3D, delta: float) -> void:

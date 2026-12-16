@@ -48,7 +48,8 @@ complete. E4-1 shops, garage, safehouse, and repairs are complete, E4-2 vehicle 
 persistence is complete, E4-3 repeatable delivery is complete, E4-4 repeatable theft is complete,
 and E4-5 intimidation is complete. E4-6 ambient events, E4-7 radio, E4-8 vehicle damage,
 repair, and wreck recovery, and E4-9 traffic crash reactions are complete. All Epic E4 stories
-are shipped. E5-2 six authored missions, progression, dialogue, and VO cue hooks are complete,
+are shipped. E5-2 six authored missions, progression, dialogue, VO cue hooks, and branching
+approaches are complete,
 E5-4 walk-up shop panels and shop map icons are complete, E5-3 contacts and relationship state are
 complete, E5-6's HUD/UI art pass and phone are complete, E5-7 rain weather and wet materials are
 complete, and E5-8's unsigned three-platform demo pipeline is complete; production-district art,
@@ -352,8 +353,11 @@ also carries Rosa or Kade dialogue at its opening, key beats, and close, with a 
 line; a missing recording is a silent placeholder behind the subtitle. The catalog saves its
 completed set and active id separately from the runner's step/checkpoint state, and a finished
 contract is never restored as active. The world suite covers the catalog, unlocking, starting,
-phone refusal states, dialogue beats, and save/load progression. Recorded VO and branching
-approaches remain.
+phone refusal states, dialogue beats, branching approaches, and save/load progression. Steps and
+approaches can declare `next`; an approach can override the target, prompt, heat, timer, and
+marker colour, and an optional `when: {"in_vehicle": bool}` selects the tracked method. The five
+authored contracts use counter/kerb hand-offs, foot/car tails and escapes, and a timed café-block
+route. Recorded VO remains.
 
 **E5-6:** the HUD/UI art pass and phone are built. The HUD now uses a shared procedural style
 module: 9-slice panels with clipped corners and an accent rail, segmented health/heat/target bars, a

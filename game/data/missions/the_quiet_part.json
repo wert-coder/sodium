@@ -40,10 +40,14 @@
     {
       "id": "watch",
       "objective": "Watch the collection board from the east sidewalk",
-      "prompt": "{interact} — Keep watching",
+      "prompt": "{interact} \u2014 Keep watching",
       "toast": "The collector is moving",
       "sound": "ui_confirm",
-      "position": [-13.5, 0.2, 60.0],
+      "position": [
+        -13.5,
+        0.2,
+        60.0
+      ],
       "radius": 3.5,
       "time_limit": 45.0,
       "arrive": true,
@@ -51,35 +55,112 @@
     },
     {
       "id": "follow",
-      "objective": "Follow the collector to the west café",
-      "prompt": "{interact} — Keep following",
+      "objective": "Follow the collector to the west caf\u00e9",
+      "prompt": "{interact} \u2014 Keep following",
       "toast": "He went inside",
       "sound": "ui_confirm",
-      "position": [-170.5, 0.2, -145.0],
+      "position": [
+        -170.5,
+        0.2,
+        -145.0
+      ],
       "radius": 3.0,
       "time_limit": 150.0,
       "arrive": true,
-      "marker_color": "#C07CFF"
+      "marker_color": "#C07CFF",
+      "anchor": "shop_cafe_west_kerb",
+      "approaches": [
+        {
+          "id": "follow_foot",
+          "when": {
+            "in_vehicle": false
+          },
+          "objective": "Tail the collector to the west caf\u00e9 on foot",
+          "position": [
+            -170.5,
+            0.2,
+            -143.0
+          ],
+          "anchor": "shop_cafe_west_kerb",
+          "radius": 4.0,
+          "arrive": true,
+          "time_limit": 150.0
+        },
+        {
+          "id": "follow_car",
+          "when": {
+            "in_vehicle": true
+          },
+          "objective": "Shadow the collector to the west caf\u00e9 by car",
+          "position": [
+            -170.5,
+            0.2,
+            -143.0
+          ],
+          "anchor": "shop_cafe_west_kerb",
+          "radius": 4.0,
+          "arrive": true,
+          "time_limit": 90.0
+        }
+      ]
     },
     {
       "id": "press",
       "objective": "Confront the collector inside",
-      "prompt": "{interact} — Make him talk",
-      "toast": "He talked — the ledger is yours",
+      "prompt": "{interact} \u2014 Make him talk",
+      "toast": "He talked \u2014 the ledger is yours",
       "sound": "ui_confirm",
-      "position": [-170.5, 0.2, -150.4],
+      "position": [
+        -170.5,
+        0.2,
+        -150.4
+      ],
       "anchor": "shop_cafe_west",
       "radius": 3.0,
       "heat": 20.0,
-      "marker_color": "#FF6B72"
+      "marker_color": "#FF6B72",
+      "approaches": [
+        {
+          "id": "press_inside",
+          "objective": "Confront the collector inside the caf\u00e9",
+          "prompt": "{interact} \u2014 Make him talk",
+          "toast": "He talked \u2014 the ledger is yours",
+          "position": [
+            -170.5,
+            0.2,
+            -150.4
+          ],
+          "anchor": "shop_cafe_west",
+          "radius": 3.0,
+          "heat": 20.0
+        },
+        {
+          "id": "press_kerb",
+          "objective": "Cut him off at the caf\u00e9 kerb",
+          "prompt": "{interact} \u2014 Make him talk",
+          "toast": "He talked at the kerb \u2014 the ledger is yours",
+          "position": [
+            -170.5,
+            0.2,
+            -143.0
+          ],
+          "anchor": "shop_cafe_west_kerb",
+          "radius": 3.5,
+          "heat": 12.0
+        }
+      ]
     },
     {
       "id": "leave",
-      "objective": "Leave the district — reach the safehouse",
-      "prompt": "{interact} — Enter safehouse",
+      "objective": "Leave the district \u2014 reach the safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
       "toast": "The board is quiet again",
       "sound": "ui_confirm",
-      "position": [0.0, 0.2, 34.5],
+      "position": [
+        0.0,
+        0.2,
+        34.5
+      ],
       "radius": 3.0,
       "time_limit": 60.0,
       "arrive": true,
