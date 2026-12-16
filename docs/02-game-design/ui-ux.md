@@ -177,7 +177,7 @@ the pause menu, contract desk, shop panel, or map.
    where the priced action is confirmed; leaving the radius restores the mission prompt.
 8. Death, timeout, or leaving a required vehicle → objective panel shows the failure and
    "Press `R` / D-pad Up to retry"; that input returns to the checkpoint.
-9. Step into the cyan safehouse ring near spawn → health refills, heat clears, and the game
+9. Step onto the safehouse porch near spawn → health refills, heat clears, and the game
    autosaves. The rest summary follows the autosave toast.<br>
    The pause menu shows three manual slots with title, state, cash, playtime, timestamp, and a
    thumbnail; `F5`/`F9` use the selected slot.

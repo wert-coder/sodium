@@ -9,6 +9,7 @@ extends Node
 ##   Godot --path game -- --screenshot=pickup
 ##   Godot --path game -- --screenshot=car
 ##   Godot --path game -- --screenshot=spawn
+##   Godot --path game -- --screenshot=safehouse
 ##   Godot --path game -- --screenshot=sidewalk
 ##   Godot --path game -- --screenshot=footing
 ##   Godot --path game -- --screenshot=knockdown
@@ -29,6 +30,7 @@ extends Node
 ##   Godot --path game -- --screenshot=shoot
 ##   Godot --path game -- --screenshot=police
 ##   Godot --path game -- --screenshot=pursuit
+##   Godot --path game -- --screenshot=deployment
 ##   Godot --path game -- --screenshot=loot
 ##   Godot --path game -- --screenshot=economy
 ##   Godot --path game -- --screenshot=driveway
@@ -268,6 +270,23 @@ func _run() -> void:
 	# identical while the readback catches up.
 	_freeze_capture_camera(scene)
 	get_tree().paused = true
+	# Pausing stops the idle pass that is the last word on the walker pose: the
+	# physics animation callback has just restored the arms-down clip. Re-apply
+	# the aim override once now that nothing can overwrite it, so police stills
+	# show the documented two-handed aim instead of a lowered pistol.
+	for node in get_tree().get_nodes_in_group("police"):
+		var posed_officer := node as PoliceOfficer
+		if posed_officer != null and posed_officer.visible:
+			if _scenario == "deployment" and posed_officer._pistol != null:
+				# Warm-up can holster a crew that lost sight of the distant
+				# suspect; the still documents the drawn sidearm, so force it.
+				posed_officer._pistol.visible = true
+				posed_officer._aim_weight = 1.0
+			posed_officer._animate_visual(0.0)
+	if _scenario == "police":
+		var capture_hud := scene.get_node_or_null("HUD") as HUD
+		if capture_hud != null and capture_hud.prompt_label != null:
+			capture_hud.prompt_label.visible = false
 	for settle in 6:
 		await get_tree().process_frame
 
@@ -512,6 +531,22 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				live_clock.set_hour(15.4, true)
 				live_clock.set_weather("clear", true)
 				live_clock.time_scale = 0.0
+		"safehouse":
+			# Three-quarter view of the safehouse from the avenue so the porch,
+			# storeys, windows, and roof are all readable in one frame.
+			var house_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if house_clock != null:
+				house_clock.set_hour(17.4, true)
+				house_clock.set_weather("clear", true)
+				house_clock.time_scale = 0.0
+			player.global_position = Vector3(5.0, 0.2, 30.0)
+			var house_camera := Camera3D.new()
+			house_camera.name = "SafehouseCamera"
+			house_camera.fov = 52.0
+			player.get_parent().add_child(house_camera)
+			house_camera.global_position = Vector3(7.4, 2.8, 29.5)
+			house_camera.look_at(Vector3(0.0, 3.4, 39.0), Vector3.UP)
+			house_camera.current = true
 		"pickup":
 			# The First Job starts inside the focus reception. Stand across
 			# the office doorway so the lit room and glowing objective read
@@ -1679,14 +1714,33 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			else:
 				push_warning("[Screenshot] Firearm controller not found")
 		"police":
-			# Face a wanted response in the chase camera: two officers hold the
-			# street with pistols drawn, one already wounded, HUD on WANTED.
-			player.global_position = Vector3(0.0, 0.2, 27.0)
-			if camera_rig:
-				camera_rig.rotation.y = 0.0
+			# Two officers hold the street with pistols drawn, one already
+			# wounded, HUD on WANTED. The pair stands in profile so the extended
+			# two-handed aim reads; the suspect waits off frame to the left.
+			player.global_position = Vector3(-6.0, 0.2, 23.0)
 			var visual := player.get_node_or_null("Visual") as Node3D
 			if visual:
 				visual.rotation.y = 0.0
+			for node in get_tree().get_nodes_in_group("pedestrians"):
+				var walker := node as Node3D
+				if walker != null and walker.global_position.distance_to(
+					Vector3(0.0, 0.0, 24.0)
+				) < 6.0:
+					walker.visible = false
+			var police_camera := Camera3D.new()
+			police_camera.name = "PoliceCamera"
+			police_camera.fov = 55.0
+			player.get_parent().add_child(police_camera)
+			police_camera.global_position = Vector3(-0.8, 1.9, 27.2)
+			police_camera.look_at(Vector3(-0.3, 1.35, 23.1), Vector3.UP)
+			police_camera.current = true
+			var police_fill := OmniLight3D.new()
+			police_fill.light_color = Color("#FFD9B0")
+			police_fill.light_energy = 1.2
+			police_fill.omni_range = 7.0
+			police_fill.shadow_enabled = false
+			police_fill.position = Vector3(0.4, 2.6, 26.2)
+			player.get_parent().add_child(police_fill)
 			var controller := player as PlayerController
 			var police := player.get_parent().get_node_or_null("Police") as PoliceDirector
 			if controller != null and controller.firearm != null:
@@ -1696,18 +1750,20 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				police.report_crime(player.global_position, 55.0)
 				for index in 2:
 					var officer := police.officers[index]
-					officer.global_position = player.global_position + Vector3(
-						-1.9 + index * 3.8,
-						0.0,
-						-4.0
+					officer.global_position = Vector3(
+						-1.7 + index * 3.4,
+						0.2,
+						23.1 + (0.55 if index == 0 else 0.0)
 					)
-					# Angle the muzzles inward so the drawn pistols read in
-					# profile instead of pointing straight at the camera.
-					officer.rotation.y = PI + (0.25 if index == 0 else -0.25)
+					# Face left toward the off-frame suspect so the camera sees
+					# the aim in profile instead of muzzle-on.
+					officer.rotation.y = -PI * 0.5 + (
+						0.05 if index == 0 else -0.06
+					)
 					officer.pursue(controller, 2)
-					officer.set_physics_process(false)
-					# Settle the procedural draw pose after physics is frozen.
-					for pose in 6:
+					# Settle the draw pose while physics still ticks; freezing
+					# first lets the walk clip overwrite the aim.
+					for pose in 8:
 						officer._animate_visual(0.2)
 				# One officer has taken a body shot: the health bar and hit
 				# flash make the damage model readable in a still.
@@ -1716,7 +1772,6 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 					Vector3.FORWARD,
 					police.officers[0].global_position + Vector3.UP
 				)
-				police.officers[0].set_physics_process(false)
 				police.set_process(false)
 				for officer in police.officers:
 					officer.set_physics_process(false)
@@ -1850,6 +1905,83 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				for officer in police.officers:
 					officer.set_physics_process(false)
 				police.set_process(false)
+			else:
+				push_warning("[Screenshot] Police director not found")
+		"deployment":
+			# A holding cruiser has pulled up beside a wanted suspect and put
+			# its two-officer crew on the street. The car keeps its light bar
+			# while the crew aims drawn pistols; traffic and officers freeze
+			# after posing so the frame holds.
+			var deploy_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if deploy_clock != null:
+				deploy_clock.set_hour(20.4, true)
+				deploy_clock.set_weather("clear", true)
+				deploy_clock.time_scale = 0.0
+			# Park the suspect at the next intersection so the detached camera
+			# has a clean view and no streetlight prompt competes with the HUD.
+			player.global_position = Vector3(44.0, 0.2, 34.0)
+			for node in get_tree().get_nodes_in_group("pedestrians"):
+				var walker := node as Node3D
+				if walker != null and walker.global_position.distance_to(
+					Vector3(28.0, 0.0, 17.0)
+				) < 12.0:
+					walker.visible = false
+			# A detached camera just behind the suspect's shoulder keeps the car,
+			# both door officers, and the light bar large enough to read.
+			var deploy_camera := Camera3D.new()
+			deploy_camera.name = "DeploymentCamera"
+			deploy_camera.fov = 42.0
+			player.get_parent().add_child(deploy_camera)
+			deploy_camera.global_position = Vector3(22.4, 2.3, 19.3)
+			deploy_camera.look_at(Vector3(26.8, 1.0, 15.2), Vector3.UP)
+			deploy_camera.current = true
+			var deploy_controller := player as PlayerController
+			if deploy_controller != null and deploy_controller.firearm != null:
+				deploy_controller.firearm.set_armed(false)
+			var deploy_police := player.get_parent().get_node_or_null("Police") as PoliceDirector
+			if deploy_police != null:
+				deploy_police.clear_heat()
+				deploy_police.report_crime(player.global_position, 55.0)
+				var deploy_cruiser: PoliceCruiser = null
+				for cruiser in deploy_police.cruisers:
+					if not cruiser.roadblock_mode and not cruiser.is_retiring():
+						deploy_cruiser = cruiser
+						break
+				if deploy_cruiser != null:
+					deploy_cruiser.global_position = Vector3(25.8, 0.05, 14.4)
+					deploy_cruiser.rotation.y = -2.25
+					deploy_cruiser.set_pursuit_target(player)
+					deploy_cruiser.holding = true
+					deploy_cruiser.pursuit_holds = maxi(1, deploy_cruiser.pursuit_holds)
+					var crew_start := deploy_police.officers.size()
+					deploy_police.deploy_from_cruiser(deploy_cruiser)
+					deploy_cruiser.officers_deployed = true
+					deploy_cruiser.set_physics_process(false)
+					for index in range(crew_start, deploy_police.officers.size()):
+						var crew_officer := deploy_police.officers[index]
+						# Step the crew clear of the car body so the extended
+						# arms and sidearms read against the street instead of
+						# disappearing into the hood.
+						var to_suspect := player.global_position - crew_officer.global_position
+						to_suspect.y = 0.0
+						if to_suspect.length_squared() > 0.01:
+							crew_officer.global_position += to_suspect.normalized() * 1.6
+						to_suspect = player.global_position - crew_officer.global_position
+						crew_officer.rotation.y = atan2(-to_suspect.x, -to_suspect.z)
+						crew_officer._animate_visual(0.2)
+						for pose in 5:
+							crew_officer._animate_visual(0.2)
+						# The duty label duplicates across the two door positions
+						# from this angle; the uniforms already read POLICE.
+						crew_officer._status_label.visible = false
+						crew_officer.set_physics_process(false)
+				else:
+					push_warning("[Screenshot] No pursuit cruiser to deploy")
+				for officer in deploy_police.officers:
+					if officer.global_position.distance_to(deploy_cruiser.global_position if deploy_cruiser != null else Vector3.ZERO) > 6.0:
+						officer.visible = false
+					officer.set_physics_process(false)
+				deploy_police.set_process(false)
 			else:
 				push_warning("[Screenshot] Police director not found")
 		"loot":

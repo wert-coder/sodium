@@ -59,6 +59,11 @@ const CHASE_DIRECT_RANGE := 10.0
 const CHASE_REPATH := 0.8
 const LOST_SIGHT_SECONDS := 5.0
 const DOWN_SECONDS := 25.0
+## A responding cruiser has the right of way over a foot patrol. Without this
+## yield an officer crossing the lane and the car waiting for them deadlock:
+## the officer's body mask includes traffic, so neither can move.
+const YIELD_RANGE := 10.0
+const YIELD_SECONDS := 0.8
 ## An officer who wakes up inside the player's view reads as a spawn, not a
 ## rescue. Automatic revival waits for a patrol node outside this ring; a
 ## scripted revive() (tests, debug tools) still happens immediately.
@@ -126,6 +131,8 @@ var _search_timer := 0.0
 var _search_elapsed := 0.0
 var _search_yaw := 0.0
 var _patrol_pause := 0.0
+var _yield_time := 0.0
+var _yield_dir := Vector3.ZERO
 var _stagger_timer := 0.0
 var _down_timer := 0.0
 var _shoot_timer := 0.0
@@ -144,8 +151,7 @@ var _uniform: StandardMaterial3D = null
 var _skin_tone := Color("#B78B6D")
 var _status_label: Label3D = null
 var _health_root: Node3D = null
-var _health_fill: MeshInstance3D = null
-var _health_fill_material: StandardMaterial3D = null
+var _health_fill: Sprite3D = null
 var _pistol: Node3D = null
 var _baton: Node3D = null
 var _muzzle: Node3D = null
@@ -252,11 +258,18 @@ func _physics_process(delta: float) -> void:
 	if state == State.GRABBED:
 		velocity = Vector3.ZERO
 		return
-	if state == State.SEARCH:
-		_tick_search(delta)
-		return
 	if state == State.CHASE:
 		_tick_chase(delta)
+		return
+	if _yield_time > 0.0:
+		_tick_yield(delta)
+		return
+	if (state == State.PATROL or state == State.INVESTIGATE
+			or state == State.RETURN) and _start_yield():
+		_tick_yield(delta)
+		return
+	if state == State.SEARCH:
+		_tick_search(delta)
 		return
 	if state == State.PATROL and _patrol_pause > 0.0:
 		velocity = Vector3.ZERO
@@ -868,6 +881,70 @@ func _has_line_of_sight(target: Node3D) -> bool:
 	return result.is_empty()
 
 
+## Steps out of the lane when a pursuing cruiser is closing on the officer's
+## position. Only foot states that can safely break off call this; a chase,
+## search, stagger, or down stays put.
+func _start_yield() -> bool:
+	if not is_inside_tree():
+		return false
+	for node in get_tree().get_nodes_in_group("police_cruisers"):
+		var cruiser := node as PoliceCruiser
+		if cruiser == null or not is_instance_valid(cruiser):
+			continue
+		if not cruiser.pursuing or cruiser.roadblock_mode or cruiser.holding:
+			continue
+		if cruiser.speed < 1.0:
+			continue
+		var to_officer := global_position - cruiser.global_position
+		to_officer.y = 0.0
+		var distance := to_officer.length()
+		if distance > YIELD_RANGE or distance < 0.05:
+			continue
+		var forward := -cruiser.global_transform.basis.z
+		forward.y = 0.0
+		if forward.length_squared() < 0.01:
+			continue
+		forward = forward.normalized()
+		if to_officer.dot(forward) < 0.2:
+			continue
+		var lateral := cruiser.global_transform.basis.x
+		lateral.y = 0.0
+		if lateral.length_squared() < 0.01:
+			continue
+		lateral = lateral.normalized()
+		var side := signf(to_officer.dot(lateral))
+		if absf(side) < 0.01:
+			side = 1.0
+		_yield_dir = lateral * side
+		_yield_time = YIELD_SECONDS
+		_patrol_pause = 0.0
+		velocity = Vector3.ZERO
+		return true
+	return false
+
+
+func _tick_yield(delta: float) -> void:
+	_yield_time = maxf(0.0, _yield_time - delta)
+	velocity.x = _yield_dir.x * RESPONSE_SPEED
+	velocity.z = _yield_dir.z * RESPONSE_SPEED
+	velocity.y = 0.0
+	move_and_slide()
+	if graph != null:
+		global_position.y = move_toward(
+			global_position.y,
+			graph.sidewalk_height(global_position),
+			10.0 * delta
+		)
+	rotation.y = lerp_angle(
+		rotation.y,
+		atan2(-_yield_dir.x, -_yield_dir.z),
+		10.0 * delta
+	)
+	if _yield_time <= 0.0:
+		velocity = Vector3.ZERO
+		current_node = graph.nearest_node(global_position) if graph != null else -1
+
+
 func _arrive_at_node() -> void:
 	current_node = path[path_index]
 	path_index += 1
@@ -1385,7 +1462,9 @@ func _build_visual() -> void:
 	_status_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	# The imported walker is 1.6 m tall; keep the status label just above the
 	# cap instead of at the old procedural rig's 2.35 m mast.
-	_status_label.position.y = 1.96
+	# Keep the duty label clear of the health strip. Both ride above the walker
+	# head; the strip hugs the helmet, so the label clears it at 2.24.
+	_status_label.position.y = 2.24
 	_status_label.visible = false
 	add_child(_status_label)
 
@@ -2358,6 +2437,7 @@ func _animate_visual(delta: float) -> void:
 		RUN_LEAN * _anim_state.run_blend + HIT_LEAN * _anim_state.hit_blend,
 		blend
 	)
+	_face_health_bar()
 
 
 ## Read helpers for the acceptance suite and the debug overlay.
@@ -2383,32 +2463,68 @@ func fall_angle() -> float:
 func _build_health_bar() -> void:
 	_health_root = Node3D.new()
 	_health_root.name = "HealthBar"
-	_health_root.position.y = 1.86
+	# Fallback height; _face_health_bar anchors the strip to the head pivot so
+	# it follows the aim lean instead of hanging behind it.
+	_health_root.position.y = 1.84
 	add_child(_health_root)
 
-	var background := MeshInstance3D.new()
-	var back_mesh := QuadMesh.new()
-	back_mesh.size = Vector2(0.74, 0.09)
-	background.mesh = back_mesh
-	var back_material := StandardMaterial3D.new()
-	back_material.albedo_color = Color(0.04, 0.05, 0.07, 0.9)
-	back_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	back_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	background.material_override = back_material
+	# Sprite3D owns its billboard path, unlike a flat quad whose zero-depth
+	# AABB is culled when the officer turns side-on to the camera.
+	var background := Sprite3D.new()
+	background.texture = _health_bar_texture()
+	background.pixel_size = 1.0
+	background.scale = Vector3(0.74, 0.09, 1.0)
+	background.modulate = Color("#B9C2CF").srgb_to_linear()
+	background.shaded = false
+	background.transparent = false
+	background.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	background.double_sided = true
+	background.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	_health_root.add_child(background)
 
-	_health_fill = MeshInstance3D.new()
-	var fill_mesh := QuadMesh.new()
-	fill_mesh.size = Vector2(0.68, 0.055)
-	_health_fill.mesh = fill_mesh
-	_health_fill_material = StandardMaterial3D.new()
-	_health_fill_material.albedo_color = Color("#E5484D")
-	_health_fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_health_fill_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	_health_fill.material_override = _health_fill_material
-	_health_fill.position.z = 0.005
+	_health_fill = Sprite3D.new()
+	_health_fill.texture = _health_bar_texture()
+	_health_fill.pixel_size = 1.0
+	_health_fill.scale = Vector3(0.68, 0.055, 1.0)
+	_health_fill.modulate = Color("#E5484D")
+	_health_fill.shaded = false
+	_health_fill.transparent = false
+	_health_fill.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_health_fill.double_sided = true
+	_health_fill.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_health_fill.position.z = 0.02
 	_health_root.add_child(_health_fill)
 	_health_root.visible = false
+
+
+static var _bar_texture: ImageTexture = null
+
+
+static func _health_bar_texture() -> ImageTexture:
+	if _bar_texture == null:
+		var image := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+		image.fill(Color.WHITE)
+		_bar_texture = ImageTexture.create_from_image(image)
+	return _bar_texture
+
+
+## Anchors the strip over the helmet and turns the holder square to the active
+## camera so the fill's small depth offset points at the viewer; the sprites
+## billboard on top of that. The anchor follows the head pivot because the aim
+## lean pitches the whole visual forward.
+func _face_health_bar() -> void:
+	if _health_root == null:
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var anchor := _health_root.global_position
+	if _head != null:
+		anchor = _head.global_position + Vector3(0.0, 0.42, 0.0)
+	_health_root.global_transform = Transform3D(
+		camera.global_transform.basis,
+		anchor
+	)
 
 
 func _update_health_bar() -> void:
@@ -2417,8 +2533,20 @@ func _update_health_bar() -> void:
 	var fraction := clampf(health / MAX_HEALTH, 0.0, 1.0)
 	_health_fill.scale.x = maxf(fraction, 0.001)
 	_health_fill.position.x = -0.34 * (1.0 - fraction)
-	_health_fill_material.albedo_color = Color("#E5484D").lerp(
-		Color("#6FE3C1"),
-		fraction
-	)
+	# Red below half, amber through the middle, teal at full health. A plain
+	# red-to-teal lerp passes through a desaturated tan that disappears against
+	# warm lit windows.
+	# Sprite3D modulate is treated as a linear value, so sRGB colours are
+	# converted before use or the strip washes out to pale pastel.
+	if fraction >= 0.5:
+		_health_fill.modulate = Color("#F5C451").srgb_to_linear().lerp(
+			Color("#6FE3C1").srgb_to_linear(),
+			(fraction - 0.5) * 2.0
+		)
+	else:
+		_health_fill.modulate = Color("#E5484D").srgb_to_linear().lerp(
+			Color("#F5C451").srgb_to_linear(),
+			fraction * 2.0
+		)
 	_health_root.visible = state != State.DOWN and health < MAX_HEALTH
+	_face_health_bar()

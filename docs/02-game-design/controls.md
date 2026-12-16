@@ -187,7 +187,7 @@ optional: a missing cue leaves the subtitle and never interrupts play.
 is empty. Saving and loading stay keyboard-only in the slice; the pause menu exposes both actions
 to controller users as focusable buttons. The pause menu lists slots 1–3 with mission, cash,
 playtime, timestamp, and a thumbnail, and offers an explicit "Load autosave" action. Autosave runs
-when a mission starts or completes and when the player enters the cyan safehouse ring near spawn.
+when a mission starts or completes and when the player steps onto the safehouse porch near spawn.
 Audio and camera settings use separate files; see [settings.md](../03-technical/settings.md).
 
 ## Input implementation

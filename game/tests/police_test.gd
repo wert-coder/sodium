@@ -439,6 +439,7 @@ func _check_cruisers() -> void:
 	cruiser_events = 0
 	roadblock_events = 0
 	await _wait_physics(2)
+	var officers_before := director.officers.size()
 
 	director.report_crime(actor.global_position, PoliceDirector.WANTED_THRESHOLD)
 	await _wait_physics(3)
@@ -487,13 +488,14 @@ func _check_cruisers() -> void:
 		"a pursuit cruiser closes the distance to the player"
 	)
 	_check(gap_after < 16.0, "a pursuit cruiser pulls up instead of circling")
-	_check(cruiser.pursuit_holds >= 1, "a close cruiser sets up a hold")
 	# Holding is a short state reached when the nose is already on the player;
-	# poll a second so a car that is still braking into the hold is not failed.
-	for index in 60:
+	# poll a few seconds so a car that is still braking into the hold is not
+	# failed. It may have to slow behind a panicking walker first.
+	for index in 240:
 		if cruiser.holding:
 			break
 		await _wait_physics(1)
+	_check(cruiser.pursuit_holds >= 1, "a close cruiser sets up a hold")
 	_check(cruiser.holding, "a reachable cruiser holds the player")
 	var to_actor := actor.global_position - cruiser.global_position
 	to_actor.y = 0.0
@@ -502,6 +504,61 @@ func _check_cruisers() -> void:
 			(-cruiser.global_transform.basis.z).dot(to_actor.normalized()) > 0.6,
 			"the holding cruiser keeps its nose on the player"
 		)
+	_check(cruiser.officers_deployed, "a holding cruiser puts its crew on the street")
+	var crew_added := director.officers.size() - officers_before
+	_check(crew_added == 2, "a cruiser deploys two officers")
+	var crew_engaged := crew_added == 2
+	var crew_near := crew_added == 2
+	for index in range(officers_before, director.officers.size()):
+		var officer := director.officers[index]
+		if not officer.is_engaged():
+			crew_engaged = false
+		if officer.global_position.distance_to(cruiser.global_position) > 10.0:
+			crew_near = false
+	_check(crew_engaged, "deployed crew join the foot pursuit")
+	_check(crew_near, "deployed crew stay with the cruiser")
+
+	# The roster is bounded: extra dismounts stop at MAX_OFFICERS and a full
+	# roster deploys no more crew from the next arriving car.
+	var extras: Array[PoliceOfficer] = []
+	while director.officers.size() < PoliceDirector.MAX_OFFICERS:
+		var extra := director.spawn_dismount(cruiser.global_position, actor)
+		if extra == null:
+			break
+		extras.append(extra)
+	var overflow := director.deploy_from_cruiser(cruiser)
+	_check(
+		director.officers.size() == PoliceDirector.MAX_OFFICERS,
+		"the police roster caps at twelve officers"
+	)
+	_check(overflow == 0, "a full roster deploys no more crew")
+	for extra in extras:
+		director.officers.erase(extra)
+		extra.queue_free()
+	await _wait_physics(1)
+
+	# A shunted cruiser still takes a yaw nudge but never spins like a compact.
+	var shunted := PoliceCruiser.new()
+	shunted.name = "ShuntProbe"
+	shunted.siren_on = false
+	add_child(shunted)
+	shunted.set_physics_process(false)
+	shunted.global_position = Vector3(0.0, 0.5, -200.0)
+	shunted.receive_car_crash(
+		15.0,
+		shunted.global_position + Vector3(1.0, 0.0, 0.0),
+		Vector3(0.0, 0.0, 1.0)
+	)
+	_check(
+		absf(shunted.crash_yaw_rate) <= PoliceCruiser.POLICE_MAX_SPIN + 0.001,
+		"a shunted cruiser caps its spin"
+	)
+	_check(
+		absf(shunted.crash_yaw_rate) > 0.01,
+		"a shunted cruiser still takes a yaw nudge"
+	)
+	shunted.queue_free()
+	await _wait_physics(1)
 
 	director.report_crime(actor.global_position, PoliceDirector.LOCKDOWN_THRESHOLD)
 	await _wait_physics(2)

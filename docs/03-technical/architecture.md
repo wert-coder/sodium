@@ -189,7 +189,7 @@ from the gameplay dependency map above.
 | `city_cell_plan.gd` | Pure per-cell data (slabs, buildings, windows, storefronts, curbs, lights, neon, park/street benches, café furniture, vendor carts and services) | Create nodes or resources |
 | `city_cell.gd` | One cell's static geometry and collision | Own gameplay actors or global systems |
 | `city_streamer.gd` | Load/unload policy, worker planning, frame budget, streaming stats | Modify cells, actors, or mission state |
-| `safehouse.gd` | Entry trigger, `player_entered` signal, and autosave request | Own save data, write files, heat, or healing |
+| `safehouse.gd` | House visuals, porch entry trigger, `player_entered` signal, and autosave request | Own save data, write files, heat, or healing |
 | `service_point.gd` | Walk-up ammo/garage range, prompt text, prices, shop rows, and revalidated transactions | Own save data, HUD layout, or vehicle physics |
 | `shop_menu.gd` | Paused shop panel: rows, ammo quantity, focus, cash display, and panel lifecycle | Own prices, transactions, or world state |
 | `traffic_car.gd` | Lane-graph driving, turns, signal braking, carjack transition, impact response | Use player input while unoccupied |

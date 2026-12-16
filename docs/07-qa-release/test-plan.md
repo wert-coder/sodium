@@ -223,7 +223,7 @@ Run from the editor with F5.
 | A17 | Select an empty slot and press Load slot | "No save in slot N" status appears; no crash; other slots stay intact |
 | A18 | Press Quit to desktop | Game exits cleanly; no implicit manual save is written |
 | A19 | Save different mission states in slots 1, 2, and 3, then load each | Each slot restores its own state; slot metadata matches the loaded result |
-| A20 | Enter the cyan safehouse ring near spawn | "Safehouse — game autosaved" toast; Load autosave restores that position |
+| A20 | Step onto the safehouse porch near spawn | "Safehouse — game autosaved" toast; Load autosave restores that position |
 | A21 | Start and complete a mission, then Load autosave | Autosave slot holds the completed state and paid reward |
 | A22 | Stand near spawn at 21:30 with no traffic nearby | The night bed is quiet and airy; within ~30 s a distant siren, horn, or dog bark pans across the street |
 | A23 | Wait for rain, then listen from under a storefront | The rain layer rises with the weather, dulls the street bed, and storm thunder arrives from a bearing away from the player |
@@ -282,7 +282,7 @@ Run from the editor with F5.
 | MP4 | Compare map squares with nearby parked cars | One square per drivable car; ambient traffic is not shown |
 | MP4a | Build heat until a cruiser responds, then check the minimap | A red/blue diamond tracks the cruiser; when it is beyond the minimap it clamps to the edge and fades |
 | MP4b | Raise heat to lockdown and find the roadblock | The parked roadblock keeps a red/blue blip with a pale crossbar; clearing heat removes every police blip |
-| MP5 | Approach the safehouse | Ring icon sits on the cyan safehouse ring |
+| MP5 | Approach the safehouse | The safehouse ring icon sits on the porch |
 | MP6 | Press `M` | Full map opens, world pauses, mouse is visible, city fits the panel |
 | MP7 | Drag with the left mouse button | Map pans; it stops at the city edge |
 | MP8 | Scroll up/down over the map | Zoom changes around the cursor and clamps at the minimum and maximum |
@@ -548,7 +548,7 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | EC8 | Step into the safehouse wounded and wanted | Health refills, the health bar fills, heat reaches 0, and "Safehouse — rested, heat cleared" appears |
 | EC9 | Buy ammo, save in slot 1, spend it, then load | The saved magazine and reserve return; a save without a firearm block falls back to 12 / 48 |
 | EC10 | Run `economy_test.tscn` | 684 checks pass; prices, reserve cap, multi-box quantities, the shop panel, refusals, repair quotes, a real drive from the west road through the service driveway into the garage, driveway-clearance damage, wall/curb crash condition, used-car purchase, owned-car persistence, courier runs, theft spawns/alarm/lock-up/persistence, shakedown pressure/payout/persistence, contact trust changes and persistence, missing-garage fallback, prompt precedence, safehouse rest, and ammo persistence are covered |
-| EC11 | Review `docs/media/screenshot-economy.png` | The ammo prompt, both signs, garage bay, and safehouse ring read at 1080p; report sign legibility |
+| EC11 | Review `docs/media/screenshot-economy.png` | The ammo prompt, both signs, garage bay, and safehouse frontage read at 1080p; report sign legibility |
 | EC11a | Review `docs/media/screenshot-driveway.png` | The lit service entrance sign, painted arrow, car on the curb cut, garage bay, and used-car lot read at 1080p; report whether the entrance is findable from the west road |
 | EC11b | Open the minimap near the plaza and the full map from the pause menu | The minimap shows gold ammo, blue garage, and orange car-lot glyphs only while nearby; the full map always shows all three and the legend names them |
 | EC12 | Walk to the orange used-car lot with less than $600 | Prompt reads "`E` — Buy used car ($600)"; pressing `E` shows "Need $600 for the car" and spawns nothing |

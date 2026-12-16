@@ -300,8 +300,8 @@ Failure and retry do not autosave. The last autosave already contains the checkp
 step, so retrying and then quitting still resumes there. Autosave is best-effort and never blocks
 input; a failed autosave logs a warning and leaves all existing slots alone.
 
-The safehouse is the cyan ring on the south sidewalk near the spawn point. Entering it shows
-"Safehouse — game autosaved".
+The safehouse is the brick house on the south side of the plaza, a short walk east of the spawn
+point. Its lit porch is the entry trigger. Entering it shows "Safehouse — game autosaved".
 
 Tests call `SaveManager.use_test_storage()`, which redirects every path under `user://test_saves/`
 and disables autosave until a test explicitly enables it. Tests never read or delete a player's

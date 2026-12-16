@@ -925,7 +925,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   protection, result cap, score ordering, dedupe, floor and body clearance, direction changes,
   the 2.5 m threat buffer, the 4 ms query budget, agent alert/movement/crouch/arrival/signals,
   pinned fallback with no cover, return home, and main-scene drill/barrier/trainee/shot wiring.
-- The dedicated police acceptance scene adds 245 checks: tier math and names, world-to-block
+- The dedicated police acceptance scene adds 253 checks: tier math and names, world-to-block
   clamping, six patrol spawns and shared graph, the shared walker body, the three liveries and full
   duty kit, heat accumulation/cap/cross-district routing, quiet delay and decay, dispatch counts
   and signals, patrol/investigate/search/return states, chase movement, two-handed aim with the
@@ -933,10 +933,11 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   falloff, forced hit/miss branches, muzzle-cover blocking, `shots_missed`, baton and pistol
   damage, officer health, down/revive, one loot drop per down and its placement, health strip,
   wanted and lockdown cruiser dispatch, pursuit closing distance, close-range holding and facing,
-  lane spawning, signal bypass, light bar, siren start/stop and carjack silencing, hard-stop tyre
-  cue, roadblock parking and cross-lane yaw, fleet retirement, clear/recall, HUD district
-  filtering, and main-scene gunshot, pedestrian-assault, officer-assault, officer-down,
-  player-damage, safehouse, and HUD wiring.
+  crew deployment and the twelve-officer roster cap, shunted-cruiser spin cap, lane spawning,
+  signal bypass, light bar, siren start/stop and carjack silencing, hard-stop tyre cue, roadblock
+  parking and cross-lane yaw, fleet retirement, clear/recall, HUD district filtering, and
+  main-scene gunshot, pedestrian-assault, officer-assault, officer-down, player-damage, safehouse,
+  and HUD wiring.
 - The dedicated economy acceptance scene adds 684 checks: walk-up range and prompt precedence,
   source-keyed override ownership, the shop panel opening/closing and pause state, per-service
   rows and disabled reasons, multi-box ammo totals and caps, whole-pack ammo pricing and reserve
