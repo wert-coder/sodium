@@ -33,7 +33,9 @@ triangular blocks and memorable intersections.
 The slice represents a generic **central block** of Lowline/Ash Row: mixed mid-rise buildings,
 neon signage, and through-traffic. It is a test bed, not canon geography. In game the commercial
 ring carries the Lowline name on the HUD, map, and police panel, plus the street kit: a neon band
-over the shopfronts, projecting blade signs, denser awnings, and rain-slick streets.
+over the shopfronts, projecting blade signs, denser awnings, and rain-slick streets. Its enterable
+frontages include a nightclub and hotel lobbies, and the fixed landmark tower carries oversized lit
+boards and a neon crown.
 
 ### Map size target
 
@@ -76,7 +78,7 @@ coordinate — remains the centre of the larger city.
 - **Buildings:** 1–6 per block, 8–150 m tall, tiered setbacks above 32 m and 80 m, articulated
   podiums, cornices, balconies, rooftop boxes, antennas, water tanks, warm/cool/dark window grids,
   ground-floor storefronts, and neon bands.
-- **Interiors:** 528 enterable ground-floor frontages across three archetypes and seven floor
+- **Interiors:** 528 enterable ground-floor frontages across three archetypes and nine floor
   plans, with a real doorway, interior collision, batched furniture, and practical lighting. Ten
   frontages also carry a real stair and upper room, dressed as an apartment or office workroom.
 - **Street furniture:** two streetlights per block plus hydrants, bins, benches, bollards, bus

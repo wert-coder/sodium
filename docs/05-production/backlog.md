@@ -335,8 +335,11 @@ and police panel. Every district now has a street-dressing style: awning and sig
 often a bay gets one, and its neon colours. Lowline runs denser awnings and sign boxes, magenta,
 cyan, violet, and amber neon, a continuous band above the shopfronts, and projecting blade
 lightboxes. The band and blade gates are hashed from the footprint so the deterministic block RNG
-keeps its draw sequence. Club and hotel interiors, the Lowline landmark sign, and a wider street
-prop kit remain.
+keeps its draw sequence. A small slice of Lowline's market frontages is now a club (bar, back-bar
+bottles, dance floor, DJ booth) or a hotel lobby (reception, key cubbies, luggage cart, bench,
+elevator), chosen from the stored interior seed so the city layout does not move. The landmark tower
+carries two 14 m lit boards with neon underlines and a four-band crown. A wider street prop kit
+remains.
 
 **E5-5:** characters are built on the imported Tevy casual walker base. The crowd picks from five
 silhouettes (casual, hiker, road worker, race marshal, dog walker), eight jacket tints, and a

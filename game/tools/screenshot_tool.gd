@@ -777,6 +777,35 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			if camera_rig != null:
 				camera_rig.rotation.y = atan2(ll_outward.x, ll_outward.z)
 				camera_rig.set_look_pitch(0.04)
+		"landmark":
+			# The Lowline landmark sign reads from the street south of the
+			# tower: stand in first person on the road and look straight up at
+			# the south-face board and the crown band.
+			var lm_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if lm_clock != null:
+				lm_clock.set_hour(20.1, true)
+				lm_clock.set_weather("clear", true)
+				lm_clock.time_scale = 0.0
+			var lm_city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var lm_spot := Vector3(54.0, 0.2, 27.5)
+			var lm_target := Vector3(54.0, 26.0, 15.0)
+			if lm_city != null:
+				lm_target = (
+					lm_city.block_center(
+						CityGenerator.CENTER_INDEX + 1, CityGenerator.CENTER_INDEX
+					)
+					+ Vector3(0.0, 26.0, 15.0)
+				)
+			player.global_position = lm_spot
+			var lm_controller := player as PlayerController
+			if lm_controller != null:
+				lm_controller.firearm.set_armed(false)
+				lm_controller.camera_rig.set_explicit_view(true)
+			if camera_rig != null:
+				camera_rig.rotation.y = atan2(
+					-(lm_target.x - lm_spot.x), -(lm_target.z - lm_spot.z)
+				)
+				camera_rig.set_look_pitch(1.10)
 		"night_street":
 			# Stand in the pool of the nearest working practical, looking back
 			# at the lit head. Broken and flickering fixtures are covered by the
@@ -1035,7 +1064,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				# the left wall so the desk, stair, and marker share the frame.
 				camera_rig.rotation.y = atan2(outward.x, outward.z) + 0.32
 				camera_rig.set_look_pitch(-0.03)
-		"interior", "interior_boutique", "interior_cafe", "interior_home", "interior_office", "storefront":
+		"interior", "interior_boutique", "interior_cafe", "interior_home", "interior_office", "interior_club", "interior_hotel", "storefront":
 			var main := player.get_parent()
 			var clock := main.get_node_or_null("WorldClock") as WorldClock
 			var interior_hour := 18.45
@@ -1045,6 +1074,10 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				interior_hour = 19.15
 			elif scenario == "interior_office":
 				interior_hour = 16.8
+			elif scenario == "interior_club":
+				interior_hour = 21.6
+			elif scenario == "interior_hotel":
+				interior_hour = 17.2
 			if clock != null:
 				clock.set_hour(interior_hour, true)
 				clock.set_weather("clear", true)
@@ -1061,6 +1094,10 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				layout = "cafe"
 			elif scenario == "interior_boutique":
 				layout = "boutique"
+			elif scenario == "interior_club":
+				layout = "club"
+			elif scenario == "interior_hotel":
+				layout = "hotel"
 			var pick := _nearest_enterable(
 				city, player.global_position, archetype, layout
 			)
@@ -1082,7 +1119,8 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				if camera_rig != null:
 					camera_rig.rotation.y = atan2(outward.x, outward.z)
 			elif scenario in [
-				"interior_boutique", "interior_home", "interior_office"
+				"interior_boutique", "interior_home", "interior_office",
+				"interior_club", "interior_hotel"
 			]:
 				# Stand just inside the threshold and look across the room, so
 				# the furniture and side walls read in depth.

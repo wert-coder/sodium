@@ -61,7 +61,7 @@ notarisation remain release-time work. See [demo-build.md](docs/05-production/de
 # Headless integration test (551 checks: missions, checkpoints, save slots, autosave, minimap/map, shop map glyphs, signals, economy, vehicles, directional damage and skid audio, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, radio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# World acceptance (783 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors, street furniture, contract desk, contacts, six-contract catalog/progression, mission dialogue, branching approaches, phone, and the save round-trip)
+# World acceptance (786 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors including Lowline club and hotel lobbies, landmark signage, street furniture, contract desk, contacts, six-contract catalog/progression, mission dialogue, branching approaches, phone, and the save round-trip)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
 
 # Economy acceptance (684 checks: shop panel rows/refusals, multi-box ammo quantities and reserve cap, repair/repaint/recovery rows, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, contact trust changes/save/load, safehouse rest, prompt precedence, ammo save/load)
@@ -120,8 +120,9 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`
 `traffic`, `pedestrians`, `pedestrian_activity`, `street_commerce`, `street_vendor`, `street_activity`, `gamepad`, `punch`, `shoot`, `police`, `officers`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
 `economy`, `carlot`, `courier`, `theft`, `intimidation`, `dawn`, `day`, `dusk`, `rain`, `storm`,
 `first_person`, `crouch`, `jobs`, `phone`, `bench`, `facade`, `edge`, `coast`, `interior`,
-`interior_apartment`, `interior_boutique`, `interior_cafe`, `interior_home`, `interior_office`,
-`interior_pickup`, `interior_service`, `interior_upper`, `interior_upper_room`, `night_street`,
+`interior_apartment`, `interior_boutique`, `interior_cafe`, `interior_club`, `interior_home`,
+`interior_hotel`, `interior_office`, `interior_pickup`, `interior_service`, `interior_upper`,
+`interior_upper_room`, `landmark`, `lowline`, `night_street`,
 `storefront`, `vehicle_prompt`, `vehicle_exit`, `vehicle_drive`, `vehicle_damage`, and
 `vehicle_skid`.
 Images are written to
@@ -242,6 +243,10 @@ for deadzones, sensitivity, and the full binding table.
 | --- |
 | ![An apartment above a shop with a bed, nightstand, wardrobe, sofa, coffee table, rug, and street windows](docs/media/screenshot-interior-apartment.png) |
 
+| Lowline club | Lowline hotel lobby |
+| --- | --- |
+| ![A magenta-lit club interior with an underlit bar counter, back-bar bottle row, dance floor with light strips, DJ booth and speaker towers, and booth seating](docs/media/screenshot-interior-club.png) | ![A hotel lobby with a reception desk and bell, key-cubby board, luggage cart, waiting bench, plant, and elevator doors](docs/media/screenshot-interior-hotel.png) |
+
 | Café service counter | First Job pickup |
 | --- | --- |
 | ![A café bar with the coffee counter and a Buy coffee prompt](docs/media/screenshot-interior-service.png) | ![An office reception with a glowing pickup marker, front desk, stairs, and a Pick up package prompt](docs/media/screenshot-interior-pickup.png) |
@@ -266,9 +271,9 @@ for deadzones, sensitivity, and the full binding table.
 | --- |
 | ![A working sodium streetlight pools warm light on a downtown corner at night, with lit windows, pedestrians, and a marked crossing](docs/media/screenshot-night-street.png) |
 
-| Lowline at night |
-| --- |
-| ![A rainy Lowline street at night with a teal neon band above the shopfronts, awnings, a lit shop, and the HUD and police panel labelled LOWLINE](docs/media/screenshot-lowline.png) |
+| Lowline at night | Lowline landmark |
+| --- | --- |
+| ![A rainy Lowline street at night with a teal neon band above the shopfronts, awnings, a lit shop, and the HUD and police panel labelled LOWLINE](docs/media/screenshot-lowline.png) | ![Looking up at the Lowline landmark tower at night, with an oversized gold sign board and neon underline on its lower tier, lit windows, and a neon crown band near the top](docs/media/screenshot-landmark.png) |
 
 | Rain puddles and wet asphalt |
 | --- |
@@ -395,8 +400,9 @@ the issue tracker, pull requests, CI, and release assets.
 - Shared humanoid animation state machine: idle, walk, run, aim, hit, and death resolve from real
   speed and combat state with hysteresis; the player and crowd scale their walk cycles and lean
   into a run while guards, flinches, knockdowns, and respawns blend cleanly
-- 528 enterable ground-floor frontages across seven shop, office, and home plans, with real
-  carved doorways, batched furniture, practical lighting, and ten climbable upper floors dressed
+- 528 enterable ground-floor frontages across nine shop, office, and home plans (including a
+  Lowline club and hotel lobbies), with real carved doorways, batched furniture, practical
+  lighting, and ten climbable upper floors dressed
   as apartments or workrooms; one shop carries a mixed-use dwelling above it
 - Static city content streamed in 196 128 m cells with asynchronous planning, hysteresis, and a
   7 ms p95 frame budget; batched building masses and streetlight fixtures keep resident cells at
