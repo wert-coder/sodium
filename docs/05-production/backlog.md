@@ -50,9 +50,9 @@ and E4-5 intimidation is complete. E4-6 ambient events, E4-7 radio, E4-8 vehicle
 repair, and wreck recovery, and E4-9 traffic crash reactions are complete. All Epic E4 stories
 are shipped. E5-2 six authored missions, progression, dialogue, and VO cue hooks are complete,
 E5-4 walk-up shop panels and shop map icons are complete, E5-3 contacts and relationship state are
-complete, E5-6's phone UI is built, E5-7 rain weather and wet materials are complete, and E5-8's
-unsigned three-platform demo pipeline is complete; the wider HUD/UI art pass, production-district
-art, recorded VO, characters, signing/notarisation, and the public release remain.
+complete, E5-6's HUD/UI art pass and phone are complete, E5-7 rain weather and wet materials are
+complete, and E5-8's unsigned three-platform demo pipeline is complete; production-district art,
+recorded VO, characters, signing/notarisation, and the public release remain.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -340,11 +340,15 @@ contract is never restored as active. The world suite covers the catalog, unlock
 phone refusal states, dialogue beats, and save/load progression. Recorded VO and branching
 approaches remain.
 
-**E5-6:** the phone is built. `P` opens a paused device with `CONTRACTS`, `JOBS`, `CONTACTS`, and
-`MESSAGES` tabs plus a city-map shortcut; the pause menu exposes it for controller users. It reuses
-the contract desk's job and contact snapshots, the mission catalog, and the notification feed,
-refuses to stack on the other paused layers, and starts only an available authored contract — never
-a side job or a direct money change. The wider HUD/UI art pass remains open.
+**E5-6:** the HUD/UI art pass and phone are built. The HUD now uses a shared procedural style
+module: 9-slice panels with clipped corners and an accent rail, segmented health/heat/target bars, a
+teal-to-amber-to-red health ramp, vector cash/heat/objective/clock/ammo glyphs, a red-accent target
+card, and a framed minimap. The pause, city map, contract desk, shop, and phone panels reuse the same
+skin, so the paused layers match the in-game HUD. The phone opens with `P` on `CONTRACTS`, `JOBS`,
+`CONTACTS`, and `MESSAGES` tabs plus a city-map shortcut; the pause menu exposes it for controller
+users. It reuses the contract desk's job and contact snapshots, the mission catalog, and the
+notification feed, refuses to stack on the other paused layers, and starts only an available
+authored contract — never a side job or a direct money change.
 
 **E5-7:** rain weather and wet materials are built. The clock drives a rain particle field, wet
 street and puddle materials, reduced vehicle grip and braking, an ambience rain bed, fog, and
@@ -368,7 +372,7 @@ remain.
 | E5-3 | Two contacts + relationship state | P0 | L | 0.5 ✅ |
 | E5-4 | Safehouse, garage, three shops | P0 | L | 0.5 ✅ |
 | E5-5 | Character base mesh + NPC variants | P0 | XL | 0.5 |
-| E5-6 | Full HUD/UI art pass + phone | P0 | L | 0.5 |
+| E5-6 | Full HUD/UI art pass + phone | P0 | L | 0.5 ✅ |
 | E5-7 | Rain weather + wet materials | P1 | L | 0.5 ✅ |
 | E5-8 | Public demo build | P0 | M | 0.5 ✅ |
 

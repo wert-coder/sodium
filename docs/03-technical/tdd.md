@@ -122,6 +122,8 @@ game/
 │   │   └── mission_manager.gd    # Data-driven objective runner
 │   └── ui/
 │       ├── hud.gd             # HUD constructed in code
+│       ├── ui_style.gd        # Shared 9-slice panel skins and vector glyphs
+│       ├── segmented_bar.gd   # Notched health/heat/target bar
 │       ├── city_map.gd        # Shared map geometry and icon drawing
 │       ├── minimap.gd         # 10 Hz north-up minimap
 │       ├── map_screen.gd      # Full map with pan/zoom
@@ -551,9 +553,19 @@ opening, key beats, and close; all six resolve named interior anchors through
 
 Built in code as a `CanvasLayer` with a full-rect `Control`:
 
-- Cash label (top-left), objective panel (top-right), health bar (bottom-left),
+- Cash label (top-left), objective panel (top-right), segmented health bar (bottom-left),
   interaction prompt (bottom-centre), speed (bottom-right), toast (top-centre), mission dialogue
-  (above the prompt), controls hint.
+  (above the prompt), controls hint, and a red-accent target card above the prompt.
+- `UIStyle` owns the shared art: a cached 9-slice panel texture with clipped top-right and
+  bottom-left corners, a dark vertical wash, a hairline edge, a left accent rail, and corner ticks;
+  colour constants; and `UIStyle.Glyph`, a vector icon for cash, heat, objective, clock phase, and
+  ammo. `SegmentedBar` draws the beveled ten-cell track used by health, heat, and the target strip.
+  Both are pure geometry, so the UI adds no image or font assets.
+- The health fill ramps teal above 60%, blends through amber, and reaches red under 30%; the bar
+  length carries the value so colour is never the only signal. The police heat bar uses the tier
+  colour and pulses at tier 2 and above.
+- The pause, city map, contract desk, shop, and phone shells use the same panel skin and accent
+  rail, so paused layers match the HUD instead of keeping a second visual language.
 - Mission dialogue is a separate band from the toast: `show_dialogue(speaker, text)` holds for
   5.5 s, `clear_dialogue()` hides it, and a missing VO cue leaves the subtitle in place. The band
   never captures input and clears on a line-less beat, failure, or save load.
@@ -563,7 +575,7 @@ Built in code as a `CanvasLayer` with a full-rect `Control`:
 - Connects to `GameState.money_changed` and `GameState.toast`.
 - Objective, prompt, and hint text pass through `InputGlyphs`, so `{interact}` tokens and the
   hint line follow the active keyboard or controller; raw strings are retained for live swaps.
-- All text uses theme overrides; no external font in the slice.
+- All text uses theme overrides; no external font or UI texture in the slice.
 
 The minimap is a 200 × 200 `Control` child of the HUD, anchored 24 px from the left and above the
 health bar. `CityMap` owns the projection (`Vector2(x, z)` metres to pixels), the block grid, and

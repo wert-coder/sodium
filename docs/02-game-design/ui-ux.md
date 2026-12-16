@@ -1,7 +1,7 @@
 # UI / UX
 
-**Status:** Active (slice rules implemented)
-**Last updated:** 2026-12-15
+**Status:** Active (HUD/UI art pass landed)
+**Last updated:** 2026-12-16
 
 ## UX principles
 
@@ -18,7 +18,7 @@
 │ SODIUM                                            OBJECTIVE  │
 │ $750                                     First Job — deliver  │
 │ DOWNTOWN · CALM                                the package    │
-│ ▰▰▰▱▱▱▱▱▱▱ 0 HEAT                                54 m         │
+│ ▮▮▮▯▯▯▯▯▯▯ 0 HEAT                                54 m         │
 │                                                              │
 │                                                              │
 │                                                              │
@@ -29,8 +29,8 @@
 └──────────────────────────────────────────────────────────────┘
 ```
 
-While a melee target is engaged, a named red health strip appears above the controls hint for
-three seconds after each landed hit.
+While a target is engaged, a named red card with a segmented health bar appears above the dialogue
+band for three seconds after each landed hit.
 
 ### Regions
 
@@ -43,14 +43,43 @@ three seconds after each landed hit.
 | Bottom-left, above health | Minimap, 200 × 200 px | Bottom-left, 24 px inset |
 | Bottom-centre | Interaction prompt | Centre-bottom |
 | Above the interaction prompt | Mission dialogue: speaker tag and one line, held for about 5.5 s | Centre-bottom |
-| Above the controls hint | Target name and health strip after a melee hit | Centre-bottom |
+| Above the dialogue band | Target card with name and segmented health bar after a hit | Centre-bottom |
 | Bottom-right | Vehicle speed (visible only while driving) | Bottom-right |
 | Top-centre | Toast notifications (fade in/out) | Top-centre |
 | Full screen | Knockout shade, title, medical bill, and safehouse line; display-only | Full screen |
 | Bottom edge | Controls hint, small and dim, below the health bar | Bottom-centre |
 
-The slice HUD is built in code so it can be iterated quickly. Production will move to scenes and
-a shared theme resource.
+The HUD is built in code so it can be iterated quickly; every panel, bar, and icon is generated at
+runtime, so the UI ships no third-party textures or fonts.
+
+## HUD art system (E5-6)
+
+The HUD and every full-screen menu now share one procedural visual language, built from original
+geometry in `game/scripts/ui/ui_style.gd` and `game/scripts/ui/segmented_bar.gd`.
+
+- **Panels.** `UIStyle.panel_box()` renders a cached 9-slice texture with the top-right and
+  bottom-left corners clipped, a dark top-to-bottom wash, a hairline edge, a 3 px accent rail on the
+  left, and two short corner ticks. The cut corners and rail are the signature shape; the accent
+  colour carries state (gold for cash, teal for objective and calm heat, blue for the clock, red for
+  a struck target). Because the skin is a texture, it stretches to any card size without blurring.
+- **Bars.** `SegmentedBar` draws a beveled track with ten notched cells, a partial final cell, and
+  an optional hot pulse. Health, district heat, and the target strip all use it; the fill length is
+  the state, so the value never depends on colour alone.
+- **Glyphs.** `UIStyle.Glyph` draws small vector icons for cash, heat, objective, clock (sun/moon by
+  phase), and ammo. They have distinct silhouettes and stay crisp at every resolution.
+- **Health ramp.** The health fill runs teal `#6FE3C1` above 60%, blends through amber `#F5C451`,
+  and reaches red `#E5484D` under 30%. The numeric readout stays paper white until the low-health
+  warning.
+- **Target strip.** A landed hit raises a red-accent card with the target name and a segmented
+  health bar, so the strip stays readable over bright storefronts and streetlights.
+- **Minimap.** The map body sits in a thin bezel with brighter corner brackets, matching the panel
+  silhouette and keeping the map from reading as a hole in the HUD.
+- **Menus.** The pause, city map, contract desk, shop, and phone panels use the same 9-slice skin
+  with their own accent, so the in-game HUD and paused layers read as one system rather than two
+  different products.
+- **No asset dependency.** The art pass adds no image files; it is a style module and a bar widget,
+  which keeps the repository free of third-party UI assets and makes recolouring a one-constant
+  change.
 
 ## Feedback rules
 
@@ -84,17 +113,20 @@ a shared theme resource.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| Ink | `#0B0E13` | HUD background |
+| Ink | `#05070B` | Full-screen shade |
+| Panel | `#0B1018` | Panel body |
+| Panel top | `#141C29` | Panel wash at the top edge |
+| Edge | `#2A3442` | Quiet card border |
 | Paper | `#F2F0EA` | Primary text |
-| Muted | `#9AA3B2` | Secondary text |
-| Cash | `#F5C451` | Money |
-| Danger | `#E5484D` | Damage, failure |
-| Objective | `#6FE3C1` | Mission highlight |
-| Vehicle | `#7CC7FF` | Speed, vehicle state |
+| Muted | `#8B9AA7` | Secondary text and tags |
+| Cash | `#F5C451` | Money, ammo glyph |
+| Danger | `#E5484D` | Damage, failure, target strip |
+| Objective | `#6FE3C1` | Mission highlight, calm heat |
+| Vehicle | `#7CC7FF` | Speed, vehicle state, clock |
 | Safehouse | `#45E0D0` | Safehouse ring and map icon |
 
 - Font: Godot's default sans in the slice. Production: a licensed grotesk with tabular numbers.
-- Minimum body size: 16 px at 1080p; objective 20 px; cash 28 px.
+- Type scale at 1080p: tags 10–11 px, body 13 px, prompt 16–20 px, clock 24 px, cash 34 px, title 56 px.
 - Contrast target: WCAG AA (4.5:1) for text on panels.
 
 ## Menus
@@ -105,14 +137,14 @@ a shared theme resource.
 | Settings | Audio, video, controls, accessibility | Partial: audio and camera (0.2) |
 | Map | City grid, player, objective, drivable cars, safehouse, shops, pan/zoom | Built (0.2, E2-7; shops E5-4) |
 | Shop | Ammo boxes with quantity, repair/repaint/recover, used-car purchase, cash | Built (E5-4) |
-| Phone | Authored contracts, side jobs, contacts, messages, map shortcut | Built (E5-6; contracts E5-2) |
+| Phone | Authored contracts, side jobs, contacts, messages, map shortcut | Built and art-passed (E5-6; contracts E5-2) |
 | Garage | Vehicle list, repair, customise | Repair bay and shop panel built (E4-1, E5-4); list/customise pending |
 
 ## Map and minimap (E2-7)
 
-**Minimap.** A 200 × 200 north-up map sits above the health bar. It is centred on the player and
-redraws at 10 Hz, not every frame. The player is a light triangle that rotates to the current
-heading (car heading while driving); `N` marks the top edge. Roads are dark blocks on asphalt, and
+**Minimap.** A 200 × 200 north-up map sits above the health bar in a thin bezel with corner
+brackets. It is centred on the player and redraws at 10 Hz, not every frame. The player is a light
+triangle that rotates to the current heading (car heading while driving); `N` marks the top edge. Roads are dark blocks on asphalt, and
 off-screen objectives and police cruisers are clamped to the map edge so the direction stays
 readable. Active cruisers use a red/blue diamond; a roadblock adds a pale crossbar.
 
