@@ -137,16 +137,9 @@ func _build_ui() -> void:
 
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(1080.0, 0.0)
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.022, 0.031, 0.042, 0.985)
-	panel_style.border_color = Color(0.27, 0.85, 0.75, 0.42)
-	panel_style.set_border_width_all(1)
-	panel_style.set_border_width(SIDE_LEFT, 3)
-	panel_style.set_corner_radius_all(16)
-	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.58)
-	panel_style.shadow_size = 24
-	panel_style.set_content_margin_all(28)
-	panel.add_theme_stylebox_override("panel", panel_style)
+	panel.add_theme_stylebox_override(
+		"panel", UIStyle.panel_box(UIStyle.TEAL, 28.0, 0.985)
+	)
 	center.add_child(panel)
 
 	var layout := HBoxContainer.new()
@@ -400,13 +393,9 @@ func _build_ui() -> void:
 func _section_card(parent: Container, heading_text: String) -> VBoxContainer:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.038, 0.052, 0.066, 0.94)
-	style.border_color = Color(0.16, 0.25, 0.30, 0.90)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(9)
-	style.set_content_margin_all(13)
-	card.add_theme_stylebox_override("panel", style)
+	card.add_theme_stylebox_override(
+		"panel", UIStyle.panel_box(UIStyle.EDGE, 13.0, 0.94)
+	)
 	parent.add_child(card)
 
 	var box := VBoxContainer.new()

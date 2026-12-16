@@ -12,7 +12,7 @@ var radio_label: Label
 var weapon_panel: Control
 var weapon_label: Label
 var ammo_label: Label
-var health_bar: ProgressBar
+var health_bar: SegmentedBar
 var health_value_label: Label
 var vitals_panel: PanelContainer
 var clock_panel: PanelContainer
@@ -22,7 +22,7 @@ var view_label: Label
 var condition_label: Label
 var target_panel: Control
 var target_name_label: Label
-var target_bar: ProgressBar
+var target_bar: SegmentedBar
 var crosshair: ColorRect
 var _crosshair_dot: ColorRect = null
 var _crosshair_ticks: Array[ColorRect] = []
@@ -30,7 +30,7 @@ var hitmarker: Control
 var toast_label: Label
 var _toast_panel: PanelContainer = null
 var _toast_tag: Label = null
-var _toast_style: StyleBoxFlat = null
+var _toast_style: StyleBoxTexture = null
 ## Mission dialogue is a transient subtitle card, separate from the toast feed.
 ## It sits above the interact prompt and never captures input.
 var dialogue_panel: PanelContainer = null
@@ -43,7 +43,7 @@ var _driving := false
 var police_panel: PanelContainer
 var police_label: Label
 var police_detail_label: Label
-var police_bar: ProgressBar
+var police_bar: SegmentedBar
 var damage_overlay: ColorRect
 var death_overlay: Control
 var death_title_label: Label
@@ -64,13 +64,13 @@ var _vehicle_condition := 100.0
 var _vehicle_zone := ""
 var _vehicle_state := ""
 var _vehicle_flash := 0.0
-var _health_fill: StyleBoxFlat
 var _crosshair_color := Color(1, 1, 1, 0.55)
 var _police_district := 0
 var _police_heat := 0.0
 var _police_tier := 0
-var _police_fill: StyleBoxFlat
-var _police_style: StyleBoxFlat
+var _police_style: StyleBoxTexture
+var _police_icon: UIStyle.Glyph = null
+var _clock_icon: UIStyle.Glyph = null
 var _weapon_name := "Pistol"
 var _magazine := 12
 var _reserve := 48
@@ -131,14 +131,9 @@ func _build_ui() -> void:
 	wallet_panel.position = Vector2(24, 18)
 	wallet_panel.size = Vector2(300, 74)
 	wallet_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var wallet_style := StyleBoxFlat.new()
-	wallet_style.bg_color = Color(0.028, 0.038, 0.052, 0.86)
-	wallet_style.border_color = Color(0.96, 0.77, 0.32, 0.35)
-	wallet_style.set_border_width_all(1)
-	wallet_style.set_border_width(SIDE_LEFT, 3)
-	wallet_style.set_corner_radius_all(9)
-	wallet_style.set_content_margin_all(10)
-	wallet_panel.add_theme_stylebox_override("panel", wallet_style)
+	wallet_panel.add_theme_stylebox_override(
+		"panel", UIStyle.panel_box(UIStyle.GOLD, 12.0)
+	)
 	root.add_child(wallet_panel)
 
 	var wallet_box := VBoxContainer.new()
@@ -161,6 +156,13 @@ func _build_ui() -> void:
 	wallet_rule.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tag_row.add_child(wallet_rule)
 
+	var cash_icon := UIStyle.Glyph.new()
+	cash_icon.kind = UIStyle.Glyph.Kind.CASH
+	cash_icon.color = UIStyle.GOLD
+	cash_icon.custom_minimum_size = Vector2(12.0, 12.0)
+	cash_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tag_row.add_child(cash_icon)
+
 	var cash_tag := Label.new()
 	cash_tag.text = "CASH"
 	cash_tag.add_theme_font_size_override("font_size", 10)
@@ -178,13 +180,7 @@ func _build_ui() -> void:
 	police_panel.position = Vector2(24, 104)
 	police_panel.size = Vector2(300, 96)
 	police_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_police_style = StyleBoxFlat.new()
-	_police_style.bg_color = Color(0.028, 0.038, 0.052, 0.86)
-	_police_style.border_color = Color(0.27, 0.85, 0.75, 0.45)
-	_police_style.set_border_width_all(1)
-	_police_style.set_border_width(SIDE_LEFT, 3)
-	_police_style.set_corner_radius_all(9)
-	_police_style.set_content_margin_all(11)
+	_police_style = UIStyle.panel_box(UIStyle.TEAL, 12.0)
 	police_panel.add_theme_stylebox_override("panel", _police_style)
 	root.add_child(police_panel)
 
@@ -192,25 +188,30 @@ func _build_ui() -> void:
 	police_box.add_theme_constant_override("separation", 5)
 	police_panel.add_child(police_box)
 
+	var police_head := HBoxContainer.new()
+	police_head.add_theme_constant_override("separation", 7)
+	police_box.add_child(police_head)
+
+	_police_icon = UIStyle.Glyph.new()
+	_police_icon.kind = UIStyle.Glyph.Kind.HEAT
+	_police_icon.color = UIStyle.TEAL
+	_police_icon.custom_minimum_size = Vector2(15.0, 15.0)
+	_police_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	police_head.add_child(_police_icon)
+
 	police_label = Label.new()
 	police_label.text = "DOWNTOWN · CALM"
 	police_label.add_theme_font_size_override("font_size", 16)
 	police_label.add_theme_color_override("font_color", Color("#6FE3C1"))
-	police_box.add_child(police_label)
+	police_head.add_child(police_label)
 
-	police_bar = ProgressBar.new()
-	police_bar.custom_minimum_size = Vector2(0.0, 9.0)
-	police_bar.show_percentage = false
+	police_bar = SegmentedBar.new()
+	police_bar.name = "HeatBar"
+	police_bar.custom_minimum_size = Vector2(0.0, 11.0)
 	police_bar.max_value = 100.0
 	police_bar.value = 0.0
-	var police_background := StyleBoxFlat.new()
-	police_background.bg_color = Color(0.06, 0.075, 0.10, 0.95)
-	police_background.set_corner_radius_all(4)
-	police_bar.add_theme_stylebox_override("background", police_background)
-	_police_fill = StyleBoxFlat.new()
-	_police_fill.bg_color = Color("#6FE3C1")
-	_police_fill.set_corner_radius_all(4)
-	police_bar.add_theme_stylebox_override("fill", _police_fill)
+	police_bar.segments = 10
+	police_bar.fill_color = UIStyle.TEAL
 	police_box.add_child(police_bar)
 
 	police_detail_label = Label.new()
@@ -226,14 +227,9 @@ func _build_ui() -> void:
 	objective_panel.offset_right = -24.0
 	objective_panel.offset_top = 20.0
 	objective_panel.offset_bottom = 142.0
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.028, 0.038, 0.052, 0.86)
-	panel_style.border_color = Color(0.27, 0.85, 0.75, 0.55)
-	panel_style.set_border_width_all(1)
-	panel_style.set_border_width(SIDE_LEFT, 3)
-	panel_style.set_corner_radius_all(9)
-	panel_style.set_content_margin_all(14)
-	objective_panel.add_theme_stylebox_override("panel", panel_style)
+	objective_panel.add_theme_stylebox_override(
+		"panel", UIStyle.panel_box(UIStyle.TEAL, 14.0)
+	)
 	root.add_child(objective_panel)
 
 	# Time and weather sit at the top centre, where they are readable without
@@ -247,25 +243,33 @@ func _build_ui() -> void:
 	clock_panel.offset_top = 16.0
 	clock_panel.offset_bottom = 74.0
 	clock_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var clock_style := StyleBoxFlat.new()
-	clock_style.bg_color = Color(0.035, 0.045, 0.065, 0.78)
-	clock_style.border_color = Color(0.55, 0.68, 0.82, 0.35)
-	clock_style.set_border_width_all(1)
-	clock_style.set_corner_radius_all(6)
-	clock_style.set_content_margin_all(8)
-	clock_panel.add_theme_stylebox_override("panel", clock_style)
+	clock_panel.add_theme_stylebox_override(
+		"panel", UIStyle.panel_box(UIStyle.BLUE, 8.0, 0.78)
+	)
 	root.add_child(clock_panel)
 
 	var clock_box := VBoxContainer.new()
 	clock_box.add_theme_constant_override("separation", 0)
 	clock_panel.add_child(clock_box)
 
+	var clock_row := HBoxContainer.new()
+	clock_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	clock_row.add_theme_constant_override("separation", 6)
+	clock_box.add_child(clock_row)
+
+	_clock_icon = UIStyle.Glyph.new()
+	_clock_icon.kind = UIStyle.Glyph.Kind.MOON
+	_clock_icon.color = UIStyle.BLUE
+	_clock_icon.custom_minimum_size = Vector2(16.0, 16.0)
+	_clock_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	clock_row.add_child(_clock_icon)
+
 	clock_label = Label.new()
 	clock_label.text = "21:30"
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	clock_label.add_theme_font_size_override("font_size", 24)
 	clock_label.add_theme_color_override("font_color", Color("#E8EDF4"))
-	clock_box.add_child(clock_label)
+	clock_row.add_child(clock_label)
 
 	weather_label = Label.new()
 	weather_label.text = "CLEAR"
@@ -286,11 +290,22 @@ func _build_ui() -> void:
 	objective_box.add_theme_constant_override("separation", 4)
 	objective_panel.add_child(objective_box)
 
+	var objective_head := HBoxContainer.new()
+	objective_head.add_theme_constant_override("separation", 6)
+	objective_box.add_child(objective_head)
+
+	var objective_icon := UIStyle.Glyph.new()
+	objective_icon.kind = UIStyle.Glyph.Kind.MISSION
+	objective_icon.color = UIStyle.TEAL
+	objective_icon.custom_minimum_size = Vector2(12.0, 12.0)
+	objective_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	objective_head.add_child(objective_icon)
+
 	var objective_tag := Label.new()
 	objective_tag.text = "OBJECTIVE"
 	objective_tag.add_theme_font_size_override("font_size", 10)
 	objective_tag.add_theme_color_override("font_color", Color("#6FE3C1"))
-	objective_box.add_child(objective_tag)
+	objective_head.add_child(objective_tag)
 
 	objective_label = Label.new()
 	objective_label.text = "First Job"
@@ -310,34 +325,39 @@ func _build_ui() -> void:
 	target_panel.anchor_bottom = 1.0
 	target_panel.offset_left = -220.0
 	target_panel.offset_right = 220.0
-	target_panel.offset_top = -232.0
-	target_panel.offset_bottom = -184.0
+	target_panel.offset_top = -260.0
+	target_panel.offset_bottom = -212.0
 	target_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	target_panel.visible = false
 	root.add_child(target_panel)
 
+	# The name and health strip need their own card: over a bright storefront
+	# the old bare text disappeared into the world.
+	var target_back := Panel.new()
+	target_back.name = "TargetBack"
+	target_back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	target_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	target_back.add_theme_stylebox_override(
+		"panel", UIStyle.panel_box(DANGER_COLOR, 10.0, 0.92)
+	)
+	target_panel.add_child(target_back)
+
 	target_name_label = Label.new()
-	target_name_label.position = Vector2(0, 0)
+	target_name_label.position = Vector2(0, 3)
 	target_name_label.size = Vector2(440, 24)
 	target_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	target_name_label.add_theme_font_size_override("font_size", 18)
 	target_name_label.add_theme_color_override("font_color", ACCENT_COLOR)
 	target_panel.add_child(target_name_label)
 
-	target_bar = ProgressBar.new()
-	target_bar.position = Vector2(60, 30)
-	target_bar.size = Vector2(320, 12)
-	target_bar.show_percentage = false
+	target_bar = SegmentedBar.new()
+	target_bar.name = "TargetBar"
+	target_bar.position = Vector2(14, 31)
+	target_bar.size = Vector2(412, 11)
 	target_bar.max_value = 100.0
 	target_bar.value = 100.0
-	var target_background := StyleBoxFlat.new()
-	target_background.bg_color = Color(0.06, 0.075, 0.10, 0.95)
-	target_background.set_corner_radius_all(4)
-	target_bar.add_theme_stylebox_override("background", target_background)
-	var target_fill := StyleBoxFlat.new()
-	target_fill.bg_color = DANGER_COLOR
-	target_fill.set_corner_radius_all(4)
-	target_bar.add_theme_stylebox_override("fill", target_fill)
+	target_bar.segments = 10
+	target_bar.fill_color = DANGER_COLOR
 	target_panel.add_child(target_bar)
 
 	prompt_label = Label.new()
@@ -378,13 +398,9 @@ func _build_ui() -> void:
 	hint_panel.offset_top = -62.0
 	hint_panel.offset_bottom = -10.0
 	hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var hint_style := StyleBoxFlat.new()
-	hint_style.bg_color = Color(0.020, 0.028, 0.038, 0.72)
-	hint_style.border_color = Color(0.35, 0.44, 0.52, 0.22)
-	hint_style.set_border_width_all(1)
-	hint_style.set_corner_radius_all(7)
-	hint_style.set_content_margin_all(6)
-	hint_panel.add_theme_stylebox_override("panel", hint_style)
+	hint_panel.add_theme_stylebox_override(
+		"panel", UIStyle.panel_box(UIStyle.DIM, 6.0, 0.72)
+	)
 	hint_panel.add_child(hint_label)
 	root.add_child(hint_panel)
 
@@ -451,14 +467,9 @@ func _build_ui() -> void:
 	weapon_panel.offset_top = -162.0
 	weapon_panel.offset_bottom = -100.0
 	weapon_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var weapon_style := StyleBoxFlat.new()
-	weapon_style.bg_color = Color(0.028, 0.038, 0.052, 0.86)
-	weapon_style.border_color = Color(0.27, 0.85, 0.75, 0.45)
-	weapon_style.set_border_width_all(1)
-	weapon_style.set_border_width(SIDE_LEFT, 3)
-	weapon_style.set_corner_radius_all(9)
-	weapon_style.set_content_margin_all(10)
-	weapon_panel.add_theme_stylebox_override("panel", weapon_style)
+	weapon_panel.add_theme_stylebox_override(
+		"panel", UIStyle.panel_box(UIStyle.TEAL, 10.0)
+	)
 	weapon_panel.visible = false
 	root.add_child(weapon_panel)
 
@@ -466,11 +477,22 @@ func _build_ui() -> void:
 	weapon_box.add_theme_constant_override("separation", 0)
 	weapon_panel.add_child(weapon_box)
 
+	var weapon_head := HBoxContainer.new()
+	weapon_head.add_theme_constant_override("separation", 5)
+	weapon_box.add_child(weapon_head)
+
+	var weapon_icon := UIStyle.Glyph.new()
+	weapon_icon.kind = UIStyle.Glyph.Kind.AMMO
+	weapon_icon.color = UIStyle.GOLD
+	weapon_icon.custom_minimum_size = Vector2(11.0, 11.0)
+	weapon_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	weapon_head.add_child(weapon_icon)
+
 	weapon_label = Label.new()
 	weapon_label.text = "PISTOL"
 	weapon_label.add_theme_font_size_override("font_size", 13)
 	weapon_label.add_theme_color_override("font_color", Color("#9AA3B2"))
-	weapon_box.add_child(weapon_label)
+	weapon_head.add_child(weapon_label)
 
 	ammo_label = Label.new()
 	ammo_label.text = "12 / 48"
@@ -493,15 +515,7 @@ func _build_ui() -> void:
 	_toast_panel.offset_top = 82.0
 	_toast_panel.offset_bottom = 136.0
 	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast_style = StyleBoxFlat.new()
-	_toast_style.bg_color = Color(0.030, 0.042, 0.058, 0.92)
-	_toast_style.border_color = Color(0.27, 0.85, 0.75, 0.55)
-	_toast_style.set_border_width_all(1)
-	_toast_style.set_border_width(SIDE_LEFT, 3)
-	_toast_style.set_corner_radius_all(6)
-	_toast_style.set_content_margin_all(9)
-	_toast_style.content_margin_left = 13.0
-	_toast_style.content_margin_right = 13.0
+	_toast_style = UIStyle.panel_box(UIStyle.TEAL, 10.0, 0.92)
 	_toast_panel.add_theme_stylebox_override("panel", _toast_style)
 	_toast_panel.modulate.a = 0.0
 	root.add_child(_toast_panel)
@@ -576,21 +590,16 @@ func _build_dialogue(root: Control) -> void:
 	dialogue_panel.anchor_right = 0.5
 	dialogue_panel.anchor_top = 1.0
 	dialogue_panel.anchor_bottom = 1.0
-	dialogue_panel.offset_left = -380.0
-	dialogue_panel.offset_right = 380.0
-	dialogue_panel.offset_top = -186.0
+	# Keep the band clear of the vitals card on the left and the target strip
+	# above it; subtitles own the low-centre lane on their own.
+	dialogue_panel.offset_left = -296.0
+	dialogue_panel.offset_right = 296.0
+	dialogue_panel.offset_top = -204.0
 	dialogue_panel.offset_bottom = -124.0
 	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.024, 0.034, 0.046, 0.93)
-	style.border_color = Color(0.27, 0.85, 0.75, 0.55)
-	style.set_border_width_all(1)
-	style.set_border_width(SIDE_LEFT, 3)
-	style.set_corner_radius_all(7)
-	style.set_content_margin_all(9)
-	style.content_margin_left = 13.0
-	style.content_margin_right = 13.0
-	dialogue_panel.add_theme_stylebox_override("panel", style)
+	dialogue_panel.add_theme_stylebox_override(
+		"panel", UIStyle.panel_box(UIStyle.TEAL, 10.0, 0.93)
+	)
 	dialogue_panel.visible = false
 	root.add_child(dialogue_panel)
 
@@ -755,16 +764,9 @@ func _build_vitals(root: Control) -> void:
 	vitals_panel.offset_top = -166.0
 	vitals_panel.offset_bottom = -68.0
 	vitals_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.028, 0.038, 0.052, 0.86)
-	panel_style.border_color = Color(0.27, 0.85, 0.75, 0.26)
-	panel_style.set_border_width_all(1)
-	panel_style.set_border_width(SIDE_LEFT, 3)
-	panel_style.set_corner_radius_all(10)
-	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
-	panel_style.shadow_size = 8
-	panel_style.set_content_margin_all(12)
-	vitals_panel.add_theme_stylebox_override("panel", panel_style)
+	vitals_panel.add_theme_stylebox_override(
+		"panel", UIStyle.panel_box(UIStyle.TEAL, 12.0)
+	)
 	root.add_child(vitals_panel)
 
 	var box := VBoxContainer.new()
@@ -807,22 +809,15 @@ func _build_vitals(root: Control) -> void:
 	var health_tag := _vitals_tag("HP", DANGER_COLOR)
 	health_row.add_child(health_tag)
 
-	health_bar = ProgressBar.new()
-	health_bar.show_percentage = false
+	health_bar = SegmentedBar.new()
+	health_bar.name = "HealthBar"
 	health_bar.max_value = 100.0
 	health_bar.value = 100.0
-	health_bar.custom_minimum_size = Vector2(0.0, 12.0)
+	health_bar.segments = 10
+	health_bar.fill_color = UIStyle.TEAL
+	health_bar.custom_minimum_size = Vector2(0.0, 14.0)
 	health_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	health_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	health_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var health_background := StyleBoxFlat.new()
-	health_background.bg_color = Color(0.04, 0.055, 0.070, 0.95)
-	health_background.set_corner_radius_all(5)
-	health_bar.add_theme_stylebox_override("background", health_background)
-	_health_fill = StyleBoxFlat.new()
-	_health_fill.bg_color = DANGER_COLOR
-	_health_fill.set_corner_radius_all(5)
-	health_bar.add_theme_stylebox_override("fill", _health_fill)
 	health_row.add_child(health_bar)
 
 	health_value_label = Label.new()
@@ -902,10 +897,14 @@ func _refresh_police() -> void:
 	police_label.add_theme_color_override("font_color", color)
 	police_detail_label.text = "%d / 100 HEAT" % roundi(_police_heat)
 	police_bar.value = _police_heat
-	if _police_fill != null:
-		_police_fill.bg_color = color
-	if _police_style != null:
-		_police_style.border_color = Color(color.r, color.g, color.b, 0.55)
+	police_bar.fill_color = color
+	if _police_icon != null:
+		_police_icon.color = color
+	police_bar.set_hot(_police_tier >= 2)
+	var accent_style := UIStyle.panel_box(color, 12.0)
+	if _police_style != accent_style:
+		_police_style = accent_style
+		police_panel.add_theme_stylebox_override("panel", _police_style)
 
 
 ## Red screen edge when police fire lands on the player.
@@ -1273,6 +1272,17 @@ func set_speed(kilometers_per_hour: float) -> void:
 func set_health(value: float) -> void:
 	if health_bar:
 		health_bar.value = clampf(value, 0.0, 100.0)
+		var fraction := health_bar.value / 100.0
+		if fraction >= 0.6:
+			health_bar.fill_color = UIStyle.TEAL
+		elif fraction >= 0.3:
+			health_bar.fill_color = UIStyle.GOLD.lerp(
+				UIStyle.TEAL, (fraction - 0.3) / 0.3
+			)
+		else:
+			health_bar.fill_color = UIStyle.DANGER.lerp(
+				UIStyle.GOLD, fraction / 0.3
+			)
 	if health_value_label != null:
 		health_value_label.text = "%d" % roundi(health_bar.value)
 		health_value_label.add_theme_color_override(
@@ -1297,6 +1307,12 @@ func set_clock(hour: float, weather: String) -> void:
 		phase = "DUSK"
 	clock_label.text = "%02d:%02d" % [hours, minutes]
 	weather_label.text = "%s · %s" % [phase, weather]
+	if _clock_icon != null:
+		_clock_icon.kind = (
+			UIStyle.Glyph.Kind.SUN if phase == "DAY"
+			else UIStyle.Glyph.Kind.MOON
+		)
+		_clock_icon.color = UIStyle.GOLD if phase == "DAY" else UIStyle.BLUE
 
 
 ## Compact view indicator under the clock. The prompt is also repeated as a
@@ -1402,9 +1418,8 @@ func toast(message: String) -> void:
 	if _toast_tag != null:
 		_toast_tag.text = category
 		_toast_tag.add_theme_color_override("font_color", color)
-	if _toast_style != null:
-		_toast_style.border_color = color
-		_toast_style.border_color.a = 0.62
+	_toast_style = UIStyle.panel_box(color, 10.0, 0.92)
+	_toast_panel.add_theme_stylebox_override("panel", _toast_style)
 	toast_label.text = message
 	_toast_panel.modulate.a = 1.0
 	toast_tween = create_tween()

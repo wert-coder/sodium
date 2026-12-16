@@ -277,16 +277,9 @@ func _build_ui() -> void:
 
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(PANEL_WIDTH, 0.0)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.026, 0.036, 0.048, 0.985)
-	style.border_color = Color(0.27, 0.85, 0.75, 0.38)
-	style.set_border_width_all(1)
-	style.set_border_width(SIDE_LEFT, 3)
-	style.set_corner_radius_all(14)
-	style.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
-	style.shadow_size = 20
-	style.set_content_margin_all(24)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override(
+		"panel", UIStyle.panel_box(UIStyle.TEAL, 24.0, 0.985)
+	)
 	center.add_child(panel)
 
 	var box := VBoxContainer.new()

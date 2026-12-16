@@ -184,11 +184,11 @@ for deadzones, sensitivity, and the full binding table.
 
 | Driving | Physical sidewalk and curb |
 | --- | --- |
-| ![Driving at dusk](docs/media/screenshot-car.png) | ![Player standing on the raised sidewalk](docs/media/screenshot-sidewalk.png) |
+| ![A red sedan stopped at a downtown crossing at dusk, seen from the chase camera with the driving HUD, radio line, and body condition](docs/media/screenshot-car.png) | ![Player standing on the raised sidewalk](docs/media/screenshot-sidewalk.png) |
 
 | Melee punch animation | First-person pistol fire |
 | --- | --- |
-| ![Player throwing a right cross at the training dummy, with the attacking arm extended, the guard hand at the jaw, and the target health strip](docs/media/screenshot-punch.png) | ![First-person view down the pistol sights at the training dummy with a tracer, muzzle flash, ammo panel, and target health strip](docs/media/screenshot-shoot.png) |
+| ![Player throwing a right cross at the training dummy, with the attacking arm extended, the guard hand at the jaw, and a target card naming the dummy above a segmented health bar](docs/media/screenshot-punch.png) | ![First-person view down the pistol sights at the training dummy with a tracer, muzzle flash, ammo panel, and a target card naming the dummy above a segmented health bar](docs/media/screenshot-shoot.png) |
 
 | Police response | Police pursuit and roadblock | Police loot drop |
 | --- | --- | --- |
@@ -196,7 +196,7 @@ for deadzones, sensitivity, and the full binding table.
 
 | Police crew deployment |
 | --- |
-| ![Two officers deployed from a cruiser, both on the near side with sidearms drawn and aimed toward the suspect, the cruiser's light bar glowing blue behind them during a WANTED response at night](docs/media/screenshot-deployment.png) |
+| ![Two officers deployed from a cruiser, both on the near side with sidearms drawn and aimed toward the suspect, the cruiser's light bar glowing red and blue behind them during a WANTED response at night](docs/media/screenshot-deployment.png) |
 
 | Police uniforms |
 | --- |
@@ -252,7 +252,7 @@ for deadzones, sensitivity, and the full binding table.
 
 | Driven sedan cornering | Directional panel damage |
 | --- | --- |
-| ![A dark-red sedan mid-corner at 39 km/h in daylight, body rolling onto the suspension, seen from the chase camera](docs/media/screenshot-vehicle-drive.png) | ![A red sedan from the front-left with dark dent patches on the front bumper and left rear door](docs/media/screenshot-vehicle-damage.png) |
+| ![A dark-red sedan rolling through a daylight corner at 35 km/h, seen from the chase camera](docs/media/screenshot-vehicle-drive.png) | ![A red sedan from the front-left with dark dent patches on the front bumper and left rear door](docs/media/screenshot-vehicle-damage.png) |
 
 | Handbrake skid trails |
 | --- |

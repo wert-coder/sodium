@@ -2,7 +2,7 @@
 
 **Status:** Active
 **Version:** 0.4-dev
-**Last updated:** 2026-12-15
+**Last updated:** 2026-12-16
 
 ## Test levels
 
@@ -271,6 +271,10 @@ Run from the editor with F5.
 | HUD3 | Enter a car and drive | The body strip above the speed readout reads `BODY 100%`; throttle, brake, steer, handbrake, and exit prompts replace the on-foot verbs |
 | HUD4 | Hit the front-left at speed, then watch the strip | The strip drops to the new percentage, names `LEFT`/`FRONT`, and pulses red while an amber edge flash marks the hit; an undamaged car shows no zone |
 | HUD5 | Pull up the map, job desk, and pause menu at 1080p | Panels fit the screen, text is legible from controller distance, and only one full-screen panel is open at a time |
+| HUD6 | Drain health through 100%, 60%, 30%, and 5% | The segmented health bar shortens and its fill ramps teal → amber → red; the numeric value stays readable, and the low-health warning is not carried by colour alone |
+| HUD7 | Strike a dummy, a pedestrian, and an officer from the street | A red-accent target card names the target and shows a segmented health bar; it stays readable against a lit storefront, then hides about 3 s after the last hit |
+| HUD8 | Open pause, the city map, the contract desk, the shop panel, and the phone at 1080p | Every full-screen panel uses the same clipped-corner card with a left accent rail, keeps its content inside the margins, and shows no clipped glyphs or bars |
+| HUD9 | Launch `--screenshot=hud_driving` at 1920x1080 | The damaged sedan rolls with the segmented vitals, body strip and speed readout at the lower right, cash and heat at the upper left, objective at the upper right, minimap at the lower left, and driving hints along the bottom |
 
 ### Map and minimap
 
@@ -382,7 +386,7 @@ Run from the editor with F5.
 | WT4w | Launch `--screenshot=walk` | The player is caught mid-stride in profile with one leg extended, the opposite arm swung forward, and the stance foot planted on the road |
 | WT4x | Launch `--screenshot=officers` | Patrol, traffic, and sergeant officers stand side by side with human proportions, readable `POLICE` tabs, badges, radios, duty belts, holsters, and black boots |
 | WT4y | Launch `--screenshot=officers_aim` | All three officers hold a two-handed aim at chest height with both hands on the pistol and the barrels pointed forward |
-| WT4z | Launch `--screenshot=punch` | The player's right cross extends the attacking arm toward the training dummy, the guard hand stays at the jaw, and the target health strip is visible |
+| WT4z | Launch `--screenshot=punch` | The player's right cross extends the attacking arm toward the training dummy, the guard hand stays at the jaw, and a target card with a segmented health bar is visible |
 | WT4aa | Launch `--screenshot=street_commerce` | A café frontage shows two wood tables, paired chairs, an umbrella, and a deep recessed shop doorway, with two walkers seated at one table |
 | WT4ab | Launch `--screenshot=street_vendor` | A snack cart with a coloured canopy, crates, and fruit stands on the sidewalk with a walker at the counter, and the `E — Buy street snack ($3)` prompt is shown |
 | WT4ac | Launch `--screenshot=street_activity` | A shopfront in daylight shows a window shopper holding a shopping bag and a worker on a coffee break, both facing the storefront instead of walking past |

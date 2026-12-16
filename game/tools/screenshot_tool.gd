@@ -17,6 +17,7 @@ extends Node
 ##   Godot --path game -- --screenshot=vehicle_drive
 ##   Godot --path game -- --screenshot=radio
 ##   Godot --path game -- --screenshot=vehicle_damage
+##   Godot --path game -- --screenshot=hud_driving
 ##   Godot --path game -- --screenshot=vehicle_skid
 ##   Godot --path game -- --screenshot=pause
 ##   Godot --path game -- --screenshot=failed
@@ -193,6 +194,14 @@ func _run() -> void:
 		# Park the body and use a fixed front-left diagnostic camera so the
 		# front and left panel dents read at once.
 		_park_camera_on_car(player, _vehicle_drive_car, Vector3(-3.7, 1.9, -4.6))
+		await get_tree().process_frame
+	elif _scenario == "hud_driving" and _vehicle_drive_car != null:
+		# Roll forward briefly so the speed readout and body strip are both
+		# live, then release and capture with the chase camera settled.
+		Input.action_press("accelerate", 1.0)
+		for frame in 55:
+			await get_tree().physics_frame
+		Input.action_release("accelerate")
 		await get_tree().process_frame
 	elif _scenario == "vehicle_skid" and _vehicle_drive_car != null:
 		# Build speed, then hold left lock and the handbrake so the rear steps
@@ -1578,10 +1587,11 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				)
 			if camera_rig:
 				camera_rig.rotation.y = drive_car.rotation.y
-		"vehicle_damage", "vehicle_skid":
-			# Both captures sit in the same parked sedan; the damage variant
-			# crumples the left and front panels, while the skid variant uses
-			# the execute hook above to slide the car.
+		"vehicle_damage", "vehicle_skid", "hud_driving":
+			# These captures share one parked sedan. The damage variant
+			# crumples the left and front panels, the skid variant uses the
+			# execute hook to slide the car, and hud_driving rolls forward so
+			# the body strip and speed readout are both live.
 			var stunt_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
 			if stunt_clock != null:
 				stunt_clock.set_hour(12.0, true)
@@ -1604,7 +1614,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				stunt_controller.global_position = VehicleTransition.seat_point(
 					stunt_car.global_position
 				)
-			if scenario == "vehicle_damage":
+			if scenario == "vehicle_damage" or scenario == "hud_driving":
 				stunt_car.apply_impact_damage(20.0, Vector3(-0.95, 0.55, -1.2))
 				stunt_car.apply_impact_damage(20.0, Vector3(-0.95, 0.5, 0.4))
 				stunt_car.apply_impact_damage(20.0, Vector3(0.22, 0.55, -2.2))

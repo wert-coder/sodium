@@ -130,7 +130,7 @@ vehicles and world state. Playtest with 5 people outside the project.
 - Two contacts with relationship state (Rosa and Kade, saved trust tiers, contract-desk
   contacts tab done)
 - One safehouse, one garage, three shops (safehouse, garage, shops, panels, and map icons done)
-- Full HUD art pass, map polish, phone UI (phone built; art pass remains)
+- ✅ Full HUD art pass, map polish, and phone art (shared chamfered panels, segmented bars, and vector glyphs)
 - Dynamic weather (rain) and reflections
 - Character base mesh and 8–10 NPC variants
 - Performance pass and memory budget validation
@@ -198,7 +198,7 @@ E4-3 repeatable courier delivery, E4-4 repeatable car theft, E4-5 intimidation, 
 street events, E4-7 radio, E4-8 vehicle damage and recovery, and E4-9 traffic crash reactions are
 complete. Epic E4 is shipped. Phase 3 (0.5) is in progress: E5-2 six authored missions,
 progression, dialogue, and VO cue hooks are complete, E5-4 shop panels and map icons are complete,
-E5-3 contacts and relationship state are complete, the E5-6 phone UI is built, E5-7 rain weather and
-wet materials are complete, and the E5-8 demo pipeline exports unsigned Linux, Windows, and macOS
-packages. The production-district art, recorded mission VO, characters, remaining HUD/UI art,
+E5-3 contacts and relationship state are complete, the E5-6 HUD/UI art pass and phone are complete,
+E5-7 rain weather and wet materials are complete, and the E5-8 demo pipeline exports unsigned
+Linux, Windows, and macOS packages. The production-district art, recorded mission VO, characters,
 signing/notarisation, platform launch checks, and the public release remain.

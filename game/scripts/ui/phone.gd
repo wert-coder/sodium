@@ -545,14 +545,8 @@ func _bar_style(color: Color) -> StyleBoxFlat:
 	return style
 
 
-func _card_style(accent: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.055, 0.072, 0.088, 0.94)
-	style.border_color = Color(accent.r, accent.g, accent.b, 0.34)
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(9)
-	style.set_content_margin_all(10)
-	return style
+func _card_style(accent: Color) -> StyleBoxTexture:
+	return UIStyle.panel_box(accent, 10.0, 0.94)
 
 
 func _build_ui() -> void:
@@ -573,15 +567,9 @@ func _build_ui() -> void:
 
 	var body := PanelContainer.new()
 	body.custom_minimum_size = Vector2(460.0, 660.0)
-	var body_style := StyleBoxFlat.new()
-	body_style.bg_color = Color(0.028, 0.038, 0.050, 0.995)
-	body_style.border_color = Color(0.27, 0.85, 0.75, 0.58)
-	body_style.set_border_width_all(2)
-	body_style.set_corner_radius_all(26)
-	body_style.shadow_color = Color(0.0, 0.0, 0.0, 0.62)
-	body_style.shadow_size = 26
-	body_style.set_content_margin_all(18)
-	body.add_theme_stylebox_override("panel", body_style)
+	body.add_theme_stylebox_override(
+		"panel", UIStyle.panel_box(UIStyle.TEAL, 18.0, 0.995)
+	)
 	center.add_child(body)
 
 	var box := VBoxContainer.new()

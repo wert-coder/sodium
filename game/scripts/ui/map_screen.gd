@@ -474,15 +474,9 @@ func _build_ui() -> void:
 	root.add_child(margin)
 
 	var panel := PanelContainer.new()
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.026, 0.036, 0.048, 0.985)
-	panel_style.border_color = Color(0.27, 0.85, 0.75, 0.38)
-	panel_style.set_border_width_all(1)
-	panel_style.set_corner_radius_all(14)
-	panel_style.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
-	panel_style.shadow_size = 18
-	panel_style.set_content_margin_all(20)
-	panel.add_theme_stylebox_override("panel", panel_style)
+	panel.add_theme_stylebox_override(
+		"panel", UIStyle.panel_box(UIStyle.TEAL, 20.0, 0.985)
+	)
 	margin.add_child(panel)
 
 	var box := VBoxContainer.new()
