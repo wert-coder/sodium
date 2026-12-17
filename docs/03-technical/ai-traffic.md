@@ -70,7 +70,14 @@
 - A recycled traffic car is repaired before it re-enters the near ring, so shunt damage and smoke
   state do not accumulate across a long session. Ambient condition is still session-only.
 - Visual: layered chassis, hood, trunk, roof, bumpers, skirts, wheels, emissive head and tail
-  lamps, one unshadowed spot beam per car, and a small driver silhouette behind the glass.
+  lamps, one unshadowed spot beam per car, and a small driver silhouette behind the glass. The
+  48-car fleet follows a deterministic 20-slot class pattern (13 sedans, 3 coupes, 1 muscle car,
+  2 vans, 1 bike): sedans keep the imported GLB, while the other classes use procedural
+  `VehicleBody` kits with matching collision boxes, lamps, and a rider on the bike. Carjacking a
+  traffic car keeps its class and handling.
+- The handling model accepts per-class power, brake, grip, steering, and damage-taken scales from
+  `VehicleClass`; the sedan scales stay at 1.0, and ambient lane-following motion ignores the
+  driven-car grip scales so traffic tuning is unchanged.
 
 ### Carjacking
 

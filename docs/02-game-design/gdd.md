@@ -154,6 +154,12 @@ speed. A sedan is not a sports car; a sports car is not a tank. Surface and weat
 | Motorbike | Agility, risk | "Wasp" |
 | Boat | Waterfront | "Skipjack" |
 
+**Built (E6-2):** the sedan, coupe, muscle, van, and motorbike are drivable, parked, sold at the
+car lot, and mixed into ambient traffic. The coupe trades durability for top speed, the muscle car
+sits between sedan and coupe with heavy damage and a louder presence, the van is slower and tougher
+with a longer body, and the bike is quick and narrow with a rider, a turning fork, and higher
+damage taken. Truck and boat remain later milestones.
+
 ### 6.3 Vehicle systems
 
 - Fuel: **no** (busywork without fun).
@@ -161,10 +167,11 @@ speed. A sedan is not a sports car; a sports car is not a tank. Surface and weat
   curb impacts, fades power, top speed, and brakes as the body wears, starts bonnet smoke, and can
   stall a low-condition engine for an automatic 2.4 s restart; the garage repairs it.
 - Persistence: owned vehicles stored in garages; damaged cars can be repaired for a fee.
-  Slice: one $600 Marrow 4-door is sold from the safehouse plaza lot; ownership, paint, condition,
-  and directional panel damage are saved, a wreck waits for a $150 recovery, and loading returns a
-  drivable car to the lot. The raised plaza is entered by car from the west road through a marked
-  service driveway.
+  Current: the safehouse plaza lot sells five classes from the $600 Marrow 4-door to the $4,500
+  Rook V8; the garage stores one owned vehicle of any class, with ownership, class, paint,
+  condition, and directional panel damage saved, a wreck waiting for a $150 recovery, and loading
+  returning a drivable car to the lot. The raised plaza is entered by car from the west road
+  through a marked service driveway.
 - Radio: one original station, SODIUM FM 88.4, plays in every enterable car. Tracks and ident are
   project-owned synthesis; district-aware stations remain later work.
 - Enter/exit: anywhere, with a short animation in production. Slice: instant.

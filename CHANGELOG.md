@@ -10,6 +10,20 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Vehicle classes and bikes (E6-2): `VehicleClass` registers five drivable classes — sedan ($600,
+  Marrow 4-door), coupe ($3,200, Vesper GT), muscle ($4,500, Rook V8), van ($2,400, Hauler), and
+  motorbike ($900, Wasp) — with top speed, power, brake, grip, steering, damage-taken, and theft
+  payout modifiers. The sedan keeps every legacy stat and save contract; unknown classes and old
+  saves resolve to the sedan. `VehicleBody` builds original procedural coupe, muscle, van, and bike
+  bodies with class collision boxes, wheel layouts, lamps, plates, rider, and a turning bike fork;
+  `Car` and `TrafficCar` build class-aware parked and driven visuals, and `VehicleDynamics` accepts
+  grip and steering scales. The eight street cars now cover all five classes and the 48-car
+  ambient fleet follows a deterministic 20-slot mix. The garage stores one owned vehicle of any
+  class with a `class` save key and maps legacy `vehicle_id` values back to their class; the used-car
+  lot sells all five classes in a five-row shop panel with the sedan row first. Driving HUD names
+  the class beside the body condition, entry/exit geometry follows each class's ride height and
+  width, and chop-shop hand-overs scale from the class theft bonus ($350–$530). Adds the 374-check
+  `vehicle_class_test` acceptance suite and CI step.
 - Ash Row second district (E6-1): the residential ring now displays `ASH ROW` on the HUD, map, and
   police panel. Its fixed central plaza at block `(6, 16)` replaces the fountain with a 43.5 m
   freestanding Ash Clock tower — brick plinth and shaft, stone lower and upper cornices, four

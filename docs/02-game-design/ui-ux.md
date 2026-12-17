@@ -94,8 +94,9 @@ geometry in `game/scripts/ui/ui_style.gd` and `game/scripts/ui/segmented_bar.gd`
 - **Save/load:** slot metadata is visible before loading; success names the slot in a toast, and
   a corrupt slot recovers from its backup with an explicit "recovered backup" note.
 - **Vehicle:** speed appears on entry, hides on exit; engine audio carries most feedback. The body
-  strip names the worst damaged panel and appends `STEAMING`, `SMOKING`, or `STALLED` as the engine
-  wears; a stall posts one self-resolving "Engine stalled — restarting" notice.
+  strip names the vehicle class (`MARROW 4-DOOR`, `VESPER GT`, `ROOK V8`, `HAULER`, `WASP`) above
+  the condition, names the worst damaged panel, and appends `STEAMING`, `SMOKING`, or `STALLED` as
+  the engine wears; a stall posts one self-resolving "Engine stalled — restarting" notice.
 - **Economy services:** walking into range replaces the mission prompt with the ammo or repair
   prompt; leaving clears it. A purchase plays cash or confirmation audio and shows the amount. A
   refusal plays the error cue and names the cause ("Need $80 for 24 rounds", "Drive a vehicle into

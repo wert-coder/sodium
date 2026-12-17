@@ -15,7 +15,6 @@ const ACCELERATION := 18.0
 const AIR_ACCELERATION := 7.0
 const TURN_RATE := 12.0
 const ENTER_RANGE := 4.5
-const EXIT_OFFSET := 2.2
 const STEP_HEIGHT := 0.35
 ## Driving look: the wheel stops the camera from snapping while the player
 ## looks around, then eases it back behind the car once the mouse settles.
@@ -440,7 +439,7 @@ func _follow_vehicle(delta: float) -> void:
 	if not is_instance_valid(current_car):
 		exit_vehicle()
 		return
-	global_position = current_car.global_position + Vector3.UP * 0.9
+	global_position = current_car.global_position + Vector3.UP * _ride_height(current_car)
 	velocity = Vector3.ZERO
 	_sprint_blend = 0.0
 	camera_rig.set_sprint_blend(0.0)
@@ -454,7 +453,11 @@ func _follow_vehicle(delta: float) -> void:
 			current_car.rotation.y,
 			DRIVE_CAMERA_RECENTER * delta
 		)
-	var speed_ratio := clampf(absf(current_car.speed) / Vehicle.TOP_SPEED, 0.0, 1.0)
+	var speed_ratio := clampf(
+		absf(current_car.speed) / maxf(current_car.effective_top_speed(0.0), 1.0),
+		0.0,
+		1.0
+	)
 	var slip_ratio := clampf(
 		maxf(
 			absf(current_car.dynamics.lateral_speed) / 4.5,
@@ -492,7 +495,12 @@ func _refresh_vehicle_condition() -> void:
 		state = "SMOKING"
 	elif current_car.engine_smoke_level() > 0.0:
 		state = "STEAMING"
-	hud.set_vehicle_condition(current_car.condition_ratio() * 100.0, zone, state)
+	hud.set_vehicle_condition(
+		current_car.condition_ratio() * 100.0,
+		zone,
+		state,
+		current_car.vehicle_name()
+	)
 
 
 ## E4-8: a low-condition crash can cut the engine. The restart is automatic, so
@@ -586,12 +594,15 @@ func enter_vehicle(car: Vehicle) -> void:
 	_ride_time = 0.0
 	_ride_transition = RideTransition.ENTERING
 	_ride_via = VehicleTransition.door_point(
-		car.global_position, _vehicle_right(car), _ride_side
+		car.global_position,
+		_vehicle_right(car),
+		_ride_side,
+		_door_width(car)
 	)
 	# A test or save can already stand exactly at the seat. Skip the glide
 	# instead of playing a zero-length curve.
 	if global_position.distance_squared_to(
-		VehicleTransition.seat_point(car.global_position)
+		VehicleTransition.seat_point(car.global_position, _ride_height(car))
 	) < 0.01:
 		_finish_ride_transition()
 
@@ -631,7 +642,10 @@ func exit_vehicle() -> void:
 	_ride_from = global_position
 	_ride_side = _side_for(car, global_position)
 	_ride_via = VehicleTransition.door_point(
-		car.global_position, _vehicle_right(car), _ride_side
+		car.global_position,
+		_vehicle_right(car),
+		_ride_side,
+		_door_width(car)
 	)
 	_ride_exit = _find_exit_point(car, _ride_side)
 	_ride_car = car
@@ -666,9 +680,12 @@ func _tick_ride_transition(delta: float) -> void:
 	var t := clampf(_ride_time / maxf(duration, 0.01), 0.0, 1.0)
 	var target := _ride_exit
 	if _ride_transition == RideTransition.ENTERING:
-		target = VehicleTransition.seat_point(car.global_position)
+		target = VehicleTransition.seat_point(car.global_position, _ride_height(car))
 		_ride_via = VehicleTransition.door_point(
-			car.global_position, _vehicle_right(car), _ride_side
+			car.global_position,
+			_vehicle_right(car),
+			_ride_side,
+			_door_width(car)
 		)
 	global_position = VehicleTransition.path_point(_ride_from, _ride_via, target, t)
 	camera_rig.rotation.y = lerp_angle(
@@ -685,7 +702,9 @@ func _finish_ride_transition() -> void:
 	velocity = Vector3.ZERO
 	if finished == RideTransition.ENTERING:
 		if is_instance_valid(current_car):
-			global_position = VehicleTransition.seat_point(current_car.global_position)
+			global_position = VehicleTransition.seat_point(
+				current_car.global_position, _ride_height(current_car)
+			)
 		visual.visible = false
 		collision_layer = 0
 		collision_mask = 0
@@ -746,6 +765,18 @@ func _vehicle_forward(car: Vehicle) -> Vector3:
 	return forward.normalized() if forward.length_squared() > 0.000001 else Vector3.FORWARD
 
 
+func _vehicle_layout(car: Vehicle) -> Dictionary:
+	return VehicleBody.layout(VehicleClass.style_for(car.vehicle_class))
+
+
+func _ride_height(car: Vehicle) -> float:
+	return float(_vehicle_layout(car).get("ride_height", VehicleTransition.SEAT_HEIGHT))
+
+
+func _door_width(car: Vehicle) -> float:
+	return float(_vehicle_layout(car).get("door_width", VehicleTransition.HALF_WIDTH))
+
+
 ## Which side of the car the body is on, so the door glide uses the near door.
 func _side_for(car: Vehicle, point: Vector3) -> float:
 	var offset := point - car.global_position
@@ -760,8 +791,12 @@ func _find_exit_point(car: Vehicle, preferred_side: float) -> Vector3:
 	var right := _vehicle_right(car)
 	var forward := _vehicle_forward(car)
 	var space := get_world_3d().direct_space_state
+	var half_width := _door_width(car)
 	for direction in VehicleTransition.exit_directions(right, forward, preferred_side):
-		var probe := car.global_position + direction * VehicleTransition.exit_offset()
+		var probe := (
+			car.global_position
+			+ direction * VehicleTransition.exit_offset(half_width)
+		)
 		var ray := PhysicsRayQueryParameters3D.create(
 			probe + Vector3.UP * 1.4, probe - Vector3.UP * 2.5, 1
 		)
@@ -772,9 +807,13 @@ func _find_exit_point(car: Vehicle, preferred_side: float) -> Vector3:
 		var point: Vector3 = hit["position"] + Vector3.UP * 0.18
 		if _exit_clear(space, point, car):
 			return point
-	# Every side is blocked (rare): fall back to the old fixed offset so the
-	# player still leaves the vehicle instead of becoming stuck.
-	return car.global_position + right * preferred_side * -EXIT_OFFSET + Vector3.UP * 0.15
+	# Every side is blocked (rare): fall back to the door offset so the player
+	# still leaves the vehicle instead of becoming stuck.
+	return (
+		car.global_position
+		+ right * preferred_side * -VehicleTransition.exit_offset(half_width)
+		+ Vector3.UP * 0.15
+	)
 
 
 func _exit_clear(space: PhysicsDirectSpaceState3D, point: Vector3, car: Vehicle) -> bool:

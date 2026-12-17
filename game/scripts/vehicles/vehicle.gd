@@ -84,6 +84,10 @@ signal engine_state_changed(stalled: bool)
 
 var driver := false
 var speed := 0.0
+## Handling and economy family. Subclasses and spawners set this before the
+## body enters the tree; an unknown id falls back to the sedan so older saves
+## and test fixtures keep working.
+var vehicle_class := VehicleClass.DEFAULT_ID
 var condition := MAX_CONDITION
 ## A destroyed body is a persistent burnt shell: it leaves traffic and police
 ## groups, stops simulating, stays solid, and never blinks out on a timer.
@@ -146,6 +150,44 @@ static func steer_for(wetness: float) -> float:
 
 static func top_speed_for(wetness: float) -> float:
 	return lerpf(TOP_SPEED, TOP_SPEED * WET_TOP_SPEED_FLOOR, clampf(wetness, 0.0, 1.0))
+
+
+## Resolves the class table once per call. The dictionary is tiny and the
+## driving loop already allocates its damage-performance cache, so this stays
+## out of the per-frame cost without a second cached copy to invalidate.
+func class_spec() -> Dictionary:
+	return VehicleClass.spec(vehicle_class)
+
+
+## Dry/wet ceiling for this class. The sedan returns exactly [method
+## top_speed_for], so existing handling tests and the HUD keep their numbers.
+func effective_top_speed(wetness: float) -> float:
+	var spec := class_spec()
+	return (
+		top_speed_for(wetness)
+		* float(spec.get("top_speed", TOP_SPEED))
+		/ TOP_SPEED
+	)
+
+
+## Paint and glass names are shared by the imported sedan and the procedural
+## kits. The class is normalised here so a save that predates classes loads as
+## a sedan instead of failing validation.
+func set_vehicle_class(id: String) -> void:
+	vehicle_class = VehicleClass.resolve(id)
+	_mark_damage_dirty()
+
+
+func vehicle_name() -> String:
+	return VehicleClass.name_for(vehicle_class)
+
+
+func vehicle_category() -> String:
+	return VehicleClass.category_for(vehicle_class)
+
+
+func is_two_wheeler() -> bool:
+	return VehicleClass.is_two_wheeler(vehicle_class)
 
 
 ## Whether the player can take the wheel. Scripted event cars override this:
@@ -341,6 +383,7 @@ func _drive(delta: float) -> void:
 	_tick_damage(delta)
 	_tick_crash_motion(delta)
 	var performance := damage_performance()
+	var spec := class_spec()
 	var throttle := Input.get_action_strength("accelerate")
 	var brake := Input.get_action_strength("brake_reverse")
 	var steer := Input.get_action_strength("move_left") - Input.get_action_strength("move_right")
@@ -351,7 +394,7 @@ func _drive(delta: float) -> void:
 	if engine_stalled or crash_stun > 0.0:
 		throttle = 0.0
 	steer = clampf(steer + float(performance["steer_pull"]), -1.0, 1.0)
-	var top_speed := top_speed_for(wet) * float(performance["top_speed"])
+	var top_speed := effective_top_speed(wet) * float(performance["top_speed"])
 	dynamics.step(
 		delta,
 		drivetrain,
@@ -361,8 +404,10 @@ func _drive(delta: float) -> void:
 		handbrake,
 		wet,
 		top_speed,
-		float(performance["power"]),
-		float(performance["brakes"])
+		float(performance["power"]) * float(spec.get("power", 1.0)),
+		float(performance["brakes"]) * float(spec.get("brakes", 1.0)),
+		float(spec.get("grip", 1.0)),
+		float(spec.get("steer", 1.0))
 	)
 
 	# Rotate first, then express the body-frame velocity in the new heading.
@@ -709,7 +754,10 @@ func _spawn_crash_fx(point: Vector3, strength: float) -> void:
 ## live crash checks pass the real impact point through [method apply_impact_damage].
 func apply_crash_damage(impact_speed: float, zone := "front") -> float:
 	var before := condition
-	var damage := VehicleDamage.damage_for(impact_speed)
+	var damage := (
+		VehicleDamage.damage_for(impact_speed)
+		* float(class_spec().get("damage_taken", 1.0))
+	)
 	condition = maxf(0.0, condition - damage)
 	if zone_damage.has(zone):
 		zone_damage[zone] = VehicleDamage.accumulate(float(zone_damage[zone]), damage)
@@ -724,6 +772,7 @@ func apply_hit_damage(damage: float, local_point: Vector3) -> float:
 	if destroyed or damage <= 0.0:
 		return 0.0
 	var before := condition
+	damage *= float(class_spec().get("damage_taken", 1.0))
 	var zone := VehicleDamage.zone_for(local_point)
 	condition = maxf(0.0, condition - damage)
 	if zone_damage.has(zone):

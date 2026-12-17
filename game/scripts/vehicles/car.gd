@@ -55,8 +55,10 @@ var _parked_model: Node3D = null
 var _detail_model: Node3D = null
 var _paint_material: StandardMaterial3D = null
 var _glass_material: StandardMaterial3D = null
+var _trim_material: StandardMaterial3D = null
 var _headlight_material: StandardMaterial3D = null
 var _taillight_material: StandardMaterial3D = null
+var _layout: Dictionary = VehicleBody.LAYOUTS["sedan"]
 var _driven_rig: Node3D = null
 var _body_pivot: Node3D = null
 var _wheel_rigs: Array[Dictionary] = []
@@ -77,12 +79,61 @@ func _ready() -> void:
 	add_to_group("cars")
 	collision_layer = 4
 	collision_mask = 15
+	vehicle_class = VehicleClass.resolve(vehicle_class)
+	_layout = VehicleBody.layout(VehicleClass.style_for(vehicle_class))
+	_apply_class_collision()
 	_build_light_materials()
 	_apply_paint()
 	_clear_proxy_visuals()
-	_parked_model = _instantiate_model(SEDAN_PARKED, "ParkedSedan")
-	_parked_model.visible = true
-	_prune_parked_shadows(_parked_model)
+	_adjust_headlight_beams()
+	if VehicleClass.style_for(vehicle_class) == "sedan":
+		_parked_model = _instantiate_model(SEDAN_PARKED, "ParkedSedan")
+	else:
+		_parked_model = _build_procedural_model(
+			"Parked" + style_name().capitalize(),
+			false,
+			false
+		)
+	if _parked_model != null:
+		_parked_model.visible = true
+		_prune_parked_shadows(_parked_model)
+
+
+func style_name() -> String:
+	return VehicleClass.style_for(vehicle_class)
+
+
+## The imported sedan keeps its original box. Procedural kits carry their own
+## full collision size and centre height so a van blocks a lane and a bike
+## slips through the same gaps a pedestrian can use.
+func _apply_class_collision() -> void:
+	var collision := get_node_or_null("Collision") as CollisionShape3D
+	if collision == null:
+		return
+	var shape := collision.shape as BoxShape3D
+	if shape == null:
+		return
+	# Scene sub-resources can be shared across instances; duplicate before
+	# resizing so one van does not widen every parked sedan.
+	shape = shape.duplicate() as BoxShape3D
+	shape.size = _layout["collision"] as Vector3
+	collision.shape = shape
+	collision.position = Vector3(0.0, float(_layout["collision_y"]), 0.0)
+
+
+## The sedan scene carries two headlight spotlights. Move them onto the kit's
+## lamps; a motorbike only uses one beam, so the second is parked inside it.
+func _adjust_headlight_beams() -> void:
+	var beams := _layout.get("beam", []) as Array
+	for index in 2:
+		var beam := get_node_or_null("Visual/HeadlightBeam" + ("L" if index == 0 else "R")) as Node3D
+		if beam == null:
+			continue
+		if index < beams.size():
+			beam.position = beams[index] as Vector3
+		else:
+			# A motorbike has one lamp, so its second sedan beam parks dark.
+			beam.visible = false
 
 
 ## The base class owns throttle, steering, and crash checks. The override adds
@@ -133,6 +184,7 @@ func _ensure_skid_fx() -> void:
 func _apply_paint() -> void:
 	if _paint_material == null:
 		_paint_material = StandardMaterial3D.new()
+		_paint_material.resource_name = "paint"
 		_paint_material.metallic = 0.55
 		_paint_material.roughness = 0.27
 		_paint_material.clearcoat_enabled = true
@@ -160,6 +212,7 @@ func set_body_color(value: Color) -> void:
 
 func _build_light_materials() -> void:
 	_glass_material = StandardMaterial3D.new()
+	_glass_material.resource_name = "glass"
 	_glass_material.albedo_color = Color(0.035, 0.048, 0.062)
 	_glass_material.metallic = 0.62
 	_glass_material.roughness = 0.06
@@ -167,7 +220,14 @@ func _build_light_materials() -> void:
 	_glass_material.clearcoat = 0.6
 	_glass_material.clearcoat_roughness = 0.05
 
+	_trim_material = StandardMaterial3D.new()
+	_trim_material.resource_name = "trim"
+	_trim_material.albedo_color = Color(0.085, 0.095, 0.11)
+	_trim_material.metallic = 0.35
+	_trim_material.roughness = 0.58
+
 	_headlight_material = StandardMaterial3D.new()
+	_headlight_material.resource_name = "light_front"
 	_headlight_material.albedo_color = Color(1.0, 0.94, 0.78)
 	_headlight_material.emission_enabled = true
 	_headlight_material.emission = Color(1.0, 0.91, 0.68)
@@ -175,6 +235,7 @@ func _build_light_materials() -> void:
 	_headlight_material.roughness = 0.22
 
 	_taillight_material = StandardMaterial3D.new()
+	_taillight_material.resource_name = "light_rear"
 	_taillight_material.albedo_color = Color(0.38, 0.015, 0.012)
 	_taillight_material.emission_enabled = true
 	_taillight_material.emission = Color(1.0, 0.035, 0.02)
@@ -353,9 +414,48 @@ static func _relative_model_transform(node: Node3D, root: Node) -> Transform3D:
 func _ensure_detail_model() -> void:
 	if _detail_model != null:
 		return
-	_detail_model = _instantiate_model(SEDAN_DETAIL, "DrivenSedan")
+	if style_name() == "sedan":
+		_detail_model = _instantiate_model(SEDAN_DETAIL, "DrivenSedan")
+	else:
+		var two_wheeler := style_name() == "bike"
+		_detail_model = _build_procedural_model(
+			"Driven" + style_name().capitalize(),
+			true,
+			two_wheeler
+		)
 	if _detail_model != null:
 		_detail_model.visible = false
+
+
+## Procedural kits arrive already facing -Z, so unlike the imported sedan they
+## need no half-turn. The same node names (`steer_FL`, `wheel_RL`, ...) let the
+## shared detail rig build suspension and steering for every kit.
+func _build_procedural_model(
+	node_name: String,
+	animate_wheels: bool,
+	with_rider: bool
+) -> Node3D:
+	var visual := get_node_or_null("Visual") as Node3D
+	if visual == null:
+		return null
+	var model := VehicleBody.build(
+		style_name(),
+		{
+			"paint": _paint_material,
+			"glass": _glass_material,
+			"trim": _trim_material,
+			"headlight": _headlight_material,
+			"taillight": _taillight_material,
+		},
+		animate_wheels,
+		with_rider
+	)
+	if model == null:
+		return null
+	model.name = node_name
+	visual.add_child(model)
+	_install_plate(model)
+	return model
 
 
 func _set_detail_visible(detail: bool) -> void:
@@ -401,9 +501,18 @@ func _install_plate(model: Node3D) -> void:
 	for front in [true, false]:
 		var root := Node3D.new()
 		root.name = "PlateFront" if front else "PlateRear"
-		root.position = Vector3(0.0, 0.55, 2.50 if front else -2.50)
-		if not front:
-			root.rotation.y = PI
+		root.position = Vector3(
+			0.0,
+			float(_layout.get("plate_y", 0.55)),
+			float(_layout.get("plate_front_z", 2.50))
+			if front
+			else float(_layout.get("plate_rear_z", -2.50))
+		)
+		root.rotation.y = (
+			float(_layout.get("plate_front_yaw", 0.0))
+			if front
+			else float(_layout.get("plate_rear_yaw", PI))
+		)
 		model.add_child(root)
 
 		var quad := QuadMesh.new()
@@ -460,17 +569,24 @@ func _setup_detail_rig() -> void:
 	var steer_fr := _detail_model.find_child("steer_FR", true, false) as Node3D
 	var wheel_rl := _detail_model.find_child("wheel_RL", true, false) as Node3D
 	var wheel_rr := _detail_model.find_child("wheel_RR", true, false) as Node3D
-	if steer_fl == null or steer_fr == null or wheel_rl == null or wheel_rr == null:
+	if steer_fl == null or wheel_rl == null:
 		return
 	var spin_fl := steer_fl.find_child("wheel_FL", true, false) as Node3D
-	var spin_fr := steer_fr.find_child("wheel_FR", true, false) as Node3D
-	if spin_fl == null or spin_fr == null:
+	if spin_fl == null:
 		return
+	var spin_fr: Node3D = null
+	if steer_fr != null:
+		spin_fr = steer_fr.find_child("wheel_FR", true, false) as Node3D
+		if spin_fr == null:
+			return
 
 	_driven_rig = Node3D.new()
 	_driven_rig.name = "DrivenRig"
 	visual.add_child(_driven_rig)
-	for node in [steer_fl, steer_fr, wheel_rl, wheel_rr]:
+	var wheel_nodes: Array = [steer_fl, wheel_rl]
+	if steer_fr != null and wheel_rr != null:
+		wheel_nodes = [steer_fl, steer_fr, wheel_rl, wheel_rr]
+	for node in wheel_nodes:
 		node.reparent(_driven_rig, true)
 
 	_body_pivot = Node3D.new()
@@ -483,9 +599,11 @@ func _setup_detail_rig() -> void:
 		_damage_root.reparent(_body_pivot, true)
 
 	_add_wheel_rig(steer_fl, spin_fl, true, true, "FL")
-	_add_wheel_rig(steer_fr, spin_fr, true, false, "FR")
+	if steer_fr != null:
+		_add_wheel_rig(steer_fr, spin_fr, true, false, "FR")
 	_add_wheel_rig(null, wheel_rl, false, true, "RL")
-	_add_wheel_rig(null, wheel_rr, false, false, "RR")
+	if wheel_rr != null:
+		_add_wheel_rig(null, wheel_rr, false, false, "RR")
 	_detail_rig_ready = true
 
 
@@ -528,7 +646,7 @@ func _update_wheels(delta: float) -> void:
 		var steer_node := rig["steer"] as Node3D
 		if steer_node != null:
 			steer_node.rotation.y = float(rig["base_steer_y"]) + steer
-	_wheel_spin += speed * delta / WHEEL_RADIUS
+	_wheel_spin += speed * delta / float(_layout.get("wheel_radius", WHEEL_RADIUS))
 	for rig in _wheel_rigs:
 		var spin_node := rig["spin"] as Node3D
 		if spin_node != null:
@@ -570,7 +688,7 @@ func _update_suspension(delta: float) -> void:
 		if not bool(rig["front"]):
 			_rear_contacts.append(point)
 		var local_point := to_local(point)
-		var target_y := local_point.y + WHEEL_RADIUS
+		var target_y := local_point.y + float(_layout.get("wheel_radius", WHEEL_RADIUS))
 		node.position.y = lerpf(
 			node.position.y,
 			target_y,
@@ -604,13 +722,13 @@ func _update_suspension(delta: float) -> void:
 	if front_count > 0 and rear_count > 0:
 		terrain_pitch = atan2(
 			front_offset / front_count - rear_offset / rear_count,
-			VehicleDynamics.WHEELBASE
+			float(_layout.get("wheelbase", VehicleDynamics.WHEELBASE))
 		)
 	var terrain_roll := 0.0
 	if left_count > 0 and right_count > 0:
 		terrain_roll = atan2(
 			right_offset / right_count - left_offset / left_count,
-			VehicleDynamics.TRACK_WIDTH
+			maxf(float(_layout.get("track_width", VehicleDynamics.TRACK_WIDTH)), 0.5)
 		)
 	_apply_body(heave, terrain_pitch, terrain_roll, delta)
 
@@ -619,19 +737,22 @@ func _apply_body(heave: float, terrain_pitch: float, terrain_roll: float, delta:
 	var dynamic_pitch := clampf(
 		dynamics.longitudinal_accel * 0.008, -0.035, 0.035
 	)
+	var lean_gain := float(_layout.get("lean_gain", 1.0))
+	var roll_limit := float(_layout.get("roll_limit", BODY_ROLL_LIMIT))
+	var pitch_limit := float(_layout.get("pitch_limit", BODY_PITCH_LIMIT))
 	var dynamic_roll := clampf(
-		-dynamics.lateral_accel * 0.010, -0.035, 0.035
+		-dynamics.lateral_accel * 0.010 * lean_gain, -roll_limit, roll_limit
 	)
 	var blend := clampf(BODY_SMOOTH * delta, 0.0, 1.0)
 	_body_heave = lerpf(_body_heave, clampf(heave, -0.12, 0.12), blend)
 	_body_pitch = lerpf(
 		_body_pitch,
-		clampf(terrain_pitch + dynamic_pitch, -BODY_PITCH_LIMIT, BODY_PITCH_LIMIT),
+		clampf(terrain_pitch + dynamic_pitch, -pitch_limit, pitch_limit),
 		blend
 	)
 	_body_roll = lerpf(
 		_body_roll,
-		clampf(terrain_roll + dynamic_roll, -BODY_ROLL_LIMIT, BODY_ROLL_LIMIT),
+		clampf(terrain_roll + dynamic_roll, -roll_limit, roll_limit),
 		blend
 	)
 	_body_pivot.position.y = _body_heave
@@ -686,15 +807,28 @@ func _update_damage_patch(
 	local_point: Vector3
 ) -> void:
 	var extent := VehicleDamage.patch_scale(zone_damage_for(zone))
-	var y := clampf(local_point.y, 0.34, 0.92)
+	var damage: Dictionary = _layout.get("damage", {})
+	var min_y := float(damage.get("min_y", 0.34))
+	var max_y := float(damage.get("max_y", 0.92))
+	var y := clampf(local_point.y, min_y, max_y)
+	var clamp_x := float(damage.get("clamp_x", 0.72))
 	if zone == "front" or zone == "rear":
-		var z := -2.53 if zone == "front" else 2.50
-		patch.position = Vector3(clampf(local_point.x, -0.72, 0.72), y, z)
+		var z := (
+			float(damage.get("face_front", -2.53))
+			if zone == "front"
+			else float(damage.get("face_rear", 2.50))
+		)
+		patch.position = Vector3(clampf(local_point.x, -clamp_x, clamp_x), y, z)
 		patch.scale = Vector3(0.68 * extent, 0.42 * extent, 0.10)
 		patch.rotation = Vector3(0.0, 0.0, clampf(local_point.x * 0.22, -0.2, 0.2))
 	else:
-		var x := -0.925 if zone == "left" else 0.925
-		patch.position = Vector3(x, y, clampf(local_point.z, -1.62, 1.62))
+		var x := (
+			float(damage.get("side_x", -0.925))
+			if zone == "left"
+			else float(damage.get("side_x", 0.925))
+		)
+		var clamp_z := float(damage.get("clamp_z", 1.62))
+		patch.position = Vector3(x, y, clampf(local_point.z, -clamp_z, clamp_z))
 		patch.scale = Vector3(0.10, 0.42 * extent, 0.78 * extent)
 		patch.rotation = Vector3(clampf(local_point.z * 0.1, -0.18, 0.18), 0.0, 0.0)
 
@@ -774,6 +908,12 @@ func taillight_energy() -> float:
 
 func detail_rig_ready() -> bool:
 	return _detail_rig_ready
+
+
+## Node name of the driven visual, so the acceptance suite can prove each class
+## builds its own detailed model instead of a shared sedan fallback.
+func detail_model_name() -> String:
+	return _detail_model.name if _detail_model != null else ""
 
 
 func wheel_rig_count() -> int:

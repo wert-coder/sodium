@@ -73,6 +73,7 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
   },
   "garage": {
     "owned": true,
+    "class": "sedan",
     "vehicle_id": "marrow_4door",
     "condition": 86.0,
     "damage": {"front": 4.0, "rear": 0.0, "left": 10.0, "right": 0.0},
@@ -135,7 +136,8 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
 | `player.firearm.reserve` | int | ≥ 0; missing block defaults to the starting 48 rounds. |
 | `garage` | object | Optional; a missing block means no owned car, so older saves load with an empty lot. |
 | `garage.owned` | bool | True once the used car is bought. |
-| `garage.vehicle_id` | string | Stable id; `marrow_4door` in the slice. |
+| `garage.class` | string | Owned vehicle class (`sedan`, `coupe`, `muscle`, `van`, `bike`). Missing, unknown, or legacy saves resolve from `vehicle_id`, then default to `sedan`. |
+| `garage.vehicle_id` | string | Stable id; `marrow_4door` for the sedan, plus one id per class (`vesper_gt`, `rook_v8`, `hauler`, `wasp`). |
 | `garage.condition` | float | 0–100; restored when the car respawns at the lot. |
 | `garage.damage` | object | Optional per-zone totals `front`/`rear`/`left`/`right`, each 0–100. Missing or malformed entries restore as 0. |
 | `garage.wrecked` | bool | True while the owned car is a burnt shell awaiting recovery. No car respawns at the lot until recovery. Defaults to `condition <= 0`. |
@@ -224,8 +226,11 @@ that the old slot still loads.
 
 ### Owned vehicles
 
-The vehicle garage stores one car: the `Marrow 4-door` sold at the used-car lot beside the repair
-bay. Loading does not trust a saved street position; the car always returns to its lot. That keeps
+The vehicle garage stores one owned vehicle of any sold class — the `Marrow 4-door` sedan, `Vesper
+GT` coupe, `Rook V8` muscle car, `Hauler` van, or `Wasp` bike — bought from the used-car lot beside
+the repair bay. Saves record both the `class` and the class `vehicle_id`; loading a legacy save
+with only `marrow_4door` (or an unknown class/id) restores the sedan. Loading does not trust a
+saved street position; the car always returns to its lot. That keeps
 persistence stable across world streaming and matches the GDD rule that owned vehicles live in
 garages. A save taken while driving restores the player on foot at the saved position, then parks
 the owned car back at the lot. Condition and paint are restored with it, so damage and repairs

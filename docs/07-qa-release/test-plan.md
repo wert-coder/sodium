@@ -87,9 +87,13 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
     contact trust from real job signals and save/load, safehouse rest, prompt precedence, and ammo
     persistence.
 14. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
-15. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
-16. Fails the job if any process exits non-zero.
-17. Uploads the import and test logs as the `test-logs` workflow artifact.
+15. Runs `res://tests/vehicle_class_test.tscn` headlessly; 374 acceptance checks cover E6-2, the
+    five vehicle classes, procedural bodies and rigs, garage/class persistence, the five-row
+    car-lot panel, class-named HUD, traffic/drivable class mixes, door geometry, and theft payout
+    scaling.
+16. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
+17. Fails the job if any process exits non-zero.
+18. Uploads the import and test logs as the `test-logs` workflow artifact.
 
 The separate `Demo build` workflow runs on a manual dispatch or a `v*` tag, exports the three
 desktop presets, and uploads the archives; see [demo-build.md](../05-production/demo-build.md).
@@ -568,7 +572,7 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | EC15 | Damage the owned car, save in slot 1, spend cash, then load | Ownership, paint, condition, and cash return; the car is back in its stall and remains repairable at the garage |
 | EC16 | Save while driving the owned car, then load | The player restores on foot at the saved position, the car returns to the lot without a driver, and no duplicate car exists |
 | EC17 | Load a save made before E4-2, or remove the `garage` block | The lot is empty, no owned car spawns, and loading does not error |
-| EC18 | Review `docs/media/screenshot-carlot.png` | The lot sign, model name, price, painted stall, and spawned car read at 1080p; report sign legibility |
+| EC18 | Review `docs/media/screenshot-carlot.png` | The lot sign, starting price, painted stall, and spawned car read at 1080p; report sign legibility |
 | EC19 | Walk to the amber courier board on the east side of the plaza | Prompt reads "`E` — Start courier run ($200)"; the board and price are legible at 1080p |
 | EC20 | Press `E` / gamepad X | A run starts with a blue drop marker, a "$200" toast, and a `Courier run — $200` objective naming the drop, distance, and countdown; cash does not change yet |
 | EC21 | Press `E` again at the board while the parcel is held | "Deliver the parcel first" toast and denial cue; the drop and timer do not reroll or reset |
@@ -650,6 +654,13 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | V14 | Drive from the west road at `(-27, 45)` through the marked service entrance to the garage and used-car lot | The car climbs the curb cut, the entrance sign and arrow read, no crash condition is applied, and the garage/lot prompts appear |
 | V15 | Launch `--screenshot=vehicle_drive` | The sedan is caught mid-corner in daylight with the front wheels steered, the body rolling onto the suspension, and the chase camera behind it |
 | V15a | Launch `--screenshot=vehicle_damage` and `--screenshot=vehicle_skid` | The damage shot shows the front and left panel dents; the skid shot shows two curved tyre trails with light smoke |
+| V16 | Walk to the used-car lot and open the shop panel | Five rows appear: Marrow 4-door sedan first at $600, then Vesper GT coupe $3,200, Rook V8 muscle $4,500, Hauler van $2,400, and Wasp bike $900; each names its class/category, and rows the wallet cannot afford stay visible with a shortfall reason |
+| V17 | Buy the Vesper GT with $10,000, then enter it | Exactly $3,200 leaves the wallet, the toast names Vesper GT and the price, a coupe spawns in the stall, and the driving HUD strip starts with `VESPER GT` above the body condition |
+| V18 | Save while owning a coupe, then load; also load an older save whose garage block only has `marrow_4door` | The saved coupe returns to the lot with its class, paint, and condition; the legacy save loads a Marrow 4-door sedan |
+| V19 | Drive each class in turn | Coupe accelerates past the sedan; muscle sits between sedan and coupe with its own body; van is slower, longer, and tougher; bike is quick, narrow, carries a rider, and its fork turns; every class has its own collision box, lamps, and suspension wheel counts (four, or two for the bike) |
+| V20 | Hand a coupe, muscle car, van, and bike to the chop shop in turn | Payouts are $490, $530, $440, and $410; a sedan hand-over still pays $350, and the job log shows the scaled reward |
+| V21 | Watch ambient traffic and parked street cars | Traffic is mostly sedans with occasional coupes, a muscle car, vans, and a rider on a bike; parked street cars include all five classes with matching bodies and collisions |
+| V22 | Run `vehicle_class_test.tscn` | 374 checks pass; registry, prices, names, fallbacks, handling and damage scales, body layouts and procedural parked/driven rigs, HUD class naming, door/seat geometry, deterministic traffic and drivable class mixes, garage and car-lot class transactions and legacy saves, and theft payout scaling are covered |
 
 ### Mission
 

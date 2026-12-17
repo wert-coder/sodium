@@ -38,16 +38,18 @@ milestone grooming. Later epics stay in this view rather than being opened early
 
 ## Epic E2 — Core sandbox foundations (0.2)
 
-**Status:** all E2 stories are shipped; E6-2 vehicle classes and bikes is the next active story.
-Epic E2 through E5 are shipped: audio,
+**Status:** all E2 stories are shipped; E6-2 vehicle classes and bikes is complete, and E6-3's
+third district and eight missions are the next active story. Epic E2 through E5 are shipped: audio,
 pause/settings, data-driven missions, checkpoints, save v2, minimap/map, traffic and pedestrian
 navigation, controller support, streaming, the district-scale city, melee, firearms, death,
 cover, police heat and pursuit, combat audio, shops, garage, safehouse, owned vehicles, courier,
 theft, intimidation, ambient events, radio, vehicle damage, traffic crash reactions, six authored
 missions, two contacts, Lowline art and interiors, the HUD/UI art pass and phone, rain, and the
 unsigned demo pipeline. E6-1 now adds Ash Row, the Ash Clock, the residential prop kit, six Ash
-Row contracts, Mara and Nell, and the `giver` credit path. Recorded VO, signing/notarisation,
-platform launch checks, and the public release remain.
+Row contracts, Mara and Nell, and the `giver` credit path. E6-2 adds five drivable vehicle classes
+(sedan, coupe, muscle, van, bike), procedural class bodies, class-aware handling/damage, a
+multi-class garage and car lot, ambient class mixing, and scaled theft payouts. Recorded VO,
+signing/notarisation, platform launch checks, and the public release remain.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -401,6 +403,19 @@ at least two steps, one branching beat, start/beat/complete dialogue, and logica
 phone and contract desk show twelve contracts and four contacts. The world suite grew from 792 to
 878 checks, police from 253 to 254, and an `ash_clock` capture joined the media set.
 
+**E6-2:** vehicle classes and bikes are built. `VehicleClass` registers the sedan ($600, Marrow
+4-door), coupe ($3,200, Vesper GT), muscle car ($4,500, Rook V8), van ($2,400, Hauler), and
+motorbike ($900, Wasp) with per-class top speed, power, brake, grip, steering, damage-taken, and
+theft payout modifiers; the sedan keeps every legacy stat and save contract, and unknown classes
+fall back to it. `VehicleBody` builds original procedural bodies and shared layouts (collision,
+wheels, seats, ride height, door width, lamps, plate mounts, damage extents, lean limits) with a
+rider and turning fork on the bike. The eight drivable street cars cover all five classes, the
+48-car ambient fleet uses a deterministic 20-slot mix, the garage persists the owned class and
+maps legacy `vehicle_id` saves, and the used-car lot sells all five classes in a five-row shop
+panel with the sedan row first. The driving HUD names the class, entry/exit geometry follows each
+body, and chop-shop payouts scale from $350 to $530. The new `vehicle_class_test` suite adds 374
+checks.
+
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
 | E5-1 | Art-pass Lowline district with kits (street kit landed) | P0 | XL | 0.5 |
@@ -417,7 +432,7 @@ phone and contract desk show twelve contracts and four contacts. The world suite
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
 | E6-1 | Second district + 6 missions (Ash Row, Ash Clock, Mara/Nell) | P0 | XL | 0.6 ✅ |
-| E6-2 | Vehicle classes + bikes | P1 | XL | 0.6 |
+| E6-2 | Vehicle classes + bikes | P1 | XL | 0.6 ✅ |
 | E6-3 | Third district + 8 missions | P0 | XL | 0.7 |
 | E6-4 | Story act 1 + radio stations | P0 | XL | 0.7 |
 | E6-5 | Fourth district + 10 missions | P0 | XL | 0.8 |

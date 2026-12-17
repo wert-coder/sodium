@@ -63,9 +63,16 @@ and condition with the save. Loading returns the owned car to the lot, including
 taken while driving, so persistence never depends on an arbitrary street position. Ammo, cash,
 and the owned car are saved; ambient vehicle condition is session-only. E5-4 adds a paused shop
 panel to all three walk-ups: ammo rows carry a box stepper and a multiplied total, the garage
-offers repair/repaint/recover as applicable, and the lot confirms the Marrow purchase with its
+offers repair/repaint/recover as applicable, and the lot confirms the car purchase with its
 price. Disabled rows stay visible with the reason, so a full reserve or a short wallet explains
 itself before the player commits.
+
+E6-2 widens the lot to five drivable classes, keeping the **Marrow 4-door** sedan first at **$600**
+and adding the **Vesper GT** coupe ($3,200), **Rook V8** muscle car ($4,500), **Hauler** van
+($2,400), and **Wasp** motorbike ($900). The garage still holds one owned vehicle; the chosen class
+is saved alongside its paint, condition, and panel damage, and older saves resolve to the sedan.
+Chop-shop hand-overs scale by the delivered class: sedan $350, coupe $490, muscle $530, van $440,
+bike $410.
 
 E5-3 added two contacts with saved trust; E6-1 adds Mara (landlady) and Nell (bookkeeper) for Ash
 Row. Rosa pays attention to courier work and her contracts; Kade watches the chop shop, shakedown

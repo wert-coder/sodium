@@ -3846,24 +3846,43 @@ func _box_transform(position: Vector3, size: Vector3, yaw := 0.0) -> Transform3D
 
 func _spawn_drivable_cars() -> void:
 	var specs := [
-		{"position": Vector3(-8, 0.05, 27), "rotation": PI * 0.5, "color": Color("#8E2F33")},
-		{"position": Vector3(27, 0.05, -40), "rotation": 0.0, "color": Color("#2E4A5C")},
-		{"position": Vector3(-27, 0.05, 60), "rotation": PI, "color": Color("#B08A3E")},
-		{"position": Vector3(90, 0.05, 21), "rotation": PI * 0.5, "color": Color("#3E5E4A")},
-		{"position": Vector3(-90, 0.05, -33), "rotation": PI * 0.5, "color": Color("#5A3E62")},
-		{"position": Vector3(33, 0.05, 90), "rotation": 0.0, "color": Color("#8A5A2E")},
-		{"position": Vector3(-21, 0.05, -90), "rotation": PI, "color": Color("#2E5A62")},
-		{"position": Vector3(135, 0.05, 33), "rotation": PI * 0.5, "color": Color("#6A2E3E")},
+		{"position": Vector3(-8, 0.05, 27), "rotation": PI * 0.5, "color": Color("#8E2F33"), "class": "sedan"},
+		{"position": Vector3(27, 0.05, -40), "rotation": 0.0, "color": Color("#2E4A5C"), "class": "coupe"},
+		{"position": Vector3(-27, 0.05, 60), "rotation": PI, "color": Color("#B08A3E"), "class": "van"},
+		{"position": Vector3(90, 0.05, 21), "rotation": PI * 0.5, "color": Color("#3E5E4A"), "class": "bike"},
+		{"position": Vector3(-90, 0.05, -33), "rotation": PI * 0.5, "color": Color("#5A3E62"), "class": "muscle"},
+		{"position": Vector3(33, 0.05, 90), "rotation": 0.0, "color": Color("#8A5A2E"), "class": "van"},
+		{"position": Vector3(-21, 0.05, -90), "rotation": PI, "color": Color("#2E5A62"), "class": "coupe"},
+		{"position": Vector3(135, 0.05, 33), "rotation": PI * 0.5, "color": Color("#6A2E3E"), "class": "muscle"},
 	]
 
 	for spec in specs:
 		var car: Car = CarScene.instantiate() as Car
 		if car == null:
 			continue
+		car.vehicle_class = String(spec.get("class", VehicleClass.DEFAULT_ID))
 		car.position = spec["position"]
 		car.rotation.y = spec["rotation"]
 		car.body_color = spec["color"]
 		add_child(car)
+
+
+## Deterministic class mix for the 48-car ambient fleet. Most cars stay sedans
+## so the lane graph behaves exactly as tuned; coupes, muscle cars, vans, and a
+## couple of bikes break up the silhouette without flooding the streets with a
+## single novelty body.
+static func traffic_class_for(index: int) -> String:
+	match posmod(index, 20):
+		11, 12, 19:
+			return "coupe"
+		13:
+			return "muscle"
+		14, 15:
+			return "van"
+		16:
+			return "bike"
+		_:
+			return "sedan"
 
 
 func _spawn_traffic() -> void:
@@ -3898,7 +3917,8 @@ func _spawn_traffic() -> void:
 			start,
 			rng.randf_range(9.0, 13.0),
 			color,
-			CITY_EXTENT + 12.0
+			CITY_EXTENT + 12.0,
+			traffic_class_for(index)
 		)
 		add_child(car)
 		traffic_cars.append(car)

@@ -111,8 +111,10 @@ var _visual_root: Node3D = null
 var _body_batch: MeshInstance3D = null
 var _body_shadow := true
 var _lamp_cluster: Node3D = null
+var _lamp_meshes: Array[MeshInstance3D] = []
 var _lamps_visible := true
 var _taillight_material: StandardMaterial3D
+var _rider_visual: Node3D = null
 var _driver_visual: Node3D = null
 var _driver_near := true
 var _headlight_beam: SpotLight3D = null
@@ -143,6 +145,7 @@ var _pedestrian_timer := 0.0
 var _blocker: Object = null
 var _blocker_gap := INF
 var _pedestrian_gap := INF
+var _layout: Dictionary = VehicleBody.LAYOUTS["sedan"]
 
 
 func setup(
@@ -150,13 +153,15 @@ func setup(
 	start_position: Vector3,
 	move_speed: float,
 	color: Color,
-	bounds_value := 140.0
+	bounds_value := 140.0,
+	class_id := VehicleClass.DEFAULT_ID
 ) -> void:
 	direction = move_direction.normalized()
 	position = start_position
 	cruise_speed = move_speed
 	body_color = color
 	bounds = bounds_value
+	set_vehicle_class(class_id)
 
 
 func _ready() -> void:
@@ -165,6 +170,8 @@ func _ready() -> void:
 	# player; only the forward sensor ignores them.
 	collision_mask = 15
 	add_to_group("traffic")
+	vehicle_class = VehicleClass.resolve(vehicle_class)
+	_layout = VehicleBody.layout(VehicleClass.style_for(vehicle_class))
 	_rng.seed = hash(Vector2i(int(position.x * 10.0), int(position.z * 10.0))) ^ int(cruise_speed * 1000.0)
 	# Stagger the throttled scans so 48 cars never share the same tick.
 	_scan_timer = _rng.randf() * SENSOR_SCAN_INTERVAL
@@ -183,6 +190,54 @@ func _build_visual() -> void:
 	_visual_root = visual
 	add_child(visual)
 
+	_taillight_material = StandardMaterial3D.new()
+	_taillight_material.albedo_color = Color(0.55, 0.03, 0.03)
+	_taillight_material.emission_enabled = true
+	_taillight_material.emission = Color(1, 0.04, 0.02)
+	_taillight_material.emission_energy_multiplier = 2.0
+	_taillight_material.roughness = 0.25
+
+	var style := VehicleClass.style_for(vehicle_class)
+	if style == "sedan":
+		_build_sedan_visual(visual)
+	else:
+		_build_procedural_visual(visual, style)
+
+	if style != "bike":
+		_add_driver_visual(visual)
+
+	var beam := SpotLight3D.new()
+	var beam_points := _layout.get("beam", []) as Array
+	var beam_at := Vector3(0.0, 0.74, -2.24)
+	if not beam_points.is_empty():
+		# Average the lamp mounts so a two-lamp car keeps one beam centred
+		# between them and a bike's single mount stays where it was authored.
+		var sum := Vector3.ZERO
+		for point in beam_points:
+			sum += point as Vector3
+		beam_at = sum / float(beam_points.size()) + Vector3(0.0, 0.02, -0.14)
+	beam.position = beam_at
+	beam.rotation.x = -0.06
+	beam.light_color = Color(1, 0.92, 0.76)
+	beam.light_energy = 5.0
+	beam.spot_range = 26.0
+	beam.spot_angle = 32.0
+	beam.shadow_enabled = false
+	# Foliage lives on visual layer 2. A beam raking a park canopy from below
+	# turns the whole crown neon, so traffic headlights skip it.
+	beam.light_cull_mask = 0xFFFFFFFF & ~(1 << 1)
+	visual.add_child(beam)
+	_headlight_beam = beam
+
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = _layout["collision"] as Vector3
+	collision.shape = shape
+	collision.position.y = float(_layout["collision_y"])
+	add_child(collision)
+
+
+func _build_sedan_visual(visual: Node3D) -> void:
 	var sedan := _pick_sedan().instantiate() as Node3D
 	if sedan != null:
 		sedan.name = "Sedan"
@@ -205,27 +260,23 @@ func _build_visual() -> void:
 	headlight.emission = Color(1, 0.92, 0.7)
 	headlight.emission_energy_multiplier = 4.0
 	headlight.roughness = 0.18
-	for x in [-0.63, 0.63]:
+	for point in _layout["headlights"] as Array:
+		var at := point as Vector3
 		_add_box(
 			_lamp_cluster,
 			"Headlight",
 			Vector3(0.30, 0.10, 0.05),
-			Vector3(x, 0.735, -2.285),
+			Vector3(at.x, at.y, at.z),
 			headlight
 		)
 
-	_taillight_material = StandardMaterial3D.new()
-	_taillight_material.albedo_color = Color(0.55, 0.03, 0.03)
-	_taillight_material.emission_enabled = true
-	_taillight_material.emission = Color(1, 0.04, 0.02)
-	_taillight_material.emission_energy_multiplier = 2.0
-	_taillight_material.roughness = 0.25
-	for x in [-0.67, 0.67]:
+	for point in _layout["taillights"] as Array:
+		var at := point as Vector3
 		_add_box(
 			_lamp_cluster,
 			"Taillight",
 			Vector3(0.34, 0.11, 0.05),
-			Vector3(x, 0.955, 2.365),
+			Vector3(at.x, at.y, at.z),
 			_taillight_material
 		)
 
@@ -234,28 +285,55 @@ func _build_visual() -> void:
 	# animates because both plates are baked from the same emissive material.
 	MeshBatch.merge_vertex_colored(_lamp_cluster, "LampBatch")
 
-	_add_driver_visual(visual)
 
-	var beam := SpotLight3D.new()
-	beam.position = Vector3(0, 0.74, -2.24)
-	beam.rotation.x = -0.06
-	beam.light_color = Color(1, 0.92, 0.76)
-	beam.light_energy = 5.0
-	beam.spot_range = 26.0
-	beam.spot_angle = 32.0
-	beam.shadow_enabled = false
-	# Foliage lives on visual layer 2. A beam raking a park canopy from below
-	# turns the whole crown neon, so traffic headlights skip it.
-	beam.light_cull_mask = 0xFFFFFFFF & ~(1 << 1)
-	visual.add_child(beam)
-	_headlight_beam = beam
-
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(2.0, 1.35, 4.7)
-	collision.shape = shape
-	collision.position.y = 0.675
-	add_child(collision)
+## Coupe, muscle, van, and bike share the procedural body kit used by parked
+## cars. Wheels are welded in for ambient traffic and the rider is bolted to a
+## bike; the shared lamp materials stay addressable so LOD, wrecking, and
+## carjacking can hide or dim them without rebuilding the mesh.
+func _build_procedural_visual(visual: Node3D, style: String) -> void:
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = body_color
+	paint.metallic = 0.55
+	paint.roughness = 0.28
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.035, 0.048, 0.062)
+	glass.metallic = 0.62
+	glass.roughness = 0.06
+	var trim := StandardMaterial3D.new()
+	trim.albedo_color = Color(0.085, 0.095, 0.11)
+	trim.metallic = 0.35
+	trim.roughness = 0.58
+	var headlight := StandardMaterial3D.new()
+	headlight.albedo_color = Color(1, 0.95, 0.8)
+	headlight.emission_enabled = true
+	headlight.emission = Color(1, 0.92, 0.7)
+	headlight.emission_energy_multiplier = 4.0
+	headlight.roughness = 0.18
+	var is_bike := style == "bike"
+	var model := VehicleBody.build(
+		style,
+		{
+			"paint": paint,
+			"glass": glass,
+			"trim": trim,
+			"headlight": headlight,
+			"taillight": _taillight_material,
+		},
+		false,
+		is_bike
+	)
+	visual.add_child(model)
+	_body_batch = model.get_node_or_null("Paint") as MeshInstance3D
+	_lamp_meshes.clear()
+	for child in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := child as MeshInstance3D
+		if mesh_instance == null:
+			continue
+		var override := mesh_instance.material_override
+		if override == headlight or override == _taillight_material:
+			_lamp_meshes.append(mesh_instance)
+	if is_bike:
+		_rider_visual = model.get_node_or_null("Rider") as Node3D
 
 
 func _pick_sedan() -> PackedScene:
@@ -306,7 +384,7 @@ func _add_driver_visual(parent: Node3D) -> void:
 
 	_driver_visual = Node3D.new()
 	_driver_visual.name = "DriverVisual"
-	_driver_visual.position = Vector3(-0.34, 1.02, 0.12)
+	_driver_visual.position = _layout.get("seat", Vector3(-0.34, 1.02, 0.12)) as Vector3
 	parent.add_child(_driver_visual)
 
 	# The silhouette is seen through tinted glass at traffic distance; a
@@ -360,9 +438,17 @@ func _tick_visual_lod() -> void:
 			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		)
 	var lamps_on := distance_sq < LAMP_VISIBLE_RANGE * LAMP_VISIBLE_RANGE
-	if _lamp_cluster != null and lamps_on != _lamps_visible:
+	if lamps_on != _lamps_visible:
 		_lamps_visible = lamps_on
-		_lamp_cluster.visible = lamps_on
+		_set_lamps_visible(lamps_on)
+
+
+func _set_lamps_visible(value: bool) -> void:
+	if _lamp_cluster != null:
+		_lamp_cluster.visible = value
+	for mesh_instance in _lamp_meshes:
+		if is_instance_valid(mesh_instance):
+			mesh_instance.visible = value
 
 
 func _build_sensor() -> void:
@@ -594,9 +680,10 @@ func _on_wrecked() -> void:
 		_rear_sensor.enabled = false
 	if _headlight_beam != null:
 		_headlight_beam.visible = false
-	if _lamp_cluster != null:
-		_lamp_cluster.visible = false
-		_lamps_visible = false
+	_set_lamps_visible(false)
+	_lamps_visible = false
+	if _rider_visual != null:
+		_rider_visual.visible = false
 	_release_reservation()
 	_path.clear()
 
@@ -623,14 +710,16 @@ func _become_player_car() -> void:
 		_rear_sensor.enabled = false
 	if _driver_visual != null:
 		_driver_visual.visible = false
+	if _rider_visual != null:
+		_rider_visual.visible = false
 	# Taking the wheel moves the car inside every LOD range; restore the full
 	# visual now because the driving branch skips the LOD tick.
 	if _body_batch != null and not _body_shadow:
 		_body_shadow = true
 		_body_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	if _lamp_cluster != null and not _lamps_visible:
+	if not _lamps_visible:
 		_lamps_visible = true
-		_lamp_cluster.visible = true
+		_set_lamps_visible(true)
 	# Keep a little momentum, but make the first seconds controllable.
 	speed = clampf(speed, 0.0, 6.0)
 	_eject_driver()

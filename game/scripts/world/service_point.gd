@@ -128,10 +128,12 @@ func _prompt_text() -> String:
 		if vehicle_garage == null:
 			return ""
 		if vehicle_garage.owned:
-			return "Owned car — %s" % VehicleGarage.DISPLAY_NAME
+			return "Owned car — %s" % vehicle_garage.owned_display_name()
 		if player != null and player.in_vehicle:
 			return "Used car lot — step out to buy"
-		return "{interact} — Buy used car ($%d)" % VEHICLE_PRICE
+		return "{interact} — Buy used car ($%d)" % VehicleClass.price_for(
+			VehicleClass.DEFAULT_ID
+		)
 
 	if kind == Kind.AMMO:
 		if player == null or player.firearm == null:
@@ -145,7 +147,7 @@ func _prompt_text() -> String:
 	if not player.in_vehicle:
 		if _owned_recovery_available():
 			return "{interact} — Recover %s ($%d)" % [
-				VehicleGarage.DISPLAY_NAME, VehicleGarage.RECOVERY_COST
+				vehicle_garage.owned_display_name(), VehicleGarage.RECOVERY_COST
 			]
 		return "Garage — drive a vehicle in"
 	if not is_instance_valid(player.current_car):
@@ -173,7 +175,7 @@ func offers() -> Array[Dictionary]:
 		Kind.GARAGE:
 			rows.append_array(_garage_offers())
 		Kind.CAR_LOT:
-			rows.append(_car_lot_offer())
+			rows.append_array(_car_lot_offers())
 	return rows
 
 
@@ -225,7 +227,16 @@ func commit_offer(id: String, count := 1) -> bool:
 				"recover":
 					return _recover_owned_vehicle()
 		Kind.CAR_LOT:
-			return id == "buy" and _buy_vehicle()
+			if id == "buy":
+				return _buy_vehicle(VehicleClass.DEFAULT_ID)
+			if id.begins_with("buy_"):
+				var class_id := id.substr(4)
+				if (
+					class_id != VehicleClass.DEFAULT_ID
+					and VehicleClass.purchasable(class_id)
+				):
+					return _buy_vehicle(class_id)
+			return false
 	return false
 
 
@@ -296,7 +307,7 @@ func _garage_offers() -> Array[Dictionary]:
 		var cost := VehicleGarage.RECOVERY_COST
 		rows.append({
 			"id": "recover",
-			"title": "Recover %s" % VehicleGarage.DISPLAY_NAME,
+			"title": "Recover %s" % vehicle_garage.owned_display_name(),
 			"detail": "Wrecked · returns to the lot",
 			"price": cost,
 			"unit": 1,
@@ -344,13 +355,15 @@ func _garage_offers() -> Array[Dictionary]:
 	return rows
 
 
-func _car_lot_offer() -> Dictionary:
+func _car_lot_offers() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
 	if vehicle_garage == null:
-		return _idle_offer("The lot is closed")
+		rows.append(_idle_offer("The lot is closed"))
+		return rows
 	if vehicle_garage.owned:
-		return {
+		rows.append({
 			"id": "owned",
-			"title": "%s — owned" % VehicleGarage.DISPLAY_NAME,
+			"title": "%s — owned" % vehicle_garage.owned_display_name(),
 			"detail": "Paint %s · condition %d%%" % [
 				vehicle_garage.paint_name(),
 				int(round(vehicle_garage.current_condition())),
@@ -360,22 +373,33 @@ func _car_lot_offer() -> Dictionary:
 			"max_count": 1,
 			"enabled": false,
 			"reason": "You already own the car",
-		}
+		})
+		return rows
 	if player != null and player.in_vehicle:
-		return _idle_offer("Step out to buy the car")
-	var reason := ""
-	if GameState.money < VEHICLE_PRICE:
-		reason = "Need $%d for the car" % VEHICLE_PRICE
-	return {
-		"id": "buy",
-		"title": "Buy %s" % VehicleGarage.DISPLAY_NAME,
-		"detail": "4-door sedan · %d%% condition" % int(round(Vehicle.MAX_CONDITION)),
-		"price": VEHICLE_PRICE,
-		"unit": 1,
-		"max_count": 1,
-		"enabled": reason.is_empty(),
-		"reason": reason,
-	}
+		rows.append(_idle_offer("Step out to buy the car"))
+		return rows
+	for class_id in VehicleClass.ORDER:
+		if not VehicleClass.purchasable(class_id):
+			continue
+		var price := VehicleClass.price_for(class_id)
+		var name := VehicleClass.name_for(class_id)
+		var reason := ""
+		if GameState.money < price:
+			reason = "Need $%d for the %s" % [price, name]
+		rows.append({
+			"id": "buy" if class_id == VehicleClass.DEFAULT_ID else "buy_" + class_id,
+			"title": "Buy %s" % name,
+			"detail": "%s · %d%% condition" % [
+				VehicleClass.category_for(class_id),
+				int(round(Vehicle.MAX_CONDITION)),
+			],
+			"price": price,
+			"unit": 1,
+			"max_count": 1,
+			"enabled": reason.is_empty(),
+			"reason": reason,
+		})
+	return rows
 
 
 func _idle_offer(text: String) -> Dictionary:
@@ -421,8 +445,12 @@ func _buy_ammo(count := 1) -> bool:
 	return true
 
 
-func _buy_vehicle() -> bool:
+func _buy_vehicle(class_id := VehicleClass.DEFAULT_ID) -> bool:
 	if vehicle_garage == null:
+		return false
+	class_id = VehicleClass.resolve(class_id)
+	if not VehicleClass.purchasable(class_id):
+		_deny("That car is unavailable")
 		return false
 	if player == null or player.dead:
 		return false
@@ -432,17 +460,22 @@ func _buy_vehicle() -> bool:
 	if player.in_vehicle:
 		_deny("Step out to buy the car")
 		return false
-	if GameState.money < VEHICLE_PRICE:
-		_deny("Need $%d for the car" % VEHICLE_PRICE)
+	var price := VehicleClass.price_for(class_id)
+	var name := VehicleClass.name_for(class_id)
+	if GameState.money < price:
+		_deny("Need $%d for the %s" % [price, name])
 		return false
-	GameState.set_money(GameState.money - VEHICLE_PRICE)
-	if vehicle_garage.purchase() == null:
-		GameState.set_money(GameState.money + VEHICLE_PRICE)
+	GameState.set_money(GameState.money - price)
+	if vehicle_garage.purchase(class_id) == null:
+		GameState.set_money(GameState.money + price)
 		_deny("The car is unavailable")
 		return false
 	Sfx.play("cash", -6.0, 0.92)
-	GameState.show_toast("Bought used car — $%d" % VEHICLE_PRICE)
-	purchased.emit(kind, VEHICLE_PRICE)
+	if class_id == VehicleClass.DEFAULT_ID:
+		GameState.show_toast("Bought used car — $%d" % price)
+	else:
+		GameState.show_toast("Bought %s — $%d" % [name, price])
+	purchased.emit(kind, price)
 	return true
 
 
@@ -473,7 +506,9 @@ func _recover_owned_vehicle() -> bool:
 		_deny("The car is unavailable")
 		return false
 	Sfx.play("ui_confirm", -7.0, 0.92)
-	GameState.show_toast("Recovered %s — $%d" % [VehicleGarage.DISPLAY_NAME, cost])
+	GameState.show_toast(
+		"Recovered %s — $%d" % [vehicle_garage.owned_display_name(), cost]
+	)
 	purchased.emit(kind, cost)
 	return true
 
@@ -809,14 +844,14 @@ func _build_car_lot(_color: Color) -> void:
 	_add_box("SignTrim", Vector3(3.8, 0.05, 0.14), Vector3(0, 2.8, 0.35), trim)
 	_add_box("SignTrimLow", Vector3(3.8, 0.05, 0.14), Vector3(0, 1.9, 0.35), trim)
 	_add_label(
-		"USED CARS\n%s — $%d" % [VehicleGarage.DISPLAY_NAME, VEHICLE_PRICE],
+		"USED CARS\nFrom $%d" % VEHICLE_PRICE,
 		Color("#E8D6AE"),
 		Vector3(0, 2.35, 0.28),
 		PI,
 		42
 	)
 	_add_label(
-		"USED CARS\n%s — $%d" % [VehicleGarage.DISPLAY_NAME, VEHICLE_PRICE],
+		"USED CARS\nFrom $%d" % VEHICLE_PRICE,
 		Color("#E8D6AE"),
 		Vector3(0, 2.35, 0.42),
 		0.0,

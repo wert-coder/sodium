@@ -176,7 +176,9 @@ func step(
 	wetness: float,
 	top_speed: float,
 	power_scale := 1.0,
-	brake_scale := 1.0
+	brake_scale := 1.0,
+	grip_scale := 1.0,
+	steer_scale := 1.0
 ) -> void:
 	delta = clampf(delta, 0.0, 0.05)
 	throttle = clampf(throttle, 0.0, 1.0)
@@ -184,10 +186,16 @@ func step(
 	wetness = clampf(wetness, 0.0, 1.0)
 	power_scale = clampf(power_scale, 0.0, 1.0)
 	brake_scale = clampf(brake_scale, 0.0, 1.0)
+	grip_scale = clampf(grip_scale, 0.2, 2.0)
+	steer_scale = clampf(steer_scale, 0.2, 2.0)
 	handbrake_active = handbrake
 
 	var speed_abs := absf(forward_speed)
-	var target_steer := clampf(steer_input, -1.0, 1.0) * max_steer_for(speed_abs)
+	var target_steer := (
+		clampf(steer_input, -1.0, 1.0)
+		* max_steer_for(speed_abs)
+		* steer_scale
+	)
 	var steer_rate := (
 		STEER_RATE if absf(target_steer) > absf(steer_angle) else STEER_RETURN_RATE
 	)
@@ -203,7 +211,7 @@ func step(
 				(REVERSE_TOP_SPEED + forward_speed) / 0.8, 0.0, 1.0
 			)
 
-	var mu := lerpf(DRY_MU, WET_MU, wetness)
+	var mu := lerpf(DRY_MU, WET_MU, wetness) * grip_scale
 	var loads := axle_loads(longitudinal_accel)
 	front_load = loads.x
 	rear_load = loads.y

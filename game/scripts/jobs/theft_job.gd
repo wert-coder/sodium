@@ -48,6 +48,10 @@ var expired_runs := 0
 var alarm := false
 
 var target_car: Car = null
+## The default job hands out the sedan, so the published $350 payout and the
+## existing target name stay exact. A future contract can raise the class and
+## inherit the class bonus without touching the hand-over code.
+var target_class := VehicleClass.DEFAULT_ID
 
 var _marker: Node3D = null
 var _rng := RandomNumberGenerator.new()
@@ -205,7 +209,7 @@ func get_job_entry() -> Dictionary:
 		"status": "ACTIVE" if active else "READY",
 		"summary": summary,
 		"detail": "The marked car trips an alarm when entered. Deliver it to the shutter fence.",
-		"reward": PAYOUT,
+		"reward": payout(),
 		"completed": completed_runs,
 		"failed": expired_runs,
 		"distance": distance,
@@ -242,6 +246,7 @@ func get_save_data() -> Dictionary:
 	return {
 		"active": active,
 		"target": target_index,
+		"target_class": target_class,
 		"time_left": time_left,
 		"completed": completed_runs,
 		"expired": expired_runs,
@@ -258,6 +263,9 @@ func load_save_data(data: Dictionary) -> void:
 	target_index = -1
 	time_left = 0.0
 	alarm = false
+	target_class = VehicleClass.resolve(
+		str(data.get("target_class", VehicleClass.DEFAULT_ID))
+	)
 	completed_runs = maxi(0, int(data.get("completed", 0)))
 	expired_runs = maxi(0, int(data.get("expired", 0)))
 	var saved_target := int(data.get("target", -1))
@@ -308,6 +316,10 @@ func target_position() -> Vector3:
 	return target_car.global_position
 
 
+func payout() -> int:
+	return VehicleClass.payout_for(target_class, PAYOUT)
+
+
 func _job_active(group_name: String) -> bool:
 	for node in get_tree().get_nodes_in_group(group_name):
 		if node != self and bool(node.get("active")):
@@ -336,6 +348,7 @@ func _spawn_target(
 	if car == null:
 		return null
 	car.name = "TheftTarget"
+	car.vehicle_class = target_class
 	car.body_color = TARGET_COLOR
 	car.condition = condition
 	add_child(car)
@@ -372,10 +385,11 @@ func _complete_theft() -> bool:
 	_despawn_target()
 	_hide_marker()
 	completed_runs += 1
-	GameState.add_money(PAYOUT)
+	var reward := payout()
+	GameState.add_money(reward)
 	Sfx.play("cash", -6.0, 0.94)
-	GameState.show_toast("Car handed over — $%d" % PAYOUT)
-	delivered.emit(PAYOUT)
+	GameState.show_toast("Car handed over — $%d" % reward)
+	delivered.emit(reward)
 	_refresh_prompt(true)
 	_refresh_objective(true)
 	SaveManager.autosave("theft complete")
@@ -423,13 +437,13 @@ func _refresh_prompt(force: bool) -> void:
 	var text := ""
 	if active:
 		if can_hand_over():
-			text = "{interact} — Hand over %s ($%d)" % [TARGET_NAME, PAYOUT]
+			text = "{interact} — Hand over %s ($%d)" % [TARGET_NAME, payout()]
 		elif is_board_in_range() and player.in_vehicle:
 			text = "Lock-up — bring the %s here" % TARGET_NAME
 		elif is_board_in_range():
 			text = "Lock-up — steal the marked car first"
 	elif is_board_in_range() and not player.in_vehicle:
-		text = "{interact} — Start theft job ($%d)" % PAYOUT
+		text = "{interact} — Start theft job ($%d)" % payout()
 	if not force and text == _last_prompt:
 		return
 	_last_prompt = text
@@ -447,14 +461,14 @@ func _refresh_objective(force: bool) -> void:
 				player.global_position.distance_to(global_position)
 			))
 			text = "Theft — $%d\nDeliver the %s — %d m\n%d s left" % [
-				PAYOUT,
+				payout(),
 				TARGET_NAME,
 				distance,
 				timer,
 			]
 		elif can_hand_over():
 			text = "Theft — $%d\nHand over the %s\n%d s left" % [
-				PAYOUT,
+				payout(),
 				TARGET_NAME,
 				timer,
 			]
@@ -463,7 +477,7 @@ func _refresh_objective(force: bool) -> void:
 				player.global_position.distance_to(target_position())
 			))
 			text = "Theft — $%d\nSteal the %s — %d m\n%d s left" % [
-				PAYOUT,
+				payout(),
 				TARGET_NAME,
 				distance,
 				timer,
@@ -543,7 +557,7 @@ func _build_marker() -> void:
 	_marker.add_child(floating)
 
 	var label := Label3D.new()
-	label.text = "STEAL\n$%d" % PAYOUT
+	label.text = "STEAL\n$%d" % payout()
 	label.font_size = 40
 	label.pixel_size = 0.005
 	label.outline_size = 8

@@ -175,7 +175,7 @@ func _subtitle() -> String:
 		"garage":
 			return "Instant repairs · cash only"
 		"lot":
-			return "One used sedan · saved in your garage"
+			return "Used cars · saved in your garage"
 		_:
 			return "Whole 24-round boxes · cash only"
 
