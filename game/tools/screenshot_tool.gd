@@ -777,6 +777,127 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			if camera_rig != null:
 				camera_rig.rotation.y = atan2(ll_outward.x, ll_outward.z)
 				camera_rig.set_look_pitch(0.04)
+		"street_props":
+			# Lowline's wider street kit reads from the sidewalk: a poster
+			# column, newspaper boxes, a bike rack, a utility cabinet, and
+			# shopfront sandwich boards. Score every commercial curb edge by how
+			# many kit families cluster within a few metres, then frame the
+			# winning row from the roadway at low evening sun.
+			var sp_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if sp_clock != null:
+				sp_clock.set_hour(17.4, true)
+				sp_clock.set_weather("clear", true)
+				sp_clock.time_scale = 0.0
+			var sp_city := player.get_parent().get_node_or_null("City") as CityGenerator
+			if sp_city == null:
+				push_warning("[Screenshot] City not found")
+				return
+			var sp_controller := player as PlayerController
+			if sp_controller != null:
+				sp_controller.firearm.set_armed(false)
+				sp_controller.camera_rig.set_explicit_view(true)
+			var sp_best: Dictionary = {}
+			var sp_best_score := -1
+			var sp_cache := {}
+			var sp_center := CityGenerator.CENTER_INDEX
+			for i in range(sp_center - 9, sp_center + 10):
+				for j in range(sp_center - 9, sp_center + 10):
+					if (
+						sp_city.district_at(i, j) != CityGenerator.District.COMMERCIAL
+						or sp_city.block_kind(i, j) != "buildings"
+					):
+						continue
+					var block_center := sp_city.block_center(i, j)
+					var coord := sp_city.cell_coord_at(block_center)
+					if not sp_cache.has(coord):
+						sp_cache[coord] = sp_city.plan_cell(coord)
+					var plan: CityCellPlan = sp_cache[coord]
+					var by_edge := {}
+					for raw in plan.street_props:
+						var entry := raw as Dictionary
+						var origin: Vector3 = (entry["transform"] as Transform3D).origin
+						if sp_city.block_at_world(origin) != Vector2i(i, j):
+							continue
+						var outward := origin - block_center
+						outward.y = 0.0
+						if outward.length_squared() < 0.01:
+							continue
+						var edge := Vector2i(
+							roundi(outward.x / 19.38), roundi(outward.z / 19.38)
+						)
+						if not by_edge.has(edge):
+							by_edge[edge] = []
+						(by_edge[edge] as Array).append(entry)
+					for edge in by_edge:
+						var entries: Array = by_edge[edge]
+						var outward := Vector3(edge.x, 0.0, edge.y)
+						if outward.length_squared() < 0.5:
+							continue
+						outward = outward.normalized()
+						var anchor: Dictionary = entries[0]
+						var anchor_kinds := 0
+						var anchor_has_kiosk := false
+						var anchor_score := -1
+						for raw_anchor in entries:
+							var anchor_origin: Vector3 = (
+								(raw_anchor as Dictionary)["transform"] as Transform3D
+							).origin
+							var kinds := {}
+							for raw_other in entries:
+								var other_origin: Vector3 = (
+									(raw_other as Dictionary)["transform"] as Transform3D
+								).origin
+								if anchor_origin.distance_to(other_origin) <= 12.0:
+									kinds[String(raw_other["kind"])] = true
+							var candidate_score := (
+								kinds.size() * 10
+								+ (5 if kinds.has("poster_kiosk") else 0)
+							)
+							if candidate_score > anchor_score:
+								anchor_score = candidate_score
+								anchor_kinds = kinds.size()
+								anchor_has_kiosk = kinds.has("poster_kiosk")
+								anchor = raw_anchor
+						var score := (
+							anchor_kinds * 100
+							+ (50 if anchor_has_kiosk else 0)
+							+ mini(entries.size(), 9)
+						)
+						if score > sp_best_score:
+							sp_best_score = score
+							sp_best = {
+								"anchor": anchor,
+								"entries": entries,
+								"outward": outward,
+							}
+			if sp_best.is_empty():
+				push_warning("[Screenshot] No Lowline street props found")
+				return
+			var sp_anchor: Transform3D = (sp_best["anchor"] as Dictionary)["transform"]
+			var sp_outward: Vector3 = sp_best["outward"]
+			var sp_tangent := Vector3(-sp_outward.z, 0.0, sp_outward.x)
+			var sp_along := 0.0
+			var sp_centroid := Vector3.ZERO
+			var sp_near_count := 0
+			for raw in sp_best["entries"]:
+				var origin: Vector3 = (raw["transform"] as Transform3D).origin
+				if origin.distance_to(sp_anchor.origin) <= 14.0:
+					sp_along += (origin - sp_anchor.origin).dot(sp_tangent)
+					sp_centroid += origin
+					sp_near_count += 1
+			sp_centroid /= float(sp_near_count)
+			var sp_side := 1.0 if sp_along >= 0.0 else -1.0
+			var sp_spot := (
+				sp_centroid + sp_outward * 6.4 - sp_tangent * sp_side * 1.8
+			)
+			sp_spot.y = 0.2
+			player.global_position = sp_spot
+			var sp_target := sp_centroid + Vector3(0.0, 1.15, 0.0)
+			if camera_rig != null:
+				camera_rig.rotation.y = atan2(
+					-(sp_target.x - sp_spot.x), -(sp_target.z - sp_spot.z)
+				)
+				camera_rig.set_look_pitch(-0.08)
 		"landmark":
 			# The Lowline landmark sign reads from the street south of the
 			# tower: stand in first person on the road and look straight up at

@@ -123,8 +123,8 @@ vehicles and world state. Playtest with 5 people outside the project.
 
 **Goal:** prove the visual and narrative quality bar.
 
-- Art-pass one district (Lowline) with kits, signage, props, and interiors (street kit, club and
-  hotel interiors, and landmark sign landed; wider street prop kit remains)
+- Art-pass one district (Lowline) with kits, signage, props, and interiors (street kit, wider
+  prop kit, club and hotel interiors, and landmark sign landed)
 - Six authored missions with dialogue, VO placeholders, and branching approaches (six-contract
   catalog, sequential unlocks, phone start, save progression, dialogue, VO cue hooks, and
   foot/car and counter/kerb branches done; recorded VO remains)
@@ -209,5 +209,5 @@ five pedestrian silhouettes with eight jacket tints and per-walker height, three
 with per-officer
 height, and the player body. E5-2's branching approaches are built: counter/kerb hand-offs,
 foot/car tails and escapes, a timed café-block route in Last Light, and per-approach heat and
-dialogue. Recorded mission VO, the wider Lowline street prop kit, signing/notarisation, platform
-launch checks, and the public release remain.
+dialogue. Recorded mission VO, signing/notarisation, platform launch checks, and the public
+release remain.

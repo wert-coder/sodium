@@ -3521,6 +3521,241 @@ func _create_street_furniture(plan: CityCellPlan) -> void:
 	_create_bollards(plan.bollards)
 	_create_manholes(plan.manholes)
 	_create_drains(plan.drains)
+	_create_street_props(plan.street_props)
+
+
+## Lowline's wider prop kit. Poster columns and bike hoops need non-box
+## primitives, so their bodies weld into the shared street-furniture batch;
+## coloured boxes (news boxes, cabinets, boards, bike frames) ride the existing
+## per-instance colour MultiMesh. Every family contributes one coarse collision
+## box to the cell's shared prop body.
+func _create_street_props(props: Array[Dictionary]) -> void:
+	if props.is_empty():
+		return
+	var metal: Array[Transform3D] = []
+	var dark: Array[Transform3D] = []
+	var concrete: Array[Transform3D] = []
+	var kiosk_bases: Array[Transform3D] = []
+	var kiosk_bodies: Array[Transform3D] = []
+	var kiosk_bands: Array[Transform3D] = []
+	var kiosk_band_colors: Array[Color] = []
+	var box_props: Array[Transform3D] = []
+	var box_colors: Array[Color] = []
+	var wheels: Array[Transform3D] = []
+
+	for raw in props:
+		var prop := raw as Dictionary
+		var transform := prop["transform"] as Transform3D
+		var kind := String(prop.get("kind", ""))
+		var color: Color = prop.get("color", Color("#586863"))
+		var accent: Color = prop.get("accent", color)
+		match kind:
+			"poster_kiosk":
+				kiosk_bases.append(transform * Transform3D(
+					Basis.IDENTITY, Vector3(0, 0.09, 0)
+				))
+				kiosk_bodies.append(transform * Transform3D(
+					Basis.IDENTITY, Vector3(0, 1.23, 0)
+				))
+				kiosk_bands.append(transform * Transform3D(
+					Basis.IDENTITY, Vector3(0, 1.45, 0)
+				))
+				kiosk_band_colors.append(color)
+				metal.append(transform * _scaled_offset(
+					Vector3(0.98, 0.12, 0.98), Vector3(0, 2.34, 0)
+				))
+				_add_prop_cylinder(
+					Transform3D(
+						Basis.IDENTITY,
+						transform.origin + Vector3(0, 1.23, 0)
+					),
+					0.48,
+					2.30
+				)
+			"news_box":
+				metal.append(transform * _scaled_offset(
+					Vector3(0.30, 0.28, 0.30), Vector3(0, 0.14, 0)
+				))
+				box_props.append(transform * _scaled_offset(
+					Vector3(0.44, 0.86, 0.40), Vector3(0, 0.71, 0)
+				))
+				box_colors.append(color)
+				metal.append(transform * _scaled_offset(
+					Vector3(0.48, 0.06, 0.44), Vector3(0, 1.17, 0)
+				))
+				dark.append(transform * _scaled_offset(
+					Vector3(0.33, 0.42, 0.02), Vector3(0, 0.82, 0.21)
+				))
+				box_props.append(transform * _scaled_offset(
+					Vector3(0.12, 0.045, 0.02), Vector3(0.10, 0.47, 0.21)
+				))
+				box_colors.append(accent)
+				_add_prop_box(
+					transform * Transform3D(
+						Basis.IDENTITY, Vector3(0, 0.61, 0)
+					),
+					Vector3(0.46, 1.22, 0.42)
+				)
+			"bike_rack":
+				for hoop_x in [-0.6, 0.0, 0.6]:
+					for hoop_z in [-0.32, 0.32]:
+						metal.append(transform * _scaled_offset(
+							Vector3(0.055, 0.86, 0.055),
+							Vector3(hoop_x, 0.43, hoop_z)
+						))
+					metal.append(transform * _scaled_offset(
+						Vector3(0.055, 0.055, 0.70),
+						Vector3(hoop_x, 0.86, 0)
+					))
+				var bikes := [
+					{"x": -0.30, "tint": color},
+					{"x": 0.30, "tint": accent},
+				]
+				for bike in bikes:
+					var bx: float = bike["x"]
+					var tint: Color = bike["tint"]
+					for wheel_z in [-0.35, 0.35]:
+						wheels.append(transform * Transform3D(
+							Basis(Vector3.BACK, PI * 0.5),
+							Vector3(bx, 0.29, wheel_z)
+						))
+					# Top tube, down tube, seat post, saddle, head post, bars.
+					box_props.append(transform * _scaled_offset(
+						Vector3(0.045, 0.045, 0.58),
+						Vector3(bx, 0.60, 0.02)
+					))
+					box_colors.append(tint)
+					box_props.append(transform * Transform3D(
+						Basis(Vector3.RIGHT, -0.48).scaled(
+							Vector3(0.045, 0.045, 0.68)
+						),
+						Vector3(bx, 0.445, -0.05)
+					))
+					box_colors.append(tint)
+					box_props.append(transform * _scaled_offset(
+						Vector3(0.045, 0.28, 0.045),
+						Vector3(bx, 0.74, -0.20)
+					))
+					box_colors.append(tint)
+					box_props.append(transform * _scaled_offset(
+						Vector3(0.12, 0.05, 0.22),
+						Vector3(bx, 0.88, -0.22)
+					))
+					box_colors.append(tint)
+					box_props.append(transform * _scaled_offset(
+						Vector3(0.045, 0.34, 0.045),
+						Vector3(bx, 0.79, 0.32)
+					))
+					box_colors.append(tint)
+					box_props.append(transform * _scaled_offset(
+						Vector3(0.40, 0.045, 0.045),
+						Vector3(bx, 0.96, 0.32)
+					))
+					box_colors.append(tint)
+				_add_prop_box(
+					transform * Transform3D(
+						Basis.IDENTITY, Vector3(0, 0.55, 0)
+					),
+					Vector3(1.55, 1.05, 1.30)
+				)
+			"utility_cabinet":
+				concrete.append(transform * _scaled_offset(
+					Vector3(1.06, 0.10, 0.68), Vector3(0, 0.05, 0)
+				))
+				box_props.append(transform * _scaled_offset(
+					Vector3(0.92, 1.15, 0.52), Vector3(0, 0.68, 0)
+				))
+				box_colors.append(color)
+				metal.append(transform * _scaled_offset(
+					Vector3(0.98, 0.05, 0.58), Vector3(0, 1.28, 0)
+				))
+				for vent in 3:
+					dark.append(transform * _scaled_offset(
+						Vector3(0.52, 0.035, 0.02),
+						Vector3(0, 1.08 - vent * 0.08, 0.265)
+					))
+				dark.append(transform * _scaled_offset(
+					Vector3(0.02, 0.46, 0.02),
+					Vector3(0.22, 0.68, 0.265)
+				))
+				_add_prop_box(
+					transform * Transform3D(
+						Basis.IDENTITY, Vector3(0, 0.66, 0)
+					),
+					Vector3(0.96, 1.32, 0.58)
+				)
+			"sandwich_board":
+				var tilt := 0.30
+				var front := Basis(Vector3.RIGHT, -tilt)
+				var back := Basis(Vector3.RIGHT, tilt)
+				box_props.append(transform * Transform3D(
+					front.scaled(Vector3(0.64, 0.84, 0.035)),
+					Vector3(0, 0.42, 0.115)
+				))
+				box_colors.append(color)
+				box_props.append(transform * Transform3D(
+					back.scaled(Vector3(0.64, 0.84, 0.035)),
+					Vector3(0, 0.42, -0.115)
+				))
+				box_colors.append(color.darkened(0.12))
+				var panel_up := front * Vector3.UP
+				var panel_out := front * Vector3.BACK
+				for line_index in 3:
+					var line_y := -0.20 + line_index * 0.20
+					var line_width: float = [0.42, 0.32, 0.38][line_index]
+					box_props.append(transform * Transform3D(
+						front.scaled(Vector3(line_width, 0.045, 0.012)),
+						Vector3(0, 0.42, 0.115)
+						+ panel_up * line_y
+						+ panel_out * 0.024
+					))
+					box_colors.append(accent)
+				metal.append(transform * _scaled_offset(
+					Vector3(0.68, 0.045, 0.045), Vector3(0, 0.85, 0)
+				))
+				_add_prop_box(
+					transform * Transform3D(
+						Basis.IDENTITY, Vector3(0, 0.42, 0)
+					),
+					Vector3(0.68, 0.88, 0.44)
+				)
+
+	if not kiosk_bases.is_empty():
+		var base_mesh := CylinderMesh.new()
+		base_mesh.top_radius = 0.50
+		base_mesh.bottom_radius = 0.50
+		base_mesh.height = 0.18
+		base_mesh.radial_segments = 12
+		_batch_prop(kiosk_bases, base_mesh, _materials["metal"])
+
+		var body_mesh := CylinderMesh.new()
+		body_mesh.top_radius = 0.42
+		body_mesh.bottom_radius = 0.42
+		body_mesh.height = 2.10
+		body_mesh.radial_segments = 12
+		_batch_prop(kiosk_bodies, body_mesh, _materials["bin"])
+
+		var band_mesh := CylinderMesh.new()
+		band_mesh.top_radius = 0.435
+		band_mesh.bottom_radius = 0.435
+		band_mesh.height = 1.15
+		band_mesh.radial_segments = 12
+		_batch_prop(
+			kiosk_bands, band_mesh, _materials["metal"], kiosk_band_colors, 0.28
+		)
+
+	_batch_prop(metal, BoxMesh.new(), _materials["metal"])
+	_batch_prop(dark, BoxMesh.new(), _materials["grate"])
+	_batch_prop(concrete, BoxMesh.new(), _materials["planter"])
+	if not box_props.is_empty():
+		_batch_prop(box_props, BoxMesh.new(), _materials["metal"], box_colors)
+	if not wheels.is_empty():
+		var wheel_mesh := CylinderMesh.new()
+		wheel_mesh.height = 0.05
+		wheel_mesh.top_radius = 0.28
+		wheel_mesh.bottom_radius = 0.28
+		wheel_mesh.radial_segments = 10
+		_batch_prop(wheels, wheel_mesh, _materials["grate"])
 
 
 ## Sidewalk commerce is batched into a handful of meshes per cell. Café

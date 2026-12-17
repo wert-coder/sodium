@@ -908,7 +908,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
   mission fixtures, plus a simulated gamepad-only First Job run (551 checks).
-- The dedicated world acceptance scene adds 786 checks: clock/weather state, day/night/rain/site
+- The dedicated world acceptance scene adds 792 checks: clock/weather state, day/night/rain/site
   bed mixing, street-event selection and pacing, deterministic puddle
   and wet-grip behaviour, `CitySchedule` crowd/traffic rules, the shared animation state on the
   player/crowd/police, toe-based player stance planting with slope tilt, crowd and police curb
@@ -926,7 +926,7 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   camera tuck, NPC secondary activities (deterministic look/talk/phone/smoke/lean/sit selection,
   rain priority, street-bench and doorway queries, seated offset/blend, foreground phone prop, and
   shelter routing), view-mode and crouch switching, running pace, bleeding/bandaging,
-  street-furniture interaction, enterable ground-floor and upper-floor rooms, interior services
+  street-furniture interaction, Lowline street-prop planning, clustering, and collision, enterable ground-floor and upper-floor rooms, interior services
   and mission anchors, the contract desk's four job cards and contacts tab, the six-contract
   catalog with sequential unlock, phone contract start, arrival and heat steps, dialogue beats and
   voice cues, save/load progression, the phone's contracts, jobs, contacts, messages, modal, and

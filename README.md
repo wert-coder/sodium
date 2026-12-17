@@ -61,7 +61,7 @@ notarisation remain release-time work. See [demo-build.md](docs/05-production/de
 # Headless integration test (551 checks: missions, checkpoints, save slots, autosave, minimap/map, shop map glyphs, signals, economy, vehicles, directional damage and skid audio, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, radio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# World acceptance (786 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors including Lowline club and hotel lobbies, landmark signage, street furniture, contract desk, contacts, six-contract catalog/progression, mission dialogue, branching approaches, phone, and the save round-trip)
+# World acceptance (792 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors including Lowline club and hotel lobbies, landmark signage, street furniture, Lowline poster columns/newspaper boxes/bike racks/utility cabinets/sandwich boards, contract desk, contacts, six-contract catalog/progression, mission dialogue, branching approaches, phone, and the save round-trip)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
 
 # Economy acceptance (684 checks: shop panel rows/refusals, multi-box ammo quantities and reserve cap, repair/repaint/recovery rows, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, contact trust changes/save/load, safehouse rest, prompt precedence, ammo save/load)
@@ -274,6 +274,10 @@ for deadzones, sensitivity, and the full binding table.
 | Lowline at night | Lowline landmark |
 | --- | --- |
 | ![A rainy Lowline street at night with a teal neon band above the shopfronts, awnings, a lit shop, and the HUD and police panel labelled LOWLINE](docs/media/screenshot-lowline.png) | ![Looking up at the Lowline landmark tower at night, with an oversized gold sign board and neon underline on its lower tier, lit windows, and a neon crown band near the top](docs/media/screenshot-landmark.png) |
+
+| Lowline street prop kit |
+| --- |
+| ![A dusk Lowline curb with a teal-banded poster column and utility cabinet, a bike rack holding two parked bikes, teal and yellow newspaper boxes, a snack cart, and a chalk-lined sandwich board beside an open shop door](docs/media/screenshot-street-props.png) |
 
 | Rain puddles and wet asphalt |
 | --- |

@@ -87,6 +87,10 @@ var bins: Array[Transform3D] = []
 var bollards: Array[Transform3D] = []
 var manholes: Array[Transform3D] = []
 var drains: Array[Transform3D] = []
+## Lowline's wider street prop kit: {kind, transform, color, accent}, where
+## kind is poster_kiosk, news_box, bike_rack, utility_cabinet, or
+## sandwich_board. Kept generic so a new district prop only adds a kind.
+var street_props: Array[Dictionary] = []
 
 ## Lane paint clipped to this cell: {position, size, yaw}.
 var paint_center: Array[Transform3D] = []
