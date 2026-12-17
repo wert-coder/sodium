@@ -1,0 +1,144 @@
+{
+  "id": "clock_out",
+  "title": "Clock Out",
+  "giver": "Nell",
+  "reward": 1500,
+  "complete_objective": "Contract closed\nThe clock is just a clock again.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Nell",
+      "text": "A courier's been using the Ash Clock as a dead drop. I want what's in the satchel before his buyer comes back for it.",
+      "voice": "nell_clock_out_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Nell",
+      "text": "Under the clock. He drops it at the north side or at the kerb, depending on which way the wind blows.",
+      "voice": "nell_clock_out_meet"
+    },
+    {
+      "at": "satchel",
+      "speaker": "Nell",
+      "text": "The north side first. If he's already moved it, check the kerb.",
+      "voice": "nell_clock_out_satchel"
+    },
+    {
+      "at": "deliver",
+      "speaker": "Nell",
+      "text": "Take it to the west terrace and leave it with the boarding house. No questions.",
+      "voice": "nell_clock_out_deliver"
+    },
+    {
+      "at": "run",
+      "speaker": "Nell",
+      "text": "Buyer's here. Lose him before you touch the safehouse.",
+      "voice": "nell_clock_out_run"
+    },
+    {
+      "at": "complete",
+      "speaker": "Nell",
+      "text": "Clock's just a clock again. You're a natural at this.",
+      "voice": "nell_clock_out_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Nell under the Ash Clock",
+      "prompt": "{interact} \u2014 Talk to Nell",
+      "toast": "Nell: the satchel is by the clock tower",
+      "sound": "ui_confirm",
+      "position": [-486.0, 0.14, 63.0],
+      "anchor": "ash_clock",
+      "radius": 3.5,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "satchel",
+      "objective": "Take the satchel from the north side of the tower",
+      "prompt": "{interact} \u2014 Take satchel",
+      "toast": "Satchel secured",
+      "sound": "ui_confirm",
+      "position": [-486.0, 0.14, 45.0],
+      "anchor": "ash_clock_north",
+      "radius": 3.0,
+      "time_limit": 90.0,
+      "heat": 10.0,
+      "marker_color": "#F5C451",
+      "approaches": [
+        {
+          "id": "satchel_north",
+          "objective": "Take the satchel from the north side of the tower",
+          "prompt": "{interact} \u2014 Take satchel",
+          "toast": "Satchel secured",
+          "position": [-486.0, 0.14, 45.0],
+          "anchor": "ash_clock_north",
+          "radius": 3.0,
+          "heat": 10.0
+        },
+        {
+          "id": "satchel_kerb",
+          "objective": "Lift the satchel from the Ash Clock kerb drop",
+          "prompt": "{interact} \u2014 Take satchel",
+          "toast": "Satchel secured at the kerb",
+          "position": [-486.0, 0.14, 67.5],
+          "anchor": "ash_clock_kerb",
+          "radius": 3.0,
+          "time_limit": 60.0,
+          "heat": 5.0
+        }
+      ]
+    },
+    {
+      "id": "deliver",
+      "objective": "Deliver the satchel to the west terrace",
+      "prompt": "{interact} \u2014 Hand over satchel",
+      "toast": "Satchel delivered",
+      "sound": "ui_confirm",
+      "position": [-552.1, 0.12, 108.0],
+      "anchor": "home_ash_row_west",
+      "radius": 3.0,
+      "time_limit": 150.0,
+      "heat": 12.0,
+      "marker_color": "#F5C451"
+    },
+    {
+      "id": "run",
+      "objective": "Lose the buyer \u2014 reach the safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
+      "toast": "Buyer lost",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 60.0,
+      "arrive": true,
+      "marker_color": "#45E0D0",
+      "approaches": [
+        {
+          "id": "run_foot",
+          "when": {
+            "in_vehicle": false
+          },
+          "objective": "Lose the buyer on foot \u2014 reach the safehouse",
+          "position": [0.0, 0.2, 34.5],
+          "radius": 3.0,
+          "arrive": true,
+          "time_limit": 60.0
+        },
+        {
+          "id": "run_drive",
+          "when": {
+            "in_vehicle": true
+          },
+          "objective": "Outrun the buyer \u2014 park at the safehouse",
+          "position": [0.0, 0.2, 34.5],
+          "radius": 3.0,
+          "arrive": true,
+          "time_limit": 50.0
+        }
+      ]
+    }
+  ]
+}

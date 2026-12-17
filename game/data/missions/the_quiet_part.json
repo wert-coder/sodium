@@ -1,6 +1,7 @@
 {
   "id": "the_quiet_part",
   "title": "The Quiet Part",
+  "giver": "Rosa",
   "reward": 800,
   "complete_objective": "Contract closed\nThe collection board is quiet again.",
   "start_step": 0,

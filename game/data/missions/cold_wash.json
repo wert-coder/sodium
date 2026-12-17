@@ -1,0 +1,119 @@
+{
+  "id": "cold_wash",
+  "title": "Cold Wash",
+  "giver": "Nell",
+  "reward": 1250,
+  "complete_objective": "Contract closed\nClean books, clean street.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Nell",
+      "text": "I keep the rent book, and somebody's washing their debt through a second ledger. It's in the south terrace. Bring it to my front room and I'll do the arithmetic.",
+      "voice": "nell_cold_wash_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Nell",
+      "text": "You're the courier. Good. The south terrace, front room, a blue wash ledger. They won't hand it over if you ask nicely.",
+      "voice": "nell_cold_wash_meet"
+    },
+    {
+      "at": "ledger",
+      "speaker": "Nell",
+      "text": "South terrace. Take the ledger from the front room, or lift it off the doorstep if they've left it out.",
+      "voice": "nell_cold_wash_ledger"
+    },
+    {
+      "at": "return",
+      "speaker": "Nell",
+      "text": "Bring it back to my front room on the north terrace. Don't stop to read it.",
+      "voice": "nell_cold_wash_return"
+    },
+    {
+      "at": "leave",
+      "speaker": "Nell",
+      "text": "The numbers balance now. Get out of Ash Row before someone counts you.",
+      "voice": "nell_cold_wash_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Nell",
+      "text": "Clean books, clean street. I'll remember this on rent day.",
+      "voice": "nell_cold_wash_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Nell in her north-terrace front room",
+      "prompt": "{interact} \u2014 Talk to Nell",
+      "toast": "Nell: the wash ledger is on the south terrace",
+      "sound": "ui_confirm",
+      "position": [-477.0, 0.12, -13.6],
+      "anchor": "home_ash_row_north",
+      "radius": 3.0,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "ledger",
+      "objective": "Take the wash ledger from the south terrace",
+      "prompt": "{interact} \u2014 Take wash ledger",
+      "toast": "Wash ledger secured",
+      "sound": "ui_confirm",
+      "position": [-474.3, 0.12, 216.0],
+      "anchor": "home_ash_row_south",
+      "radius": 3.0,
+      "time_limit": 180.0,
+      "heat": 6.0,
+      "marker_color": "#F5C451",
+      "approaches": [
+        {
+          "id": "ledger_front",
+          "objective": "Take the wash ledger from the south terrace front room",
+          "prompt": "{interact} \u2014 Take wash ledger",
+          "toast": "Wash ledger secured",
+          "position": [-474.3, 0.12, 216.0],
+          "anchor": "home_ash_row_south",
+          "radius": 3.0,
+          "heat": 6.0
+        },
+        {
+          "id": "ledger_kerb",
+          "objective": "Lift the wash ledger from the south terrace doorstep",
+          "prompt": "{interact} \u2014 Lift ledger from the doorstep",
+          "toast": "Wash ledger lifted from the doorstep",
+          "position": [-468.1, 0.12, 216.0],
+          "anchor": "home_ash_row_south_kerb",
+          "radius": 3.0,
+          "heat": 3.0
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "objective": "Bring the wash ledger back to Nell",
+      "prompt": "{interact} \u2014 Hand over ledger",
+      "toast": "Nell has the books",
+      "sound": "ui_confirm",
+      "position": [-477.0, 0.12, -13.6],
+      "anchor": "home_ash_row_north",
+      "radius": 3.0,
+      "time_limit": 120.0,
+      "heat": 8.0,
+      "marker_color": "#F5C451"
+    },
+    {
+      "id": "leave",
+      "objective": "Leave Ash Row \u2014 reach the safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

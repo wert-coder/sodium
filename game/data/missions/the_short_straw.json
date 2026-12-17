@@ -1,6 +1,7 @@
 {
   "id": "the_short_straw",
   "title": "The Short Straw",
+  "giver": "Rosa",
   "reward": 650,
   "complete_objective": "Contract closed\nRosa owes you one.",
   "start_step": 0,

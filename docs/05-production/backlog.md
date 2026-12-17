@@ -1,7 +1,7 @@
 # Backlog
 
 **Status:** Active
-**Last updated:** 2026-12-15
+**Last updated:** 2026-12-17
 
 The backlog is ordered by value, not by ease. Priority: **P0** blocks the current milestone,
 **P1** required for the next milestone, **P2** valuable but deferrable, **P3** idea parking lot.
@@ -38,22 +38,16 @@ milestone grooming. Later epics stay in this view rather than being opened early
 
 ## Epic E2 — Core sandbox foundations (0.2)
 
-**In progress:** none. E2-1 audio, E2-2 sounds, E2-3 pause/settings, E2-4 data-driven missions,
-E2-5 checkpoints/fail/retry, E2-6 save v2, E2-7 minimap/map screen, E2-8 lane-graph traffic with
-fixed-time signals, E2-9 pedestrian navigation, E2-10 controller support and glyphs, E2-11
-streaming, E2-12 district-scale world expansion, E3-1 melee, E3-2 firearms, E3-3 death and
-respawn, E3-4 cover queries and cover AI, E3-5 police heat, patrols, foot pursuit, and officer
-combat, E3-6 pursuit cruisers and lockdown roadblocks, and E3-7 combat audio and feedback are
-complete. E4-1 shops, garage, safehouse, and repairs are complete, E4-2 vehicle purchase and
-persistence is complete, E4-3 repeatable delivery is complete, E4-4 repeatable theft is complete,
-and E4-5 intimidation is complete. E4-6 ambient events, E4-7 radio, E4-8 vehicle damage,
-repair, and wreck recovery, and E4-9 traffic crash reactions are complete. All Epic E4 stories
-are shipped. E5-2 six authored missions, progression, dialogue, VO cue hooks, and branching
-approaches are complete,
-E5-4 walk-up shop panels and shop map icons are complete, E5-3 contacts and relationship state are
-complete, E5-6's HUD/UI art pass and phone are complete, E5-7 rain weather and wet materials are
-complete, and E5-8's unsigned three-platform demo pipeline is complete; production-district art,
-recorded VO, characters, signing/notarisation, and the public release remain.
+**Status:** all E2 stories are shipped; E6-2 vehicle classes and bikes is the next active story.
+Epic E2 through E5 are shipped: audio,
+pause/settings, data-driven missions, checkpoints, save v2, minimap/map, traffic and pedestrian
+navigation, controller support, streaming, the district-scale city, melee, firearms, death,
+cover, police heat and pursuit, combat audio, shops, garage, safehouse, owned vehicles, courier,
+theft, intimidation, ambient events, radio, vehicle damage, traffic crash reactions, six authored
+missions, two contacts, Lowline art and interiors, the HUD/UI art pass and phone, rain, and the
+unsigned demo pipeline. E6-1 now adds Ash Row, the Ash Clock, the residential prop kit, six Ash
+Row contracts, Mara and Nell, and the `giver` credit path. Recorded VO, signing/notarisation,
+platform launch checks, and the public release remain.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -392,6 +386,21 @@ same version string. The packages are unsigned, so Gatekeeper and SmartScreen wa
 signing, notarisation, a Windows/Linux launch pass, and attaching the archives to a public release
 remain.
 
+**E6-1:** Ash Row is built as the second named district. The residential ring now displays
+`ASH ROW` on the HUD, map, and police panel; its central plaza at block `(6, 16)` carries a 43.5 m
+freestanding Ash Clock tower (brick plinth and shaft, stone cornices, corner pinnacles, four
+emissive cream clock faces with hands, slate roof, finial, and one solid collision box) instead of
+a fountain. The residential kerb kit adds one news box, one bike rack, one utility cabinet, two
+wheelie bins, one notice board, and one post box per block, all at least 0.65 m off the walking
+line and batched into the existing welded and per-instance-colour draws. Four terrace anchors
+(`home_ash_row_west/east/north/south`) resolve by dominant axis around the clock so contracts
+always reach four distinct homes, with `_kerb` variants. Six new contracts extend the catalog:
+Rent Day, Thin Walls, Second Bell (Mara), Cold Wash, Paper Trail, and Clock Out (Nell), each with
+at least two steps, one branching beat, start/beat/complete dialogue, and logical VO cues. The
+`MissionDefinition.giver` field now credits the authored contact instead of always Rosa. The
+phone and contract desk show twelve contracts and four contacts. The world suite grew from 792 to
+878 checks, police from 253 to 254, and an `ash_clock` capture joined the media set.
+
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
 | E5-1 | Art-pass Lowline district with kits (street kit landed) | P0 | XL | 0.5 |
@@ -407,7 +416,7 @@ remain.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
-| E6-1 | Second district + 6 missions | P0 | XL | 0.6 |
+| E6-1 | Second district + 6 missions (Ash Row, Ash Clock, Mara/Nell) | P0 | XL | 0.6 ✅ |
 | E6-2 | Vehicle classes + bikes | P1 | XL | 0.6 |
 | E6-3 | Third district + 8 missions | P0 | XL | 0.7 |
 | E6-4 | Story act 1 + radio stations | P0 | XL | 0.7 |

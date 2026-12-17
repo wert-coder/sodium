@@ -1,0 +1,119 @@
+{
+  "id": "rent_day",
+  "title": "Rent Day",
+  "giver": "Mara",
+  "reward": 950,
+  "complete_objective": "Contract closed\nRent day closes on time.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Mara",
+      "text": "Rent day, and one of my tenants thinks the clock makes him invisible. The envelope is on the north bench. Bring it to the boarding house.",
+      "voice": "mara_rent_day_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Mara",
+      "text": "You're late. The bench, north side of the tower. Grey envelope, no name.",
+      "voice": "mara_rent_day_meet"
+    },
+    {
+      "at": "collect",
+      "speaker": "Mara",
+      "text": "That's the one. Don't open it in the street; the whole row counts faster than I do.",
+      "voice": "mara_rent_day_collect"
+    },
+    {
+      "at": "handover",
+      "speaker": "Mara",
+      "text": "Bring it to the boarding house on the west terrace. Door or kerb, I don't care which.",
+      "voice": "mara_rent_day_handover"
+    },
+    {
+      "at": "vanish",
+      "speaker": "Mara",
+      "text": "Money's counted. Get off the row before his mates start asking who you are.",
+      "voice": "mara_rent_day_vanish"
+    },
+    {
+      "at": "complete",
+      "speaker": "Mara",
+      "text": "Rent day closes on time. Come back when you want steady work.",
+      "voice": "mara_rent_day_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Mara by the Ash Clock",
+      "prompt": "{interact} \u2014 Talk to Mara",
+      "toast": "Mara: the rent envelope is on the north bench",
+      "sound": "ui_confirm",
+      "position": [-486.0, 0.14, 63.0],
+      "anchor": "ash_clock",
+      "radius": 3.0,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "collect",
+      "objective": "Take the rent envelope from the north bench",
+      "prompt": "{interact} \u2014 Take rent envelope",
+      "toast": "Rent envelope secured",
+      "sound": "ui_confirm",
+      "position": [-486.0, 0.14, 45.0],
+      "anchor": "ash_clock_north",
+      "radius": 3.0,
+      "time_limit": 90.0,
+      "heat": 8.0,
+      "marker_color": "#F5C451"
+    },
+    {
+      "id": "handover",
+      "objective": "Hand the rent over at the west boarding house",
+      "prompt": "{interact} \u2014 Hand over rent",
+      "toast": "Rent handed over",
+      "sound": "ui_confirm",
+      "position": [-552.1, 0.12, 108.0],
+      "anchor": "home_ash_row_west",
+      "radius": 3.0,
+      "time_limit": 150.0,
+      "heat": 4.0,
+      "marker_color": "#F5C451",
+      "approaches": [
+        {
+          "id": "handover_front",
+          "objective": "Hand the rent over inside the west boarding house",
+          "prompt": "{interact} \u2014 Hand over rent",
+          "toast": "Rent handed over",
+          "position": [-552.1, 0.12, 108.0],
+          "anchor": "home_ash_row_west",
+          "radius": 3.0,
+          "heat": 4.0
+        },
+        {
+          "id": "handover_kerb",
+          "objective": "Leave the rent at the boarding-house kerb",
+          "prompt": "{interact} \u2014 Leave envelope at the kerb",
+          "toast": "Rent left at the kerb",
+          "position": [-558.3, 0.12, 108.0],
+          "anchor": "home_ash_row_west_kerb",
+          "radius": 3.0,
+          "heat": 2.0
+        }
+      ]
+    },
+    {
+      "id": "vanish",
+      "objective": "Lose the row \u2014 reach the safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
+      "toast": "Off Ash Row",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 80.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

@@ -45,7 +45,7 @@ macOS path.
 
 ```bash
 tools/build_demo.sh
-tools/build_demo.sh --version 0.5.0-dev --only macos
+tools/build_demo.sh --version 0.6.0-dev --only macos
 ```
 
 The script writes to `build/demo/<version>/`:

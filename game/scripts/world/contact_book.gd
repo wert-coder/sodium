@@ -1,12 +1,12 @@
 class_name ContactBook
 extends Node
-## Two named contacts and the relationship state that remembers them.
+## Named contacts and the relationship state that remembers them.
 ##
-## Contact definitions live here rather than in JSON because the slice has
-## exactly two and their trust rules are tied to the mission and side-job
-## signals. The book never pays money or starts work; it only records a saved
-## trust score, completed/failed counts, and the last reason it changed, so a
-## future phone or job tier can read one source of truth.
+## Contact definitions live here rather than in JSON because their trust rules
+## are tied to the mission and side-job signals. The book never pays money or
+## starts work; it only records a saved trust score, completed/failed counts,
+## and the last reason it changed, so the phone and contract desk can read one
+## source of truth.
 
 signal relationship_changed(
 	contact_id: String,
@@ -38,6 +38,30 @@ const CONTACTS := [
 			"Kade buys what the chop shop brings in and pays for pressure work. "
 			+ "Delivered cars and collected debts build trust; lost cars and "
 			+ "blown shakedowns do not."
+		),
+	},
+	{
+		"id": "mara",
+		"name": "Mara",
+		"role": "Landlady",
+		"start_trust": 10,
+		"summary": "Ash Row contracts and the boarding-house board.",
+		"detail": (
+			"Mara runs the boarding house on Ash Row and hears every rent-day "
+			+ "excuse. Keeping her terraces quiet and her tenants paying builds "
+			+ "her trust; blown deadlines do not."
+		),
+	},
+	{
+		"id": "nell",
+		"name": "Nell",
+		"role": "Bookkeeper",
+		"start_trust": 6,
+		"summary": "Ash Row ledgers and quiet collections.",
+		"detail": (
+			"Nell keeps the terrace rent book from her front room. Returned "
+			+ "ledgers and delivered books build her trust; missed hand-offs "
+			+ "and blown timers do not."
 		),
 	},
 ]
@@ -251,11 +275,32 @@ func _connect(node: Node, signal_name: String, handler: Callable) -> void:
 	node.connect(signal_name, handler)
 
 
+## Maps a contract's authored giver name to a relationship id. Unknown givers
+## fall back to Rosa, who hands out the first contract.
+static func contact_id_for_giver(giver: String) -> String:
+	var wanted := giver.strip_edges().to_lower()
+	for definition in CONTACTS:
+		if (
+			String(definition["id"]) == wanted
+			or String(definition["name"]).to_lower() == wanted
+		):
+			return String(definition["id"])
+	return "rosa"
+
+
 func _on_mission_completed(definition: MissionDefinition) -> void:
 	var title := "Mission"
+	var giver := "Rosa"
 	if definition != null:
 		title = definition.title
-	adjust("rosa", 10, "%s complete" % title, "completed", false)
+		giver = definition.giver
+	adjust(
+		contact_id_for_giver(giver),
+		10,
+		"%s complete" % title,
+		"completed",
+		false
+	)
 
 
 func _on_delivery_delivered(_payout: int) -> void:

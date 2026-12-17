@@ -186,11 +186,12 @@ and quantity step.
 
 ## Phone (E5-6, contracts E5-2)
 
-`P` opens a paused device with four tabs. `CONTRACTS` lists the six authored contracts in order
-with giver, step count, pay, brief, and derived status; only an `AVAILABLE` contract shows the
-`START CONTRACT` action, and starting it closes the phone and hands the definition to the mission
-runner. `JOBS` is the three repeatable side jobs only, with live status, distance, and pay.
-`CONTACTS` shows Rosa and Kade's tier, trust bar, next threshold, lifetime counts, and last reason.
+`P` opens a paused device with four tabs. `CONTRACTS` lists the twelve authored contracts in
+order with giver, step count, pay, brief, and derived status; only an `AVAILABLE` contract shows
+the `START CONTRACT` action, and starting it closes the phone and hands the definition to the
+mission runner. `JOBS` is the three repeatable side jobs only, with live status, distance, and
+pay. `CONTACTS` shows Rosa, Kade, Mara, and Nell's tier, trust bar, next threshold, lifetime
+counts, and last reason.
 `MESSAGES` lists the notification feed newest first with category colour and time. A city-map
 shortcut closes the phone into the full map. The phone never starts a side job, moves money, or
 changes the active contract except through the explicit start action, and it refuses to stack on

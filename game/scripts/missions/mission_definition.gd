@@ -10,6 +10,9 @@ const DEFAULT_MARKER_COLOR := "#FFC857"
 
 var id := ""
 var title := ""
+## Display name of the contact who gives the contract. The catalog uses the
+## same string; the contact book maps it to a relationship id on completion.
+var giver := "Rosa"
 var reward := 0
 var complete_objective := "Mission complete"
 var start_step := 0
@@ -50,6 +53,7 @@ static func from_dictionary(data: Dictionary, source := "mission") -> MissionDef
 	var definition := MissionDefinition.new()
 	definition.id = str(data["id"]).strip_edges()
 	definition.title = str(data["title"]).strip_edges()
+	definition.giver = str(data.get("giver", "Rosa")).strip_edges()
 	definition.reward = int(data.get("reward", 0))
 	definition.complete_objective = str(data.get("complete_objective", "Mission complete"))
 	definition.start_step = int(data.get("start_step", 0))
@@ -135,6 +139,8 @@ static func validate(data: Dictionary) -> PackedStringArray:
 		errors.append("id is required")
 	if str(data.get("title", "")).strip_edges().is_empty():
 		errors.append("title is required")
+	if data.has("giver") and str(data.get("giver", "")).strip_edges().is_empty():
+		errors.append("giver must not be empty when present")
 	if int(data.get("reward", 0)) < 0:
 		errors.append("reward must be zero or positive")
 

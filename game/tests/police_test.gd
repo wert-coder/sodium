@@ -91,6 +91,7 @@ func _check_tier_math() -> void:
 	_check(PoliceDirector.tier_for_value(80.0) == 3, "heat at lockdown raises the top tier")
 	_check(PoliceDirector.tier_for_value(100.0) == 3, "maximum heat stays at lockdown")
 	_check(PoliceDirector.district_name(0) == "DOWNTOWN", "downtown district name resolves")
+	_check(PoliceDirector.district_name(2) == "ASH ROW", "Ash Row district name resolves")
 	_check(PoliceDirector.district_name(3) == "INDUSTRIAL", "industrial district name resolves")
 	_check(PoliceDirector.district_name(9) == "UNKNOWN", "invalid district name is rejected")
 	_check(PoliceDirector.state_name(0) == "CALM", "calm state name resolves")

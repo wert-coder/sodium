@@ -35,16 +35,17 @@ Every mission document uses this template:
 | Content needs | Art, audio, animation, VO, scripting |
 | Test plan | How QA proves it works |
 
-## Authored contract catalog — E5-2
+## Authored contract catalog — E5-2 / E6-1
 
-**Status:** Implemented (data-driven catalog, six contracts, branching approaches)
+**Status:** Implemented (data-driven catalog, twelve contracts, branching approaches)
 **Selection:** Phone → `CONTRACTS`
 **Progression:** Sequential; finishing a contract unlocks the next
 **Save:** `missions.completed` and `missions.active`; the `mission` block still owns the live run
 
-Six contracts form the 0.5 arc. They are fixed authored situations, not procedural jobs: every
-location resolves from the generated city through a named interior anchor, and the same seed
-produces the same rooms, doors, and counters.
+The first six contracts form the 0.5 Lowline arc. Six Ash Row contracts extend the same catalog in
+0.6, so the phone carries twelve authored situations in one fixed order. They are not procedural
+jobs: every location resolves from the generated city through a named interior or district anchor,
+and the same seed produces the same rooms, doors, and counters.
 
 | # | Contract | Giver | Goal | Pressure | Reward |
 | --- | --- | --- | --- | --- | --- |
@@ -54,6 +55,12 @@ produces the same rooms, doors, and counters.
 | 4 | **The Quiet Part** | Rosa | Watch a skimming collector, follow him, and make him talk | 45 s watch, 150 s tail, 20 heat | $800 |
 | 5 | **Rain Check** | Kade | Carry a waterproof case to a nervous buyer | 180 s delivery, 10 heat, 75 s escape | $900 |
 | 6 | **Last Light** | Rosa | Recover the ledger before the city gets louder | 120 s pickup, 35 heat, 90 s escape | $1,200 |
+| 7 | **Rent Day** | Mara | Lift a tenant's rent envelope from the Ash Clock bench and hand it over | 90 s pickup, 8 heat, 150 s hand-over, 80 s escape | $950 |
+| 8 | **Thin Walls** | Mara | Follow a loose-lipped lodger home and make him understand | 45 s watch, 150 s tail, 18 heat, 75 s escape | $1,050 |
+| 9 | **Second Bell** | Mara | Walk an outside collector off Ash Row before his round ends | 90 s cut-off, 150 s escort, 12 heat, 75 s escape | $1,150 |
+| 10 | **Cold Wash** | Nell | Recover a second rent ledger washing a debt clean | 180 s pickup, 6 heat, 120 s return, 75 s escape | $1,250 |
+| 11 | **Paper Trail** | Nell | Move the terrace rent book before the council auditor arrives | 150 s delivery, 8 heat, 70 s escape | $1,350 |
+| 12 | **Clock Out** | Nell | Take a dead-drop satchel from the Ash Clock before the buyer returns | 90 s pickup, 10 heat, 150 s delivery, 60 s escape | $1,500 |
 
 ### Contract beats
 
@@ -64,6 +71,16 @@ produces the same rooms, doors, and counters.
 | The Quiet Part | East-side watch of the collection board → west café tail → confrontation inside → safehouse |
 | Rain Check | East market case → south boutique buyer → safehouse |
 | Last Light | North office contact → east open office ledger → safehouse |
+| Rent Day | Ash Clock meet → north bench envelope → west boarding house → safehouse |
+| Thin Walls | North clock watch → east terrace tail → press inside or at the kerb → safehouse |
+| Second Bell | West boarding-house meet → clock north/kerb cut-off → east terrace kerb escort → safehouse |
+| Cold Wash | Nell's north front room → south terrace ledger → return north → safehouse |
+| Paper Trail | Nell's north front room → east terrace hand-off → safehouse |
+| Clock Out | Ash Clock meet → north/kerb satchel → west terrace drop → safehouse |
+
+The Ash Row contracts map their giver name to a relationship id: Mara's three contracts credit
+Mara, Nell's three credit Nell, and the Lowline contracts keep crediting Rosa or Kade. The mission
+JSON owns the `giver` field; `ContactBook` resolves it on completion instead of assuming Rosa.
 
 The catalog is ordered. Only the first contract starts active; each completion writes the finished
 id and unlocks the next entry. `LOCKED`, `AVAILABLE`, `ACTIVE`, `FAILED`, and `COMPLETE` are derived
@@ -76,18 +93,23 @@ still owns the active definition, step, timer, checkpoint, markers, failure, ret
 Starting from the phone changes the definition through the same `start_mission(path)` entry point
 the runner already used, so there is no second mission system.
 
-Every contract carries contact dialogue at its opening, key beats, and close. Rosa and Kade speak
-through the same sub-title band, and each line names a logical VO cue (`rosa_short_straw_counter`,
-`kade_heavy_weather_deliver`) so recorded audio can be dropped into `assets/audio/vo/` later
-without editing mission JSON. Recorded VO is still a production task; the subtitle is the source
-of truth, and a missing recording plays nothing.
+Every contract carries contact dialogue at its opening, key beats, and close. Rosa, Kade, Mara,
+and Nell speak through the same sub-title band, and each line names a logical VO cue
+(`rosa_short_straw_counter`, `kade_heavy_weather_deliver`, `mara_rent_day_start`,
+`nell_cold_wash_ledger`) so recorded audio can be dropped into `assets/audio/vo/` later without
+editing mission JSON. Recorded VO is still a production task; the subtitle is the source of truth,
+and a missing recording plays nothing.
 
 ### Methods and pressure
 
-Each contract uses real interiors and at least two approaches. The Short Straw can be walked or
-driven; Heavy Weather needs a car for its final leg but the player chooses which car and route; The
-Quiet Part can be tailed on foot or by car; Rain Check rewards a fast route through traffic; Last
-Light turns a short interior pickup into a district-wide escape.
+Each contract uses real interiors or named district anchors and at least two approaches. The Short
+Straw can be walked or driven; Heavy Weather needs a car for its final leg but the player chooses
+which car and route; The Quiet Part can be tailed on foot or by car; Rain Check rewards a fast
+route through traffic; Last Light turns a short interior pickup into a district-wide escape. The
+Ash Row contracts use the clock plaza and four terraces: Rent Day offers a front-room hand-over or
+a kerb drop, Thin Walls tails on foot or by car and presses inside or at the kerb, Second Bell cuts
+the collector off at the north bench or the clock kerb, Cold Wash takes the ledger from the front
+room or the doorstep, and Paper Trail and Clock Out switch their escapes between foot and car.
 
 Approaches are data, not a scripted choice. A step can declare an `approaches` array; each entry
 has its own `id`, target (`position`, optionally an `anchor`), and may override the prompt,
@@ -107,6 +129,12 @@ The shipped branches:
 | The Quiet Part | Tail on foot (150 s) | Shadow by car (90 s) | Confront inside the café (20 heat) or cut him off at the kerb (12 heat) |
 | Rain Check | Hand the case over at the boutique counter (10 heat) | Pass it off at the boutique kerb (5 heat) | The storm escape runs 75 s on foot or 60 s by car |
 | Last Light | Reach the safehouse directly (75 s) | Cut through the west café block (60 s), then reach the safehouse | The long route has its own dialogue and a fresh 75 s final leg |
+| Rent Day | Hand the envelope over inside the west boarding house (4 heat) | Leave it at the boarding-house kerb (2 heat) | Either hand-over closes the rent beat; the escape is the same |
+| Thin Walls | Tail on foot (150 s), then press inside (18 heat) | Shadow by car (90 s), then cut him off at the kerb (10 heat) | The tail and the confrontation each pick their own target |
+| Second Bell | Catch the collector at the north bench (90 s) | Cut him off at the Ash Clock kerb (75 s) | Both routes feed the east-terrace escort |
+| Cold Wash | Take the ledger from the south terrace front room (6 heat) | Lift it from the doorstep (3 heat) | The return to Nell keeps its own 120 s timer |
+| Paper Trail | Hand the book over inside the east terrace (8 heat) | Pass it over at the east terrace kerb (4 heat) | The escape switches between foot (70 s) and car (55 s) |
+| Clock Out | Take the satchel from the north side (10 heat) | Lift it from the clock kerb drop (5 heat) | The escape switches between foot (60 s) and car (50 s) |
 
 `heat` is a report to `PoliceDirector.report_crime()`, not a scripted chase. It raises the local
 meter and lets the existing patrol, wanted, and lockdown response react. A player can still finish
@@ -211,6 +239,7 @@ Missions are plain JSON so content can be edited without touching GDScript:
 {
   "id": "first_job",
   "title": "First Job",
+  "giver": "Rosa",
   "reward": 500,
   "complete_objective": "Mission complete\nExplore Nightfall City.",
   "start_step": 0,
@@ -269,6 +298,7 @@ Missions are plain JSON so content can be edited without touching GDScript:
 | --- | --- | --- |
 | `id` | yes | Stable identifier; saved with progress |
 | `title` | yes | HUD heading |
+| `giver` | no | Contact credited on completion; matches a `ContactBook` id or name, default `Rosa` |
 | `reward` | no | Cash added on the final step; default 0 |
 | `complete_objective` | no | HUD text after completion; default "Mission complete" |
 | `start_step` | no | Index into `steps`; default 0 |
@@ -284,7 +314,7 @@ Missions are plain JSON so content can be edited without touching GDScript:
 | `steps[].toast` | no | Toast shown when the step completes |
 | `steps[].sound` | no | Name from the `Sfx` library |
 | `steps[].position` | yes | `[x, y, z]` fallback world position; an anchor replaces it when it resolves |
-| `steps[].anchor` | no | Semantic interior anchor resolved against the generated city. `focus_reception` targets the forced spawn-office reception. Other named anchors select the nearest matching building to the plaza: `office_reception_north`, `office_open_east`, `shop_market_east`, `shop_boutique_south`, `shop_cafe_east`, and `shop_cafe_west`. Unknown anchors keep the authored position |
+| `steps[].anchor` | no | Semantic interior or district anchor resolved against the generated city. `focus_reception` targets the forced spawn-office reception. Other named anchors select the nearest matching building to the plaza: `office_reception_north`, `office_open_east`, `shop_market_east`, `shop_boutique_south`, `shop_cafe_east`, and `shop_cafe_west`. Ash Row adds the clock plaza anchors `ash_clock`, `ash_clock_north`, and `ash_clock_kerb`, and the four residential terrace anchors `home_ash_row_west`, `home_ash_row_east`, `home_ash_row_north`, and `home_ash_row_south` (with `_kerb` variants). Unknown anchors keep the authored position |
 | `steps[].radius` | no | Positive interaction radius; default 3 m |
 | `steps[].time_limit` | no | Seconds allowed for the step; omitted/0 disables the timer |
 | `steps[].vehicle_required` | no | Boolean. Once the player enters a vehicle, exiting fails the step; default false |
@@ -295,17 +325,18 @@ Missions are plain JSON so content can be edited without touching GDScript:
 
 `MissionDefinition.validate()` rejects malformed definitions and logs every error with the file
 path; the runner refuses to start an invalid mission instead of crashing. The validator also rejects
-an unknown `dialogue[].at`, two lines on the same beat, an empty speaker or text, and a voice cue
-that is not a lowercase identifier. `catalog.json` lists the
-six authored contracts in order and validates that each id matches its definition. `test_run.json`
-is a one-step example used by the smoke test to prove a second mission runs through the same code;
+an unknown `dialogue[].at`, two lines on the same beat, an empty speaker or text, an empty `giver`,
+and a voice cue that is not a lowercase identifier. `catalog.json` lists the twelve authored
+contracts in order and validates that each id matches its definition. `test_run.json` is a
+one-step example used by the smoke test to prove a second mission runs through the same code;
 `checkpoint_run.json` adds a vehicle-required step, a timed step, and a reward for the
 failure/retry checks.
 
 Anchors keep mission content independent of the city layout. The First Job pickup asks for
-`focus_reception`; the five authored contracts use the named office, market, boutique, and café
-anchors above. The runner resolves each anchor to the nearest matching room before building markers
-or checkpoints. An unknown anchor leaves the authored fallback in place.
+`focus_reception`; the Lowline contracts use the named office, market, boutique, and café anchors
+above, and the Ash Row contracts use the clock plaza and four terrace anchors. The runner resolves
+each anchor to the nearest matching room or terrace before building markers or checkpoints. An
+unknown anchor leaves the authored fallback in place.
 
 Each mission starts with a checkpoint at the player's position. Completing an objective moves the
 checkpoint to that objective and records the next active step. Death, leaving a vehicle-required
@@ -332,14 +363,15 @@ set and the same live contract.
 - [x] A `time_limit` step fails when its timer reaches zero.
 - [x] A mid-mission save restores the active step and checkpoint.
 - [x] Failing and retrying never duplicates markers or pays the reward twice.
-- [x] The catalog holds six contracts in a fixed unlock order.
+- [x] The catalog holds twelve contracts in a fixed unlock order.
 - [x] Completing a contract records it, unlocks the next, and offers it in the phone.
 - [x] Starting an available contract switches the runner to its definition and first beat.
 - [x] The phone refuses to start a locked, active, failed, or completed contract.
 - [x] Save/load restores the completed set and the active contract, including its step.
 - [x] A finished contract is not restored as active work.
 - [x] `arrive` steps advance on entry; `in_vehicle` steps wait for a car; `heat` reports once.
-- [x] All six contracts resolve their named interior anchors and pass the same validator.
+- [x] All twelve contracts resolve their named interior or district anchors and pass the same validator.
+- [x] Each contract's authored giver credits the matching `ContactBook` contact on completion.
 - [x] Each contract opens and closes with dialogue; every line names a speaker and a VO cue.
 - [x] Dialogue shows on the beat, clears on a line-less beat and on load, and never captures input.
 - [x] Unknown beats, duplicate lines, and malformed voice cues are rejected by the validator.

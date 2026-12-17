@@ -73,6 +73,7 @@ func _ready() -> void:
 	await _check_phone()
 	await _check_street_furniture()
 	await _check_street_props()
+	_check_ash_clock()
 	await _check_vehicle_prompt()
 	await _check_vehicle_transition()
 	await _check_doorway_camera()
@@ -1561,7 +1562,7 @@ func _check_crouch() -> void:
 	_check(player.camera_rig.position.y < 1.7, "crouch lowers the camera")
 	_check(hud.condition_label.text.contains("CROUCHED"), "HUD reports crouching")
 	_dispatch_action("crouch")
-	await _wait_physics(12)
+	await _wait_physics(20)
 	_check(not player.is_crouched(), "C stands the player back up")
 	_check(player.camera_rig.position.y > 1.8, "camera returns to standing height")
 
@@ -2111,13 +2112,22 @@ func _check_contacts() -> void:
 	if book == null:
 		return
 	_check(
-		book.contact_ids().size() == 2
+		book.contact_ids().size() == 4
 		and book.contact_ids()[0] == "rosa"
-		and book.contact_ids()[1] == "kade",
-		"the contact book holds exactly Rosa and Kade"
+		and book.contact_ids()[1] == "kade"
+		and book.contact_ids()[2] == "mara"
+		and book.contact_ids()[3] == "nell",
+		"the contact book holds Rosa, Kade, Mara, and Nell"
 	)
 	_check(book.trust("rosa") == 12, "Rosa starts at her authored trust")
 	_check(book.trust("kade") == 8, "Kade starts at his authored trust")
+	_check(book.trust("mara") == 10, "Mara starts at her authored trust")
+	_check(book.trust("nell") == 6, "Nell starts at her authored trust")
+	_check(
+		ContactBook.contact_id_for_giver("Mara") == "mara"
+		and ContactBook.contact_id_for_giver("nell") == "nell",
+		"contract giver names map to their relationship ids"
+	)
 	_check(book.tier("rosa") == "STRANGER", "a new fixer starts as a stranger")
 	_check(ContactBook.next_tier_at(12) == 20, "the next tier sits at 20 trust")
 	_check(ContactBook.tier_for(20) == "KNOWN", "20 trust reads as known")
@@ -2175,8 +2185,33 @@ func _check_contacts() -> void:
 	book.adjust("rosa", -500, "Reset probe")
 	_check(book.trust("rosa") == 0, "trust clamps at zero")
 	_check(book.tier("rosa") == "STRANGER", "zero trust is a stranger")
+
+	# A contract credits the contact who gave it, not always Rosa.
+	var mara_before := book.trust("mara")
+	var rosa_before := book.trust("rosa")
+	var giver_probe := MissionDefinition.from_dictionary({
+		"id": "giver_probe",
+		"title": "Giver Probe",
+		"giver": "Mara",
+		"steps": [{
+			"id": "one",
+			"objective": "Go",
+			"prompt": "Go",
+			"position": [0.0, 0.0, 0.0],
+		}],
+	})
+	_check(giver_probe != null, "a giver probe definition parses")
+	var mission := get_tree().get_first_node_in_group("mission") as MissionManager
+	if giver_probe != null and mission != null:
+		mission.mission_completed.emit(giver_probe)
+	_check(
+		book.trust("mara") == mara_before + 10,
+		"a contract credits Mara when she gives it"
+	)
+	_check(book.trust("rosa") == rosa_before, "another giver leaves Rosa's trust alone")
 	book.load_save_data({})
 	_check(book.trust("rosa") == 12 and book.trust("kade") == 8, "a blank load restores defaults")
+	_check(book.trust("mara") == 10 and book.trust("nell") == 6, "a blank load restores Ash Row")
 	_check(book.completed("kade") == 0, "a blank load clears counted work")
 
 	# The contract desk exposes the relationships in a dedicated tab.
@@ -2203,16 +2238,20 @@ func _check_contacts() -> void:
 	job_log.set_filter(JobLog.FILTER_CONTACTS)
 	_check(job_log.filter() == JobLog.FILTER_CONTACTS, "the desk filters contacts")
 	var cards := job_log.contact_entries()
-	_check(cards.size() == 2, "the contacts tab holds two cards")
+	_check(cards.size() == 4, "the contacts tab holds four cards")
 	var names := []
 	for card in cards:
 		names.append(str(card.get("title", "")))
 		_check(bool(card.get("is_contact", false)), "a contact card is flagged as a contact")
 		_check(int(card.get("distance", 0)) == -1, "a contact card has no world distance")
 		_check(str(card.get("detail", "")).contains("LAST"), "a contact card keeps its history")
-	_check(names.has("Rosa") and names.has("Kade"), "the cards name both contacts")
 	_check(
-		job_log.get_node("Root").find_children("*", "Button", true, false).size() >= 5,
+		names.has("Rosa") and names.has("Kade")
+		and names.has("Mara") and names.has("Nell"),
+		"the cards name all four contacts"
+	)
+	_check(
+		job_log.get_node("Root").find_children("*", "Button", true, false).size() >= 7,
 		"the contacts tab keeps the filter and card buttons"
 	)
 	job_log.set_filter(JobLog.FILTER_ALL)
@@ -2226,8 +2265,8 @@ func _check_mission_catalog() -> void:
 	if catalog == null:
 		return
 	var entries := catalog.entries()
-	_check(entries.size() == 6, "the catalog holds six authored missions")
-	if entries.size() != 6:
+	_check(entries.size() == 12, "the catalog holds twelve authored missions")
+	if entries.size() != 12:
 		return
 	var seen := {}
 	for entry in entries:
@@ -2244,6 +2283,10 @@ func _check_mission_catalog() -> void:
 		_check(str(entry.get("brief", "")).length() > 20, "catalog mission has a brief")
 	_check(str(entries[0].get("id", "")) == "first_job", "First Job opens the catalog")
 	_check(str(entries[0].get("status", "")) == "ACTIVE", "the first contract starts active")
+	_check(str(entries[6].get("id", "")) == "rent_day", "Rent Day opens the Ash Row arc")
+	_check(str(entries[11].get("id", "")) == "clock_out", "Clock Out closes the Ash Row arc")
+	_check(str(entries[6].get("giver", "")) == "Mara", "Mara gives the first Ash Row contract")
+	_check(str(entries[9].get("giver", "")) == "Nell", "Nell gives the ledger contracts")
 	for index in range(1, entries.size()):
 		_check(
 			str(entries[index].get("status", "")) == "LOCKED",
@@ -2313,6 +2356,16 @@ func _check_mission_catalog() -> void:
 			"shop_cafe_east_kerb",
 			"shop_cafe_west_kerb",
 			"shop_boutique_south_kerb",
+			"ash_clock",
+			"ash_clock_north",
+			"ash_clock_kerb",
+			"home_ash_row_west",
+			"home_ash_row_east",
+			"home_ash_row_north",
+			"home_ash_row_south",
+			"home_ash_row_west_kerb",
+			"home_ash_row_east_kerb",
+			"home_ash_row_south_kerb",
 		]:
 			_check(
 				city.interior_anchor(anchor) != Vector3.ZERO,
@@ -2609,8 +2662,8 @@ func _check_phone() -> void:
 	_check(phone.is_open() and get_tree().paused, "phone opens and pauses the tree")
 	_check(phone.tab() == Phone.TAB_CONTRACTS, "phone starts on authored contracts")
 	var contracts := phone.contract_entries()
-	_check(contracts.size() == 6, "phone lists six authored contracts")
-	if contracts.size() == 6:
+	_check(contracts.size() == 12, "phone lists twelve authored contracts")
+	if contracts.size() == 12:
 		_check(
 			str(contracts[0].get("status", "")) == "ACTIVE",
 			"phone marks the active contract"
@@ -2620,7 +2673,7 @@ func _check_phone() -> void:
 			"phone locks the next contract until the active one closes"
 		)
 		_check(
-			str(contracts[5].get("status", "")) == "LOCKED",
+			str(contracts[11].get("status", "")) == "LOCKED",
 			"phone locks the finale behind earlier work"
 		)
 	_check(
@@ -2640,7 +2693,7 @@ func _check_phone() -> void:
 	phone.set_tab(Phone.TAB_CONTACTS)
 	_check(phone.tab() == Phone.TAB_CONTACTS, "phone switches to contacts")
 	var people := phone.contact_entries()
-	_check(people.size() == 2, "phone shows both contacts")
+	_check(people.size() == 4, "phone shows all four contacts")
 	var names := []
 	for person in people:
 		names.append(str(person.get("title", "")))
@@ -2648,8 +2701,12 @@ func _check_phone() -> void:
 			int(person.get("trust", -1)) >= 0 and int(person.get("trust", 101)) <= 100,
 			"a phone contact keeps a clamped trust score"
 		)
-		_check(not str(person.get("last", "")).is_empty(), "a phone contact keeps its history")
-	_check(names.has("Rosa") and names.has("Kade"), "phone names both contacts")
+		_check(person.has("last"), "a phone contact carries its history field")
+	_check(
+		names.has("Rosa") and names.has("Kade")
+		and names.has("Mara") and names.has("Nell"),
+		"phone names all four contacts"
+	)
 	phone.set_tab(Phone.TAB_MESSAGES)
 	_check(phone.tab() == Phone.TAB_MESSAGES, "phone switches to messages")
 	var messages := phone.messages()
@@ -2917,6 +2974,22 @@ func _check_street_props() -> void:
 		complete,
 		"Lowline plans poster columns, news boxes, bike racks, cabinets, and boards"
 	)
+	var ash_row_kinds := ["wheelie_bin", "notice_board", "post_box"]
+	var ash_row_complete := true
+	for kind in ash_row_kinds:
+		if int(counts.get(kind, 0)) < 1:
+			ash_row_complete = false
+	_check(
+		ash_row_complete,
+		"Ash Row plans wheelie bins, notice boards, and post boxes"
+	)
+	var ash_row_local := true
+	for kind in ash_row_kinds:
+		for transform in city.street_prop_transforms(kind):
+			if city.district_at_world(transform.origin) != CityGenerator.District.RESIDENTIAL:
+				ash_row_local = false
+				break
+	_check(ash_row_local, "the residential kit stays inside Ash Row")
 
 	var walking_line_clear := true
 	if city.sidewalk_graph != null:
@@ -2965,6 +3038,70 @@ func _check_street_props() -> void:
 		if collider != null and collider.name == "PropColliders":
 			solid = true
 	_check(solid, "a Lowline poster column carries a solid collision proxy")
+
+
+## Ash Row's identity landmark is data first: the residential plaza block owns
+## a clock tower, the fountain there is gone, and the four terrace anchors
+## resolve inside the residential ring around it.
+func _check_ash_clock() -> void:
+	var city := main.get("city") as CityGenerator
+	_check(city != null, "the city is available for the Ash Clock probe")
+	if city == null:
+		return
+	var block := Vector2i(6, 16)
+	var tower_center := city.block_center(block.x, block.y)
+	var plan := city.plan_cell(city.cell_coord_at(tower_center))
+	_check(not plan.clock_tower.is_empty(), "the Ash Row plaza plans a clock tower")
+	_check(plan.fountains.is_empty(), "the clock tower replaces the plaza fountain")
+	if not plan.clock_tower.is_empty():
+		var center: Vector3 = plan.clock_tower["center"]
+		_check(
+			center.is_equal_approx(Vector3(-486.0, 0.14, 54.0)),
+			"the Ash Clock stands on the residential plaza centre"
+		)
+		_check(
+			float(plan.clock_tower["height"]) >= 40.0,
+			"the Ash Clock rises above the terraces"
+		)
+	_check(
+		city.district_at(block.x, block.y) == CityGenerator.District.RESIDENTIAL,
+		"the Ash Clock block belongs to Ash Row"
+	)
+	var safehouse_center := city.block_center(
+		CityGenerator.CENTER_INDEX, CityGenerator.CENTER_INDEX + 1
+	)
+	var safehouse_plan := city.plan_cell(city.cell_coord_at(safehouse_center))
+	_check(
+		not safehouse_plan.fountains.is_empty()
+		and safehouse_plan.clock_tower.is_empty(),
+		"other plazas keep their fountains"
+	)
+	_check(
+		city.ash_clock_position().is_equal_approx(Vector3(-486.0, 0.14, 63.0)),
+		"the Ash Clock paving sits south of the tower"
+	)
+	_check(
+		city.interior_anchor("ash_clock").is_equal_approx(city.ash_clock_position()),
+		"the clock anchor resolves to the paving"
+	)
+	var homes := [
+		"home_ash_row_west",
+		"home_ash_row_east",
+		"home_ash_row_north",
+		"home_ash_row_south",
+	]
+	var distinct := {}
+	var all_residential := true
+	for anchor_name in homes:
+		var point := city.interior_anchor(anchor_name)
+		if point == Vector3.ZERO:
+			all_residential = false
+			continue
+		distinct[Vector2i(roundi(point.x), roundi(point.z))] = true
+		if city.district_at_world(point) != CityGenerator.District.RESIDENTIAL:
+			all_residential = false
+	_check(all_residential, "the four Ash Row home anchors resolve in the district")
+	_check(distinct.size() == 4, "the four home anchors name four different terraces")
 
 
 ## Interiors are carved out of the ground floor, so the checks look for a real

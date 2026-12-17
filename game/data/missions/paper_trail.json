@@ -1,0 +1,124 @@
+{
+  "id": "paper_trail",
+  "title": "Paper Trail",
+  "giver": "Nell",
+  "reward": 1350,
+  "complete_objective": "Contract closed\nThe auditor reads last year's numbers.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Nell",
+      "text": "The council's auditor is coming for the terrace books. Collect the rent book from my front room and get it to the east terrace before he arrives.",
+      "voice": "nell_paper_trail_start"
+    },
+    {
+      "at": "pickup",
+      "speaker": "Nell",
+      "text": "North terrace, my front room. The book's on the table by the door.",
+      "voice": "nell_paper_trail_pickup"
+    },
+    {
+      "at": "deliver",
+      "speaker": "Nell",
+      "text": "East terrace. Hand it in at the front room or at the kerb; the door knows what to do with it.",
+      "voice": "nell_paper_trail_deliver"
+    },
+    {
+      "at": "vanish",
+      "speaker": "Nell",
+      "text": "Auditor's turning the corner. Don't be on Ash Row when he starts asking names.",
+      "voice": "nell_paper_trail_vanish"
+    },
+    {
+      "at": "complete",
+      "speaker": "Nell",
+      "text": "The book's safe and the auditor's reading last year's numbers. Well done.",
+      "voice": "nell_paper_trail_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "pickup",
+      "objective": "Collect the rent book from Nell's front room",
+      "prompt": "{interact} \u2014 Take rent book",
+      "toast": "Rent book secured",
+      "sound": "ui_confirm",
+      "position": [-477.0, 0.12, -13.6],
+      "anchor": "home_ash_row_north",
+      "radius": 3.0,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "deliver",
+      "objective": "Deliver the rent book to the east terrace",
+      "prompt": "{interact} \u2014 Hand over rent book",
+      "toast": "Rent book delivered",
+      "sound": "ui_confirm",
+      "position": [-441.0, 0.12, 93.8],
+      "anchor": "home_ash_row_east",
+      "radius": 3.0,
+      "time_limit": 150.0,
+      "heat": 8.0,
+      "marker_color": "#F5C451",
+      "approaches": [
+        {
+          "id": "deliver_front",
+          "objective": "Hand the rent book over inside the east terrace",
+          "prompt": "{interact} \u2014 Hand over rent book",
+          "toast": "Rent book delivered",
+          "position": [-441.0, 0.12, 93.8],
+          "anchor": "home_ash_row_east",
+          "radius": 3.0,
+          "heat": 8.0
+        },
+        {
+          "id": "deliver_kerb",
+          "objective": "Pass the rent book over at the east terrace kerb",
+          "prompt": "{interact} \u2014 Pass over rent book",
+          "toast": "Rent book handed over at the kerb",
+          "position": [-441.0, 0.12, 87.6],
+          "anchor": "home_ash_row_east_kerb",
+          "radius": 3.0,
+          "heat": 4.0
+        }
+      ]
+    },
+    {
+      "id": "vanish",
+      "objective": "Lose the auditor \u2014 reach the safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
+      "toast": "Auditor lost",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 70.0,
+      "arrive": true,
+      "marker_color": "#45E0D0",
+      "approaches": [
+        {
+          "id": "vanish_foot",
+          "when": {
+            "in_vehicle": false
+          },
+          "objective": "Lose the auditor on foot \u2014 reach the safehouse",
+          "position": [0.0, 0.2, 34.5],
+          "radius": 3.0,
+          "arrive": true,
+          "time_limit": 70.0
+        },
+        {
+          "id": "vanish_drive",
+          "when": {
+            "in_vehicle": true
+          },
+          "objective": "Outrun the auditor \u2014 park at the safehouse",
+          "position": [0.0, 0.2, 34.5],
+          "radius": 3.0,
+          "arrive": true,
+          "time_limit": 55.0
+        }
+      ]
+    }
+  ]
+}

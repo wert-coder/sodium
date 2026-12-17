@@ -30,6 +30,13 @@ const SAFEHOUSE_LOT := Rect2(-3.5, 34.3, 7.0, 9.0)
 ## from the original slice do not move when the city grows.
 const CENTER_INDEX := 15
 const SEED := 20261114
+## Ash Row's landmark: a freestanding clock tower on the residential plaza at
+## block (6, 16). The block is already a plaza, so forcing its kind and
+## swapping the fountain for the tower changes no other block's layout.
+const ASH_CLOCK_BLOCK := Vector2i(6, 16)
+const ASH_CLOCK_HEIGHT := 43.5
+## Mission and capture anchor on the paving south of the clock tower.
+const ASH_CLOCK_ANCHOR_OFFSET := Vector3(0.0, 0.14, 9.0)
 const TRAFFIC_COUNT := 48
 ## Ambient traffic is recycled like the crowd: a small working set stays around
 ## the player instead of spreading 48 cars over a 900 m grid where the street
@@ -163,10 +170,11 @@ const DISTRICT_STREET_STYLE := {
 	},
 }
 
-## Lowline's wider street prop kit. Only the commercial ring opts in; counts
-## and palettes are data so another district can adopt the kit without new
-## planner code. Placement uses its own seeded RNG and a hash of the block
-## centre, so the shared block RNG never moves and the city layout is stable.
+## District street prop kits. Counts and palettes are data so a district can
+## adopt the wider furniture set without new planner code. Placement uses its
+## own seeded RNG and a hash of the block centre, so the shared block RNG never
+## moves and the city layout stays stable. Lowline carries the poster columns
+## and shop boards; Ash Row carries the residential kit instead.
 const DISTRICT_PROP_STYLE := {
 	District.COMMERCIAL: {
 		"poster_kiosks": 1,
@@ -183,6 +191,29 @@ const DISTRICT_PROP_STYLE := {
 		"board_colors": [Color("#EFE7D6"), Color("#1F2C3A"), Color("#D8C5A0")],
 		"chalk_colors": [Color("#F5C451"), Color("#6FE3C1"), Color("#E5484D")],
 		"cabinet_color": Color("#586863"),
+	},
+	District.RESIDENTIAL: {
+		"news_boxes": 1,
+		"bike_racks": 1,
+		"utility_cabinets": 1,
+		"wheelie_bins": 2,
+		"notice_boards": 1,
+		"post_boxes": 1,
+		"bike_colors": [
+			Color("#7C8B73"), Color("#A26B4F"), Color("#5D7185"), Color("#C2A05C"),
+		],
+		"news_colors": [
+			Color("#8C3B32"), Color("#355E73"), Color("#B08A3E"), Color("#4E7A62"),
+		],
+		"bin_colors": [
+			Color("#3E5A4A"), Color("#4D5560"), Color("#6A4B3A"), Color("#3F5B6B"),
+		],
+		"notice_colors": [Color("#4E3A2C"), Color("#33463E"), Color("#3A3D52")],
+		"notice_paper_colors": [
+			Color("#E8DFC8"), Color("#D9CDAF"), Color("#C8D8C1"),
+		],
+		"post_colors": [Color("#2E5C8A"), Color("#7A3A32"), Color("#3F6B55")],
+		"cabinet_color": Color("#56615B"),
 	},
 }
 
@@ -319,6 +350,13 @@ func interior_anchor(anchor: String) -> Vector3:
 			var entry := raw as Dictionary
 			if bool(entry.get("focus", false)):
 				return entry["room_center"] as Vector3
+	if anchor == "ash_clock":
+		return ash_clock_position()
+	if anchor == "ash_clock_north":
+		var tower_center := _block_center(ASH_CLOCK_BLOCK.x, ASH_CLOCK_BLOCK.y)
+		return tower_center + Vector3(0.0, 0.14, -9.0)
+	if anchor == "ash_clock_kerb":
+		return ash_clock_position() + Vector3(0.0, 0.0, 4.5)
 	# A `_kerb` anchor is the pavement outside the same frontage, so a mission
 	# can offer an indoor counter and a kerbside hand-off as two approaches.
 	if anchor.ends_with("_kerb"):
@@ -367,9 +405,32 @@ func _anchor_building(anchor: String) -> Dictionary:
 			archetype = "shop"
 			layout = "cafe"
 			side = "west"
+		"home_ash_row_west":
+			archetype = "lobby"
+			layout = "home"
+			side = "west"
+		"home_ash_row_east":
+			archetype = "lobby"
+			layout = "home"
+			side = "east"
+		"home_ash_row_north":
+			archetype = "lobby"
+			layout = "home"
+			side = "north"
+		"home_ash_row_south":
+			archetype = "lobby"
+			layout = "home"
+			side = "south"
 		_:
 			return {}
 	var origin := Vector3(0.0, 0.0, 36.0)
+	var district_filter := -1
+	var ash_row_anchor := anchor.begins_with("home_ash_row_")
+	if ash_row_anchor:
+		# Ash Row contracts stage around the clock tower, so their front doors
+		# are the nearest terraces to that landmark rather than to the safehouse.
+		origin = ash_clock_tower_center()
+		district_filter = District.RESIDENTIAL
 	var best := {}
 	var best_distance := INF
 	for raw in enterable_buildings:
@@ -378,15 +439,34 @@ func _anchor_building(anchor: String) -> Dictionary:
 			continue
 		if String(entry.get("layout", "")) != layout:
 			continue
+		if (
+			district_filter >= 0
+			and int(entry.get("district", -1)) != district_filter
+		):
+			continue
 		var center: Vector3 = entry["center"]
-		if side == "north" and center.z >= -20.0:
-			continue
-		if side == "south" and center.z >= 0.0:
-			continue
-		if side == "east" and center.x <= 0.0:
-			continue
-		if side == "west" and center.x >= 0.0:
-			continue
+		if ash_row_anchor:
+			# Split the ring into four quadrants around the clock so the four
+			# home anchors always name four different terraces.
+			var dx := center.x - origin.x
+			var dz := center.z - origin.z
+			if side == "north" and not (dz < 0.0 and absf(dz) >= absf(dx)):
+				continue
+			if side == "south" and not (dz > 0.0 and absf(dz) >= absf(dx)):
+				continue
+			if side == "east" and not (dx > 0.0 and absf(dx) > absf(dz)):
+				continue
+			if side == "west" and not (dx < 0.0 and absf(dx) > absf(dz)):
+				continue
+		else:
+			if side == "north" and center.z >= -20.0:
+				continue
+			if side == "south" and center.z >= 0.0:
+				continue
+			if side == "east" and center.x <= 0.0:
+				continue
+			if side == "west" and center.x >= 0.0:
+				continue
 		var distance := center.distance_squared_to(origin)
 		if distance < best_distance:
 			best_distance = distance
@@ -1094,6 +1174,7 @@ func _plan_block(i: int, j: int) -> Dictionary:
 	var street_benches: Array[Transform3D] = []
 	var planters: Array[Transform3D] = []
 	var fountains: Array[Dictionary] = []
+	var clock_tower := {}
 	var commerce := {}
 
 	if kind == "buildings":
@@ -1117,6 +1198,14 @@ func _plan_block(i: int, j: int) -> Dictionary:
 		benches = plaza["benches"]
 		planters = plaza["planters"]
 		fountains = plaza["fountains"]
+		if i == ASH_CLOCK_BLOCK.x and j == ASH_CLOCK_BLOCK.y:
+			# The tower replaces the fountain on the same paving. Trees,
+			# benches, and paths stay where the plaza plan put them.
+			fountains.clear()
+			clock_tower = {
+				"center": Vector3(center.x, 0.14, center.z),
+				"height": ASH_CLOCK_HEIGHT,
+			}
 
 	# Keep the existing draw order for the shared block RNG. The wider prop
 	# kit runs after the shared hardware and uses its own seed, so adding it
@@ -1150,6 +1239,7 @@ func _plan_block(i: int, j: int) -> Dictionary:
 		"street_benches": street_benches,
 		"planters": planters,
 		"fountains": fountains,
+		"clock_tower": clock_tower,
 		"commerce": commerce,
 		"furniture": furniture,
 		"props": props,
@@ -1305,6 +1395,9 @@ func _plan_street_props(
 	)))
 	var curb := BLOCK_SIZE * 0.5 - 0.62
 	var poster_colors: Array = style.get("poster_colors", [Color("#FF4FA3")])
+	var bike_colors: Array = style.get(
+		"bike_colors", style.get("poster_colors", [Color("#7C8B73")])
+	)
 
 	# The first poster column picks the block's busiest curb edge. The shared
 	# fixtures (news boxes, bike rack, cabinet) try that edge first, so most
@@ -1326,6 +1419,38 @@ func _plan_street_props(
 			"transform": Transform3D(Basis.IDENTITY, point),
 			"color": poster_colors[color_index],
 			"accent": poster_colors[(color_index + 1) % poster_colors.size()],
+		})
+
+	# Ash Row's community boards face the pavement from the same curb strip as
+	# the rest of the kit. One board per block keeps the notice density local.
+	for index in int(style.get("notice_boards", 0)):
+		var slot := _prop_curb_slot(
+			prop_rng, center, blocked, 1.05, 1, 0.0, curb, kiosk_edge
+		)
+		if slot.is_empty():
+			continue
+		if kiosk_edge < 0:
+			kiosk_edge = int(slot["edge"])
+		var points: Array = slot["points"]
+		var point: Vector3 = points[0]
+		blocked.append(point)
+		var notice_colors: Array = style.get(
+			"notice_colors", [Color("#4E3A2C")]
+		)
+		var paper_colors: Array = style.get(
+			"notice_paper_colors", [Color("#E8DFC8")]
+		)
+		props.append({
+			"kind": "notice_board",
+			"transform": Transform3D(
+				Basis(Vector3.UP, float(slot["yaw"])), point
+			),
+			"color": notice_colors[
+				prop_rng.randi_range(0, notice_colors.size() - 1)
+			],
+			"accent": paper_colors[
+				prop_rng.randi_range(0, paper_colors.size() - 1)
+			],
 		})
 
 	var news_count := int(style.get("news_boxes", 0))
@@ -1350,6 +1475,51 @@ func _plan_street_props(
 					],
 				})
 
+	# Wheelie bins sit in a short run by the kerb, the way a terrace row puts
+	# them out the night before collection.
+	var bin_count := int(style.get("wheelie_bins", 0))
+	if bin_count > 0:
+		var bin_colors: Array = style.get("bin_colors", [Color("#3E5A4A")])
+		var slot := _prop_curb_slot(
+			prop_rng, center, blocked, 0.66, bin_count, 0.74, curb, kiosk_edge
+		)
+		if not slot.is_empty():
+			var points: Array = slot["points"]
+			var yaw: float = float(slot["yaw"])
+			var color_offset := prop_rng.randi_range(0, bin_colors.size() - 1)
+			for index in points.size():
+				var point: Vector3 = points[index]
+				blocked.append(point)
+				props.append({
+					"kind": "wheelie_bin",
+					"transform": Transform3D(Basis(Vector3.UP, yaw), point),
+					"color": bin_colors[(color_offset + index) % bin_colors.size()],
+					"accent": bin_colors[
+						(color_offset + index + 1) % bin_colors.size()
+					],
+				})
+
+	for index in int(style.get("post_boxes", 0)):
+		var slot := _prop_curb_slot(
+			prop_rng, center, blocked, 0.62, 1, 0.0, curb, kiosk_edge
+		)
+		if slot.is_empty():
+			continue
+		var points: Array = slot["points"]
+		var point: Vector3 = points[0]
+		blocked.append(point)
+		var post_colors: Array = style.get("post_colors", [Color("#2E5C8A")])
+		props.append({
+			"kind": "post_box",
+			"transform": Transform3D(
+				Basis(Vector3.UP, float(slot["yaw"])), point
+			),
+			"color": post_colors[
+				prop_rng.randi_range(0, post_colors.size() - 1)
+			],
+			"accent": Color("#D8C9A4"),
+		})
+
 	for index in int(style.get("bike_racks", 0)):
 		var slot := _prop_curb_slot(
 			prop_rng, center, blocked, 1.15, 1, 0.0, curb, kiosk_edge
@@ -1359,15 +1529,15 @@ func _plan_street_props(
 		var points: Array = slot["points"]
 		var point: Vector3 = points[0]
 		blocked.append(point)
-		var frame_index := prop_rng.randi_range(0, poster_colors.size() - 1)
+		var frame_index := prop_rng.randi_range(0, bike_colors.size() - 1)
 		props.append({
 			"kind": "bike_rack",
 			"transform": Transform3D(
 				Basis(Vector3.UP, float(slot["yaw"])), point
 			),
-			"color": poster_colors[frame_index],
-			"accent": poster_colors[
-				(frame_index + 2) % poster_colors.size()
+			"color": bike_colors[frame_index],
+			"accent": bike_colors[
+				(frame_index + 2) % bike_colors.size()
 			],
 		})
 
@@ -1523,6 +1693,16 @@ func street_prop_transforms(kind := "") -> Array[Transform3D]:
 	return result
 
 
+## World position of the Ash Clock paving where missions and captures stage.
+func ash_clock_position() -> Vector3:
+	return _block_center(ASH_CLOCK_BLOCK.x, ASH_CLOCK_BLOCK.y) + ASH_CLOCK_ANCHOR_OFFSET
+
+
+## World position of the Ash Clock tower's centre.
+func ash_clock_tower_center() -> Vector3:
+	return _block_center(ASH_CLOCK_BLOCK.x, ASH_CLOCK_BLOCK.y)
+
+
 func _choose_block_kind(
 	i: int,
 	j: int,
@@ -1535,6 +1715,9 @@ func _choose_block_kind(
 		return "plaza"
 	if i == CENTER_INDEX + 1 and j == CENTER_INDEX:
 		return "buildings"
+	# Ash Row's clock tower owns its plaza regardless of the district roll.
+	if i == ASH_CLOCK_BLOCK.x and j == ASH_CLOCK_BLOCK.y:
+		return "plaza"
 
 	var park_chance := 0.03
 	var plaza_chance := 0.02
@@ -2021,6 +2204,7 @@ func _attach_interior(
 	return {
 		"center": base,
 		"size": size,
+		"district": district,
 		"focus": is_focus,
 		"door": interior["door_center"],
 		"door_width": door_width,
@@ -2879,6 +3063,11 @@ func plan_cell(coord: Vector2i) -> CityCellPlan:
 			var fountain_center: Vector3 = fountain["center"]
 			if plan.rect.has_point(Vector2(fountain_center.x, fountain_center.z)):
 				plan.fountains.append(fountain)
+		var clock_tower: Dictionary = block.get("clock_tower", {})
+		if not clock_tower.is_empty():
+			var tower_center: Vector3 = clock_tower["center"]
+			if plan.rect.has_point(Vector2(tower_center.x, tower_center.z)):
+				plan.clock_tower = clock_tower
 
 		var furniture: Dictionary = block["furniture"]
 		_clip_furniture(plan.hydrants, furniture["hydrants"], plan.rect)

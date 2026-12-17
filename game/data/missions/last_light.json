@@ -1,6 +1,7 @@
 {
   "id": "last_light",
   "title": "Last Light",
+  "giver": "Rosa",
   "reward": 1200,
   "complete_objective": "Contract closed\nThe ledger burns. Rosa goes quiet.",
   "start_step": 0,

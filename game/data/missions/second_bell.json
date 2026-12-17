@@ -1,0 +1,118 @@
+{
+  "id": "second_bell",
+  "title": "Second Bell",
+  "giver": "Mara",
+  "reward": 1150,
+  "complete_objective": "Contract closed\nNo second bell for him.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Mara",
+      "text": "There's a collector working my doors with a smile and a clipboard. He starts at the clock. I want him off Ash Row before he reaches the second bell.",
+      "voice": "mara_second_bell_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Mara",
+      "text": "Took you long enough. He's at the north side of the tower, counting doors.",
+      "voice": "mara_second_bell_meet"
+    },
+    {
+      "at": "spot",
+      "speaker": "Mara",
+      "text": "That's him. Cut him off at the kerb or wait at the north bench, but don't let him finish his round.",
+      "voice": "mara_second_bell_spot"
+    },
+    {
+      "at": "walk",
+      "speaker": "Mara",
+      "text": "Walk him to the east terrace kerb. Make sure every tenant sees him leaving.",
+      "voice": "mara_second_bell_walk"
+    },
+    {
+      "at": "leave",
+      "speaker": "Mara",
+      "text": "He's gone and the row can breathe. Get back to the safehouse.",
+      "voice": "mara_second_bell_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Mara",
+      "text": "No second bell for him. The boarding house is yours when you need a door.",
+      "voice": "mara_second_bell_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Mara at the west boarding house",
+      "prompt": "{interact} \u2014 Talk to Mara",
+      "toast": "Mara: the collector starts at the clock",
+      "sound": "ui_confirm",
+      "position": [-552.1, 0.12, 108.0],
+      "anchor": "home_ash_row_west",
+      "radius": 3.0,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "spot",
+      "objective": "Catch the collector at the north side of the Ash Clock",
+      "prompt": "{interact} \u2014 Move on the collector",
+      "toast": "Collector cornered",
+      "sound": "ui_confirm",
+      "position": [-486.0, 0.14, 45.0],
+      "anchor": "ash_clock_north",
+      "radius": 3.5,
+      "time_limit": 90.0,
+      "arrive": true,
+      "marker_color": "#F5C451",
+      "approaches": [
+        {
+          "id": "spot_north",
+          "objective": "Catch the collector at the north side of the Ash Clock",
+          "position": [-486.0, 0.14, 45.0],
+          "anchor": "ash_clock_north",
+          "radius": 3.5,
+          "arrive": true,
+          "time_limit": 90.0
+        },
+        {
+          "id": "spot_kerb",
+          "objective": "Cut the collector off at the Ash Clock kerb",
+          "position": [-486.0, 0.14, 67.5],
+          "anchor": "ash_clock_kerb",
+          "radius": 4.0,
+          "arrive": true,
+          "time_limit": 75.0
+        }
+      ]
+    },
+    {
+      "id": "walk",
+      "objective": "Escort the collector to the east terrace kerb",
+      "prompt": "{interact} \u2014 Walk him off the block",
+      "toast": "Collector walked off the block",
+      "sound": "ui_confirm",
+      "position": [-441.0, 0.12, 87.6],
+      "anchor": "home_ash_row_east_kerb",
+      "radius": 4.0,
+      "time_limit": 150.0,
+      "arrive": true,
+      "heat": 12.0,
+      "marker_color": "#FF6B72"
+    },
+    {
+      "id": "leave",
+      "objective": "Leave Ash Row \u2014 reach the safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}
