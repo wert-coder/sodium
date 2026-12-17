@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.5 — Production district (in progress); six authored contracts with dialogue, district-scale city with PBR materials, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and two contacts with saved trust playable
+**Status:** Milestone 0.6 — Content build (in progress); twelve authored contracts with dialogue, district-scale city with PBR materials, Ash Row's second district and clock tower, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and four contacts with saved trust playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/sodium/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
@@ -12,8 +12,9 @@
 Sodium is an independent open-world game set in Nightfall City, inspired by the *structure* of
 classic crime sandboxes: a dense city, drivable vehicles, pedestrian life, missions, and the
 freedom to ignore all of it. The current build is a **district-scale city** — 31 × 31 blocks across
-about 1.66 km, with downtown, commercial, residential, and industrial neighbourhoods, PBR streets
-and facades, streamed interiors, a living crowd, and layered city audio.
+about 1.66 km, with downtown, commercial (Lowline), residential (Ash Row), and industrial
+neighbourhoods, PBR streets and facades, streamed interiors, a living crowd, and layered city
+audio.
 
 ---
 
@@ -61,7 +62,7 @@ notarisation remain release-time work. See [demo-build.md](docs/05-production/de
 # Headless integration test (551 checks: missions, checkpoints, save slots, autosave, minimap/map, shop map glyphs, signals, economy, vehicles, directional damage and skid audio, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, radio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# World acceptance (792 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors including Lowline club and hotel lobbies, landmark signage, street furniture, Lowline poster columns/newspaper boxes/bike racks/utility cabinets/sandwich boards, contract desk, contacts, six-contract catalog/progression, mission dialogue, branching approaches, phone, and the save round-trip)
+# World acceptance (878 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors including Lowline club and hotel lobbies, landmark signage, the Ash Row clock tower and anchors, street furniture, Lowline poster columns/newspaper boxes/bike racks/utility cabinets/sandwich boards, Ash Row wheelie bins/notice boards/post boxes, contract desk, four contacts, twelve-contract catalog/progression, mission dialogue, branching approaches, phone, and the save round-trip)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
 
 # Economy acceptance (684 checks: shop panel rows/refusals, multi-box ammo quantities and reserve cap, repair/repaint/recovery rows, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, contact trust changes/save/load, safehouse rest, prompt precedence, ammo save/load)
@@ -79,7 +80,7 @@ notarisation remain release-time work. See [demo-build.md](docs/05-production/de
 # Cover acceptance (48 checks: low/high classification, sight lines, scoring, agent states, drill wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/cover_test.tscn
 
-# Police acceptance (253 checks: per-district heat, thresholds, decay, delayed radio dispatch, patrol/investigate/search/chase, three liveries and duty kit, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, crew deployment and the twelve-officer roster cap, shunted-cruiser spin cap, siren lifecycle, lockdown roadblock, persistent cruiser wrecks, capped knockback, HUD, main wiring)
+# Police acceptance (254 checks: per-district heat, thresholds, decay, delayed radio dispatch, patrol/investigate/search/chase, three liveries and duty kit, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, crew deployment and the twelve-officer roster cap, shunted-cruiser spin cap, siren lifecycle, lockdown roadblock, persistent cruiser wrecks, capped knockback, HUD including the Ash Row district name, main wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/police_test.tscn
 
 # Ambient events acceptance (54 checks: deterministic scheduling, road/sidewalk staging, scripted race and breakdown motion, mugging interrupt and reward, single-event gating, actor cleanup)
@@ -122,7 +123,7 @@ Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`
 `first_person`, `crouch`, `jobs`, `phone`, `bench`, `facade`, `edge`, `coast`, `interior`,
 `interior_apartment`, `interior_boutique`, `interior_cafe`, `interior_club`, `interior_home`,
 `interior_hotel`, `interior_office`, `interior_pickup`, `interior_service`, `interior_upper`,
-`interior_upper_room`, `landmark`, `lowline`, `night_street`,
+`interior_upper_room`, `landmark`, `lowline`, `night_street`, `street_props`, `ash_clock`,
 `storefront`, `vehicle_prompt`, `vehicle_exit`, `vehicle_drive`, `vehicle_damage`, and
 `vehicle_skid`.
 Images are written to
@@ -279,6 +280,10 @@ for deadzones, sensitivity, and the full binding table.
 | --- |
 | ![A dusk Lowline curb with a teal-banded poster column and utility cabinet, a bike rack holding two parked bikes, teal and yellow newspaper boxes, a snack cart, and a chalk-lined sandwich board beside an open shop door](docs/media/screenshot-street-props.png) |
 
+| Ash Row and the Ash Clock |
+| --- |
+| ![A tall brick Ash Clock tower with a cream clock face and hands rising above Ash Row's brick terraces at dusk, with a blue wheelie bin and notice-box on the kerb, the HUD labelled ASH ROW · CALM, and the Rent Day objective](docs/media/screenshot-ash-clock.png) |
+
 | Rain puddles and wet asphalt |
 | --- |
 | ![A rainy dusk avenue with wet asphalt reflecting streetlights and shop windows, lane paint, and falling rain](docs/media/screenshot-puddles.png) |
@@ -293,11 +298,11 @@ for deadzones, sensitivity, and the full binding table.
 
 | Pause and audio settings | Mission failure and retry |
 | --- | --- |
-| ![Pause menu with audio, camera settings, save slots, quit, and the 0.5.0-dev build tag](docs/media/screenshot-pause.png) | ![Mission failed HUD with retry prompt](docs/media/screenshot-failed.png) |
+| ![Pause menu with audio, camera settings, save slots, quit, and the 0.6.0-dev build tag](docs/media/screenshot-pause.png) | ![Mission failed HUD with retry prompt](docs/media/screenshot-failed.png) |
 
 | Phone contracts |
 | --- |
-| ![Phone panel showing the six-contract catalog with one complete, the next available to start, and the remaining contracts locked, above the four tabs and city-map and close actions](docs/media/screenshot-phone.png) |
+| ![Phone panel showing the twelve-contract catalog with one complete, the next available to start, and the remaining contracts locked, above the four tabs and city-map and close actions](docs/media/screenshot-phone.png) |
 
 | Mission dialogue |
 | --- |
@@ -369,19 +374,21 @@ the issue tracker, pull requests, CI, and release assets.
   driveway on the plaza's west edge lets a car reach the garage and lot. Owned-car paint and
   condition are saved. The safehouse itself restores health, clears heat, and autosaves; ammo is
   saved with the player, and loading returns the owned car to its lot
-- Two contacts with relationship state: Rosa the fixer and Kade the fence start at 12 and 8
-  trust. Delivering parcels and finishing missions build Rosa; handing over cars and collecting
-  debts build Kade, while expiries and blown runs cost 2. Trust clamps to 100 and reads as
-  `STRANGER`, `KNOWN`, `TRUSTED`, or `INNER CIRCLE`, and saves with the game. The contract desk's
-  `CONTACTS` tab shows both scores, the next threshold, lifetime completed/failed counts, and the
-  last reason; a tier reached during a job is recorded in the notification log without replacing
-  the job's own payout or failure toast
+- Four contacts with relationship state: Rosa the fixer, Kade the fence, Mara the landlady, and
+  Nell the bookkeeper start at 12, 8, 10, and 6 trust. Delivering parcels and finishing missions
+  build Rosa; handing over cars and collecting debts build Kade, while expiries and blown runs
+  cost 2. Ash Row contracts credit Mara or Nell through each mission's authored `giver`, so a
+  payout cannot be counted twice. Trust clamps to 100 and reads as `STRANGER`, `KNOWN`,
+  `TRUSTED`, or `INNER CIRCLE`, and saves with the game. The contract desk's `CONTACTS` tab shows
+  every score, the next threshold, lifetime completed/failed counts, and the last reason; a tier
+  reached during a job is recorded in the notification log without replacing the job's own payout
+  or failure toast
 - Phone (`P`): a paused device with `CONTRACTS`, `JOBS`, `CONTACTS`, and `MESSAGES` tabs. Contracts
-  list the six authored missions in order with status, giver, steps, and pay; an available contract
-  starts from the phone. Jobs mirror the three side jobs with status, distance, and pay; contacts
-  show each trust bar, tier, next threshold, lifetime counts, and last reason; messages list the
-  notification feed newest first. A city-map shortcut closes the phone into the full map, and the
-  pause menu exposes the phone for controller users
+  list the twelve authored missions in order with status, giver, steps, and pay; an available
+  contract starts from the phone. Jobs mirror the three side jobs with status, distance, and pay;
+  contacts show each trust bar, tier, next threshold, lifetime counts, and last reason; messages
+  list the notification feed newest first. A city-map shortcut closes the phone into the full map,
+  and the pause menu exposes the phone for controller users
 - Per-district police heat: gunshots and pedestrian assaults raise a local meter that holds for
   8 s, then decays at 3/s. Six visible foot patrols walk the sidewalk graph with articulated rigs
   dressed as patrol, hi-vis traffic, or white-shirt sergeant officers, each with a badge, radio,
@@ -394,7 +401,9 @@ the issue tracker, pull requests, CI, and release assets.
   part of this pass
 - Procedurally generated 31 × 31-block city (~1.66 km) with four districts, tiered buildings,
   lit window grids, ground-floor storefronts, rooftop props, neon, parks, plazas, roads,
-  sidewalks, a full day-night cycle, five weather states, wet-grip handling, and rain puddles
+  sidewalks, a full day-night cycle, five weather states, wet-grip handling, and rain puddles.
+  The residential ring is Ash Row: working terraces around the 43.5 m Ash Clock tower, with
+  wheelie bins, notice boards, post boxes, bike racks, and utility cabinets on its kerbs
 - Time-and-weather schedules: rush-hour commuters hurry, nightlife lingers, rain sends the crowd
   indoors and shrinks the visible ring, and traffic flow follows the clock and road wetness
 - Layered city ambience: day and night traffic beds crossfade through dawn and dusk, rain and

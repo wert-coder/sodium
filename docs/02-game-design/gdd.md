@@ -283,15 +283,18 @@ Numbers are placeholders for testing feedback and save persistence. See
 
 ### 9.4 Contacts
 
-Two contacts remember how the player works. **Rosa** (fixer) starts at 12 trust and gains 4 for
-each delivered parcel, 10 for a completed mission, and loses 2 when a parcel expires. **Kade**
-(fence) starts at 8 and gains 6 for each car handed to the chop shop and 5 for each collected
-debt, losing 2 for an expiry, a shot, a beaten debtor, or a lost run. Trust is clamped to 0–100
-and reads as `STRANGER`, `KNOWN` (20), `TRUSTED` (50), or `INNER CIRCLE` (80). The contract desk's
-`CONTACTS` tab shows each score, the next threshold, lifetime completed/failed counts, and the
-last reason it moved. The book listens to job signals, so it can never pay twice or drift from
-the run that changed it. Trust saves with the game and older saves start both contacts at their
-authored values. Gating job tiers, prices, or protection on these scores is future work.
+Four contacts remember how the player works. **Rosa** (fixer) starts at 12 trust and gains 4 for
+each delivered parcel, 10 for a completed contract she gave, and loses 2 when a parcel expires.
+**Kade** (fence) starts at 8 and gains 6 for each car handed to the chop shop, 10 for a completed
+contract he gave, and 5 for each collected debt, losing 2 for an expiry, a shot, a beaten debtor,
+or a lost run. **Mara** (landlady) starts at 10 and **Nell** (bookkeeper) starts at 6; each gains
+10 when one of her three Ash Row contracts completes. A contract credits the contact named by its
+`giver` field. Trust is clamped to 0–100 and reads as `STRANGER`, `KNOWN` (20), `TRUSTED` (50),
+or `INNER CIRCLE` (80). The contract desk's `CONTACTS` tab shows each score, the next threshold,
+lifetime completed/failed counts, and the last reason it moved. The book listens to job signals,
+so it can never pay twice or drift from the run that changed it. Trust saves with the game and
+blank saves start all four contacts at their authored values. Gating job tiers, prices, or
+protection on these scores is future work.
 
 ## 10. UI and UX
 
@@ -355,7 +358,8 @@ subtitles, and motion toggles are not yet present. See [controls.md](controls.md
 
 1. **Core sandbox:** combat, police, shops, garage, three mission types, one art-passed district.
 2. **Vertical content:** six authored missions, two contacts, one safehouse, radio station.
-3. **City build:** four districts, 20 missions, vehicle classes, dynamic weather.
+3. **City build:** Ash Row's second district with six more contracts and two contacts, then four
+   districts, 20 missions, vehicle classes, dynamic weather.
 4. **Story:** 8–12 hour campaign, endings, credits.
 5. **Polish:** accessibility, performance, localisation, certification.
 

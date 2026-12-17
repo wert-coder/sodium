@@ -40,6 +40,7 @@ extends Node
 ##   Godot --path game -- --screenshot=theft
 ##   Godot --path game -- --screenshot=intimidation
 ##   Godot --path game -- --screenshot=downtown
+##   Godot --path game -- --screenshot=ash_clock
 ##   Godot --path game -- --screenshot=skyline
 ##   Godot --path game -- --screenshot=park
 ##   Godot --path game -- --screenshot=industrial
@@ -898,6 +899,35 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 					-(sp_target.x - sp_spot.x), -(sp_target.z - sp_spot.z)
 				)
 				camera_rig.set_look_pitch(-0.08)
+		"ash_clock":
+			# Ash Row's landmark reads from the road south of the plaza: the
+			# clock faces sit high on the brick shaft, and the terrace kit lines
+			# the kerb below. Dusk keeps the cream faces legible against the sky.
+			var ac_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if ac_clock != null:
+				ac_clock.set_hour(17.4, true)
+				ac_clock.set_weather("clear", true)
+				ac_clock.time_scale = 0.0
+			var ac_mission := get_tree().get_first_node_in_group("mission") as MissionManager
+			if ac_mission != null:
+				ac_mission.start_mission("res://data/missions/rent_day.json", true)
+			var ac_city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var ac_spot := Vector3(-486.0, 0.2, 76.0)
+			var ac_target := Vector3(-486.0, 24.0, 54.0)
+			if ac_city != null:
+				var ac_center := ac_city.ash_clock_tower_center()
+				ac_target = ac_center + Vector3(0.0, 24.0, 0.0)
+				ac_spot = ac_center + Vector3(0.0, 0.2, 22.0)
+			player.global_position = ac_spot
+			var ac_controller := player as PlayerController
+			if ac_controller != null:
+				ac_controller.firearm.set_armed(false)
+				ac_controller.camera_rig.set_explicit_view(true)
+			if camera_rig != null:
+				camera_rig.rotation.y = atan2(
+					-(ac_target.x - ac_spot.x), -(ac_target.z - ac_spot.z)
+				)
+				camera_rig.set_look_pitch(0.50)
 		"landmark":
 			# The Lowline landmark sign reads from the street south of the
 			# tower: stand in first person on the road and look straight up at

@@ -155,6 +155,7 @@ func build(plan: CityCellPlan) -> void:
 	add_child(building_body)
 	for building in plan.buildings:
 		_create_building(building, building_body)
+	_create_clock_tower(plan.clock_tower, building_body)
 	_flush_building_boxes(_building_boxes, "BuildingMasses", _batch_material())
 	_flush_building_boxes(_brick_boxes, "BrickMasses", _brick_batch_material())
 	_create_interiors()
@@ -453,6 +454,177 @@ func _create_building(spec: Dictionary, body: StaticBody3D) -> void:
 
 	_append_facade_relief(base_center, size, tiers, spec)
 	_create_roof(spec)
+
+
+## Ash Row's clock tower: a brick shaft, a four-faced clock stage, and a
+## pyramidal slate roof. The massing batches with the cell's other masonry;
+## the faces, hands, roof, and finial are direct meshes because the landmark
+## is unique and needs its own emissive clock material.
+func _create_clock_tower(spec: Dictionary, body: StaticBody3D) -> void:
+	if spec.is_empty():
+		return
+	var center: Vector3 = spec["center"]
+	var height := float(spec.get("height", 43.5))
+	var landmark := Node3D.new()
+	landmark.name = "AshClock"
+	add_child(landmark)
+
+	var brick := _brick_batch_material()
+	var stone := _building_material(Color("#5A5148"))
+	var slate := _roof_material(Color("#2E3338"))
+	var metal := _materials["metal"] as StandardMaterial3D
+	var face_material := _neon_material(Color("#F2E2BC"), 0.9)
+	var hand_material := _materials["grate"] as StandardMaterial3D
+
+	# Plinth, shaft, cornice, clock stage, and upper cornice. The 43.5 m total
+	# keeps the tower readable over Ash Row's 9–28 m terraces without competing
+	# with the 150 m Lowline landmark; the 8.4 m plinth keeps the shaft at a
+	# believable five-to-one proportion instead of a chimney.
+	_batch_box(
+		_brick_boxes, brick,
+		center + Vector3(0.0, 0.9, 0.0), Vector3(8.4, 1.8, 8.4)
+	)
+	_batch_box(
+		_brick_boxes, brick,
+		center + Vector3(0.0, 13.3, 0.0), Vector3(6.4, 23.0, 6.4)
+	)
+	_batch_box(
+		_building_boxes, stone,
+		center + Vector3(0.0, 25.15, 0.0), Vector3(7.4, 0.7, 7.4)
+	)
+	_batch_box(
+		_brick_boxes, brick,
+		center + Vector3(0.0, 28.8, 0.0), Vector3(6.8, 6.6, 6.8)
+	)
+	_batch_box(
+		_building_boxes, stone,
+		center + Vector3(0.0, 32.45, 0.0), Vector3(7.6, 0.7, 7.6)
+	)
+	# Four corner pinnacles soften the hand-off from masonry to roof.
+	for corner_x in [-3.3, 3.3]:
+		for corner_z in [-3.3, 3.3]:
+			_batch_box(
+				_building_boxes, stone,
+				center + Vector3(corner_x, 33.55, corner_z),
+				Vector3(0.52, 1.5, 0.52)
+			)
+
+	# Clock faces on all four sides. The cream discs glow softly at night, so
+	# the tower works as a navigation landmark after dark as well as by day.
+	var faces := [
+		{"normal": Vector3(0.0, 0.0, 1.0), "basis": Basis(Vector3.RIGHT, PI * 0.5)},
+		{"normal": Vector3(0.0, 0.0, -1.0), "basis": Basis(Vector3.RIGHT, -PI * 0.5)},
+		{"normal": Vector3(1.0, 0.0, 0.0), "basis": Basis(Vector3.BACK, PI * 0.5)},
+		{"normal": Vector3(-1.0, 0.0, 0.0), "basis": Basis(Vector3.BACK, -PI * 0.5)},
+	]
+	var face_center_y := 29.3
+	for raw_face in faces:
+		var face: Dictionary = raw_face
+		var normal: Vector3 = face["normal"]
+		var face_basis: Basis = face["basis"]
+		var face_center := center + Vector3(0.0, face_center_y, 0.0) + normal * 3.43
+
+		var rim := MeshInstance3D.new()
+		var rim_mesh := CylinderMesh.new()
+		rim_mesh.top_radius = 1.98
+		rim_mesh.bottom_radius = 1.98
+		rim_mesh.height = 0.08
+		rim_mesh.radial_segments = 24
+		rim.mesh = rim_mesh
+		rim.material_override = metal
+		rim.transform = Transform3D(face_basis, face_center - normal * 0.03)
+		landmark.add_child(rim)
+
+		var disc := MeshInstance3D.new()
+		var disc_mesh := CylinderMesh.new()
+		disc_mesh.top_radius = 1.78
+		disc_mesh.bottom_radius = 1.78
+		disc_mesh.height = 0.06
+		disc_mesh.radial_segments = 24
+		disc.mesh = disc_mesh
+		disc.material_override = face_material
+		disc.transform = Transform3D(face_basis, face_center + normal * 0.02)
+		landmark.add_child(disc)
+
+		# Minute hand points up, hour hand sits at roughly four o'clock. Both
+		# are thin boxes in the face plane, so the face reads at street level.
+		var minute := MeshInstance3D.new()
+		var minute_mesh := BoxMesh.new()
+		minute_mesh.size = Vector3(0.12, 0.05, 1.20)
+		minute.mesh = minute_mesh
+		minute.material_override = hand_material
+		minute.transform = Transform3D(
+			face_basis,
+			face_center + normal * 0.08 + face_basis * Vector3(0.0, 0.0, -0.56)
+		)
+		landmark.add_child(minute)
+
+		var hour_rotation := Basis(Vector3.UP, 2.15)
+		var hour := MeshInstance3D.new()
+		var hour_mesh := BoxMesh.new()
+		hour_mesh.size = Vector3(0.16, 0.05, 0.82)
+		hour.mesh = hour_mesh
+		hour.material_override = hand_material
+		hour.transform = Transform3D(
+			face_basis * hour_rotation,
+			face_center + normal * 0.09
+			+ face_basis * hour_rotation * Vector3(0.0, 0.0, -0.38)
+		)
+		landmark.add_child(hour)
+
+		var hub := MeshInstance3D.new()
+		var hub_mesh := CylinderMesh.new()
+		hub_mesh.top_radius = 0.11
+		hub_mesh.bottom_radius = 0.11
+		hub_mesh.height = 0.09
+		hub_mesh.radial_segments = 10
+		hub.mesh = hub_mesh
+		hub.material_override = hand_material
+		hub.transform = Transform3D(face_basis, face_center + normal * 0.11)
+		landmark.add_child(hub)
+
+	var roof := MeshInstance3D.new()
+	var roof_mesh := CylinderMesh.new()
+	roof_mesh.top_radius = 0.0
+	roof_mesh.bottom_radius = 5.2
+	roof_mesh.height = 8.0
+	roof_mesh.radial_segments = 4
+	roof.mesh = roof_mesh
+	roof.material_override = slate
+	roof.transform = Transform3D(
+		Basis(Vector3.UP, PI * 0.25),
+		center + Vector3(0.0, 36.8, 0.0)
+	)
+	landmark.add_child(roof)
+
+	var finial := MeshInstance3D.new()
+	var finial_mesh := CylinderMesh.new()
+	finial_mesh.top_radius = 0.06
+	finial_mesh.bottom_radius = 0.10
+	finial_mesh.height = 3.0
+	finial_mesh.radial_segments = 8
+	finial.mesh = finial_mesh
+	finial.material_override = metal
+	finial.position = center + Vector3(0.0, 42.3, 0.0)
+	landmark.add_child(finial)
+
+	var finial_cap := MeshInstance3D.new()
+	var cap_mesh := SphereMesh.new()
+	cap_mesh.radius = 0.20
+	cap_mesh.height = 0.40
+	cap_mesh.radial_segments = 10
+	cap_mesh.rings = 6
+	finial_cap.mesh = cap_mesh
+	finial_cap.material_override = metal
+	finial_cap.position = center + Vector3(0.0, 43.85, 0.0)
+	landmark.add_child(finial_cap)
+
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(8.4, height, 8.4)
+	collision.shape = shape
+	collision.position = center + Vector3(0.0, height * 0.5, 0.0) - body.position
+	body.add_child(collision)
 
 
 ## Builds the three solid band masses that frame a recessed ground-floor room,
@@ -3524,11 +3696,11 @@ func _create_street_furniture(plan: CityCellPlan) -> void:
 	_create_street_props(plan.street_props)
 
 
-## Lowline's wider prop kit. Poster columns and bike hoops need non-box
+## District street prop kit. Poster columns and bike hoops need non-box
 ## primitives, so their bodies weld into the shared street-furniture batch;
-## coloured boxes (news boxes, cabinets, boards, bike frames) ride the existing
-## per-instance colour MultiMesh. Every family contributes one coarse collision
-## box to the cell's shared prop body.
+## coloured boxes (news boxes, cabinets, boards, bins, frame posts) ride the
+## existing per-instance colour MultiMesh. Every family contributes one coarse
+## collision box to the cell's shared prop body.
 func _create_street_props(props: Array[Dictionary]) -> void:
 	if props.is_empty():
 		return
@@ -3542,6 +3714,20 @@ func _create_street_props(props: Array[Dictionary]) -> void:
 	var box_props: Array[Transform3D] = []
 	var box_colors: Array[Color] = []
 	var wheels: Array[Transform3D] = []
+	var bin_bodies: Array[Transform3D] = []
+	var bin_colors: Array[Color] = []
+	var bin_lids: Array[Transform3D] = []
+	var bin_lid_colors: Array[Color] = []
+	var bin_wheels: Array[Transform3D] = []
+	var notice_posts: Array[Transform3D] = []
+	var notice_boards: Array[Transform3D] = []
+	var notice_board_colors: Array[Color] = []
+	var notice_papers: Array[Transform3D] = []
+	var notice_paper_colors: Array[Color] = []
+	var post_bodies: Array[Transform3D] = []
+	var post_body_colors: Array[Color] = []
+	var post_legs: Array[Transform3D] = []
+	var post_slots: Array[Transform3D] = []
 
 	for raw in props:
 		var prop := raw as Dictionary
@@ -3719,6 +3905,88 @@ func _create_street_props(props: Array[Dictionary]) -> void:
 					),
 					Vector3(0.68, 0.88, 0.44)
 				)
+			"wheelie_bin":
+				bin_bodies.append(transform * _scaled_offset(
+					Vector3(0.58, 0.92, 0.62), Vector3(0, 0.50, 0)
+				))
+				bin_colors.append(color)
+				bin_lids.append(transform * _scaled_offset(
+					Vector3(0.65, 0.08, 0.69), Vector3(0, 0.99, 0)
+				))
+				bin_lid_colors.append(color.darkened(0.18))
+				metal.append(transform * _scaled_offset(
+					Vector3(0.50, 0.05, 0.05), Vector3(0, 0.91, -0.35)
+				))
+				for wheel_x in [-0.29, 0.29]:
+					bin_wheels.append(transform * Transform3D(
+						Basis(Vector3.BACK, PI * 0.5),
+						Vector3(wheel_x, 0.16, -0.22)
+					))
+				_add_prop_box(
+					transform * Transform3D(
+						Basis.IDENTITY, Vector3(0, 0.52, 0)
+					),
+					Vector3(0.64, 1.04, 0.68)
+				)
+			"notice_board":
+				for post_x in [-0.58, 0.58]:
+					notice_posts.append(transform * _scaled_offset(
+						Vector3(0.09, 1.76, 0.09), Vector3(post_x, 0.88, 0)
+					))
+				notice_boards.append(transform * _scaled_offset(
+					Vector3(1.38, 0.98, 0.08), Vector3(0, 1.38, 0)
+				))
+				notice_board_colors.append(color)
+				box_props.append(transform * _scaled_offset(
+					Vector3(1.64, 0.08, 0.48), Vector3(0, 1.94, 0)
+				))
+				box_colors.append(color.darkened(0.28))
+				var papers := [
+					Vector3(-0.42, 1.46, 0.055),
+					Vector3(0.02, 1.34, 0.055),
+					Vector3(0.43, 1.47, 0.055),
+				]
+				for paper_index in papers.size():
+					notice_papers.append(transform * _scaled_offset(
+						Vector3(0.30, 0.36, 0.02), papers[paper_index]
+					))
+					notice_paper_colors.append(
+						accent.lightened(0.22 * float(paper_index))
+					)
+				_add_prop_box(
+					transform * Transform3D(
+						Basis.IDENTITY, Vector3(0, 0.97, 0)
+					),
+					Vector3(1.50, 1.95, 0.38)
+				)
+			"post_box":
+				post_bodies.append(transform * _scaled_offset(
+					Vector3(0.55, 1.05, 0.48), Vector3(0, 0.82, 0)
+				))
+				post_body_colors.append(color)
+				box_props.append(transform * _scaled_offset(
+					Vector3(0.60, 0.08, 0.54), Vector3(0, 1.39, 0)
+				))
+				box_colors.append(color.darkened(0.14))
+				for leg_x in [-0.20, 0.20]:
+					for leg_z in [-0.16, 0.16]:
+						post_legs.append(transform * _scaled_offset(
+							Vector3(0.06, 0.30, 0.06),
+							Vector3(leg_x, 0.15, leg_z)
+						))
+				post_slots.append(transform * _scaled_offset(
+					Vector3(0.36, 0.045, 0.02), Vector3(0, 1.22, 0.25)
+				))
+				box_props.append(transform * _scaled_offset(
+					Vector3(0.28, 0.16, 0.02), Vector3(0, 1.04, 0.25)
+				))
+				box_colors.append(accent)
+				_add_prop_box(
+					transform * Transform3D(
+						Basis.IDENTITY, Vector3(0, 0.71, 0)
+					),
+					Vector3(0.60, 1.42, 0.54)
+				)
 
 	if not kiosk_bases.is_empty():
 		var base_mesh := CylinderMesh.new()
@@ -3747,6 +4015,32 @@ func _create_street_props(props: Array[Dictionary]) -> void:
 	_batch_prop(metal, BoxMesh.new(), _materials["metal"])
 	_batch_prop(dark, BoxMesh.new(), _materials["grate"])
 	_batch_prop(concrete, BoxMesh.new(), _materials["planter"])
+	_batch_prop(notice_posts, BoxMesh.new(), _materials["metal"])
+	_batch_prop(post_legs, BoxMesh.new(), _materials["metal"])
+	_batch_prop(post_slots, BoxMesh.new(), _materials["grate"])
+	if not bin_bodies.is_empty():
+		_batch_prop(bin_bodies, BoxMesh.new(), _materials["metal"], bin_colors)
+	if not bin_lids.is_empty():
+		_batch_prop(bin_lids, BoxMesh.new(), _materials["metal"], bin_lid_colors)
+	if not bin_wheels.is_empty():
+		var bin_wheel_mesh := CylinderMesh.new()
+		bin_wheel_mesh.height = 0.06
+		bin_wheel_mesh.top_radius = 0.15
+		bin_wheel_mesh.bottom_radius = 0.15
+		bin_wheel_mesh.radial_segments = 10
+		_batch_prop(bin_wheels, bin_wheel_mesh, _materials["grate"])
+	if not notice_boards.is_empty():
+		_batch_prop(
+			notice_boards, BoxMesh.new(), _materials["metal"], notice_board_colors
+		)
+	if not notice_papers.is_empty():
+		_batch_prop(
+			notice_papers, BoxMesh.new(), _materials["metal"], notice_paper_colors
+		)
+	if not post_bodies.is_empty():
+		_batch_prop(
+			post_bodies, BoxMesh.new(), _materials["metal"], post_body_colors
+		)
 	if not box_props.is_empty():
 		_batch_prop(box_props, BoxMesh.new(), _materials["metal"], box_colors)
 	if not wheels.is_empty():

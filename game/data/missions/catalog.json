@@ -35,6 +35,42 @@
       "path": "res://data/missions/last_light.json",
       "giver": "Rosa",
       "brief": "The ledger names everyone. Get it back before the city gets louder."
+    },
+    {
+      "id": "rent_day",
+      "path": "res://data/missions/rent_day.json",
+      "giver": "Mara",
+      "brief": "Mara's tenants are behind on rent. Lift the envelope from the Ash Clock bench before the row starts counting."
+    },
+    {
+      "id": "thin_walls",
+      "path": "res://data/missions/thin_walls.json",
+      "giver": "Mara",
+      "brief": "A lodger has been talking to the wrong people. Follow him home from the clock and remind him who his neighbours are."
+    },
+    {
+      "id": "second_bell",
+      "path": "res://data/missions/second_bell.json",
+      "giver": "Mara",
+      "brief": "An outside collector is working the boarding houses. Walk him off Ash Row before he finishes his round."
+    },
+    {
+      "id": "cold_wash",
+      "path": "res://data/missions/cold_wash.json",
+      "giver": "Nell",
+      "brief": "A second rent book is washing a debt clean. Take the wash ledger from the south terrace."
+    },
+    {
+      "id": "paper_trail",
+      "path": "res://data/missions/paper_trail.json",
+      "giver": "Nell",
+      "brief": "The council auditor wants the terrace books. Move the rent book before he reaches Ash Row."
+    },
+    {
+      "id": "clock_out",
+      "path": "res://data/missions/clock_out.json",
+      "giver": "Nell",
+      "brief": "Someone is using the Ash Clock as a dead drop. Take the satchel before the buyer comes back."
     }
   ]
 }

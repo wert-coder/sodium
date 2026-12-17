@@ -10,6 +10,26 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Ash Row second district (E6-1): the residential ring now displays `ASH ROW` on the HUD, map, and
+  police panel. Its fixed central plaza at block `(6, 16)` replaces the fountain with a 43.5 m
+  freestanding Ash Clock tower — brick plinth and shaft, stone lower and upper cornices, four
+  corner pinnacles, four emissive cream clock faces with metal rims and hands, a pyramidal slate
+  roof, a finial, and one solid 8.4 m collision box. The plaza keeps its paving, crossed paths,
+  trees, benches, and planters, and the three `ash_clock*` anchors resolve to its paving, north
+  bench, and kerb. The residential kerb kit adds one news box, one bike rack, one utility cabinet,
+  two wheelie bins, one notice board, and one post box per block, all at least 0.65 m off the
+  sidewalk walking line, batched into the existing welded and per-instance-colour prop draws with
+  coarse collision boxes. Four `home_ash_row_{west,east,north,south}` anchors (and `_kerb`
+  variants) select distinct terraces by dominant axis around the clock. The world suite grew from
+  792 to 878 checks, police from 253 to 254, and an `ash_clock` capture documents the district.
+- Ash Row contracts and contacts (E6-1): the catalog grows from six to twelve with Rent Day, Thin
+  Walls, Second Bell (Mara), Cold Wash, Paper Trail, and Clock Out (Nell). Each contract has at
+  least two steps, a branching beat (inside/kerb, foot/car, bench/kerb, or doorstep), start/beat/
+  complete dialogue, and a logical VO cue per line. `MissionDefinition` gains a validated `giver`
+  field, and `ContactBook` maps it to the matching contact on completion instead of always
+  crediting Rosa; existing contracts now name Rosa or Kade explicitly. Mara (landlady, 10 trust)
+  and Nell (bookkeeper, 6 trust) join the contact book, phone, and contract desk, and a blank load
+  restores all four authored trust values. The version is now `0.6.0-dev`.
 - Lowline street prop kit (E5-1): the commercial ring now plans a wider set of curbside props —
   one poster column with a coloured band and steel cap, a pair of coloured newspaper boxes, a bike
   rack holding two parked bikes, a vented utility cabinet, and up to two chalk-lined sandwich

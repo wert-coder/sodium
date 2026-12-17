@@ -1,0 +1,146 @@
+{
+  "id": "thin_walls",
+  "title": "Thin Walls",
+  "giver": "Mara",
+  "reward": 1050,
+  "complete_objective": "Contract closed\nThin walls, thick doors.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Mara",
+      "text": "One of my lodgers has been talking to the wrong people. He drinks by the clock at dusk. Follow him home and make sure he stops.",
+      "voice": "mara_thin_walls_start"
+    },
+    {
+      "at": "watch",
+      "speaker": "Mara",
+      "text": "North side of the tower. Keep your collar up; the whole row watches back.",
+      "voice": "mara_thin_walls_watch"
+    },
+    {
+      "at": "follow",
+      "speaker": "Mara",
+      "text": "He's heading for the east terrace. Don't crowd him. Let him reach his own door.",
+      "voice": "mara_thin_walls_follow"
+    },
+    {
+      "at": "press",
+      "speaker": "Mara",
+      "text": "Now make it clear: what happens on Ash Row stays on Ash Row.",
+      "voice": "mara_thin_walls_press"
+    },
+    {
+      "at": "leave",
+      "speaker": "Mara",
+      "text": "He'll keep quiet. Get back to the safehouse before the pubs turn out.",
+      "voice": "mara_thin_walls_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Mara",
+      "text": "Thin walls, thick doors. You did that clean.",
+      "voice": "mara_thin_walls_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "watch",
+      "objective": "Watch the north side of the Ash Clock",
+      "prompt": "{interact} \u2014 Keep watching",
+      "toast": "The lodger is moving",
+      "sound": "ui_confirm",
+      "position": [-486.0, 0.14, 45.0],
+      "anchor": "ash_clock_north",
+      "radius": 3.5,
+      "time_limit": 45.0,
+      "arrive": true,
+      "marker_color": "#C07CFF"
+    },
+    {
+      "id": "follow",
+      "objective": "Follow the lodger to the east terrace",
+      "prompt": "{interact} \u2014 Keep following",
+      "toast": "He went inside",
+      "sound": "ui_confirm",
+      "position": [-441.0, 0.12, 93.8],
+      "anchor": "home_ash_row_east",
+      "radius": 4.0,
+      "time_limit": 150.0,
+      "arrive": true,
+      "marker_color": "#C07CFF",
+      "approaches": [
+        {
+          "id": "follow_foot",
+          "when": {
+            "in_vehicle": false
+          },
+          "objective": "Tail the lodger to the east terrace on foot",
+          "position": [-441.0, 0.12, 93.8],
+          "anchor": "home_ash_row_east",
+          "radius": 4.0,
+          "arrive": true,
+          "time_limit": 150.0
+        },
+        {
+          "id": "follow_car",
+          "when": {
+            "in_vehicle": true
+          },
+          "objective": "Shadow the lodger to the east terrace by car",
+          "position": [-441.0, 0.12, 87.6],
+          "anchor": "home_ash_row_east_kerb",
+          "radius": 5.0,
+          "arrive": true,
+          "time_limit": 90.0
+        }
+      ]
+    },
+    {
+      "id": "press",
+      "objective": "Press the lodger inside the east terrace",
+      "prompt": "{interact} \u2014 Make him understand",
+      "toast": "He got the message",
+      "sound": "ui_confirm",
+      "position": [-441.0, 0.12, 93.8],
+      "anchor": "home_ash_row_east",
+      "radius": 3.0,
+      "heat": 18.0,
+      "marker_color": "#FF6B72",
+      "approaches": [
+        {
+          "id": "press_inside",
+          "objective": "Press the lodger inside the east terrace",
+          "prompt": "{interact} \u2014 Make him understand",
+          "toast": "He talked inside \u2014 the terrace stays quiet",
+          "position": [-441.0, 0.12, 93.8],
+          "anchor": "home_ash_row_east",
+          "radius": 3.0,
+          "heat": 18.0
+        },
+        {
+          "id": "press_kerb",
+          "objective": "Cut him off at the east terrace kerb",
+          "prompt": "{interact} \u2014 Make him understand",
+          "toast": "He talked at the kerb \u2014 the terrace stays quiet",
+          "position": [-441.0, 0.12, 87.6],
+          "anchor": "home_ash_row_east_kerb",
+          "radius": 3.5,
+          "heat": 10.0
+        }
+      ]
+    },
+    {
+      "id": "leave",
+      "objective": "Lose the row \u2014 reach the safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 {
   "id": "first_job",
   "title": "First Job",
+  "giver": "Rosa",
   "reward": 500,
   "complete_objective": "Mission complete\nExplore Nightfall City.",
   "start_step": 0,

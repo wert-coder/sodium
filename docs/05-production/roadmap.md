@@ -1,7 +1,7 @@
 # Roadmap
 
 **Status:** Active
-**Last updated:** 2026-12-15
+**Last updated:** 2026-12-17
 **Planning assumption:** one developer working 10–15 hours/week with AI assistance. Calendar
 estimates are ranges, not promises. Content scope may shrink; quality gates may not.
 
@@ -125,10 +125,10 @@ vehicles and world state. Playtest with 5 people outside the project.
 
 - Art-pass one district (Lowline) with kits, signage, props, and interiors (street kit, wider
   prop kit, club and hotel interiors, and landmark sign landed)
-- Six authored missions with dialogue, VO placeholders, and branching approaches (six-contract
+- ✅ Six authored missions with dialogue, VO placeholders, and branching approaches (six-contract
   catalog, sequential unlocks, phone start, save progression, dialogue, VO cue hooks, and
   foot/car and counter/kerb branches done; recorded VO remains)
-- Two contacts with relationship state (Rosa and Kade, saved trust tiers, contract-desk
+- ✅ Two contacts with relationship state (Rosa and Kade, saved trust tiers, contract-desk
   contacts tab done)
 - One safehouse, one garage, three shops (safehouse, garage, shops, panels, and map icons done)
 - ✅ Full HUD art pass, map polish, and phone art (shared chamfered panels, segmented bars, and vector glyphs)
@@ -146,7 +146,7 @@ first good trailer moment.
 
 | Build | Content |
 | --- | --- |
-| 0.6 | Second district, 6 more missions, 2 contacts, vehicle classes |
+| 0.6 | Second district (Ash Row), 6 more missions, 2 contacts, vehicle classes |
 | 0.7 | Third district, 8 missions, story act 1 complete, radio stations 1–2 |
 | 0.8 | Fourth district, 10 missions, story act 2, police tactical response, boats |
 | 0.9 | Story act 3, endings, 20+ missions, full radio, collectibles, activities |
@@ -188,26 +188,14 @@ compliance.
 
 ## Current focus
 
-**Phase 2 — Core sandbox (0.4 in progress).** The vertical slice shipped as `v0.1.0`. E2-1 audio,
-E2-2 sounds, E2-3 pause/settings, E2-4 data-driven missions, E2-5 checkpoints/fail/retry, E2-6
-save v2, E2-7 minimap/map screen, E2-8 lane-graph traffic with signals, E2-9 pedestrian
-navigation, E2-10 controller support and glyphs, E2-11 streaming, E2-12 district-scale city, E3-1
-melee (with E3-1a world reactions), E3-2 firearms, E3-3 death and respawn, E3-4 cover, E3-5 police
-heat and foot response, E3-6 pursuit cruisers and roadblocks, E3-7 combat audio and feedback, E4-1
-shops, garage, safehouse, and repairs, E4-2 vehicle purchase and owned-vehicle persistence,
-E4-3 repeatable courier delivery, E4-4 repeatable car theft, E4-5 intimidation, E4-6 ambient
-street events, E4-7 radio, E4-8 vehicle damage and recovery, and E4-9 traffic crash reactions are
-complete. Epic E4 is shipped. Phase 3 (0.5) is in progress: E5-2 six authored missions,
-progression, dialogue, and VO cue hooks are complete, E5-4 shop panels and map icons are complete,
-E5-3 contacts and relationship state are complete, the E5-6 HUD/UI art pass and phone are complete,
-E5-7 rain weather and wet materials are complete, and the E5-8 demo pipeline exports unsigned
-Linux, Windows, and macOS packages. E5-1's Lowline pass landed: the commercial ring is named
-Lowline and carries district awning/sign palettes, a neon band over the shopfronts, projecting
-blade signs, a club and a hotel lobby among its enterable frontages, and a landmark tower with
-oversized lit boards and a neon crown. E5-5's character base mesh and NPC variants are complete:
-five pedestrian silhouettes with eight jacket tints and per-walker height, three officer liveries
-with per-officer
-height, and the player body. E5-2's branching approaches are built: counter/kerb hand-offs,
-foot/car tails and escapes, a timed café-block route in Last Light, and per-approach heat and
-dialogue. Recorded mission VO, signing/notarisation, platform launch checks, and the public
-release remain.
+**Phase 4 — Content build (0.6 in progress).** Phase 3 shipped the Lowline vertical slice: six
+authored contracts with dialogue, VO cue hooks, and branching approaches; two contacts with saved
+trust; the Lowline street and wider prop kits; club and hotel interiors; the lit landmark tower;
+and the unsigned demo pipeline. **E6-1 is complete** on 0.6.0-dev: the residential ring is Ash
+Row, with the 43.5 m Ash Clock tower replacing its plaza fountain, a residential kerb kit
+(wheelie bins, notice boards, post boxes, plus news boxes, bike racks, and utility cabinets), six
+new contracts from Mara and Nell (`Rent Day` through `Clock Out`), a `giver` field that credits the
+right contact on completion, four contacts in the phone, and a twelve-contract catalog. The world
+suite holds 878 checks and police 254. Next: **E6-2** vehicle classes and bikes, then E6-3's third
+district, story act 1, and radio stations. Recorded mission VO, signing/notarisation, platform
+launch checks, and the public release remain.

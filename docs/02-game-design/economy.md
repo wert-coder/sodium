@@ -67,10 +67,11 @@ offers repair/repaint/recover as applicable, and the lot confirms the Marrow pur
 price. Disabled rows stay visible with the reason, so a full reserve or a short wallet explains
 itself before the player commits.
 
-E5-3 adds two contacts with saved trust. Rosa pays attention to courier work and story missions;
-Kade watches the chop shop and shakedown board. Their scores move only from the job signals that
-already own the outcome, so a payout cannot be counted twice and an expiry cannot be mistaken
-for a delivery. The contract desk's `CONTACTS` tab shows the score, tier, next threshold, and
+E5-3 added two contacts with saved trust; E6-1 adds Mara (landlady) and Nell (bookkeeper) for Ash
+Row. Rosa pays attention to courier work and her contracts; Kade watches the chop shop, shakedown
+board, and his contracts; Mara and Nell receive credit from the Ash Row contracts through each
+mission's `giver`. Their scores move only from the job signals that already own the outcome, so a
+payout cannot be counted twice and an expiry cannot be mistaken for a delivery. The contract desk's `CONTACTS` tab shows the score, tier, next threshold, and
 lifetime counts; a tier reached during a job is written to the notification log without replacing
 the job's own toast. Trust is a relationship record for now: job tiers, prices, and protection
 will read it in later phases.

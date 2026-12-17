@@ -1,6 +1,7 @@
 {
   "id": "heavy_weather",
   "title": "Heavy Weather",
+  "giver": "Kade",
   "reward": 700,
   "complete_objective": "Contract closed\nKade's sweep missed.",
   "start_step": 0,

@@ -1,6 +1,7 @@
 {
   "id": "rain_check",
   "title": "Rain Check",
+  "giver": "Kade",
   "reward": 900,
   "complete_objective": "Contract closed\nDry and done.",
   "start_step": 0,

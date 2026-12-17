@@ -278,7 +278,7 @@ rest of the HUD so it tints the scene without hiding labels.
 
 ## Tests
 
-- `game/tests/police_test.tscn` adds 253 checks: tier math, district mapping and clamping, six
+- `game/tests/police_test.tscn` adds 254 checks: tier math, district mapping and clamping, six
   patrol spawns, the three liveries and full duty kit, heat accumulation/cap/cross-district routing,
   decay timing, dispatch counts, patrol/investigate/search/return states, chase movement, aim
   wind-up, distance/speed accuracy falloff, forced hit/miss branches, muzzle-cover blocking,
@@ -287,8 +287,8 @@ rest of the HUD so it tints the scene without hiding labels.
   closing distance, close-range holding and facing, crew deployment and the twelve-officer roster
   cap, shunted-cruiser spin cap, lane spawning, signal bypass, light bar, siren start/stop and
   carjack silencing, hard-stop tyre cue, roadblock parking and cross-lane yaw, fleet retirement,
-  clear/recall, HUD district filtering, and main-scene gunshot, officer-assault, officer-down,
-  player-damage, safehouse, and HUD wiring.
+  clear/recall, HUD district filtering (including the Ash Row readout), and main-scene gunshot,
+  officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
 - The smoke suite now runs 532 checks with police director, patrol, graph, combat health, melee
   contract, police collision layer, HUD hitmarker, positional combat audio, siren lifecycle,
   minimap/full-map police blips, gunshot-heat, shakedown-heat, clear-heat, and firearm first-person

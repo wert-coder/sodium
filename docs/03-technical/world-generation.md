@@ -61,9 +61,11 @@ Every block is planned once at startup from its own seed:
 | `park` | 2–8% by district | Grass, crossed paths, trees, benches, planters |
 | `plaza` | 1–5% by district | Paved square, fountain, trees, benches |
 | Landmark | Fixed block `(16, 15)` | A single 30 × 30 m, 150 m tower |
+| Ash Clock plaza | Fixed block `(6, 16)` | Residential plaza with a 43.5 m clock tower in place of the fountain |
 | Spawn plaza | Fixed block `(15, 16)` | The safehouse plaza, kept clear to the north |
 
-The landmark and spawn plaza are fixed so the opening view and safehouse approach stay readable.
+The landmark, Ash Clock plaza, and spawn plaza are fixed so the opening view, Ash Row's centre,
+and the safehouse approach stay readable.
 Every other block is seeded, so two runs of the same build produce the same city. The landmark
 tower carries two oversized 14 m sign boards on its first tier — gold facing south toward the
 plaza, teal facing west — each with a neon underline, plus a four-band neon crown around the top
@@ -111,6 +113,20 @@ settings, and an optional storefront.
   city-wide, all at least 0.65 m off the walking line. Columns and racks weld into the
   street-furniture batch; boxes, cabinets, boards, bikes, and kiosk bands ride per-instance colour
   MultiMeshes. Every family contributes one coarse collision box to the shared prop body.
+- **Ash Row street props.** The same `DISTRICT_PROP_STYLE` table gives the residential ring its
+  own six-piece kit: one news box, one bike rack, one utility cabinet, two wheelie bins, one
+  notice board, and one post box per block. Notice boards carry pinned paper sheets, wheelie bins
+  use a coloured lid and dark body, and post boxes are a deep red pillar. The new families reuse
+  the same welded bodies and per-instance colour MultiMeshes, keep the same 0.65 m walking-line
+  clearance, and add one coarse collision box per family. The layout digests and other districts'
+  kits stay unchanged.
+- **Ash Clock.** Block `(6, 16)` is forced to a residential plaza at `(-486, 0, 54)`; its
+  fountain is replaced by a 43.5 m freestanding clock tower. The cell builds a brick plinth and
+  shaft, stone lower and upper cornices, four corner pinnacles, a clock stage with four emissive
+  cream faces (metal rim, minute and hour hands, hub), a pyramidal slate roof, and a finial. One
+  solid collision box covers the full 8.4 m base, and the tower is a fixed landmark rather than
+  an interior anchor. The three plaza anchors (`ash_clock`, `ash_clock_north`, `ash_clock_kerb`)
+  resolve to the paving, north bench, and kerb around it.
 
 ## Interiors
 
@@ -141,7 +157,10 @@ building; the owning cell carves the ground floor when it builds:
   with amber dots; mission JSON can target a semantic anchor such as `focus_reception`.
 - **Mission anchors.** `CityGenerator.interior_anchor()` resolves named room centres for authored
   contracts. A `<anchor>_kerb` suffix resolves the pavement outside that same frontage, so a beat
-  can offer an indoor counter and a kerbside hand-off as two real approaches.
+  can offer an indoor counter and a kerbside hand-off as two real approaches. Ash Row adds the
+  clock anchors above and four terrace anchors (`home_ash_row_west`, `_east`, `_north`, `_south`)
+  chosen by dominant axis around the clock, so the four always resolve to distinct residential
+  homes.
 - **No seam.** There is no loading screen, trigger volume, or teleport. The doorway is a real hole
   in the collision shell, the floor is within 5 cm of the sidewalk, and the player walks in under
   the normal movement controller.
@@ -177,7 +196,7 @@ per cell and no puddle draw calls.
 
 | Owner | Content |
 | --- | --- |
-| `CityCell` (streamed) | Sidewalk slabs, buildings, curbs, streetlights, neon, windows, shopfronts, interior shells and batched dressing, park furniture, street props, fountains, wet-weather puddle batches |
+| `CityCell` (streamed) | Sidewalk slabs, buildings, curbs, streetlights, neon, windows, shopfronts, interior shells and batched dressing, park furniture, street props, fountains, the Ash Clock tower, wet-weather puddle batches |
 | `CityGenerator` (global) | Ground plane, lane paint, traffic signals, sidewalk graph, traffic director |
 | Gameplay (global) | Player, drivable cars, ambient traffic, pedestrians, mission markers |
 

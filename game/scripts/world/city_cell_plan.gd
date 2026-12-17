@@ -66,6 +66,9 @@ var street_benches: Array[Transform3D] = []
 var planters: Array[Transform3D] = []
 ## Fountains: {center: Vector3, radius: float}.
 var fountains: Array[Dictionary] = []
+## Ash Row's landmark clock tower: {center: Vector3, height: float}. Empty on
+## every other block. The cell builds the tower and its collision as one piece.
+var clock_tower: Dictionary = {}
 
 ## Street commerce. Café tables, chairs, umbrellas, and vendor carts are
 ## planned against real shop frontages, then batched per cell. Vendor services
@@ -88,8 +91,9 @@ var bollards: Array[Transform3D] = []
 var manholes: Array[Transform3D] = []
 var drains: Array[Transform3D] = []
 ## Lowline's wider street prop kit: {kind, transform, color, accent}, where
-## kind is poster_kiosk, news_box, bike_rack, utility_cabinet, or
-## sandwich_board. Kept generic so a new district prop only adds a kind.
+## kind is poster_kiosk, news_box, bike_rack, utility_cabinet,
+## sandwich_board, wheelie_bin, notice_board, or post_box. Kept generic so a
+## new district prop only adds a kind.
 var street_props: Array[Dictionary] = []
 
 ## Lane paint clipped to this cell: {position, size, yaw}.
