@@ -21,7 +21,7 @@ training dummy, and mission coordinates unchanged.
 | Streaming cells | 14 × 14 (196) |
 | Seed | `20261114` |
 | Buildings | ~2,750 |
-| Ambient traffic | 48 cars |
+| Ambient traffic | 48 cars (20-slot class mix: 13 sedan, 3 coupe, 1 muscle, 1 van, 1 bike) |
 | Pedestrians | 160 pooled |
 | Active pedestrians | 48 target within 135 m of the player |
 | Spawn-area walkers | 24 on the centre block and its four neighbours |
@@ -192,6 +192,16 @@ a low-roughness dielectric with the asphalt normal map, and the cell hides the w
 `WorldMaterials.current_wetness` is below 0.45. Clear weather therefore pays one visibility check
 per cell and no puddle draw calls.
 
+## Vehicle classes and traffic mix
+
+The eight drivable street cars cover all five current classes (three sedans, two coupes, two
+vans, two muscle cars, and one bike across the spawn and outer streets). The 48-car ambient fleet
+uses `CityGenerator.traffic_class_for(index)`: a deterministic 20-slot pattern resolves to 13
+sedans, 3 coupes, 1 muscle car, 2 vans, and 1 bike per cycle. `TrafficCar` builds its procedural
+class body with the matching collision box and lamps, while the sedan keeps its imported GLB path.
+Class stats, prices, and theft bonuses live in `VehicleClass`; procedural bodies and layouts live
+in `VehicleBody`.
+
 ## What is global and what is streamed
 
 | Owner | Content |
@@ -242,7 +252,8 @@ right way to judge pop-in at speed across districts.
 - Ground and lane paint are global meshes, which is fine at 1.66 km but will need chunking before
   a 4 km² city.
 - Traffic spawns uniformly across the grid, and pedestrian spawns use a 45% central / 55%
-  citywide split; density is not yet weighted by district character.
+  citywide split; density is not yet weighted by district character. Vehicle classes are mixed
+  citywide with the same deterministic pattern.
 - Storefronts are procedural assemblies rather than authored kits; more sign shapes and bespoke
   frontages remain.
 

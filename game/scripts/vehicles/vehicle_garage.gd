@@ -27,6 +27,9 @@ const RECOVERY_COST := 150
 const CarScene := preload("res://scenes/vehicles/car.tscn")
 
 var owned := false
+## Class of the owned car. Legacy saves that only carry `marrow_4door` load as
+## the sedan, and every class shares the same lot spawn and recovery rules.
+var owned_class := VehicleClass.DEFAULT_ID
 var spawn_position := Vector3.ZERO
 var spawn_yaw := 0.0
 var stored_condition := MAX_CONDITION
@@ -56,11 +59,13 @@ func setup(spawn_point: Vector3, yaw := 0.0) -> void:
 
 
 ## Completes a purchase. The service point has already collected payment and
-## rolls the money back if this returns null.
-func purchase() -> Car:
+## rolls the money back if this returns null. The no-argument call keeps the
+## original sedan contract used by older saves and tests.
+func purchase(class_id := VehicleClass.DEFAULT_ID) -> Car:
 	if owned:
 		return owned_car
 	owned = true
+	owned_class = VehicleClass.resolve(class_id)
 	wrecked = false
 	stored_condition = MAX_CONDITION
 	_clear_stored_damage()
@@ -70,6 +75,14 @@ func purchase() -> Car:
 	if car == null:
 		owned = false
 	return car
+
+
+func owned_vehicle_id() -> String:
+	return VehicleClass.vehicle_id_for(owned_class)
+
+
+func owned_display_name() -> String:
+	return VehicleClass.name_for(owned_class)
 
 
 ## Spawns the owned car when it is not already in the world. The car is set up
@@ -83,6 +96,7 @@ func spawn_owned_car() -> Car:
 	if car == null:
 		return null
 	car.name = "OwnedCar"
+	car.vehicle_class = owned_class
 	car.body_color = body_color
 	car.condition = stored_condition
 	car.plate_text = PLATE
@@ -168,7 +182,7 @@ func _on_owned_wrecked() -> void:
 	wrecked = true
 	stored_condition = 0.0
 	stored_zone_damage = owned_car.directional_damage()
-	GameState.show_toast("%s wrecked — recover at the garage" % DISPLAY_NAME)
+	GameState.show_toast("%s wrecked — recover at the garage" % owned_display_name())
 
 
 func _clear_stored_damage() -> void:
@@ -179,7 +193,8 @@ func _clear_stored_damage() -> void:
 func get_save_data() -> Dictionary:
 	return {
 		"owned": owned,
-		"vehicle_id": VEHICLE_ID,
+		"vehicle_id": owned_vehicle_id(),
+		"class": owned_class,
 		"condition": current_condition(),
 		"damage": current_zone_damage(),
 		"wrecked": wrecked,
@@ -192,6 +207,7 @@ func get_save_data() -> Dictionary:
 func load_save_data(data: Dictionary) -> void:
 	despawn_owned_car()
 	owned = bool(data.get("owned", false))
+	owned_class = _read_class(data)
 	stored_condition = clampf(
 		float(data.get("condition", MAX_CONDITION)),
 		0.0,
@@ -207,6 +223,16 @@ func load_save_data(data: Dictionary) -> void:
 		body_color = PAINT_COLORS[paint_index]
 	if owned and not wrecked:
 		spawn_owned_car()
+
+
+func _read_class(data: Dictionary) -> String:
+	var saved_class := str(data.get("class", ""))
+	if VehicleClass.CLASSES.has(saved_class):
+		return saved_class
+	var saved_id := str(data.get("vehicle_id", ""))
+	if not saved_id.is_empty():
+		return VehicleClass.class_for_vehicle_id(saved_id)
+	return VehicleClass.DEFAULT_ID
 
 
 func _read_zone_damage(value: Variant) -> Dictionary:

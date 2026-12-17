@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.6 — Content build (in progress); twelve authored contracts with dialogue, district-scale city with PBR materials, Ash Row's second district and clock tower, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and four contacts with saved trust playable
+**Status:** Milestone 0.6 — Content build (in progress); twelve authored contracts with dialogue, district-scale city with PBR materials, Ash Row's second district and clock tower, five drivable vehicle classes including a motorbike, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and four contacts with saved trust playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/sodium/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
@@ -91,6 +91,9 @@ notarisation remain release-time work. See [demo-build.md](docs/05-production/de
 
 # Vehicle damage acceptance (196 checks: wear curves, power/top-speed/brake loss, steering pull, smoke levels, stall/restart, HUD engine states, generated stall/restart audio, directional repair, car-to-car closing speed/push/spin, a live two-car shunt, traffic-subclass response, driverless crash recovery, owned-car wreck recovery, and damage persistence)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/damage_test.tscn
+
+# Vehicle class acceptance (374 checks: five-class registry, prices, names, handling and damage scales, procedural bodies and rigs, bike rider and fork, class-named HUD, door geometry, traffic and drivable class mixes, garage/class persistence and legacy saves, five-row car lot, and theft payout scaling)
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/vehicle_class_test.tscn
 
 # 60-second streaming acceptance sweep across cell boundaries
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/streaming_test.tscn
@@ -266,7 +269,7 @@ for deadzones, sensitivity, and the full binding table.
 
 | Driving HUD at 1080p |
 | --- |
-| ![A damaged red sedan with the driving HUD showing body condition at the lower right, vitals at the lower left, police heat, objective, minimap, and control hints](docs/media/screenshot-hud-driving.png) |
+| ![A damaged red sedan with the driving HUD naming MARROW 4-DOOR and its body condition at the lower right, vitals at the lower left, police heat, objective, minimap, and control hints](docs/media/screenshot-hud-driving.png) |
 
 | Night street lighting |
 | --- |
@@ -294,7 +297,7 @@ for deadzones, sensitivity, and the full binding table.
 
 | Safehouse services | Service driveway | Used-car lot | Courier board | Chop shop | Shakedown board |
 | --- | --- | --- | --- | --- | --- |
-| ![A lit ammo kiosk on the night sidewalk with a Buy 24 rounds prompt, the safehouse porch and sign to the left, and office towers behind](docs/media/screenshot-economy.png) | ![A car on the marked service entrance from the west road, with the entrance sign, garage, and used-car lot beyond](docs/media/screenshot-driveway.png) | ![The orange used-car lot with the Marrow 4-door sign, the purchased car in its stall, the repair bay, and the owned-car prompt](docs/media/screenshot-carlot.png) | ![Amber courier board in the safehouse plaza with its start-run prompt and the First Job objective on the HUD](docs/media/screenshot-courier.png) | ![Gold chop-shop shutter with its sign, a marked Vulture GT, the target marker, and the live theft objective](docs/media/screenshot-theft.png) | ![Violet shakedown board on the west sidewalk with its sign, a debtor under a violet marker, and the live hold-at-gunpoint objective](docs/media/screenshot-intimidation.png) |
+| ![A lit ammo kiosk on the night sidewalk with a Buy 24 rounds prompt, the safehouse porch and sign to the left, and office towers behind](docs/media/screenshot-economy.png) | ![A car on the marked service entrance from the west road, with the entrance sign, garage, and used-car lot beyond](docs/media/screenshot-driveway.png) | ![The orange used-car lot with its USED CARS / From $600 sign, the purchased sedan in its stall, the repair bay, and the plaza beyond](docs/media/screenshot-carlot.png) | ![Amber courier board in the safehouse plaza with its start-run prompt and the First Job objective on the HUD](docs/media/screenshot-courier.png) | ![Gold chop-shop shutter with its sign, a marked Vulture GT, the target marker, and the live theft objective](docs/media/screenshot-theft.png) | ![Violet shakedown board on the west sidewalk with its sign, a debtor under a violet marker, and the live hold-at-gunpoint objective](docs/media/screenshot-intimidation.png) |
 
 | Pause and audio settings | Mission failure and retry |
 | --- | --- |
@@ -361,7 +364,8 @@ the issue tracker, pull requests, CI, and release assets.
 - Safehouse plaza economy: a yellow ammo counter west of the safehouse sells 24-round packs for
   $80 (240-round shop cap), a blue garage bay repairs the current car instantly for $1.50 per
   missing condition point with a $40 minimum, rounded up to $10, and an orange used-car lot sells
-  the Marrow 4-door for $600. Each walk-up opens a paused panel with priced rows; the ammo row
+  five classes: the Marrow 4-door sedan ($600), Vesper GT coupe ($3,200), Rook V8 muscle car
+  ($4,500), Hauler van ($2,400), and Wasp motorbike ($900). Each walk-up opens a paused panel with priced rows; the ammo row
   carries a box stepper, and the minimap and full map give the three shops distinct glyphs. An
   amber courier board on the east side of the plaza starts a
   randomized three-minute delivery run for $200; the objective panel and both maps point to the
@@ -371,9 +375,10 @@ the issue tracker, pull requests, CI, and release assets.
   west sidewalk pays $300 to hold a debtor at gunpoint for three seconds within 5 m and 150 s;
   completion reports 20 heat, and the active debtor, timer, and pressure resume after save/load.
   Crashes with cars, walls, and curbs remove condition without disabling the car; a marked service
-  driveway on the plaza's west edge lets a car reach the garage and lot. Owned-car paint and
-  condition are saved. The safehouse itself restores health, clears heat, and autosaves; ammo is
-  saved with the player, and loading returns the owned car to its lot
+  driveway on the plaza's west edge lets a car reach the garage and lot. Owned-car class, paint,
+  and condition are saved; legacy saves resolve to the sedan. The safehouse itself restores
+  health, clears heat, and autosaves; ammo is saved with the player, and loading returns the owned
+  car to its lot
 - Four contacts with relationship state: Rosa the fixer, Kade the fence, Mara the landlady, and
   Nell the bookkeeper start at 12, 8, 10, and 6 trust. Delivering parcels and finishing missions
   build Rosa; handing over cars and collecting debts build Kade, while expiries and blown runs
@@ -431,11 +436,19 @@ the issue tracker, pull requests, CI, and release assets.
   holds mouse/right-stick free-look for 1.6 s, then eases back behind the car. The HUD swaps its
   on-foot verbs for throttle, brake/reverse, steer, handbrake, and exit. Animated enter/exit door
   glides remain, including carjacking any ambient traffic car: the AI driver is pulled out as a
-  fleeing pedestrian and the stolen car stays drivable after exit
+  fleeing pedestrian and the stolen car stays drivable after exit. Five drivable classes —
+  sedan, coupe, muscle, van, and motorbike — have original procedural bodies and class-aware
+  top speed, power, brakes, grip, steering, and damage taken; the bike carries a rider and a
+  turning fork, and the eight street cars plus the 48-car ambient fleet mix all five classes
+- Vehicle class ownership: the garage persists one owned class with its paint, condition, and
+  panel damage, mapping legacy `vehicle_id` saves to the sedan. Chop-shop hand-overs scale by
+  class ($350 sedan to $530 muscle), and the driving HUD strip names the current class above the
+  body condition
 - Directional crash damage: a local impact point classifies into front, rear, left, or right,
   each zone accumulates up to 100, paint-tinted dent patches appear on the struck panels, front
   damage dims the headlights, and garage repair clears the panels and lamps. While driving, the
-  HUD shows the body percentage above the speedometer, names the worst panel, and pulses on a hit.
+  HUD names the vehicle class and shows the body percentage above the speedometer, names the worst
+  panel, and pulses on a hit.
   The chase camera widens with speed and shakes on impact; engine, rolling-tyre, and skid loops
   follow the car; hard slides leave two curved world-space tyre trails plus short-lived billboard
   smoke

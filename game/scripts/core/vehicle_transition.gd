@@ -28,14 +28,19 @@ static func path_point(from: Vector3, via: Vector3, to: Vector3, t: float) -> Ve
 	return from.lerp(via, e).lerp(via.lerp(to, e), e)
 
 
-static func seat_point(car_position: Vector3) -> Vector3:
-	return car_position + Vector3.UP * SEAT_HEIGHT
+static func seat_point(car_position: Vector3, height := SEAT_HEIGHT) -> Vector3:
+	return car_position + Vector3.UP * height
 
 
-static func door_point(car_position: Vector3, right: Vector3, side: float) -> Vector3:
+static func door_point(
+	car_position: Vector3,
+	right: Vector3,
+	side: float,
+	half_width := HALF_WIDTH
+) -> Vector3:
 	return (
 		car_position
-		+ right * side * (HALF_WIDTH + DOOR_GAP)
+		+ right * side * (half_width + DOOR_GAP)
 		+ Vector3.UP * DOOR_HEIGHT
 	)
 
@@ -53,5 +58,5 @@ static func exit_directions(right: Vector3, forward: Vector3, side: float) -> Ar
 	return directions
 
 
-static func exit_offset() -> float:
-	return HALF_WIDTH + EXIT_GAP
+static func exit_offset(half_width := HALF_WIDTH) -> float:
+	return half_width + EXIT_GAP

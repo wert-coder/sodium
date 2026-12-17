@@ -196,6 +196,10 @@ Row, with the 43.5 m Ash Clock tower replacing its plaza fountain, a residential
 (wheelie bins, notice boards, post boxes, plus news boxes, bike racks, and utility cabinets), six
 new contracts from Mara and Nell (`Rent Day` through `Clock Out`), a `giver` field that credits the
 right contact on completion, four contacts in the phone, and a twelve-contract catalog. The world
-suite holds 878 checks and police 254. Next: **E6-2** vehicle classes and bikes, then E6-3's third
-district, story act 1, and radio stations. Recorded mission VO, signing/notarisation, platform
-launch checks, and the public release remain.
+suite holds 878 checks and police 254. **E6-2 is complete** on 0.6.0-dev: five drivable vehicle
+classes (sedan, coupe, muscle, van, and motorbike) with original procedural bodies, class-aware
+handling and damage scales, a turning bike fork and rider, multi-class parked and ambient traffic
+mixes, a five-row used-car lot and class-persisting garage, class-named driving HUD, class door
+geometry, scaled chop-shop payouts, and the 374-check `vehicle_class_test` suite. Next: **E6-3**
+third district and eight missions, then E6-4 story act 1 and radio stations. Recorded mission VO,
+signing/notarisation, platform launch checks, and the public release remain.

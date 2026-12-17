@@ -82,11 +82,13 @@ game/
 │   │   ├── player.gd          # Movement, vehicle enter/exit
 │   │   └── camera_rig.gd      # Mouse orbit + spring arm
 │   ├── vehicles/
+│   │   ├── vehicle_class.gd   # Class registry, handling scales, prices, theft bonuses, save ids
+│   │   ├── vehicle_body.gd    # Procedural coupe/muscle/van/bike kits, rider, fork, class layouts
 │   │   ├── vehicle.gd         # Driven chassis loop, condition, crash damage, stall/smoke, repair
 │   │   ├── car.gd             # Parked paint, driven rig, suspension rays, body motion
 │   │   ├── engine_smoke.gd    # Lazy bonnet plume for a damaged engine
 │   │   ├── skid_fx.gd         # World-space tyre marks and billboard smoke
-│   │   └── vehicle_garage.gd  # Owned-car state, wreck recovery, spawn, and save data
+│   │   └── vehicle_garage.gd  # Owned-car state, class, wreck recovery, spawn, and save data
 │   ├── combat/
 │   │   ├── melee_controller.gd   # Combo/block/grab/throw state
 │   │   ├── firearm_controller.gd # Pistol aim/fire/reload and hitscan
@@ -136,6 +138,7 @@ game/
 │   ├── death_test.gd          # Death, respawn, and medical-bill acceptance
 │   ├── cover_test.gd          # Cover query, agent, and drill acceptance
 │   ├── economy_test.gd        # Shops, repairs, rest, car purchase, persistence
+│   ├── vehicle_class_test.gd  # Five vehicle classes, bodies, rigs, garage, lot, traffic, payouts
 │   ├── streaming_test.gd      # 60 s cell-boundary acceptance sweep
 │   └── traffic_soak.gd        # Traffic and pedestrian soak
 ├── tools/screenshot_tool.gd   # Dev-only PNG capture autoload
@@ -788,11 +791,13 @@ See [economy.md](../02-game-design/economy.md) for the prices and open design qu
 - Garage: requires the player to be driving. The quote is `max($40, missing condition × $1.5)`
   rounded up to $10; a clean car has no quote. The transaction repairs to 100 and emits
   `purchased`. The bay is reached through the marked service driveway on the plaza's west edge.
-- Used car: the lot sells the Marrow 4-door for $600 to a player on foot. The panel shows the
-  sedan and price; confirming charges once, calls `VehicleGarage.purchase()`, and spawns the car
-  at `(-15.5, 43)` on the plaza. The owned prompt replaces the offer, and a repeat purchase is
-  refused before the panel opens. `VehicleGarage` joins the
-  `vehicle_garage` group so `SaveManager` can gather its ownership, paint, and condition.
+- Used car: the lot sells five classes to a player on foot — sedan ($600, row id `buy`), coupe
+  ($3,200), muscle ($4,500), van ($2,400), and bike ($900), with class rows `buy_<class>`. The
+  panel shows every class, price, and category, disabling unaffordable rows with a reason;
+  confirming charges once, calls `VehicleGarage.purchase(class_id)`, and spawns the chosen class
+  at `(-15.5, 43)` on the plaza. The owned prompt replaces the offers, and a repeat purchase is
+  refused before the panel opens. `VehicleGarage` joins the `vehicle_garage` group so
+  `SaveManager` can gather its ownership, class, paint, and condition.
 - All services deny with the error cue, a toast, and `interaction_denied`; successful purchases
   play the cash/confirmation cue and a toast. Interact is consumed so the mission handler does not
   also process it. The panel closes when the service has nothing left to sell and otherwise stays
@@ -1006,6 +1011,17 @@ main-thread work, with a one-frame ceiling; planning runs on workers.
   the traffic subclass response, driverless crash coasting and self-recovery, owned-car purchase
   and wreck, the $150 on-foot recovery prompt and transaction, clean respawn, directional damage
   save/load with dent rebuild, and wrecked-save reload/recovery.
+- The dedicated vehicle-class acceptance scene adds 374 checks: the five-class registry, order,
+  names, prices, categories, save ids, handling/damage multipliers, two-wheeler flags, and
+  unknown-class fallback, the exact sedan legacy contract, theft payout scaling for every class,
+  the procedural body layouts (collision boxes, wheel pivots, ride height, door width, lean
+  limits, lamp mounts), effective top-speed ordering and wet penalties, pure grip/steer scaling,
+  parked and driven car construction for every class (collision shape, paint, lamps, wheel rigs,
+  suspension contact, bike fork and rider), the class-named driving HUD, deterministic ambient
+  traffic and drivable class mixes with matching bodies and collisions, vehicle transition door
+  and seat geometry, garage purchase/ownership/class persistence and legacy/unknown save
+  fallbacks, the five-row car-lot panel with the legacy sedan row, affordable/disabled reasons,
+  panel purchases and toasts, and chop-shop payout scaling.
 - Mission checks include definition validation, two missions sequentially, checkpoints, vehicle
   abandonment, timeout failure, death failure, retry restoring position/health/step/timer, marker
   and reward duplication guards, and a mid-mission save restoring the checkpoint.

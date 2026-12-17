@@ -63,6 +63,7 @@ var _damage_flash_color := Color(0.72, 0.06, 0.06)
 var _vehicle_condition := 100.0
 var _vehicle_zone := ""
 var _vehicle_state := ""
+var _vehicle_name := ""
 var _vehicle_flash := 0.0
 var _crosshair_color := Color(1, 1, 1, 0.55)
 var _police_district := 0
@@ -746,7 +747,9 @@ func _process(delta: float) -> void:
 	if _vehicle_flash > 0.0:
 		_vehicle_flash = maxf(0.0, _vehicle_flash - delta)
 		if _vehicle_flash <= 0.0:
-			set_vehicle_condition(_vehicle_condition, _vehicle_zone, _vehicle_state)
+			set_vehicle_condition(
+				_vehicle_condition, _vehicle_zone, _vehicle_state, _vehicle_name
+			)
 
 
 ## Bottom-left body readout. The named bars and condition label stay public so
@@ -1205,19 +1208,32 @@ func _on_radio_power_changed(_on: bool) -> void:
 ## Vehicle body strip above the speed readout while driving. `zone` is the
 ## worst damaged panel and is omitted when the body is straight. `state` is
 ## empty, "STEAMING", "SMOKING", or "STALLED" once engine wear reaches a band.
-func set_vehicle_condition(value: float, zone := "", state := "") -> void:
+func set_vehicle_condition(
+	value: float,
+	zone := "",
+	state := "",
+	vehicle_name := ""
+) -> void:
 	_vehicle_condition = clampf(value, 0.0, 100.0)
 	_vehicle_zone = zone
 	_vehicle_state = state
+	_vehicle_name = vehicle_name
 	if vehicle_condition_label == null:
 		return
-	var text := "BODY %d%%" % roundi(_vehicle_condition)
+	vehicle_condition_label.text = _vehicle_strip_text()
+	_apply_vehicle_condition_color()
+
+
+func _vehicle_strip_text() -> String:
+	var text := ""
+	if not _vehicle_name.is_empty():
+		text = _vehicle_name.to_upper() + " · "
+	text += "BODY %d%%" % roundi(_vehicle_condition)
 	if not _vehicle_zone.is_empty():
 		text += " · %s" % _vehicle_zone.to_upper()
 	if not _vehicle_state.is_empty():
 		text += " · %s" % _vehicle_state
-	vehicle_condition_label.text = text
-	_apply_vehicle_condition_color()
+	return text
 
 
 ## Short amber pulse and a red condition strip on a crash. The condition value
@@ -1226,11 +1242,14 @@ func flash_vehicle_damage(zone: String) -> void:
 	_vehicle_zone = zone
 	_vehicle_flash = 0.7
 	if vehicle_condition_label != null:
+		var prefix := ""
+		if not _vehicle_name.is_empty():
+			prefix = _vehicle_name.to_upper() + " · "
 		var suffix := ""
 		if not _vehicle_state.is_empty():
 			suffix = " · " + _vehicle_state
-		vehicle_condition_label.text = "BODY %d%% · %s HIT%s" % [
-			roundi(_vehicle_condition), zone.to_upper(), suffix
+		vehicle_condition_label.text = "%sBODY %d%% · %s HIT%s" % [
+			prefix, roundi(_vehicle_condition), zone.to_upper(), suffix
 		]
 		vehicle_condition_label.add_theme_color_override("font_color", DANGER_COLOR)
 	_damage_flash_color = Color(0.82, 0.38, 0.08)
