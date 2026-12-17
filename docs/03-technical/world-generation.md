@@ -101,6 +101,16 @@ settings, and an optional storefront.
   reshuffles buildings, trees, or lights. Street benches are collected separately from park and
   plaza benches so only the park paths create decorative lamps; the crowd queries the combined
   bench list for seats and the enterable-door list for rain shelter.
+- **Lowline street props.** `DISTRICT_PROP_STYLE` enables a wider prop kit on the commercial
+  ring: one poster column (coloured band and steel cap), a pair of coloured newspaper boxes, a
+  bike rack with two parked bikes, a utility cabinet with vents, and up to two shopfront sandwich
+  boards with chalk lines. Placement runs on its own seeded RNG after the shared furniture, so
+  the block RNG draw count never moves. The poster column picks the block's curb edge and the
+  shared fixtures try that edge first, so most blocks read as one street hub. The kit places 185
+  poster columns, 370 newspaper boxes, 185 bike racks, 185 cabinets, and 114 sandwich boards
+  city-wide, all at least 0.65 m off the walking line. Columns and racks weld into the
+  street-furniture batch; boxes, cabinets, boards, bikes, and kiosk bands ride per-instance colour
+  MultiMeshes. Every family contributes one coarse collision box to the shared prop body.
 
 ## Interiors
 
@@ -167,7 +177,7 @@ per cell and no puddle draw calls.
 
 | Owner | Content |
 | --- | --- |
-| `CityCell` (streamed) | Sidewalk slabs, buildings, curbs, streetlights, neon, windows, shopfronts, interior shells and batched dressing, park furniture, fountains, wet-weather puddle batches |
+| `CityCell` (streamed) | Sidewalk slabs, buildings, curbs, streetlights, neon, windows, shopfronts, interior shells and batched dressing, park furniture, street props, fountains, wet-weather puddle batches |
 | `CityGenerator` (global) | Ground plane, lane paint, traffic signals, sidewalk graph, traffic director |
 | Gameplay (global) | Player, drivable cars, ambient traffic, pedestrians, mission markers |
 

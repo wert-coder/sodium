@@ -163,6 +163,29 @@ const DISTRICT_STREET_STYLE := {
 	},
 }
 
+## Lowline's wider street prop kit. Only the commercial ring opts in; counts
+## and palettes are data so another district can adopt the kit without new
+## planner code. Placement uses its own seeded RNG and a hash of the block
+## centre, so the shared block RNG never moves and the city layout is stable.
+const DISTRICT_PROP_STYLE := {
+	District.COMMERCIAL: {
+		"poster_kiosks": 1,
+		"news_boxes": 2,
+		"bike_racks": 1,
+		"utility_cabinets": 1,
+		"sandwich_boards": 2,
+		"poster_colors": [
+			Color("#FF4FA3"), Color("#45E0D0"), Color("#FFB25E"), Color("#B06CFF"),
+		],
+		"news_colors": [
+			Color("#C43A31"), Color("#2C6E9B"), Color("#D6A22B"), Color("#2E8B74"),
+		],
+		"board_colors": [Color("#EFE7D6"), Color("#1F2C3A"), Color("#D8C5A0")],
+		"chalk_colors": [Color("#F5C451"), Color("#6FE3C1"), Color("#E5484D")],
+		"cabinet_color": Color("#586863"),
+	},
+}
+
 const BUILDING_COLORS := [
 	Color(0.34, 0.35, 0.39),
 	Color(0.28, 0.30, 0.35),
@@ -1095,6 +1118,16 @@ func _plan_block(i: int, j: int) -> Dictionary:
 		planters = plaza["planters"]
 		fountains = plaza["fountains"]
 
+	# Keep the existing draw order for the shared block RNG. The wider prop
+	# kit runs after the shared hardware and uses its own seed, so adding it
+	# never reshuffles buildings, signs, or streetlights.
+	var streetlights := _plan_streetlights(center, block_rng)
+	var neon := _plan_neon(buildings, district, block_rng)
+	var furniture := _plan_street_furniture(center, block_rng)
+	var props := _plan_street_props(
+		center, district, buildings, commerce, street_benches, streetlights, furniture
+	)
+
 	return {
 		"center": center,
 		"district": district,
@@ -1107,8 +1140,8 @@ func _plan_block(i: int, j: int) -> Dictionary:
 		),
 		"curbs": _block_curbs(center),
 		"buildings": buildings,
-		"streetlights": _plan_streetlights(center, block_rng),
-		"neon": _plan_neon(buildings, district, block_rng),
+		"streetlights": streetlights,
+		"neon": neon,
 		"grass_rects": grass_rects,
 		"plaza_rects": plaza_rects,
 		"path_rects": path_rects,
@@ -1118,7 +1151,8 @@ func _plan_block(i: int, j: int) -> Dictionary:
 		"planters": planters,
 		"fountains": fountains,
 		"commerce": commerce,
-		"furniture": _plan_street_furniture(center, block_rng),
+		"furniture": furniture,
+		"props": props,
 	}
 
 
@@ -1225,6 +1259,268 @@ func _plan_street_furniture(
 		"manholes": manholes,
 		"drains": drains,
 	}
+
+
+## Lowline's wider street prop kit: poster columns, newspaper boxes, bike
+## racks, utility cabinets, and shopfront sandwich boards. Placement runs on
+## its own seeded RNG after the shared furniture, so the block RNG draw count
+## never changes. Returns an empty list for districts without a style entry.
+func _plan_street_props(
+	center: Vector3,
+	district: int,
+	buildings: Array[Dictionary],
+	commerce: Dictionary,
+	street_benches: Array[Transform3D],
+	streetlights: Array[Dictionary],
+	furniture: Dictionary
+) -> Array[Dictionary]:
+	var style: Dictionary = DISTRICT_PROP_STYLE.get(district, {})
+	if style.is_empty():
+		return []
+	var props: Array[Dictionary] = []
+	var blocked: Array[Vector3] = []
+	for bench in street_benches:
+		blocked.append(bench.origin)
+	for key in ["hydrants", "bins", "bollards"]:
+		for raw in furniture.get(key, []):
+			blocked.append((raw as Transform3D).origin)
+	for light in streetlights:
+		blocked.append(light["position"] as Vector3)
+	var shop_blocked: Array[Vector3] = []
+	shop_blocked.append_array(blocked)
+	for raw_set in commerce.get("cafe_sets", []):
+		var cafe_set := raw_set as Dictionary
+		for table in cafe_set.get("tables", []):
+			shop_blocked.append((table as Transform3D).origin)
+		for chair in cafe_set.get("chairs", []):
+			shop_blocked.append((chair as Transform3D).origin)
+	for raw_set in commerce.get("vendor_sets", []):
+		shop_blocked.append(
+			((raw_set as Dictionary)["cart"] as Transform3D).origin
+		)
+
+	var prop_rng := RandomNumberGenerator.new()
+	prop_rng.seed = absi(hash(Vector3i(
+		roundi(center.x * 10.0), roundi(center.z * 10.0), 2711
+	)))
+	var curb := BLOCK_SIZE * 0.5 - 0.62
+	var poster_colors: Array = style.get("poster_colors", [Color("#FF4FA3")])
+
+	# The first poster column picks the block's busiest curb edge. The shared
+	# fixtures (news boxes, bike rack, cabinet) try that edge first, so most
+	# blocks read as one street hub instead of four unrelated curbside props.
+	var kiosk_edge := -1
+	for index in int(style.get("poster_kiosks", 0)):
+		var slot := _prop_curb_slot(
+			prop_rng, center, blocked, 1.05, 1, 0.0, curb, kiosk_edge
+		)
+		if slot.is_empty():
+			continue
+		kiosk_edge = int(slot["edge"])
+		var points: Array = slot["points"]
+		var point: Vector3 = points[0]
+		blocked.append(point)
+		var color_index := prop_rng.randi_range(0, poster_colors.size() - 1)
+		props.append({
+			"kind": "poster_kiosk",
+			"transform": Transform3D(Basis.IDENTITY, point),
+			"color": poster_colors[color_index],
+			"accent": poster_colors[(color_index + 1) % poster_colors.size()],
+		})
+
+	var news_count := int(style.get("news_boxes", 0))
+	if news_count > 0:
+		var news_colors: Array = style.get("news_colors", [Color("#2C6E9B")])
+		var slot := _prop_curb_slot(
+			prop_rng, center, blocked, 0.72, news_count, 0.56, curb, kiosk_edge
+		)
+		if not slot.is_empty():
+			var points: Array = slot["points"]
+			var yaw: float = float(slot["yaw"])
+			var color_offset := prop_rng.randi_range(0, news_colors.size() - 1)
+			for index in points.size():
+				var point: Vector3 = points[index]
+				blocked.append(point)
+				props.append({
+					"kind": "news_box",
+					"transform": Transform3D(Basis(Vector3.UP, yaw), point),
+					"color": news_colors[(color_offset + index) % news_colors.size()],
+					"accent": news_colors[
+						(color_offset + index + 1) % news_colors.size()
+					],
+				})
+
+	for index in int(style.get("bike_racks", 0)):
+		var slot := _prop_curb_slot(
+			prop_rng, center, blocked, 1.15, 1, 0.0, curb, kiosk_edge
+		)
+		if slot.is_empty():
+			continue
+		var points: Array = slot["points"]
+		var point: Vector3 = points[0]
+		blocked.append(point)
+		var frame_index := prop_rng.randi_range(0, poster_colors.size() - 1)
+		props.append({
+			"kind": "bike_rack",
+			"transform": Transform3D(
+				Basis(Vector3.UP, float(slot["yaw"])), point
+			),
+			"color": poster_colors[frame_index],
+			"accent": poster_colors[
+				(frame_index + 2) % poster_colors.size()
+			],
+		})
+
+	for index in int(style.get("utility_cabinets", 0)):
+		var slot := _prop_curb_slot(
+			prop_rng, center, blocked, 0.90, 1, 0.0, curb, kiosk_edge
+		)
+		if slot.is_empty():
+			continue
+		var points: Array = slot["points"]
+		var point: Vector3 = points[0]
+		blocked.append(point)
+		var cabinet_color: Color = style.get("cabinet_color", Color("#586863"))
+		props.append({
+			"kind": "utility_cabinet",
+			"transform": Transform3D(
+				Basis(Vector3.UP, float(slot["yaw"])), point
+			),
+			"color": cabinet_color,
+			"accent": cabinet_color,
+		})
+
+	var board_limit := int(style.get("sandwich_boards", 0))
+	if board_limit > 0:
+		var board_colors: Array = style.get("board_colors", [Color("#EFE7D6")])
+		var chalk_colors: Array = style.get("chalk_colors", [Color("#F5C451")])
+		var placed := 0
+		for raw in buildings:
+			if placed >= board_limit:
+				break
+			var building := raw as Dictionary
+			var interior: Dictionary = building.get("enterable", {})
+			if interior.is_empty():
+				continue
+			var layout := String(interior.get("layout", ""))
+			if layout in ["home", "lobby", "reception"]:
+				continue
+			var base: Vector3 = building["center"]
+			var seed_value := absi(hash(Vector3i(
+				roundi(base.x * 10.0), roundi(base.z * 10.0), 3319
+			)))
+			var outward: Vector3 = interior["outward"]
+			var tangent: Vector3 = interior["tangent"]
+			var door: Vector3 = interior["door_center"]
+			var side := -1.0 if (seed_value & 1) == 0 else 1.0
+			var board_point: Vector3 = (
+				door + tangent * side * 1.35 + outward * 0.80
+			)
+			board_point.y = 0.12
+			if (
+				_prop_conflicts(board_point, shop_blocked, 1.15)
+				or _prop_conflicts(board_point, blocked, 0.85)
+			):
+				continue
+			shop_blocked.append(board_point)
+			blocked.append(board_point)
+			placed += 1
+			props.append({
+				"kind": "sandwich_board",
+				"transform": Transform3D(
+					Basis(Vector3.UP, atan2(outward.x, outward.z)), board_point
+				),
+				"color": board_colors[seed_value % board_colors.size()],
+				"accent": chalk_colors[(seed_value >> 3) % chalk_colors.size()],
+			})
+	return props
+
+
+## Picks a clear slot on one of the four curbside strips and returns evenly
+## spaced points along that edge. A single prop and a clustered pair share one
+## helper; a zero spacing keeps every point on the same spot.
+func _prop_curb_slot(
+	rng: RandomNumberGenerator,
+	center: Vector3,
+	blocked: Array[Vector3],
+	radius: float,
+	count: int,
+	spacing: float,
+	curb: float,
+	edge_hint := -1
+) -> Dictionary:
+	var base_edge := edge_hint if edge_hint >= 0 else rng.randi_range(0, 3)
+	var anchor := rng.randf_range(-11.0, 11.0)
+	for edge_try in 4:
+		var edge_index := (base_edge + edge_try) % 4
+		for anchor_try in 2:
+			var along := anchor if anchor_try == 0 else rng.randf_range(-11.0, 11.0)
+			var outward: Vector3 = [
+				Vector3(1.0, 0.0, 0.0),
+				Vector3(-1.0, 0.0, 0.0),
+				Vector3(0.0, 0.0, 1.0),
+				Vector3(0.0, 0.0, -1.0),
+			][edge_index]
+			var tangent := Vector3(-outward.z, 0.0, outward.x)
+			var points: Array[Vector3] = []
+			var clear := true
+			for index in count:
+				var offset_along := (
+					along + (float(index) - float(count - 1) * 0.5) * spacing
+				)
+				if absf(offset_along) > 12.0:
+					clear = false
+					break
+				var point: Vector3 = center + outward * curb + tangent * offset_along
+				point.y = 0.12
+				if _prop_conflicts(point, blocked, radius):
+					clear = false
+					break
+				points.append(point)
+			if clear:
+				return {
+					"points": points,
+					"edge": edge_index,
+					"yaw": atan2(outward.x, outward.z),
+				}
+	return {}
+
+
+func _prop_conflicts(
+	point: Vector3,
+	points: Array[Vector3],
+	radius: float
+) -> bool:
+	var limit := radius * radius
+	for other in points:
+		var dx := other.x - point.x
+		var dz := other.z - point.z
+		if dx * dx + dz * dz < limit:
+			return true
+	return false
+
+
+## Counts the wider street prop kit across the city. Used by acceptance tests
+## and available for a future district dressing report.
+func street_prop_counts() -> Dictionary:
+	var counts := {}
+	for block in _blocks:
+		for raw in block.get("props", []):
+			var kind := String((raw as Dictionary).get("kind", ""))
+			counts[kind] = int(counts.get(kind, 0)) + 1
+	return counts
+
+
+## Every planned transform for one prop kind, or all kinds when empty. Used by
+## acceptance tests to check placement against the sidewalk walking line.
+func street_prop_transforms(kind := "") -> Array[Transform3D]:
+	var result: Array[Transform3D] = []
+	for block in _blocks:
+		for raw in block.get("props", []):
+			var entry := raw as Dictionary
+			if kind.is_empty() or String(entry.get("kind", "")) == kind:
+				result.append(entry["transform"] as Transform3D)
+	return result
 
 
 func _choose_block_kind(
@@ -2590,6 +2886,13 @@ func plan_cell(coord: Vector2i) -> CityCellPlan:
 		_clip_furniture(plan.bollards, furniture["bollards"], plan.rect)
 		_clip_furniture(plan.manholes, furniture["manholes"], plan.rect)
 		_clip_furniture(plan.drains, furniture["drains"], plan.rect)
+		for raw_prop in block.get("props", []):
+			var prop := raw_prop as Dictionary
+			var prop_transform := prop["transform"] as Transform3D
+			if plan.rect.has_point(Vector2(
+				prop_transform.origin.x, prop_transform.origin.z
+			)):
+				plan.street_props.append(prop)
 
 	_append_paint(plan)
 	_append_puddles(plan)

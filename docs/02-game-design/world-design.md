@@ -83,7 +83,9 @@ coordinate — remains the centre of the larger city.
   frontages also carry a real stair and upper room, dressed as an apartment or office workroom.
 - **Street furniture:** two streetlights per block plus hydrants, bins, benches, bollards, bus
   stops, planters, lane dashes, double-yellow centre lines, white edge lines, zebra crosswalks,
-  and raised curbs. Street benches sit on every building block and are crafted into the same
+  and raised curbs. Lowline adds a wider street prop kit — poster columns, newspaper boxes, bike
+  racks with parked bikes, utility cabinets, and chalk-lined sandwich boards — clustered on each
+  block's curb hub. Street benches sit on every building block and are crafted into the same
   batched seat/back/leg geometry as park benches; only park benches spawn the slim path lamps.
 - **Lighting and weather:** a full day-night cycle drives sun/moon, sky, exposure, window glow, and
   practicals; five weather states add rain, fog, wet streets, deterministic gutter puddles,

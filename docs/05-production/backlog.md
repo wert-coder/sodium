@@ -338,8 +338,13 @@ lightboxes. The band and blade gates are hashed from the footprint so the determ
 keeps its draw sequence. A small slice of Lowline's market frontages is now a club (bar, back-bar
 bottles, dance floor, DJ booth) or a hotel lobby (reception, key cubbies, luggage cart, bench,
 elevator), chosen from the stored interior seed so the city layout does not move. The landmark tower
-carries two 14 m lit boards with neon underlines and a four-band crown. A wider street prop kit
-remains.
+carries two 14 m lit boards with neon underlines and a four-band crown. The wider street prop kit
+adds poster columns, paired newspaper boxes, bike racks with parked bikes, utility cabinets, and
+chalk-lined sandwich boards, clustered on each commercial block's curb hub. Poster columns,
+boxes, racks, cabinets, and boards ride the existing batched/welded prop paths with coarse
+collision boxes; placement uses its own seeded RNG so the city layout and other digests stay
+put. The world suite grew from 786 to 792 checks and a `street_props` capture joined the media
+set.
 
 **E5-5:** characters are built on the imported Tevy casual walker base. The crowd picks from five
 silhouettes (casual, hiker, road worker, race marshal, dog walker), eight jacket tints, and a

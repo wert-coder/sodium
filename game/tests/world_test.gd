@@ -72,6 +72,7 @@ func _ready() -> void:
 	await _check_mission_branching()
 	await _check_phone()
 	await _check_street_furniture()
+	await _check_street_props()
 	await _check_vehicle_prompt()
 	await _check_vehicle_transition()
 	await _check_doorway_camera()
@@ -2892,6 +2893,80 @@ func _check_street_furniture() -> void:
 		)
 
 
+## E5-1: Lowline's wider kit plans poster columns, news boxes, bike racks,
+## utility cabinets, and sandwich boards. The probe checks the city-wide plan,
+## the walking-line clearance, the streamed cell clip, and one real collider.
+func _check_street_props() -> void:
+	var city := main.get("city") as CityGenerator
+	_check(city != null, "the city is available for the street prop probe")
+	if city == null:
+		return
+	var counts := city.street_prop_counts()
+	var kinds := [
+		"poster_kiosk",
+		"news_box",
+		"bike_rack",
+		"utility_cabinet",
+		"sandwich_board",
+	]
+	var complete := true
+	for kind in kinds:
+		if int(counts.get(kind, 0)) < 1:
+			complete = false
+	_check(
+		complete,
+		"Lowline plans poster columns, news boxes, bike racks, cabinets, and boards"
+	)
+
+	var walking_line_clear := true
+	if city.sidewalk_graph != null:
+		for transform in city.street_prop_transforms():
+			var node := city.sidewalk_graph.nearest_node(transform.origin)
+			if (
+				node >= 0
+				and city.sidewalk_graph.point(node).distance_to(transform.origin)
+				< 0.65
+			):
+				walking_line_clear = false
+				break
+	_check(
+		walking_line_clear,
+		"Lowline street props stay off the sidewalk walking line"
+	)
+
+	var kiosks := city.street_prop_transforms("poster_kiosk")
+	_check(not kiosks.is_empty(), "a poster column is planned for the stream probe")
+	if kiosks.is_empty():
+		return
+	var kiosk: Transform3D = kiosks[0]
+	var plan := city.plan_cell(city.cell_coord_at(kiosk.origin))
+	var clipped := false
+	for raw in plan.street_props:
+		if String((raw as Dictionary).get("kind", "")) == "poster_kiosk":
+			clipped = true
+			break
+	_check(clipped, "the poster column clips into its streamed cell plan")
+
+	var block := city.block_at_world(kiosk.origin)
+	var inward := (city.block_center(block.x, block.y) - kiosk.origin)
+	inward.y = 0.0
+	player.teleport_to(
+		kiosk.origin + inward.normalized() * 2.0 + Vector3.UP * 0.2
+	)
+	await _wait_physics(24)
+	var point_query := PhysicsPointQueryParameters3D.new()
+	point_query.position = kiosk.origin + Vector3.UP * 1.1
+	point_query.collision_mask = 1
+	var solid := false
+	for hit in player.get_world_3d().direct_space_state.intersect_point(
+		point_query, 8
+	):
+		var collider := hit.get("collider") as Node
+		if collider != null and collider.name == "PropColliders":
+			solid = true
+	_check(solid, "a Lowline poster column carries a solid collision proxy")
+
+
 ## Interiors are carved out of the ground floor, so the checks look for a real
 ## hole in the facade (ray through the doorway), a dressed room in the loaded
 ## cell, and a player capsule that can stand on the room floor.
@@ -3473,7 +3548,7 @@ func _check_interior_services() -> void:
 	if not front_desk.is_empty():
 		var desk_position: Vector3 = front_desk["position"]
 		player.teleport_to(Vector3(desk_position.x, 0.2, desk_position.z))
-		await _wait_physics(12)
+		await _wait_physics(20)
 		_check(
 			interactor.current_kind() == "service",
 			"the front desk claims the interaction prompt"

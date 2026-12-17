@@ -10,6 +10,17 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Lowline street prop kit (E5-1): the commercial ring now plans a wider set of curbside props —
+  one poster column with a coloured band and steel cap, a pair of coloured newspaper boxes, a bike
+  rack holding two parked bikes, a vented utility cabinet, and up to two chalk-lined sandwich
+  boards by shop doors. `DISTRICT_PROP_STYLE` holds the counts and palettes so another district
+  can adopt the kit without code changes. Placement runs on its own seeded RNG after the shared
+  furniture; the poster column picks the block edge and the shared fixtures try it first, so most
+  blocks read as one street hub, while the block RNG draw count and the city layout digests stay
+  unchanged. The kit places 185 poster columns, 370 newspaper boxes, 185 bike racks, 185
+  cabinets, and 114 sandwich boards city-wide, at least 0.65 m off the sidewalk walking line,
+  batched into the existing welded and per-instance-colour prop draws with coarse collision boxes.
+  The world suite grew from 786 to 792 checks, and a `street_props` capture documents the kit.
 - Lowline interiors and landmark (E5-1): a deterministic slice of the commercial ring's market
   frontages becomes a nightclub (underlit bar, back-bar bottle row, dance floor, DJ booth and
   speaker towers, booth seating) or a hotel lobby (reception desk and bell, key cubbies, luggage
