@@ -1,0 +1,122 @@
+{
+  "id": "stack_watch",
+  "title": "Stack Watch",
+  "giver": "Hollis",
+  "reward": 1500,
+  "complete_objective": "Contract closed\nThe stack keeps its crown.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Hollis",
+      "text": "Someone's been climbing the works at night. The stack crown is the point of the whole district, and I want to know who's been leaving marks on it.",
+      "voice": "hollis_stack_watch_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Hollis",
+      "text": "Take the north path around the stack. If they're up there, they'll come down on the east side.",
+      "voice": "hollis_stack_watch_meet"
+    },
+    {
+      "at": "watch",
+      "speaker": "Hollis",
+      "text": "North side of the stack. Look for the chalk marks and keep your voice down.",
+      "voice": "hollis_stack_watch_watch"
+    },
+    {
+      "at": "chase",
+      "speaker": "Hollis",
+      "text": "There he goes toward the east dock. Cut him off before he reaches the fence.",
+      "voice": "hollis_stack_watch_chase"
+    },
+    {
+      "at": "leave",
+      "speaker": "Hollis",
+      "text": "He's out of the yard. Get back to the safehouse.",
+      "voice": "hollis_stack_watch_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Hollis",
+      "text": "The stack keeps its crown. That's what matters.",
+      "voice": "hollis_stack_watch_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Hollis at the Kilnworks gate",
+      "prompt": "{interact} \u2014 Talk to Hollis",
+      "toast": "Hollis: someone has been marking the stack",
+      "sound": "ui_confirm",
+      "position": [533.88, 0.14, 63.0],
+      "anchor": "kilnworks_gate",
+      "radius": 3.5,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "watch",
+      "objective": "Check the chalk marks on the stack's north side",
+      "prompt": "{interact} \u2014 Check the chalk marks",
+      "toast": "Fresh chalk on the brickwork",
+      "sound": "ui_confirm",
+      "position": [533.88, 0.14, 45.0],
+      "anchor": "kilnworks_north",
+      "radius": 3.0,
+      "time_limit": 90.0,
+      "marker_color": "#F5C451"
+    },
+    {
+      "id": "chase",
+      "objective": "Cut off the climber at the east dock",
+      "prompt": "{interact} \u2014 Corner the climber",
+      "toast": "Climber run off the yard",
+      "sound": "ui_confirm",
+      "position": [590.0, 0.12, 54.0],
+      "anchor": "kilnworks_dock_east",
+      "radius": 3.5,
+      "time_limit": 90.0,
+      "heat": 8.0,
+      "marker_color": "#FF6B72",
+      "approaches": [
+        {
+          "id": "chase_east",
+          "objective": "Cut off the climber at the east dock",
+          "prompt": "{interact} \u2014 Corner the climber",
+          "toast": "Climber run off the yard",
+          "position": [590.0, 0.12, 54.0],
+          "anchor": "kilnworks_dock_east",
+          "radius": 3.5,
+          "arrive": true,
+          "time_limit": 90.0,
+          "heat": 8.0
+        },
+        {
+          "id": "chase_kerb",
+          "objective": "Cut the climber off at the Kilnworks kerb",
+          "prompt": "{interact} \u2014 Corner the climber",
+          "toast": "Climber cut off at the kerb",
+          "position": [533.88, 0.14, 67.5],
+          "anchor": "kilnworks_kerb",
+          "radius": 4.0,
+          "arrive": true,
+          "time_limit": 75.0,
+          "heat": 4.0
+        }
+      ]
+    },
+    {
+      "id": "leave",
+      "objective": "Leave Kilnworks \u2014 reach the safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

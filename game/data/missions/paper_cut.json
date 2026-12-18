@@ -1,0 +1,121 @@
+{
+  "id": "paper_cut",
+  "title": "Paper Cut",
+  "giver": "Wren",
+  "reward": 1400,
+  "complete_objective": "Contract closed\nThe page is whole again.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Wren",
+      "text": "Someone's been changing tonnage on the freight sheets. The altered page is at the north dock, and I want it before it goes into the ledger.",
+      "voice": "wren_paper_cut_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Wren",
+      "text": "North dock. There's a clerk with a clipboard who thinks nobody reads the carbon copy.",
+      "voice": "wren_paper_cut_meet"
+    },
+    {
+      "at": "catch",
+      "speaker": "Wren",
+      "text": "That's him. Grab the page before he reaches the gate, or cut him off at the kerb.",
+      "voice": "wren_paper_cut_catch"
+    },
+    {
+      "at": "fix",
+      "speaker": "Wren",
+      "text": "The corrected page is at the kerb drop. Bring it in before the ink runs.",
+      "voice": "wren_paper_cut_fix"
+    },
+    {
+      "at": "leave",
+      "speaker": "Wren",
+      "text": "The book's whole again. Go home.",
+      "voice": "wren_paper_cut_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Wren",
+      "text": "Page is whole again. Next shift will be duller.",
+      "voice": "wren_paper_cut_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Wren at the Kilnworks gate",
+      "prompt": "{interact} \u2014 Talk to Wren",
+      "toast": "Wren: the altered page is at the north dock",
+      "sound": "ui_confirm",
+      "position": [533.88, 0.14, 63.0],
+      "anchor": "kilnworks_gate",
+      "radius": 3.5,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "catch",
+      "objective": "Catch the clerk with the altered page at the north dock",
+      "prompt": "{interact} \u2014 Take altered page",
+      "toast": "Altered page secured",
+      "sound": "ui_confirm",
+      "position": [540.0, 0.12, 32.0],
+      "anchor": "kilnworks_dock_north",
+      "radius": 3.0,
+      "time_limit": 90.0,
+      "heat": 8.0,
+      "marker_color": "#F5C451",
+      "approaches": [
+        {
+          "id": "catch_dock",
+          "objective": "Catch the clerk with the altered page at the north dock",
+          "prompt": "{interact} \u2014 Take altered page",
+          "toast": "Altered page secured",
+          "position": [540.0, 0.12, 32.0],
+          "anchor": "kilnworks_dock_north",
+          "radius": 3.0,
+          "time_limit": 90.0,
+          "heat": 8.0
+        },
+        {
+          "id": "catch_kerb",
+          "objective": "Cut the clerk off at the Kilnworks kerb",
+          "prompt": "{interact} \u2014 Take altered page",
+          "toast": "Page cut off at the kerb",
+          "position": [533.88, 0.14, 67.5],
+          "anchor": "kilnworks_kerb",
+          "radius": 4.0,
+          "time_limit": 80.0,
+          "heat": 4.0
+        }
+      ]
+    },
+    {
+      "id": "fix",
+      "objective": "Collect the corrected page at the Kilnworks kerb",
+      "prompt": "{interact} \u2014 Take corrected page",
+      "toast": "Corrected page in hand",
+      "sound": "ui_confirm",
+      "position": [533.88, 0.14, 67.5],
+      "anchor": "kilnworks_kerb",
+      "radius": 3.0,
+      "time_limit": 90.0,
+      "heat": 5.0,
+      "marker_color": "#F5C451"
+    },
+    {
+      "id": "leave",
+      "objective": "Leave Kilnworks \u2014 reach the safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

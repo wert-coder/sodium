@@ -64,6 +64,30 @@ const CONTACTS := [
 			+ "and blown timers do not."
 		),
 	},
+	{
+		"id": "hollis",
+		"name": "Hollis",
+		"role": "Foreman",
+		"start_trust": 9,
+		"summary": "Kilnworks yard work and night haulage.",
+		"detail": (
+			"Hollis runs the Kilnworks yards and pays for loads that leave "
+			+ "clean. Delivered crates and quiet docks build his trust; blown "
+			+ "timers and police attention do not."
+		),
+	},
+	{
+		"id": "wren",
+		"name": "Wren",
+		"role": "Rail Clerk",
+		"start_trust": 7,
+		"summary": "Kilnworks manifests and freight ledgers.",
+		"detail": (
+			"Wren keeps the freight manifests in a gatehouse full of paper. "
+			+ "Recovered waybills and delivered ledgers build her trust; "
+			+ "missed hand-offs and lost paperwork do not."
+		),
+	},
 ]
 
 const TIERS := [
@@ -225,8 +249,8 @@ func get_save_data() -> Dictionary:
 	return data
 
 
-## Older save files have no contacts block; they restore both contacts at
-## their authored starting trust instead of carrying live-session changes.
+## Older save files have no contacts block; they restore every contact at
+## its authored starting trust instead of carrying live-session changes.
 func load_save_data(data: Dictionary) -> void:
 	_state.clear()
 	_ensure_defaults()

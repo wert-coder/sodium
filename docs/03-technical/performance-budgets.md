@@ -164,7 +164,7 @@ shared-runner allowance for streaming p95.
 
 R4-13 re-ran the sweep with the door glide and doorway scan active. The transition itself is
 event-driven: one quadratic path evaluation per frame only while entering or exiting, and a 5 Hz
-doorway check over the 528 enterable records of that build (574 today) within 2 m. Two runs on the same battery/Low Power
+doorway check over the 528 enterable records of that build (576 today) within 2 m. Two runs on the same battery/Low Power
 host reported streaming p95/max 7.63/9.54 ms and 7.46/7.67 ms, build p95 up to 8.38 ms, planning
 max 32.99 ms, 10,823 peak nodes, and 465.8 MB peak static memory, with zero visible misses and all
 node/memory/ceiling checks green. Only the strict 7 ms local p95 overran, matching the R4-6
@@ -308,6 +308,15 @@ gate. Full sequential gate green: smoke 551, world 878, police 254, economy 684,
 vehicle_class 374, and the melee, firearm, death, cover, ambient, radio, damage, and streaming
 suites all pass; the 30 s traffic soak records 0 stalled windows, 66 turns, 152 signal stops, 160
 pedestrians, and 29 crossings.
+
+The Kilnworks build adds the brick stack, the industrial street kit, and two yard interiors on
+top of that baseline (3,280 buildings, 576 enterable frontages). A fresh 60 s streaming sweep
+recorded cell build p95/max 9.80/10.24 ms, planning max 24.86 ms, main-thread streaming p95/max
+7.98/10.62 ms, zero visible misses, node count 9,053 → 9,338 (peak 9,749), and static memory
+535.0 → 539.5 MB (peak 542.6 MB), inside CI's shared-runner allowance. Full sequential gate green:
+smoke 551, world 990, police 254, economy 684, vehicle_class 374, streaming, and the melee,
+firearm, death, cover, ambient, radio, and damage suites all pass; the 30 s traffic soak records 0
+stalled windows, 66 turns, 152 signal stops, 160 pedestrians, and 29 crossings.
 
 ## Future considerations
 

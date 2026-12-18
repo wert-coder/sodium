@@ -153,6 +153,17 @@ const ASH_CLOCK_BLOCK := Vector2i(6, 16)
 const ASH_CLOCK_HEIGHT := 43.5
 ## Mission and capture anchor on the paving south of the clock tower.
 const ASH_CLOCK_ANCHOR_OFFSET := Vector3(0.0, 0.14, 9.0)
+## Kilnworks' landmark: a brick stack and boiler house on the industrial
+## plaza at block (25, 16). The stack is the east-side counterpoint to the
+## Lowline tower and the Ash Clock, and its block owns the district's gate.
+const KILNWORKS_BLOCK := Vector2i(25, 16)
+const KILN_STACK_HEIGHT := 68.0
+## Mission and capture anchor on the paving south of the stack.
+const KILNWORKS_ANCHOR_OFFSET := Vector3(0.0, 0.14, 9.0)
+## Two authored industrial frontages next to the stack guarantee a warehouse
+## and a workshop within a short walk of the gate.
+const KILNWORKS_WAREHOUSE_BLOCK := Vector2i(24, 16)
+const KILNWORKS_WORKSHOP_BLOCK := Vector2i(25, 17)
 const TRAFFIC_COUNT := 48
 ## Ambient traffic is recycled like the crowd: a small working set stays around
 ## the player instead of spreading 48 cars over a 900 m grid where the street
@@ -330,6 +341,16 @@ const DISTRICT_PROP_STYLE := {
 		"post_colors": [Color("#2E5C8A"), Color("#7A3A32"), Color("#3F6B55")],
 		"cabinet_color": Color("#56615B"),
 	},
+	District.INDUSTRIAL: {
+		"oil_drums": 3,
+		"pallets": 2,
+		"tyre_stacks": 1,
+		"drum_colors": [
+			Color("#3E5A4A"), Color("#7A3A32"), Color("#3F4E63"), Color("#6B5238"),
+		],
+		"pallet_colors": [Color("#6B5238"), Color("#7C6040"), Color("#8A6A45")],
+		"tyre_colors": [Color("#24282B"), Color("#2E3336"), Color("#353B3E")],
+	},
 }
 
 const BUILDING_COLORS := [
@@ -481,6 +502,14 @@ func interior_anchor(anchor: String) -> Vector3:
 		return tower_center + Vector3(0.0, 0.14, -9.0)
 	if anchor == "ash_clock_kerb":
 		return ash_clock_position() + Vector3(0.0, 0.0, 4.5)
+	if anchor == "kilnworks_gate":
+		return kilnworks_position()
+	if anchor == "kilnworks_north":
+		return kilnworks_tower_center() + Vector3(0.0, 0.14, -9.0)
+	if anchor == "kilnworks_kerb":
+		return kilnworks_position() + Vector3(0.0, 0.0, 4.5)
+	if anchor.begins_with("kilnworks_dock_"):
+		return kilnworks_dock(anchor.trim_prefix("kilnworks_dock_"))
 	# A `_kerb` anchor is the pavement outside the same frontage, so a mission
 	# can offer an indoor counter and a kerbside hand-off as two approaches.
 	if anchor.ends_with("_kerb"):
@@ -545,6 +574,12 @@ func _anchor_building(anchor: String) -> Dictionary:
 			archetype = "lobby"
 			layout = "home"
 			side = "south"
+		"kilnworks_warehouse":
+			archetype = "industrial"
+			layout = "warehouse"
+		"kilnworks_workshop":
+			archetype = "industrial"
+			layout = "workshop"
 		_:
 			return {}
 	var origin := Vector3(0.0, 0.0, 36.0)
@@ -555,6 +590,12 @@ func _anchor_building(anchor: String) -> Dictionary:
 		# are the nearest terraces to that landmark rather than to the safehouse.
 		origin = ash_clock_tower_center()
 		district_filter = District.RESIDENTIAL
+	var kilnworks_anchor := anchor.begins_with("kilnworks_")
+	if kilnworks_anchor:
+		# Kilnworks' contracts stage around the stack and its two authored
+		# frontages, so distance is measured from the gate rather than spawn.
+		origin = kilnworks_tower_center()
+		district_filter = District.INDUSTRIAL
 	var best := {}
 	var best_distance := INF
 	for raw in enterable_buildings:
@@ -1385,6 +1426,7 @@ func _plan_block(i: int, j: int) -> Dictionary:
 	var planters: Array[Transform3D] = []
 	var fountains: Array[Dictionary] = []
 	var clock_tower := {}
+	var kiln_stack := {}
 	var commerce := {}
 
 	if kind == "buildings":
@@ -1418,6 +1460,14 @@ func _plan_block(i: int, j: int) -> Dictionary:
 				"center": Vector3(center.x, 0.14, center.z),
 				"height": ASH_CLOCK_HEIGHT,
 			}
+		if i == KILNWORKS_BLOCK.x and j == KILNWORKS_BLOCK.y:
+			# Kilnworks' stack rises from the same plaza plan, so the gate
+			# keeps its paving, trees, benches, and crossed paths.
+			fountains.clear()
+			kiln_stack = {
+				"center": Vector3(center.x, 0.14, center.z),
+				"height": KILN_STACK_HEIGHT,
+			}
 
 	# Keep the existing draw order for the shared block RNG. The wider prop
 	# kit runs after the shared hardware and uses its own seed, so adding it
@@ -1447,6 +1497,7 @@ func _plan_block(i: int, j: int) -> Dictionary:
 		"planters": planters,
 		"fountains": fountains,
 		"clock_tower": clock_tower,
+		"kiln_stack": kiln_stack,
 		"commerce": commerce,
 		"furniture": furniture,
 		"props": props,
@@ -1744,6 +1795,75 @@ func _plan_street_props(
 					],
 				})
 
+	# Kilnworks keeps its kerbs working: a short drum run, a pallet pair, and a
+	# tyre stack sit where a yard would leave them between shifts.
+	var drum_count := int(style.get("oil_drums", 0))
+	if drum_count > 0:
+		var drum_colors: Array = style.get("drum_colors", [Color("#3E5A4A")])
+		var slot := _prop_curb_slot(
+			prop_rng, center, half_x, half_z, blocked, 0.62, drum_count, 0.72, kiosk_edge
+		)
+		if not slot.is_empty():
+			var points: Array = slot["points"]
+			var yaw: float = float(slot["yaw"])
+			var color_offset := prop_rng.randi_range(0, drum_colors.size() - 1)
+			for index in points.size():
+				var point: Vector3 = points[index]
+				blocked.append(point)
+				props.append({
+					"kind": "oil_drum",
+					"transform": Transform3D(Basis(Vector3.UP, yaw), point),
+					"color": drum_colors[(color_offset + index) % drum_colors.size()],
+					"accent": drum_colors[
+						(color_offset + index + 1) % drum_colors.size()
+					],
+				})
+
+	var pallet_count := int(style.get("pallets", 0))
+	if pallet_count > 0:
+		var pallet_colors: Array = style.get("pallet_colors", [Color("#6B5238")])
+		var slot := _prop_curb_slot(
+			prop_rng, center, half_x, half_z, blocked, 1.0, pallet_count, 1.25, kiosk_edge
+		)
+		if not slot.is_empty():
+			var points: Array = slot["points"]
+			var yaw: float = float(slot["yaw"])
+			var color_offset := prop_rng.randi_range(0, pallet_colors.size() - 1)
+			for index in points.size():
+				var point: Vector3 = points[index]
+				blocked.append(point)
+				props.append({
+					"kind": "pallet_stack",
+					"transform": Transform3D(Basis(Vector3.UP, yaw), point),
+					"color": pallet_colors[(color_offset + index) % pallet_colors.size()],
+					"accent": pallet_colors[
+						(color_offset + index + 1) % pallet_colors.size()
+					],
+				})
+
+	for index in int(style.get("tyre_stacks", 0)):
+		var slot := _prop_curb_slot(
+			prop_rng, center, half_x, half_z, blocked, 0.78, 1, 0.0, kiosk_edge
+		)
+		if slot.is_empty():
+			continue
+		var points: Array = slot["points"]
+		var point: Vector3 = points[0]
+		blocked.append(point)
+		var tyre_colors: Array = style.get("tyre_colors", [Color("#24282B")])
+		props.append({
+			"kind": "tyre_stack",
+			"transform": Transform3D(
+				Basis(Vector3.UP, float(slot["yaw"])), point
+			),
+			"color": tyre_colors[
+				prop_rng.randi_range(0, tyre_colors.size() - 1)
+			],
+			"accent": tyre_colors[
+				prop_rng.randi_range(0, tyre_colors.size() - 1)
+			],
+		})
+
 	for index in int(style.get("post_boxes", 0)):
 		var slot := _prop_curb_slot(
 			prop_rng, center, half_x, half_z, blocked, 0.62, 1, 0.0, kiosk_edge
@@ -1954,6 +2074,56 @@ func ash_clock_tower_center() -> Vector3:
 	return _block_center(ASH_CLOCK_BLOCK.x, ASH_CLOCK_BLOCK.y)
 
 
+## World position of the Kilnworks gate where missions and captures stage.
+func kilnworks_position() -> Vector3:
+	return _block_center(KILNWORKS_BLOCK.x, KILNWORKS_BLOCK.y) + KILNWORKS_ANCHOR_OFFSET
+
+
+## World position of the Kilnworks stack's centre.
+func kilnworks_tower_center() -> Vector3:
+	return _block_center(KILNWORKS_BLOCK.x, KILNWORKS_BLOCK.y)
+
+
+## Nearest industrial loading bay on one compass side of the stack. The bay
+## position is the shed's own authored door, so mission beats stay outside the
+## building and under the canopy no matter which block the hash picked.
+func kilnworks_dock(side: String) -> Vector3:
+	var origin := kilnworks_tower_center()
+	var best := Vector3.ZERO
+	var best_distance := INF
+	for i in GRID_SIZE:
+		for j in GRID_SIZE:
+			if _district_for(i, j) != District.INDUSTRIAL:
+				continue
+			for raw in block_buildings(i, j):
+				var spec := raw as Dictionary
+				var outward: Vector3 = spec.get("outward", Vector3.ZERO)
+				var kit: Array = spec.get("industrial", [])
+				var door := Vector3.ZERO
+				for raw_prop in kit:
+					var prop := raw_prop as Dictionary
+					if String(prop.get("kind", "")) == "door":
+						door = prop["position"] as Vector3
+						break
+				if door == Vector3.ZERO:
+					continue
+				var delta := door - origin
+				if side == "north" and not (delta.z < 0.0 and absf(delta.z) >= absf(delta.x)):
+					continue
+				if side == "south" and not (delta.z > 0.0 and absf(delta.z) >= absf(delta.x)):
+					continue
+				if side == "east" and not (delta.x > 0.0 and absf(delta.x) > absf(delta.z)):
+					continue
+				if side == "west" and not (delta.x < 0.0 and absf(delta.x) > absf(delta.z)):
+					continue
+				var distance := door.distance_squared_to(origin)
+				if distance < best_distance:
+					best_distance = distance
+					best = door + outward * 2.6
+					best.y = 0.12
+	return best
+
+
 func _choose_block_kind(
 	i: int,
 	j: int,
@@ -1973,6 +2143,13 @@ func _choose_block_kind(
 	if i == ASH_CLOCK_BLOCK.x and j == ASH_CLOCK_BLOCK.y:
 		return "plaza"
 	if ASH_HOME_BLOCKS.has(Vector2i(i, j)):
+		return "buildings"
+	if i == KILNWORKS_BLOCK.x and j == KILNWORKS_BLOCK.y:
+		return "plaza"
+	if (
+		(i == KILNWORKS_WAREHOUSE_BLOCK.x and j == KILNWORKS_WAREHOUSE_BLOCK.y)
+		or (i == KILNWORKS_WORKSHOP_BLOCK.x and j == KILNWORKS_WORKSHOP_BLOCK.y)
+	):
 		return "buildings"
 
 	var park_chance := 0.03
@@ -2018,6 +2195,11 @@ func _plan_buildings(
 
 	var force_focus := i == CENTER_INDEX and j == CENTER_INDEX
 	var home_edge := int(ASH_HOME_BLOCKS.get(Vector2i(i, j), -1))
+	var industrial_layout := ""
+	if i == KILNWORKS_WAREHOUSE_BLOCK.x and j == KILNWORKS_WAREHOUSE_BLOCK.y:
+		industrial_layout = "warehouse"
+	elif i == KILNWORKS_WORKSHOP_BLOCK.x and j == KILNWORKS_WORKSHOP_BLOCK.y:
+		industrial_layout = "workshop"
 	match district:
 		District.DOWNTOWN:
 			_plan_downtown_buildings(result, rect, block_rng, force_focus)
@@ -2026,7 +2208,9 @@ func _plan_buildings(
 		District.RESIDENTIAL:
 			_plan_residential_buildings(result, rect, block_rng, home_edge)
 		_:
-			_plan_industrial_buildings(result, rect, block_rng)
+			_plan_industrial_buildings(
+				result, rect, block_rng, industrial_layout
+			)
 	return result
 
 
@@ -2251,7 +2435,8 @@ func _plan_residential_buildings(
 func _plan_industrial_buildings(
 	result: Array[Dictionary],
 	rect: Rect2,
-	rng: RandomNumberGenerator
+	rng: RandomNumberGenerator,
+	forced_layout := ""
 ) -> void:
 	var center := rect.get_center()
 	var mx := rect.size.x * 0.5 - 3.2
@@ -2268,7 +2453,7 @@ func _plan_industrial_buildings(
 			result, rect, center.x + ox, center.y + oz, width, depth,
 			rng.randf_range(8.0, 18.0),
 			colors[rng.randi_range(0, colors.size() - 1)],
-			outward, rng, 0.0, false, false, false, true
+			outward, rng, 0.12, false, false, false, true, forced_layout
 		)
 		return
 
@@ -2282,7 +2467,8 @@ func _plan_industrial_buildings(
 				center.y + rng.randf_range(-1.0, 1.0), width, depth,
 				rng.randf_range(7.5, 15.0),
 				colors[rng.randi_range(0, colors.size() - 1)],
-				Vector3(0.0, 0.0, 1.0), rng, 0.0
+				Vector3(0.0, 0.0, 1.0), rng, 0.06, false, false, false, false,
+				forced_layout if side < 0.0 else ""
 			)
 	else:
 		var width := clampf(2.0 * mx * 0.70, 12.0, 22.0)
@@ -2293,7 +2479,8 @@ func _plan_industrial_buildings(
 				center.y + side * (depth * 0.5 + gap * 0.5), width, depth,
 				rng.randf_range(7.5, 15.0),
 				colors[rng.randi_range(0, colors.size() - 1)],
-				Vector3(1.0, 0.0, 0.0), rng, 0.0
+				Vector3(1.0, 0.0, 0.0), rng, 0.06, false, false, false, false,
+				forced_layout if side < 0.0 else ""
 			)
 
 
@@ -2327,7 +2514,8 @@ func _place_building(
 	force_focus := false,
 	force_home := false,
 	force_storefront := false,
-	single_lot := false
+	single_lot := false,
+	force_industrial_layout := ""
 ) -> Dictionary:
 	var width_clamped := clampf(width, 2.0, rect.size.x - 1.0)
 	var depth_clamped := clampf(depth, 2.0, rect.size.y - 1.0)
@@ -2362,15 +2550,44 @@ func _place_building(
 	var district := int(building["district"])
 	if district == District.INDUSTRIAL:
 		_plan_industrial_kit(building, outward, rect, single_lot)
-	var want_enterable := force_focus or force_home \
-		or rng.randf() < enterable_chance
-	if (
-		want_enterable
-		and district != District.INDUSTRIAL
-		and not (building["storefront"] as Dictionary).is_empty()
-	):
+	# Keep the old draw order for every lot so the rest of the block's RNG
+	# sequence stays put. Industry only enters through the two authored
+	# Kilnworks frontages, never through the generic enterable roll.
+	var want_enterable := force_focus or force_home
+	if not want_enterable:
+		var enterable_roll := rng.randf()
+		want_enterable = (
+			not force_industrial_layout.is_empty()
+			or (
+				district != District.INDUSTRIAL
+				and enterable_roll < enterable_chance
+			)
+		)
+	var storefront := building["storefront"] as Dictionary
+	if want_enterable and district == District.INDUSTRIAL and storefront.is_empty():
+		storefront = {
+			"height": rng.randf_range(3.0, 3.9),
+			"color": color.darkened(rng.randf_range(0.28, 0.48)),
+			"seed": rng.randi(),
+		}
+		building["storefront"] = storefront
+	if want_enterable and not storefront.is_empty():
+		if district == District.INDUSTRIAL:
+			# The shed's loading bay shares this frontage with the carved
+			# personnel entrance, so keep the sawtooth, silo, and fascia but
+			# clear the doors, canopies, signs, posts, and crates that would
+			# otherwise cut through the room.
+			var kept: Array[Dictionary] = []
+			var kit: Array = building["industrial"]
+			for raw_prop in kit:
+				var kind := String((raw_prop as Dictionary).get("kind", ""))
+				if kind in ["door", "canopy", "sign", "post", "crate"]:
+					continue
+				kept.append(raw_prop as Dictionary)
+			building["industrial"] = kept
 		enterable_buildings.append(_attach_interior(
-			building, outward, district, rng, force_focus, force_home
+			building, outward, district, rng, force_focus, force_home,
+			force_industrial_layout
 		))
 	result.append(building)
 	return building
@@ -2598,7 +2815,8 @@ func _attach_interior(
 	district: int,
 	rng: RandomNumberGenerator,
 	is_focus: bool,
-	force_home := false
+	force_home := false,
+	force_industrial_layout := ""
 ) -> Dictionary:
 	var size: Vector3 = building["size"]
 	var base: Vector3 = building["center"]
@@ -2619,11 +2837,15 @@ func _attach_interior(
 		archetype = "lobby"
 	elif district == District.DOWNTOWN:
 		archetype = "office"
-	# Shops get a proper recessed entry alcove; offices and lobbies a shallower
-	# one. The cell builds the reveals and soffit from this depth.
+	elif district == District.INDUSTRIAL:
+		archetype = "industrial"
+	# Shops get a proper recessed entry alcove; offices, lobbies, and yard
+	# rooms a shallower one. The cell builds the reveals and soffit from this.
 	var door_recess := 0.55
 	if archetype == "shop":
 		door_recess = 0.90
+	elif archetype == "industrial":
+		door_recess = 0.60
 	var accent: Color = AWNING_COLORS[rng.randi_range(0, AWNING_COLORS.size() - 1)]
 	var interior_seed := rng.randi()
 	var layout := "market"
@@ -2631,6 +2853,10 @@ func _attach_interior(
 		layout = ["market", "boutique", "cafe"][interior_seed % 3]
 	elif archetype == "office":
 		layout = "reception" if is_focus else ["reception", "open"][interior_seed % 2]
+	elif archetype == "industrial":
+		layout = force_industrial_layout
+		if layout.is_empty():
+			layout = ["warehouse", "workshop"][interior_seed % 2]
 	elif force_home:
 		# The authored Ash Row terraces must always read as homes, even though
 		# the focus roll would otherwise pick a generic lobby.
@@ -2656,6 +2882,7 @@ func _attach_interior(
 	var upper := {}
 	if (
 		layout != "home"
+		and archetype != "industrial"
 		and room_width >= 6.0
 		and room_depth >= 6.5
 		and upper_headroom >= 3.35
@@ -3598,6 +3825,11 @@ func plan_cell(coord: Vector2i) -> CityCellPlan:
 			var tower_center: Vector3 = clock_tower["center"]
 			if plan.rect.has_point(Vector2(tower_center.x, tower_center.z)):
 				plan.clock_tower = clock_tower
+		var kiln_stack: Dictionary = block.get("kiln_stack", {})
+		if not kiln_stack.is_empty():
+			var stack_center: Vector3 = kiln_stack["center"]
+			if plan.rect.has_point(Vector2(stack_center.x, stack_center.z)):
+				plan.kiln_stack = kiln_stack
 
 		var furniture: Dictionary = block["furniture"]
 		_clip_furniture(plan.hydrants, furniture["hydrants"], plan.rect)

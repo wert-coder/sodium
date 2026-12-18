@@ -167,8 +167,8 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
 | `intimidation.pressure` | float | 0–3; seconds of sustained gunpoint pressure restored. |
 | `intimidation.completed` | int | ≥ 0; lifetime paid shakedowns. |
 | `intimidation.failed` | int | ≥ 0; lifetime runs lost to a shot, violence, expiry, or a lost debtor. |
-| `contacts` | object | Optional; a missing block restores all four contacts at their authored starting trust, so older saves still load. |
-| `contacts.<id>` | object | Keyed by `rosa`, `kade`, `mara`, and `nell`; unknown keys are ignored. |
+| `contacts` | object | Optional; a missing block restores all six contacts at their authored starting trust, so older saves still load. |
+| `contacts.<id>` | object | Keyed by `rosa`, `kade`, `mara`, `nell`, `hollis`, and `wren`; unknown keys are ignored. |
 | `contacts.<id>.trust` | int | 0–100; clamped on load. |
 | `contacts.<id>.completed` | int | ≥ 0; lifetime jobs that helped the contact. |
 | `contacts.<id>.failed` | int | ≥ 0; lifetime jobs that cost the contact. |

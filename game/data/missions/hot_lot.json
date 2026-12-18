@@ -1,0 +1,121 @@
+{
+  "id": "hot_lot",
+  "title": "Hot Lot",
+  "giver": "Hollis",
+  "reward": 1450,
+  "complete_objective": "Contract closed\nHot lot, cold trail.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Hollis",
+      "text": "A load came off the rail with the wrong tags. It's sat at the north dock too long. Move it to the south dock before the sweep gets here.",
+      "voice": "hollis_hot_lot_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Hollis",
+      "text": "North side of the stack, now. Load's still on the pallet.",
+      "voice": "hollis_hot_lot_meet"
+    },
+    {
+      "at": "load",
+      "speaker": "Hollis",
+      "text": "Lift the lot off the north dock. Or take the west dock cut-through if the yard's busy.",
+      "voice": "hollis_hot_lot_load"
+    },
+    {
+      "at": "move",
+      "speaker": "Hollis",
+      "text": "South dock is clear for the next two minutes. Don't stop to admire the stack.",
+      "voice": "hollis_hot_lot_move"
+    },
+    {
+      "at": "leave",
+      "speaker": "Hollis",
+      "text": "Lot's out of the yard. Lose the heat and get home.",
+      "voice": "hollis_hot_lot_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Hollis",
+      "text": "No tags, no trail. The yard owes you one.",
+      "voice": "hollis_hot_lot_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Hollis north of the Kilnworks stack",
+      "prompt": "{interact} \u2014 Talk to Hollis",
+      "toast": "Hollis: move the hot lot to the south dock",
+      "sound": "ui_confirm",
+      "position": [533.88, 0.14, 45.0],
+      "anchor": "kilnworks_north",
+      "radius": 3.5,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "load",
+      "objective": "Lift the hot lot from the north dock",
+      "prompt": "{interact} \u2014 Take hot lot",
+      "toast": "Hot lot secured",
+      "sound": "ui_confirm",
+      "position": [540.0, 0.12, 32.0],
+      "anchor": "kilnworks_dock_north",
+      "radius": 3.0,
+      "time_limit": 100.0,
+      "heat": 10.0,
+      "marker_color": "#F5C451",
+      "approaches": [
+        {
+          "id": "load_north",
+          "objective": "Lift the hot lot from the north dock",
+          "prompt": "{interact} \u2014 Take hot lot",
+          "toast": "Hot lot secured",
+          "position": [540.0, 0.12, 32.0],
+          "anchor": "kilnworks_dock_north",
+          "radius": 3.0,
+          "time_limit": 100.0,
+          "heat": 10.0
+        },
+        {
+          "id": "load_west",
+          "objective": "Take the hot lot through the west dock cut",
+          "prompt": "{interact} \u2014 Take hot lot",
+          "toast": "Hot lot lifted from the west dock",
+          "position": [500.0, 0.12, 54.0],
+          "anchor": "kilnworks_dock_west",
+          "radius": 3.0,
+          "time_limit": 80.0,
+          "heat": 6.0
+        }
+      ]
+    },
+    {
+      "id": "move",
+      "objective": "Hand the hot lot over at the south dock",
+      "prompt": "{interact} \u2014 Hand over hot lot",
+      "toast": "Hot lot handed over",
+      "sound": "ui_confirm",
+      "position": [540.0, 0.12, 76.0],
+      "anchor": "kilnworks_dock_south",
+      "radius": 3.0,
+      "time_limit": 120.0,
+      "heat": 12.0,
+      "marker_color": "#F5C451"
+    },
+    {
+      "id": "leave",
+      "objective": "Lose the heat \u2014 reach the safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 70.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

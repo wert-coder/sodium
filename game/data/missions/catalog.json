@@ -71,6 +71,54 @@
       "path": "res://data/missions/clock_out.json",
       "giver": "Nell",
       "brief": "Someone is using the Ash Clock as a dead drop. Take the satchel before the buyer comes back."
+    },
+    {
+      "id": "night_shift",
+      "path": "res://data/missions/night_shift.json",
+      "giver": "Hollis",
+      "brief": "Hollis runs the Kilnworks yards. Move the night crate from the warehouse to the workshop before the whistle."
+    },
+    {
+      "id": "hot_lot",
+      "path": "res://data/missions/hot_lot.json",
+      "giver": "Hollis",
+      "brief": "A mis-tagged load is sitting at the north dock. Move it to the south dock before the police sweep."
+    },
+    {
+      "id": "stack_watch",
+      "path": "res://data/missions/stack_watch.json",
+      "giver": "Hollis",
+      "brief": "Someone is marking the Kilnworks stack at night. Check the crown and run the climber off the yard."
+    },
+    {
+      "id": "last_load",
+      "path": "res://data/missions/last_load.json",
+      "giver": "Hollis",
+      "brief": "The last load of the season is in the workshop. Store it in the warehouse and close the yard."
+    },
+    {
+      "id": "waybill",
+      "path": "res://data/missions/waybill.json",
+      "giver": "Wren",
+      "brief": "A waybill is missing between the gatehouse and the warehouse. Find it before the shift changes."
+    },
+    {
+      "id": "paper_cut",
+      "path": "res://data/missions/paper_cut.json",
+      "giver": "Wren",
+      "brief": "Someone is changing tonnage on the freight sheets. Take the altered page at the north dock."
+    },
+    {
+      "id": "freight_line",
+      "path": "res://data/missions/freight_line.json",
+      "giver": "Wren",
+      "brief": "A runner is moving freight off the manifest. Follow him from the north dock to the east dock."
+    },
+    {
+      "id": "closing_book",
+      "path": "res://data/missions/closing_book.json",
+      "giver": "Wren",
+      "brief": "The closing ledger is in the warehouse. Get it to the gate before the auditor prints the final sheet."
     }
   ]
 }

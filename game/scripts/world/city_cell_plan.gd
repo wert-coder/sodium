@@ -69,6 +69,9 @@ var fountains: Array[Dictionary] = []
 ## Ash Row's landmark clock tower: {center: Vector3, height: float}. Empty on
 ## every other block. The cell builds the tower and its collision as one piece.
 var clock_tower: Dictionary = {}
+## Kilnworks' landmark stack: {center: Vector3, height: float}. Empty on every
+## other block. The cell builds the stack cluster and its collision as one piece.
+var kiln_stack: Dictionary = {}
 
 ## Street commerce. Café tables, chairs, umbrellas, and vendor carts are
 ## planned against real shop frontages, then batched per cell. Vendor services

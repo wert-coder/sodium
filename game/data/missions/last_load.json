@@ -1,0 +1,120 @@
+{
+  "id": "last_load",
+  "title": "Last Load",
+  "giver": "Hollis",
+  "reward": 1800,
+  "complete_objective": "Contract closed\nLast load out.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Hollis",
+      "text": "Last load of the season is sitting in the workshop. I want it in the warehouse before the books close, and I want nobody asking questions.",
+      "voice": "hollis_last_load_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Hollis",
+      "text": "Meet me at the warehouse bay. The crate's across the yard in the workshop.",
+      "voice": "hollis_last_load_meet"
+    },
+    {
+      "at": "load",
+      "speaker": "Hollis",
+      "text": "Workshop. The crate's on the bench, or by the frontage if the bench is clear.",
+      "voice": "hollis_last_load_load"
+    },
+    {
+      "at": "store",
+      "speaker": "Hollis",
+      "text": "Bring it to the warehouse and set it with the rest. Then we're done.",
+      "voice": "hollis_last_load_store"
+    },
+    {
+      "at": "leave",
+      "speaker": "Hollis",
+      "text": "Last load's in. Go home before the auditors wake up.",
+      "voice": "hollis_last_load_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Hollis",
+      "text": "Last load out. Kilnworks is shut for the season.",
+      "voice": "hollis_last_load_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Hollis at the warehouse bay",
+      "prompt": "{interact} \u2014 Talk to Hollis",
+      "toast": "Hollis: the last load is in the workshop",
+      "sound": "ui_confirm",
+      "position": [475.12, 0.12, 54.0],
+      "anchor": "kilnworks_warehouse",
+      "radius": 3.5,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "load",
+      "objective": "Take the last crate from the workshop",
+      "prompt": "{interact} \u2014 Take last crate",
+      "toast": "Last crate secured",
+      "sound": "ui_confirm",
+      "position": [533.88, 0.12, 108.0],
+      "anchor": "kilnworks_workshop",
+      "radius": 3.0,
+      "time_limit": 160.0,
+      "heat": 6.0,
+      "marker_color": "#F5C451",
+      "approaches": [
+        {
+          "id": "load_bench",
+          "objective": "Take the last crate from the workshop bench",
+          "prompt": "{interact} \u2014 Take last crate",
+          "toast": "Last crate secured",
+          "position": [533.88, 0.12, 108.0],
+          "anchor": "kilnworks_workshop",
+          "radius": 3.0,
+          "heat": 6.0
+        },
+        {
+          "id": "load_kerb",
+          "objective": "Load the last crate from the workshop kerb",
+          "prompt": "{interact} \u2014 Load last crate",
+          "toast": "Last crate loaded from the kerb",
+          "position": [533.88, 0.12, 108.0],
+          "anchor": "kilnworks_workshop_kerb",
+          "radius": 3.0,
+          "time_limit": 130.0,
+          "heat": 3.0
+        }
+      ]
+    },
+    {
+      "id": "store",
+      "objective": "Store the last crate in the warehouse",
+      "prompt": "{interact} \u2014 Store last crate",
+      "toast": "Last crate stored",
+      "sound": "ui_confirm",
+      "position": [475.12, 0.12, 54.0],
+      "anchor": "kilnworks_warehouse",
+      "radius": 3.0,
+      "time_limit": 150.0,
+      "heat": 8.0,
+      "marker_color": "#F5C451"
+    },
+    {
+      "id": "leave",
+      "objective": "Leave Kilnworks \u2014 reach the safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

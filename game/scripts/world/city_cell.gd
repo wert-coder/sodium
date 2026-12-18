@@ -156,6 +156,7 @@ func build(plan: CityCellPlan) -> void:
 	for building in plan.buildings:
 		_create_building(building, building_body)
 	_create_clock_tower(plan.clock_tower, building_body)
+	_create_kiln_stack(plan.kiln_stack, building_body)
 	_flush_building_boxes(_building_boxes, "BuildingMasses", _batch_material())
 	_flush_building_boxes(_brick_boxes, "BrickMasses", _brick_batch_material())
 	_create_interiors()
@@ -627,6 +628,148 @@ func _create_clock_tower(spec: Dictionary, body: StaticBody3D) -> void:
 	body.add_child(collision)
 
 
+## Kilnworks' landmark: a tall brick stack with a glowing crown, two shorter
+## flues, and a boiler house. The cluster reads as a works from the whole east
+## belt without competing with the 150 m Lowline tower.
+func _create_kiln_stack(spec: Dictionary, body: StaticBody3D) -> void:
+	if spec.is_empty():
+		return
+	var center: Vector3 = spec["center"]
+	var height := float(spec.get("height", 68.0))
+	var landmark := Node3D.new()
+	landmark.name = "KilnworksStack"
+	add_child(landmark)
+
+	var brick := _brick_batch_material()
+	var stone := _building_material(Color("#5A5148"))
+	var slate := _roof_material(Color("#2E3338"))
+	var metal := _materials["metal"] as StandardMaterial3D
+	var ember := _neon_material(Color("#FF7A3C"), 1.35)
+	var window := _building_material(Color("#232A2E"))
+
+	# Plinth and a battered shaft. The base is square so the stack reads as
+	# masonry from the street; the shaft tapers like a real chimney.
+	_batch_box(
+		_brick_boxes, brick,
+		center + Vector3(0.0, 1.1, 0.0), Vector3(10.0, 2.2, 10.0)
+	)
+	_batch_box(
+		_building_boxes, stone,
+		center + Vector3(0.0, 2.55, 0.0), Vector3(11.0, 0.7, 11.0)
+	)
+	var shaft := MeshInstance3D.new()
+	var shaft_mesh := CylinderMesh.new()
+	shaft_mesh.top_radius = 2.55
+	shaft_mesh.bottom_radius = 3.65
+	shaft_mesh.height = height - 4.0
+	shaft_mesh.radial_segments = 18
+	shaft.mesh = shaft_mesh
+	shaft.material_override = brick
+	shaft.position = center + Vector3(0.0, 2.2 + (height - 4.0) * 0.5, 0.0)
+	landmark.add_child(shaft)
+
+	for band_y in [18.0, 36.0, 52.0]:
+		var band := MeshInstance3D.new()
+		var band_mesh := CylinderMesh.new()
+		band_mesh.top_radius = 3.25 - (band_y / height) * 0.75
+		band_mesh.bottom_radius = band_mesh.top_radius
+		band_mesh.height = 0.55
+		band_mesh.radial_segments = 18
+		band.mesh = band_mesh
+		band.material_override = stone
+		band.position = center + Vector3(0.0, band_y, 0.0)
+		landmark.add_child(band)
+
+	# A metal crown and an ember-lit throat: the stack is a night landmark
+	# even when the works behind it are dark.
+	var crown := MeshInstance3D.new()
+	var crown_mesh := CylinderMesh.new()
+	crown_mesh.top_radius = 2.75
+	crown_mesh.bottom_radius = 2.55
+	crown_mesh.height = 2.4
+	crown_mesh.radial_segments = 18
+	crown.mesh = crown_mesh
+	crown.material_override = metal
+	crown.position = center + Vector3(0.0, height - 1.2, 0.0)
+	landmark.add_child(crown)
+	var glow := MeshInstance3D.new()
+	var glow_mesh := CylinderMesh.new()
+	glow_mesh.top_radius = 2.35
+	glow_mesh.bottom_radius = 2.35
+	glow_mesh.height = 0.35
+	glow_mesh.radial_segments = 18
+	glow.mesh = glow_mesh
+	glow.material_override = ember
+	glow.position = center + Vector3(0.0, height - 0.25, 0.0)
+	landmark.add_child(glow)
+
+	# Two shorter flues and a boiler house give the landmark a works cluster
+	# instead of a single lonely chimney.
+	for raw_flue in [
+		{"offset": Vector3(-7.2, 0.0, 3.8), "height": 31.0, "radius": 1.25},
+		{"offset": Vector3(6.8, 0.0, -4.4), "height": 25.0, "radius": 1.05},
+	]:
+		var flue: Dictionary = raw_flue
+		var flue_height := float(flue["height"])
+		var flue_radius := float(flue["radius"])
+		var flue_mesh_instance := MeshInstance3D.new()
+		var flue_mesh := CylinderMesh.new()
+		flue_mesh.top_radius = flue_radius * 0.78
+		flue_mesh.bottom_radius = flue_radius
+		flue_mesh.height = flue_height
+		flue_mesh.radial_segments = 14
+		flue_mesh_instance.mesh = flue_mesh
+		flue_mesh_instance.material_override = brick
+		flue_mesh_instance.position = (
+			center + (flue["offset"] as Vector3)
+			+ Vector3(0.0, flue_height * 0.5, 0.0)
+		)
+		landmark.add_child(flue_mesh_instance)
+		var cap := MeshInstance3D.new()
+		var cap_mesh := CylinderMesh.new()
+		cap_mesh.top_radius = flue_radius * 0.95
+		cap_mesh.bottom_radius = flue_radius * 0.95
+		cap_mesh.height = 0.45
+		cap_mesh.radial_segments = 14
+		cap.mesh = cap_mesh
+		cap.material_override = metal
+		cap.position = (
+			center + (flue["offset"] as Vector3)
+			+ Vector3(0.0, flue_height, 0.0)
+		)
+		landmark.add_child(cap)
+
+	_batch_box(
+		_brick_boxes, brick,
+		center + Vector3(8.4, 3.1, 0.6), Vector3(10.0, 6.2, 8.4)
+	)
+	_batch_box(
+		_building_boxes, slate,
+		center + Vector3(8.4, 6.45, 0.6), Vector3(10.8, 0.5, 9.2)
+	)
+	for window_x in [5.6, 8.4, 11.2]:
+		_batch_box(
+			_building_boxes, window,
+			center + Vector3(window_x, 3.6, 4.83), Vector3(0.9, 1.2, 0.12)
+		)
+
+	var collision := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = 3.9
+	shape.height = height
+	collision.shape = shape
+	collision.position = center + Vector3(0.0, height * 0.5, 0.0) - body.position
+	body.add_child(collision)
+	var boiler_collision := CollisionShape3D.new()
+	var boiler_shape := BoxShape3D.new()
+	boiler_shape.size = Vector3(10.0, 6.2, 8.4)
+	boiler_collision.shape = boiler_shape
+	boiler_collision.position = (
+		center + Vector3(8.4, 3.1, 0.6) - body.position
+	)
+	body.add_child(boiler_collision)
+
+
 ## Builds the three solid band masses that frame a recessed ground-floor room,
 ## then dresses the room. Carving a real void (rather than teleporting through
 ## a closed wall) means the player walks through the doorway under their own
@@ -809,6 +952,9 @@ func _create_enterable_ground_floor(
 	var light_energy := 2.0
 	if archetype == "office":
 		light_color = Color(0.82, 0.90, 1.0)
+	elif archetype == "industrial":
+		light_color = Color(1.0, 0.93, 0.82)
+		light_energy = 1.75
 	elif layout == "club":
 		light_color = Color(0.92, 0.42, 0.78)
 		light_energy = 1.35
@@ -834,6 +980,11 @@ func _create_enterable_ground_floor(
 			_dress_office(
 				base, basis, room_w, room_d, front_v, back_v,
 				accent, layout, rng, stair
+			)
+		"industrial":
+			_dress_industrial(
+				base, basis, room_w, room_d, front_v, back_v,
+				accent, layout, rng
 			)
 		_:
 			_dress_shop(
@@ -902,6 +1053,32 @@ func _add_interior_blockers(
 				_add_ground_blocker(
 					body, base, basis, room_w * 0.5 - 0.33,
 					front_v - room_d * 0.42, Vector3(0.62, 0.95, 2.20)
+				)
+		"industrial":
+			if layout == "warehouse":
+				for side: float in [-1.0, 1.0]:
+					_add_ground_blocker(
+						body, base, basis,
+						side * (room_w * 0.5 - 0.40),
+						front_v - room_d * 0.52,
+						Vector3(0.80, 2.05, room_d * 0.56)
+					)
+				_add_ground_blocker(
+					body, base, basis, 0.0, back_v + 0.60,
+					Vector3(2.20, 1.00, 1.20)
+				)
+			else:
+				_add_ground_blocker(
+					body, base, basis, -room_w * 0.5 + 0.56,
+					front_v - room_d * 0.45, Vector3(0.76, 0.96, 2.50)
+				)
+				_add_ground_blocker(
+					body, base, basis, room_w * 0.5 - 0.80,
+					back_v + 0.38, Vector3(1.30, 2.02, 0.66)
+				)
+				_add_ground_blocker(
+					body, base, basis, room_w * 0.5 - 0.68,
+					front_v - room_d * 0.34, Vector3(1.10, 0.98, 1.20)
 				)
 		_:
 			match layout:
@@ -2153,6 +2330,185 @@ func _dress_office(
 	_dress_plant(
 		base, basis, room_w * 0.5 - 0.55, back_v + (2.0 if stair else 0.65)
 	)
+
+
+## Kilnworks' front rooms: a warehouse with steel racking and a roller door,
+## or a workshop with a bench, lockers, and parts shelves. Both keep the centre
+## clear so the player can walk in and turn around.
+func _dress_industrial(
+	base: Vector3,
+	basis: Basis,
+	room_w: float,
+	room_d: float,
+	front_v: float,
+	back_v: float,
+	accent: Color,
+	layout: String,
+	rng: RandomNumberGenerator
+) -> void:
+	if layout == "workshop":
+		_dress_workshop(
+			base, basis, room_w, room_d, front_v, back_v, accent, rng
+		)
+		return
+	_dress_warehouse(
+		base, basis, room_w, room_d, front_v, back_v, accent, rng
+	)
+
+
+func _dress_warehouse(
+	base: Vector3,
+	basis: Basis,
+	room_w: float,
+	room_d: float,
+	front_v: float,
+	back_v: float,
+	accent: Color,
+	rng: RandomNumberGenerator
+) -> void:
+	var rack_u := room_w * 0.5 - 0.40
+	var rack_v := front_v - room_d * 0.52
+	for side: float in [-1.0, 1.0]:
+		var u := side * rack_u
+		for post_v in [-0.24, 0.24]:
+			_int_metal.append(_interior_box(
+				base, basis, u, rack_v + room_d * post_v, 1.04,
+				Vector3(0.08, 2.08, 0.08)
+			))
+		for level in 3:
+			var shelf_y := 0.55 + level * 0.60
+			_int_wood.append(_interior_box(
+				base, basis, u, rack_v, shelf_y,
+				Vector3(0.74, 0.07, room_d * 0.52)
+			))
+			for item in 3:
+				var item_v := rack_v + (float(item) - 1.0) * room_d * 0.14
+				var tint: Color = [
+					accent, Color("#B08A3E"), Color("#6B5238"),
+				][(item + level) % 3]
+				_add_accent(
+					base, basis, u, item_v, shelf_y + 0.22,
+					Vector3(0.44, 0.36, 0.42), tint
+				)
+
+	# A pallet stack and a crate in the middle of the back bay.
+	for layer in 3:
+		_int_wood.append(_interior_box(
+			base, basis, 0.0, back_v + 0.82, 0.10 + layer * 0.15,
+			Vector3(1.55, 0.09, 1.10)
+		))
+	_add_accent(
+		base, basis, 0.0, back_v + 0.82, 0.78,
+		Vector3(0.82, 0.70, 0.72), Color("#7C6040")
+	)
+	_add_accent(
+		base, basis, 0.42, back_v + 0.72, 1.22,
+		Vector3(0.46, 0.38, 0.46), accent.darkened(0.12)
+	)
+
+	# Roller door on the rear wall and a painted walk line on the floor.
+	_int_metal.append(_interior_box(
+		base, basis, 0.0, back_v + 0.04, 1.34,
+		Vector3(3.40, 2.62, 0.08)
+	))
+	for slat in 5:
+		_int_accent.append(_interior_box(
+			base, basis, 0.0, back_v + 0.09, 0.45 + slat * 0.46,
+			Vector3(3.05, 0.05, 0.03)
+		))
+		_int_accent_colors.append(Color(0.12, 0.14, 0.15))
+	_int_accent.append(_interior_box(
+		base, basis, 0.0, front_v - room_d * 0.32, 0.025,
+		Vector3(room_w * 0.78, 0.02, 0.13)
+	))
+	_int_accent_colors.append(Color("#C79A32"))
+	_int_emissive.append(_interior_box(
+		base, basis, 0.0, back_v + 0.28, 2.55,
+		Vector3(1.10, 0.05, 0.28)
+	))
+
+
+func _dress_workshop(
+	base: Vector3,
+	basis: Basis,
+	room_w: float,
+	room_d: float,
+	front_v: float,
+	back_v: float,
+	accent: Color,
+	rng: RandomNumberGenerator
+) -> void:
+	var bench_u := -room_w * 0.5 + 0.58
+	var bench_v := front_v - room_d * 0.45
+	_int_wood.append(_interior_box(
+		base, basis, bench_u, bench_v, 0.92,
+		Vector3(0.72, 0.09, 2.45)
+	))
+	for leg_v in [-1.0, 1.0]:
+		_int_metal.append(_interior_box(
+			base, basis, bench_u, bench_v + leg_v, 0.44,
+			Vector3(0.10, 0.88, 0.10)
+		))
+	_int_metal.append(_interior_box(
+		base, basis, bench_u - 0.30, bench_v, 0.58,
+		Vector3(0.08, 0.06, 2.45)
+	))
+	# Pegboard and hand tools above the bench.
+	_int_accent.append(_interior_box(
+		base, basis, -room_w * 0.5 + 0.12, bench_v, 1.48,
+		Vector3(0.07, 0.86, 2.35)
+	))
+	_int_accent_colors.append(Color("#4E5A58"))
+	for tool in 4:
+		var tool_v := bench_v - 0.78 + tool * 0.52
+		_int_metal.append(_interior_box(
+			base, basis, -room_w * 0.5 + 0.19, tool_v, 1.45,
+			Vector3(0.06, 0.36, 0.10)
+		))
+	_add_accent(
+		base, basis, bench_u + 0.08, bench_v - 0.72, 1.02,
+		Vector3(0.30, 0.20, 0.22), Color(0.16, 0.18, 0.20)
+	)
+
+	# Lockers on the rear wall, with a parts shelf and two drums by the side.
+	var locker_u := room_w * 0.5 - 0.82
+	var locker_v := back_v + 0.40
+	_int_metal.append(_interior_box(
+		base, basis, locker_u, locker_v, 1.02,
+		Vector3(1.34, 2.04, 0.62)
+	))
+	for door in 2:
+		_int_accent.append(_interior_box(
+			base, basis, locker_u - 0.34 + door * 0.68, locker_v + 0.33, 1.08,
+			Vector3(0.56, 1.70, 0.03)
+		))
+		_int_accent_colors.append(accent.darkened(0.22))
+	for level in 2:
+		_int_wood.append(_interior_box(
+			base, basis, room_w * 0.5 - 0.68,
+			front_v - room_d * 0.34, 0.52 + level * 0.58,
+			Vector3(0.92, 0.07, 1.18)
+		))
+		for part in 3:
+			_add_accent(
+				base, basis, room_w * 0.5 - 0.68,
+				front_v - room_d * 0.34 - 0.36 + part * 0.36,
+				0.78 + level * 0.58,
+				Vector3(0.34, 0.28, 0.30),
+				[accent, Color("#3E4A44"), Color("#6B5238")][part]
+			)
+	for drum in 2:
+		_add_accent(
+			base, basis, room_w * 0.5 - 1.42,
+			front_v - room_d * 0.24 + drum * 0.64, 0.46,
+			Vector3(0.58, 0.90, 0.58),
+			[Color("#3E5A4A"), Color("#7A3A32")][drum]
+		)
+	_int_accent.append(_interior_box(
+		base, basis, 0.0, front_v - room_d * 0.28, 0.025,
+		Vector3(room_w * 0.72, 0.02, 0.12)
+	))
+	_int_accent_colors.append(Color("#C79A32"))
 
 
 ## An open-plan office: two rows of desks with monitors, low partitions, a
@@ -3728,6 +4084,12 @@ func _create_street_props(props: Array[Dictionary]) -> void:
 	var post_body_colors: Array[Color] = []
 	var post_legs: Array[Transform3D] = []
 	var post_slots: Array[Transform3D] = []
+	var drum_bodies: Array[Transform3D] = []
+	var drum_body_colors: Array[Color] = []
+	var drum_bands: Array[Transform3D] = []
+	var pallet_boards: Array[Transform3D] = []
+	var pallet_board_colors: Array[Color] = []
+	var tyre_stacks: Array[Transform3D] = []
 
 	for raw in props:
 		var prop := raw as Dictionary
@@ -3987,6 +4349,94 @@ func _create_street_props(props: Array[Dictionary]) -> void:
 					),
 					Vector3(0.60, 1.42, 0.54)
 				)
+			"oil_drum":
+				drum_bodies.append(transform * Transform3D(
+					Basis.IDENTITY, Vector3(0, 0.44, 0)
+				))
+				drum_body_colors.append(color)
+				for band_y in [0.20, 0.66]:
+					drum_bands.append(transform * Transform3D(
+						Basis.IDENTITY, Vector3(0, band_y, 0)
+					))
+				drum_bands.append(transform * Transform3D(
+					Basis.IDENTITY, Vector3(0, 0.90, 0)
+				))
+				_add_prop_cylinder(
+					transform * Transform3D(
+						Basis.IDENTITY, Vector3(0, 0.44, 0)
+					),
+					0.30,
+					0.90
+				)
+			"pallet_stack":
+				for layer in 3:
+					var layer_y := 0.09 + layer * 0.16
+					pallet_boards.append(transform * Transform3D(
+						Basis(Vector3.UP, 0.04 * layer).scaled(
+							Vector3(1.0, 0.07, 0.80)
+						),
+						Vector3(0, layer_y, 0)
+					))
+					pallet_board_colors.append(
+						color.lightened(0.05 * layer)
+					)
+					for slat_x in [-0.34, 0.0, 0.34]:
+						pallet_boards.append(transform * _scaled_offset(
+							Vector3(0.12, 0.05, 0.80),
+							Vector3(slat_x, layer_y - 0.06, 0)
+						))
+						pallet_board_colors.append(color.darkened(0.18))
+				pallet_boards.append(transform * _scaled_offset(
+					Vector3(0.62, 0.46, 0.52), Vector3(0.02, 0.78, 0.0)
+				))
+				pallet_board_colors.append(accent)
+				_add_prop_box(
+					transform * Transform3D(
+						Basis.IDENTITY, Vector3(0, 0.40, 0)
+					),
+					Vector3(1.04, 0.80, 0.84)
+				)
+			"tyre_stack":
+				for tyre in 4:
+					tyre_stacks.append(transform * Transform3D(
+						Basis(Vector3.UP, 0.18 * tyre),
+						Vector3(0.0, 0.09 + tyre * 0.17, 0.0)
+					))
+				_add_prop_cylinder(
+					transform * Transform3D(
+						Basis.IDENTITY, Vector3(0, 0.35, 0)
+					),
+					0.46,
+					0.70
+				)
+
+	if not drum_bodies.is_empty():
+		var drum_mesh := CylinderMesh.new()
+		drum_mesh.top_radius = 0.29
+		drum_mesh.bottom_radius = 0.29
+		drum_mesh.height = 0.88
+		drum_mesh.radial_segments = 12
+		_batch_prop(
+			drum_bodies, drum_mesh, _materials["metal"], drum_body_colors
+		)
+	if not drum_bands.is_empty():
+		var drum_band_mesh := CylinderMesh.new()
+		drum_band_mesh.top_radius = 0.305
+		drum_band_mesh.bottom_radius = 0.305
+		drum_band_mesh.height = 0.06
+		drum_band_mesh.radial_segments = 12
+		_batch_prop(drum_bands, drum_band_mesh, _materials["grate"])
+	if not pallet_boards.is_empty():
+		_batch_prop(
+			pallet_boards, BoxMesh.new(), _materials["metal"], pallet_board_colors
+		)
+	if not tyre_stacks.is_empty():
+		var tyre_mesh := CylinderMesh.new()
+		tyre_mesh.top_radius = 0.45
+		tyre_mesh.bottom_radius = 0.45
+		tyre_mesh.height = 0.17
+		tyre_mesh.radial_segments = 14
+		_batch_prop(tyre_stacks, tyre_mesh, _materials["grate"])
 
 	if not kiosk_bases.is_empty():
 		var base_mesh := CylinderMesh.new()

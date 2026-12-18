@@ -38,8 +38,8 @@ milestone grooming. Later epics stay in this view rather than being opened early
 
 ## Epic E2 — Core sandbox foundations (0.2)
 
-**Status:** all E2 stories are shipped; E6-2 vehicle classes and the irregular city-plan rebuild
-are complete, and E6-3's third district and eight missions are the next active story. Epic E2
+**Status:** all E2 stories are shipped; E6-3 Kilnworks and the eight-contract yard arc are
+complete, and E6-4 story act 1 and radio stations are the next active story. Epic E2
 through E5 are shipped: audio,
 pause/settings, data-driven missions, checkpoints, save v2, minimap/map, traffic and pedestrian
 navigation, controller support, streaming, the district-scale city, melee, firearms, death,
@@ -49,7 +49,9 @@ missions, two contacts, Lowline art and interiors, the HUD/UI art pass and phone
 unsigned demo pipeline. E6-1 now adds Ash Row, the Ash Clock, the residential prop kit, six Ash
 Row contracts, Mara and Nell, and the `giver` credit path. E6-2 adds five drivable vehicle classes
 (sedan, coupe, muscle, van, bike), procedural class bodies, class-aware handling/damage, a
-multi-class garage and car lot, ambient class mixing, and scaled theft payouts. Recorded VO,
+multi-class garage and car lot, ambient class mixing, and scaled theft payouts. E6-3 adds
+Kilnworks, the 68 m brick stack, the industrial street kit, enterable warehouse and workshop
+frontages, Hollis and Wren, and eight yard contracts. Recorded VO,
 signing/notarisation, platform launch checks, and the public release remain.
 
 | ID | Story | Priority | Est. | Milestone |
@@ -418,17 +420,35 @@ panel with the sedan row first. The driving HUD names the class, entry/exit geom
 body, and chop-shop payouts scale from $350 to $530. The new `vehicle_class_test` suite adds 374
 checks.
 
+**E6-3:** Kilnworks is built as the third named district. The east and south rail belt now
+displays `KILNWORKS` on the HUD, map, and police panel. Its plaza at block `(25, 16)` replaces the
+fountain with a 68 m brick stack — square plinth and stone cap, tapered shaft with three stone
+bands, metal crown and ember throat, two shorter flues, and a brick boiler house with a slate roof
+and three windows — with collision on the shaft and boiler house. The industrial street kit adds
+705 oil drums, 470 pallet stacks, and 235 tyre stacks at least 0.65 m off the walking line. Blocks
+`(24, 16)` and `(25, 17)` are forced to a warehouse and a workshop with new `industrial`
+interiors: steel racking, a roller door, and a painted walk line in the warehouse; a bench,
+pegboard, lockers, parts shelves, and drums in the workshop. Hollis the foreman (9 trust) and Wren
+the rail clerk (7 trust) join the contact book at six contacts. Eight contracts — Night Shift, Hot
+Lot, Stack Watch, and Last Load from Hollis, then Waybill, Paper Cut, Freight Line, and Closing
+Book from Wren — extend the catalog to twenty, each with two approaches and start/beat/complete
+dialogue. Anchors resolve the gate, north paving, kerb, both frontages and their kerbs, and the
+nearest industrial loading bay on each compass side. The city now generates 3,280 buildings, 576
+enterable frontages, and 11 upper floors. The world suite grew from 878 to 990 checks; police
+stays at 254 and smoke at 551.
+
 **City plan (E6-3 prerequisite):** the uniform grid is gone. Each axis now carries authored
 block-centre and width tables plus per-road carriageway widths, tiling exactly from −830 to
 +830 m; blocks run 34–47 m and roads 9.5–21.5 m while the 31 × 31 indexing and all pinned slice
 anchors stay fixed. District membership moved from radius rings to a spatial table (153 downtown,
 199 commercial, 374 residential, 235 industrial blocks). Building massing follows typology —
 downtown towers, commercial perimeter courts, residential rowhouse terraces, industrial sheds and
-yards — producing 3,281 buildings, 574 enterable frontages, and 11 upper floors (7 mixed-use
-apartments above shops, 4 office workrooms). Street props total 199 poster columns, 772 news
-boxes, 573 bike racks, 573 cabinets, 748 wheelie bins, 374 notice boards, 374 post boxes, and 53
-sandwich boards. Traffic lane offsets scale with carriageway width, and the sidewalk graph rebuilt
-to 3,844 nodes, 7,444 edges, and 3,600 crossings. The world suite holds 878 checks and smoke 551.
+yards. The prerequisite pass produced 3,281 buildings, 574 enterable frontages, and 11 upper floors
+(7 mixed-use apartments above shops, 4 office workrooms). Street props totalled 199 poster columns,
+772 news boxes, 573 bike racks, 573 cabinets, 748 wheelie bins, 374 notice boards, 374 post boxes,
+and 53 sandwich boards. Traffic lane offsets scale with carriageway width, and the sidewalk graph
+rebuilt to 3,844 nodes, 7,444 edges, and 3,600 crossings. The world suite grew to 878 checks and
+smoke 551 at that point.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
@@ -447,7 +467,7 @@ to 3,844 nodes, 7,444 edges, and 3,600 crossings. The world suite holds 878 chec
 | --- | --- | --- | --- | --- |
 | E6-1 | Second district + 6 missions (Ash Row, Ash Clock, Mara/Nell) | P0 | XL | 0.6 ✅ |
 | E6-2 | Vehicle classes + bikes | P1 | XL | 0.6 ✅ |
-| E6-3 | Third district + 8 missions | P0 | XL | 0.7 |
+| E6-3 | Third district + 8 missions (Kilnworks, Hollis/Wren) | P0 | XL | 0.6 ✅ |
 | E6-4 | Story act 1 + radio stations | P0 | XL | 0.7 |
 | E6-5 | Fourth district + 10 missions | P0 | XL | 0.8 |
 | E6-6 | Story act 2 + pursuit | P0 | XL | 0.8 |

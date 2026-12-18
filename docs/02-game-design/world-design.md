@@ -30,14 +30,17 @@ triangular blocks and memorable intersections.
 | **The Cut** | Elevated rail, market, pawn shops | Fencing, courier work | Rail viaduct | Verticality, trains |
 | **Sable Point** | Old money, mansions, cliffs | Heists, blackmail | Sable House | Gated, isolated, lethal response |
 
-The slice represents a generic **central block** of Lowline/Ash Row: mixed mid-rise buildings,
+The playable slice spans **Lowline**, **Ash Row**, and **Kilnworks**: mixed mid-rise buildings,
 neon signage, and through-traffic. It is a test bed, not canon geography. In game the commercial
 district carries the Lowline name on the HUD, map, and police panel, plus the street kit: a neon
 band over the shopfronts, projecting blade signs, denser awnings, and rain-slick streets. Its
 enterable frontages include a nightclub and hotel lobbies, and the fixed landmark tower carries
 oversized lit boards and a neon crown. The west and north residential terraces carry the Ash Row
 name and a second landmark, the 43.5 m **Ash Clock** tower on its central plaza, with terrace
-streets dressed by wheelie bins, notice boards, post boxes, bike racks, and utility cabinets.
+streets dressed by wheelie bins, notice boards, post boxes, bike racks, and utility cabinets. The
+east and south rail belt carries the **Kilnworks** name and a third landmark, a 68 m brick stack
+on the industrial plaza at block `(25, 16)`, with oil drums, pallet stacks, and tyre stacks on
+the kerbs and a warehouse and workshop that the player can enter.
 
 ### Map size target
 
@@ -79,27 +82,32 @@ keeps its 14 m roads and pinned block centres.
   crossing, 199 commercial blocks along the south seam, 374 residential blocks across the west and
   north, and 235 industrial blocks on the east and south rail belt. Each district has its own
   palette, height range, window density, and neon chance.
-- **Block kinds:** 889 building blocks (with two sidewalk benches on a hashed edge), 36 parks
-  (grass, paths, trees, benches), 36 plazas (paving, fountain, benches), one fixed landmark tower,
-  one fixed Ash Clock plaza (paving, clock tower, trees, benches, planters), and one fixed spawn
-  plaza. The four blocks facing the Ash Clock are forced to buildings so the home terraces exist.
-- **Buildings:** 3,281 total, 8–150 m tall, massed by typology — downtown towers with rear annexes,
+- **Block kinds:** 888 building blocks (with two sidewalk benches on a hashed edge), 36 parks
+  (grass, paths, trees, benches), 37 plazas (paving, fountain, benches), one fixed landmark tower,
+  one fixed Ash Clock plaza (paving, clock tower, trees, benches, planters), one fixed Kilnworks
+  plaza (paving, brick stack, trees, benches, planters), and one fixed spawn plaza. The four
+  blocks facing the Ash Clock are forced to buildings so the home terraces exist, and the two
+  blocks beside the Kilnworks stack are forced to buildings so the warehouse and workshop
+  frontages exist.
+- **Buildings:** 3,280 total, 8–150 m tall, massed by typology — downtown towers with rear annexes,
   commercial perimeter walls around service courts, residential rowhouse terraces, and industrial
   sheds with working yards. Tiered setbacks above 32 m and 80 m, articulated podiums, cornices,
   balconies, rooftop boxes, antennas, water tanks, warm/cool/dark window grids, ground-floor
   storefronts, and neon bands.
-- **Interiors:** 574 enterable ground-floor frontages across three archetypes and nine floor plans,
-  with a real doorway, interior collision, batched furniture, and practical lighting. Eleven
-  frontages also carry a real stair and upper room: seven apartments above shops (mixed-use) and
-  four office workrooms.
+- **Interiors:** 576 enterable ground-floor frontages across four archetypes and eleven floor
+  plans, with a real doorway, interior collision, batched furniture, and practical lighting.
+  Eleven frontages also carry a real stair and upper room: seven apartments above shops
+  (mixed-use) and four office workrooms. The two authored Kilnworks frontages add a warehouse
+  with steel racking and a roller door and a workshop with a bench, lockers, and parts shelves.
 - **Street furniture:** four streetlight poles per block (two carrying practical lights) plus
   hydrants, bins, benches, bollards, bus stops, planters, lane dashes, double-yellow centre lines,
   white edge lines, zebra crosswalks, and raised curbs. Lowline adds a wider street prop kit — 199
   poster columns, 398 newspaper boxes, 199 bike racks with parked bikes, 199 utility cabinets, and
-  53 chalk-lined sandwich boards — clustered on each block's curb hub. Ash Row adds its own
-  residential kit — a news box, bike rack, utility cabinet, two wheelie bins, a notice board, and a
-  post box per block. Street benches sit on every building block and are crafted into the same
-  batched seat/back/leg geometry as park benches; only park benches spawn the slim path lamps.
+  53 chalk-lined sandwich boards — clustered on each block's curb hub. Ash Row adds 374 news boxes,
+  374 bike racks, 374 utility cabinets, 748 wheelie bins, 374 notice boards, and 374 post boxes.
+  Kilnworks adds 705 oil drums, 470 pallet stacks, and 235 tyre stacks. Street benches sit on every
+  building block and are crafted into the same batched seat/back/leg geometry as park benches; only
+  park benches spawn the slim path lamps.
 - **Lighting and weather:** a full day-night cycle drives sun/moon, sky, exposure, window glow, and
   practicals; five weather states add rain, fog, wet streets, deterministic gutter puddles,
   lightning, and thunder. Wet asphalt cuts grip, acceleration, steering response, and braking;
@@ -111,7 +119,9 @@ keeps its 14 m roads and pinned block centres.
   look-arounds with talk, phone, smoke, lean, and bench-sit beats, or shelter under an enterable
   doorway in heavy rain.
 - **Landmarks:** the 150 m Lowline tower on block `(16, 15)`, the 43.5 m Ash Clock on residential
-  block `(6, 16)` at `(-486, 0, 54)`, and the safehouse plaza on `(15, 16)`.
+  block `(6, 16)` at `(-486, 0, 54)`, the 68 m Kilnworks brick stack on industrial block
+  `(25, 16)` at `(533.88, 0, 54)` with its two flues and boiler house, and the safehouse plaza on
+  `(15, 16)`.
 
 ### Spawn and mission geography
 
@@ -137,6 +147,24 @@ Ash Row's authored contracts resolve these anchors rather than hand-placed coord
 | `home_ash_row_east` | (−445.37, 0.12, 44.96) | East terrace front room |
 | `home_ash_row_north` | (−492.70, 0.12, 14.02) | North terrace front room |
 | `home_ash_row_south` | (−495.77, 0.12, 94.26) | South terrace front room |
+
+Kilnworks' contracts resolve the stack plaza, the two authored frontages, and the nearest
+industrial loading bay on each compass side. Dock and front-room coordinates below are for seed
+`20261114`; they are resolved from the generated city rather than pinned:
+
+| Anchor | Coordinates (x, y, z) | Purpose |
+| --- | --- | --- |
+| `kilnworks_gate` | (533.88, 0.14, 63) | Paving south of the stack |
+| `kilnworks_north` | (533.88, 0.14, 45) | Paving north of the stack |
+| `kilnworks_kerb` | (533.88, 0.14, 67.5) | Kerb drop at the gate |
+| `kilnworks_warehouse` | (481.86, 0.12, 54.19) | Warehouse front room |
+| `kilnworks_workshop` | (544.70, 0.12, 106.89) | Workshop front room |
+| `kilnworks_warehouse_kerb` | (488.06, 0.12, 54.19) | Warehouse kerb |
+| `kilnworks_workshop_kerb` | (550.90, 0.12, 106.89) | Workshop kerb |
+| `kilnworks_dock_north` | (549.56, 0.12, 6.98) | Nearest loading bay north of the stack |
+| `kilnworks_dock_south` | (582.14, 0.12, 121.83) | Nearest loading bay south of the stack |
+| `kilnworks_dock_east` | (602.55, 0.12, 40.35) | Nearest loading bay east of the stack |
+| `kilnworks_dock_west` | (487.28, 0.12, 97.01) | Nearest loading bay west of the stack |
 
 ## Streets and movement rules
 

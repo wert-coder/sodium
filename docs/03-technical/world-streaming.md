@@ -85,16 +85,16 @@ Measured on the target machine (Apple silicon, Godot 4.7.2 headless):
 
 | Metric | Result |
 | --- | --- |
-| Cell build p95 / max | 7.80 ms / 8.20 ms |
-| Plan max | 19.52 ms |
-| Streaming main-thread p95 / max | 6.88 ms / 8.44 ms |
+| Cell build p95 / max | 9.80 ms / 10.24 ms |
+| Plan max | 24.86 ms |
+| Streaming main-thread p95 / max | 7.98 ms / 10.62 ms |
 | Resident cells, peak | 9 during the boundary sweep, 7 at the sweep start |
 | Missing visible cells | 0 frames |
-| Node count, 60 s sweep | 9,053 → 9,330 (peak 9,706) |
-| Static memory, 60 s sweep | 533.2 → 537.7 MB (peak 540.4 MB) |
+| Node count, 60 s sweep | 9,053 → 9,338 (peak 9,749) |
+| Static memory, 60 s sweep | 535.0 → 539.5 MB (peak 542.6 MB) |
 
-Measured on 2026-12-18 after the irregular street plan (per-axis block and road tables, 3,281
-buildings, 574 enterable frontages). Wet-weather puddles still add one MultiMesh per wet cell and
+Measured on 2026-12-18 after the Kilnworks district (per-axis block and road tables, 3,280
+buildings, 576 enterable frontages, and the industrial prop kit). Wet-weather puddles still add one MultiMesh per wet cell and
 one visibility check per frame; dry weather draws nothing. The window and sill/lintel transforms
 are still packed into instance buffers on the worker thread, so the attach frame assigns finished
 buffers instead of walking thousands of instances.
