@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.6 — Content build (in progress); twenty authored contracts with dialogue, district-scale city with PBR materials, Ash Row's second district and clock tower, Kilnworks' third district and brick stack, five drivable vehicle classes including a motorbike, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and six contacts with saved trust playable
+**Status:** Milestone 0.6 — Content build (in progress); twenty authored contracts with dialogue, story act 1 *The Clearing House* with a three-chapter arc and a one-time $2,500 payout, a two-station car radio, district-scale city with PBR materials, Ash Row's second district and clock tower, Kilnworks' third district and brick stack, five drivable vehicle classes including a motorbike, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and six contacts with saved trust playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/sodium/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
@@ -86,8 +86,11 @@ notarisation remain release-time work. See [demo-build.md](docs/05-production/de
 # Ambient events acceptance (54 checks: deterministic scheduling, road/sidewalk staging, scripted race and breakdown motion, mugging interrupt and reward, single-event gating, actor cleanup)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/ambient_test.tscn
 
-# Radio acceptance (72 checks: station registry, generated ident and tracks, Radio bus/send, enter/exit and cross-car resume, power persistence, track/ident sequencing and wrap, HUD, tree pause, slider, save exclusion, death cleanup)
+# Radio acceptance (131 checks: two-station registry, generated idents and six tracks, Radio bus/send, enter/exit and cross-car resume, power persistence, station cycling and per-station memory, track/ident sequencing and wrap, HUD readout, tree pause, slider, pause-menu station row, save exclusion, death cleanup)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/radio_test.tscn
+
+# Story act 1 acceptance (249 checks: act schema validation and malformed-content rejection, chapter and beat sequencing across all twenty contracts, narration queueing behind contract dialogue, VO cue hooks with silent fallback, HUD story strip and story notifications, phone STORY tab, $2,500 one-time reward and epilogue, save/load round-trip, duplicate-completion idempotency, and legacy-save reconciliation)
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/story_test.tscn
 
 # Vehicle damage acceptance (196 checks: wear curves, power/top-speed/brake loss, steering pull, smoke levels, stall/restart, HUD engine states, generated stall/restart audio, directional repair, car-to-car closing speed/push/spin, a live two-car shunt, traffic-subclass response, driverless crash recovery, owned-car wreck recovery, and damage persistence)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/damage_test.tscn
@@ -123,7 +126,7 @@ notarisation remain release-time work. See [demo-build.md](docs/05-production/de
 Screenshot scenarios are `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
 `traffic`, `pedestrians`, `pedestrian_activity`, `street_commerce`, `street_vendor`, `street_activity`, `gamepad`, `punch`, `shoot`, `police`, `officers`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
 `economy`, `carlot`, `courier`, `theft`, `intimidation`, `dawn`, `day`, `dusk`, `rain`, `storm`,
-`first_person`, `crouch`, `jobs`, `phone`, `bench`, `facade`, `edge`, `coast`, `interior`,
+`first_person`, `crouch`, `jobs`, `phone`, `story`, `radio`, `radio_kiln`, `bench`, `facade`, `edge`, `coast`, `interior`,
 `interior_apartment`, `interior_boutique`, `interior_cafe`, `interior_club`, `interior_home`,
 `interior_hotel`, `interior_office`, `interior_pickup`, `interior_service`, `interior_upper`,
 `interior_upper_room`, `landmark`, `lowline`, `night_street`, `street_props`, `ash_clock`,
@@ -163,6 +166,8 @@ commands and rules.
 | Phone | `P` | Pause menu → Phone |
 | Bandage a wound | `H` | D-pad Up |
 | Enter / exit vehicle | `F` | `Y` / Triangle |
+| Radio on/off (driving) | `T` | D-pad Right |
+| Next station (driving) | `Y` | D-pad Left |
 | Handbrake (driving) | `Space` | `LB` / `L1` |
 | Interact (missions) | `E` | `X` / Square |
 | Punch / throw | `LMB` | `RB` / `R1` |
@@ -309,7 +314,15 @@ for deadzones, sensitivity, and the full binding table.
 
 | Phone contracts |
 | --- |
-| ![Phone panel with a header reading 20 CONTRACTS · 6 CONTACTS · 1 MESSAGE, showing First Job complete, The Short Straw available to start, and the next contracts locked, above the four tabs and city-map and close actions](docs/media/screenshot-phone.png) |
+| ![Phone open to the CONTRACTS tab with a header reading 20 CONTRACTS · 6 CONTACTS · 3 MESSAGES and five tabs (CONTRACTS 20, JOBS 3, STORY 1, CONTACTS 6, MESSAGES 3), showing First Job complete, The Short Straw available to start, and the next contracts locked, above the city-map and close actions](docs/media/screenshot-phone.png) |
+
+| Phone story act |
+| --- |
+| ![Phone open to the STORY tab with five tabs (CONTRACTS 20, JOBS 3, STORY 1, CONTACTS 6, MESSAGES 3), showing Act 1 The Clearing House, its tagline and summary, REWARD $2,500 · ON COMPLETION, chapter one First Mile COMPLETE at 5/5 beats, and chapter two The Rent Roll ACTIVE at 2/5 beats with the latest Narrator thread](docs/media/screenshot-story.png) |
+
+| Car radio — SODIUM FM | Car radio — KILN FM |
+| --- | --- |
+| ![A red sedan stopped at a downtown crossing at 15:30, seen from the chase camera with pedestrians on the crossing ahead, the HUD story strip ACT 1 · THE CLEARING HOUSE · CH 1/3, the objective First Job — Pick up the package — 24 m, a Narrator subtitle reading “Every district keeps a book. Lowline keeps its lies in the till. Learn the streets, courier - the rest of the city is listening.”, an F — Exit vehicle prompt above the driving hint W/S throttle/brake · A/D steer · Space handbrake · T radio · Y station · F exit · M map, and the lower-right readout 88.4 SODIUM FM · Lowline Nights above MARROW 4-DOOR · BODY 100%](docs/media/screenshot-radio.png) | ![The same parked red sedan at 15:30 with the same HUD strip, objective, Narrator subtitle, exit prompt, and driving hint, with the lower-right readout changed to 101.9 KILN FM · Slag & Steam above MARROW 4-DOOR · BODY 100%](docs/media/screenshot-radio-kiln.png) |
 
 | Mission dialogue |
 | --- |
@@ -393,12 +406,30 @@ the issue tracker, pull requests, CI, and release assets.
   every score, the next threshold, lifetime completed/failed counts, and the last reason; a tier
   reached during a job is recorded in the notification log without replacing the job's own payout
   or failure toast
-- Phone (`P`): a paused device with `CONTRACTS`, `JOBS`, `CONTACTS`, and `MESSAGES` tabs. Contracts
-  list the twenty authored missions in order with status, giver, steps, and pay; an available
-  contract starts from the phone. Jobs mirror the three side jobs with status, distance, and pay;
-  contacts show each trust bar, tier, next threshold, lifetime counts, and last reason; messages
-  list the notification feed newest first. A city-map shortcut closes the phone into the full map,
-  and the pause menu exposes the phone for controller users
+- Phone (`P`): a paused device with `CONTRACTS`, `JOBS`, `STORY`, `CONTACTS`, and `MESSAGES` tabs.
+  Contracts list the twenty authored missions in order with status, giver, steps, and pay; an
+  available contract starts from the phone. Jobs mirror the three side jobs with status, distance,
+  and pay; the story tab shows the act title, tagline, summary, reward state, chapter cards with
+  ACTIVE/COMPLETE/LOCKED status, beat progress, the latest narrator thread, and the epilogue once
+  complete; contacts show each trust bar, tier, next threshold, lifetime counts, and last reason;
+  messages list the notification feed newest first. A city-map shortcut closes the phone into the
+  full map, and the pause menu exposes the phone for controller users
+- Story act 1 — *The Clearing House*: a data-driven narrative layer over the twenty-contract
+  catalog. Three chapters — First Mile (Lowline, closes on Last Light), The Rent Roll (Ash Row,
+  closes on Clock Out), and The Closing Book (Kilnworks, closes on Closing Book) — carry fifteen
+  authored narration beats plus an epilogue, each with a logical VO cue hook and a silent-subtitle
+  fallback. Story lines queue behind contract dialogue so a contract's start or closing line is
+  never overwritten; chapter opens and act completion post story-category toasts and feed entries,
+  the HUD carries an act/chapter strip, and finishing Closing Book pays a $2,500 reward once.
+  Progress saves in a `story` block, while older saves derive chapter state from completed
+  contracts without replaying narration or paying an old reward again
+- Car radio: two original stations across eight generated WAVs. SODIUM FM 88.4 plays night-drive
+  synthwave (*Lowline Nights*, *Meridian Glass*, *Ash Row Rain*); KILN FM 101.9 plays furnace-shift
+  industrial (*Slag & Steam*, *Gatehouse Static*, *Stack Light*). Each station plays its ident
+  before its playlist, entering a car resumes the current station and track position across cars,
+  `T` / D-pad Right toggles power, and `Y` / D-pad Left cycles stations while driving. The HUD
+  readout names the frequency, station, and track; radio state is session-only and never enters a
+  save
 - Per-district police heat: gunshots and pedestrian assaults raise a local meter that holds for
   8 s, then decays at 3/s. Six visible foot patrols walk the sidewalk graph with articulated rigs
   dressed as patrol, hi-vis traffic, or white-shirt sergeant officers, each with a badge, radio,
@@ -488,8 +519,8 @@ the issue tracker, pull requests, CI, and release assets.
   walkers also sit on sidewalk benches, lean, talk, check a phone, smoke, or shelter under a
   doorway in rain, with hand props and poses only built for the near LOD. All of them can be
   punched, grabbed, thrown, shot, and knocked out
-- Pause menu with persistent Master/Music/SFX/Ambience audio, camera sensitivity/invert/FOV
-  settings, three save slots, and quit
+- Pause menu with persistent Master/Music/SFX/Radio/Ambience audio, camera
+  sensitivity/invert/FOV settings, three save slots, and quit
 - Original synthesized footsteps, speed-following engine loop, UI/mission/impact sounds, cruiser
   sirens, and reproducible city ambience beds and street cues
 - Data-driven mission runner: JSON definitions, schema validation, one marker per step, checkpoints,
@@ -505,7 +536,8 @@ the issue tracker, pull requests, CI, and release assets.
   beats, and closes with dialogue over a secure line; recorded VO can drop into `assets/audio/vo/`
   against the authored cue names. A repeatable courier run, car theft at the chop shop, and
   shakedown at the collection board remain available from their world boards
-- HUD with money, health, objective, prompts, mission dialogue, target health, and speed
+- HUD with money, health, objective, prompts, mission dialogue, act/chapter story strip, target
+  health, and speed
 - North-up minimap with objective, courier-drop, theft-target, and shakedown-debtor markers,
   drivable cars, safehouse, and a rotating player arrow
 - Full-screen map with drag-pan, wheel-zoom, shared icons, and pause coordination (`M`)
@@ -514,8 +546,8 @@ the issue tracker, pull requests, CI, and release assets.
 
 ### What is intentionally not here yet
 
-Production art, authored furniture kits, arrests, vehicle breakdowns, recorded mission VO,
-a branching story campaign, and everything else a full game needs. Enterable ground-floor shops,
+Production art, authored furniture kits, arrests, vehicle breakdowns, recorded mission and story
+VO, story acts 2–3, an ending, and everything else a full game needs. Enterable ground-floor shops,
 offices, and lobbies, real stairs, and furnished apartment/workroom upper floors are in; the
 city still uses procedural geometry and props rather than authored kits. See
 [`docs/05-production/roadmap.md`](docs/05-production/roadmap.md).
@@ -530,6 +562,7 @@ sodium/
 ├── game/               # Godot project (open this folder in Godot)
 │   ├── scenes/         # Reusable scenes: player, vehicles, main
 │   ├── data/missions/  # JSON mission definitions and catalog
+│   ├── data/story/     # Data-driven story act definitions
 │   ├── scripts/        # GDScript, grouped by domain
 │   ├── tests/          # Headless acceptance suites (smoke, combat, economy, streaming)
 │   ├── tools/          # Dev-only screenshot and demo capture harness

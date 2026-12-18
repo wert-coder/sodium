@@ -1,7 +1,7 @@
 # Architecture
 
 **Status:** Active
-**Last updated:** 2026-12-15
+**Last updated:** 2026-12-18
 
 This is the map of the codebase: what exists, who owns what, and which direction dependencies may
 flow. Keep it current when modules move.
@@ -44,6 +44,7 @@ flowchart LR
         MISSION[mission_manager.gd]
         MDEF[mission_definition.gd]
         MCAT[mission_catalog.gd]
+        STORY[story_director.gd]
     end
 
     subgraph World
@@ -124,6 +125,9 @@ flowchart LR
     PAUSE --> SX
     MISSION --> GS
     MISSION --> PLAYER
+    STORY --> MISSION
+    STORY --> HUD
+    STORY --> GS
     HUD --> GS
     SM --> PLAYER
     SM --> MISSION
@@ -211,7 +215,8 @@ from the gameplay dependency map above.
 | `audio_manager.gd` | Bus volumes, mute, settings persistence | Play sounds or know scenes |
 | `camera_settings.gd` | Look sensitivity, invert Y, FOV, settings persistence | Move the camera or know scenes |
 | `sfx.gd` | One-shot voice pool, positional pool with selectable bus, engine and siren loops, ambient bed lifecycle, sound library | Know gameplay state or scenes |
-| `radio.gd` | In-world car stereo, station registry, track/ident playlist, power and resume state | Own save state or UI |
+| `radio.gd` | In-world car stereo, two-station registry, track/ident playlists, power, station cycling, and per-station resume state | Own save state or UI |
+| `story_director.gd` | Act schema/validation, chapter and beat progression, narration queue behind contract dialogue, VO cue hook player, story notifications, one-time reward, story save block and legacy reconciliation | Run contracts, start side jobs, own HUD layout, or write files |
 | `game_state.gd` | Money, global signals | Reference scene nodes |
 | `save_manager.gd` | Slot files, atomic writes, migration, metadata, autosave | Contain gameplay logic |
 | `input_setup.gd` | Action registration | Handle gameplay input |
@@ -315,15 +320,23 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
   the three side jobs, the contact book, and `GameState.notifications`; it never accepts work or
   mutates run state. `J` opens it during play and the pause menu exposes the same panel.
 - `Phone` is the phone `CanvasLayer` (layer 18). It reuses `JobLog`'s job and contact snapshots,
-  the mission catalog, and `GameState.notifications`, and adds a contracts/jobs/contacts/messages
-  device frame plus a map shortcut. `CONTRACTS` may start an available authored contract through
-  `MissionCatalog`; it never accepts a side job, pays money, or mutates a run directly. `P` opens
-  it during play, the pause menu exposes it for controller users, and it refuses to stack on the
-  other paused layers.
+  the mission catalog, `StoryDirector`, and `GameState.notifications`, and adds a
+  contracts/jobs/story/contacts/messages device frame plus a map shortcut. `CONTRACTS` may start
+  an available authored contract through `MissionCatalog`; `STORY` is read-only and shows the act
+  card, chapters, beats, reward, and epilogue. It never accepts a side job, pays money, or
+  mutates a run directly. `P` opens it during play, the pause menu exposes it for controller
+  users, and it refuses to stack on the other paused layers.
 - `MissionCatalog` is a plain node in group `mission_catalog`. It loads
   `data/missions/catalog.json`, owns the ordered unlock set and completed ids, listens to the
   runner's started/completed signals, and saves a `missions` block. It calls the runner's existing
   `start_mission(path)` entry point; it does not own steps, timers, markers, or rewards.
+- `StoryDirector` is a plain node in group `story_director`. It loads and validates
+  `data/story/act1.json`, listens to the runner's started/completed signals, owns chapter/beat
+  progress and the one-time act reward, queues narrator lines behind the HUD dialogue band, plays
+  a matching WAV/OGG cue from `assets/audio/vo/` through its shared `Voice` player when present,
+  and saves a `story` block. `SaveManager` calls `begin_restore()` before restoring the catalog and
+  either `load_save_data()` or `reconcile_from_catalog()` after the runner settles, so loading a
+  save never replays narration, an epilogue, or a reward.
 - `ContactBook` is a plain node in group `contact_book`. It listens to `mission_completed` and the
   side-job delivered/collected/expired/failed signals, owns the two saved trust scores, and emits
   `relationship_changed` for UI. It pays no money and starts no work; the job boards remain the
@@ -364,6 +377,7 @@ the runner and the safehouse never touch the filesystem. See
 | Need | Extension point |
 | --- | --- |
 | New mission | Add `game/data/missions/<id>.json` and list it in `catalog.json`; the runner and phone read the catalog — no runner edits |
+| New story act | Add `game/data/story/actN.json` in the same schema and point `StoryDirector` at it; the HUD strip, phone `STORY` tab, save block, and reward path read the loaded act — no director rewrites |
 | New vehicle class | `VehicleSpec` Resource (mass, speed, grip, model) |
 | Streaming | `WorldChunk` scenes + `StreamingManager` in `main` |
 | Combat | `melee_controller.gd` + `firearm_controller.gd` over the duck-typed `melee_targets` contract |

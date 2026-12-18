@@ -1,7 +1,7 @@
 # Audio Direction
 
-**Status:** Active (buses, settings, pause mixer, original prototype sounds, layered city ambience, and one radio station implemented)
-**Last updated:** 2026-12-13
+**Status:** Active (buses, settings, pause mixer, original prototype sounds, layered city ambience, and two radio stations implemented)
+**Last updated:** 2026-12-18
 
 ## Identity
 
@@ -47,10 +47,19 @@ Music is sparse, source-driven, and used to mark places and people, not to fill 
 
 - **Radio stations:** 4–6 stations, each with a distinct genre and DJ voice. Music must be
   original or licensed; no placeholder commercial tracks in shipped builds.
-- **Prototype station:** SODIUM FM 88.4 carries an original five-second ident and three
-  synthwave tracks (*Lowline Nights*, *Meridian Glass*, *Ash Row Rain*). All four files are
-  regenerated deterministically by `tools/generate_audio.py`; there is no licensed or placeholder
-  commercial music in the build. One station ships until the city has a second district to reach.
+- **Shipped stations:** two stations carry the dial, both fully original and regenerated
+  deterministically by `tools/generate_audio.py` (22.05 kHz mono, no licensed or placeholder
+  commercial music):
+  - **SODIUM FM 88.4** — "Night drive": a 5.25 s tuning/static/signature ident and three
+    synthwave tracks, *Lowline Nights* (92 BPM, A minor), *Meridian Glass* (114 BPM, D minor), and
+    *Ash Row Rain* (82 BPM, E minor).
+  - **KILN FM 101.9** — "Furnace shift": a 5.08 s lower tuning sweep, yard static, anvil hits, and
+    minor-triad ident, then three harder works-yard industrial tracks, *Slag & Steam* (126 BPM,
+    E minor), *Gatehouse Static* (100 BPM, D minor), and *Stack Light* (138 BPM, A minor), built
+    on inharmonic clanks and heavier low end.
+- **Story and mission VO:** logical cue hooks (`story_*`, and per-line mission cues) resolve to
+  `game/assets/audio/vo/<cue>.wav|ogg` if a recording exists; otherwise the subtitle presents
+  silently. Recorded VO is deferred until voice production; no placeholder voice ships.
 - **DJ voice:** deferred until voice production. Station imaging is instrumental, and the HUD
   names the station and track, so text carries what a DJ will later say.
 - **Score:** sparse cues by location and story beat. No wall-to-wall score in free roam.
@@ -86,7 +95,8 @@ Music is sparse, source-driven, and used to mark places and people, not to fill 
 | 0.2 | ✅ Audio buses (Master, Music, SFX, Dialogue, Radio, Ambience), persistent settings, pause sliders and mute |
 | 0.2 | ✅ Footsteps, engine loop, UI, cash, door, error, and impact prototypes |
 | 0.3 | Ambience beds, mission stingers, tyre and skid layers |
-| 0.4 | ✅ One-station radio framework; district beds and occlusion remain future work |
+| 0.4 | ✅ Radio framework and first station; district beds and occlusion remain future work |
+| 0.7 | ✅ Second station (KILN FM 101.9), station cycling, per-station resume; story VO cue hooks with silent fallback |
 | 0.5 | Full SFX pass, mix, loudness normalisation |
 
 Bus names are stable identifiers. `Radio` sends to `Music`; `Music`, `SFX`, `Dialogue`, and

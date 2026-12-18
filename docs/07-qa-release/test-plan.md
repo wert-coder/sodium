@@ -2,7 +2,7 @@
 
 **Status:** Active
 **Version:** 0.6-dev
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-18
 
 ## Test levels
 
@@ -71,16 +71,24 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
 10. Runs `res://tests/ambient_test.tscn` headlessly; 54 acceptance checks cover E4-6, including
     deterministic scheduling, road and sidewalk placement, scripted race and breakdown motion, the
     mugging interrupt and reward, single-event gating, and actor cleanup.
-11. Runs `res://tests/radio_test.tscn` headlessly; 72 acceptance checks cover E4-7, including the
-    station registry, generated ident and tracks, the Radio bus and send, car enter/exit and
-    cross-car resume, power persistence, track/ident sequencing and wrap, the HUD readout, tree
-    pause, the pause-menu slider, session-only save state, and death cleanup.
-12. Runs `res://tests/damage_test.tscn` headlessly; 196 acceptance checks cover E4-8 and E4-9,
+11. Runs `res://tests/radio_test.tscn` headlessly; 131 acceptance checks cover E4-7 and E6-4,
+    including the two-station registry (SODIUM FM 88.4 and KILN FM 101.9), generated idents and
+    six tracks, the Radio bus and send, car enter/exit and cross-car resume, power persistence,
+    station cycling and per-station memory, track/ident sequencing and wrap, the HUD readout,
+    driving-hint and pause-menu station rows, tree pause, the pause-menu slider, session-only save
+    state, active/inert controls outside a car, and death cleanup.
+12. Runs `res://tests/story_test.tscn` headlessly; 249 acceptance checks cover E6-4 story act 1,
+    including act schema validation and malformed-content rejection, chapter and beat sequencing
+    across all twenty contracts, narration queueing behind the HUD contract dialogue band, VO cue
+    hooks with silent-subtitle fallback, the HUD story strip, story-category notifications, the
+    phone `STORY` tab, one-time $2,500 reward and epilogue delivery, duplicate-completion
+    idempotency, save/load round-trip, and legacy-save reconciliation from the catalog.
+13. Runs `res://tests/damage_test.tscn` headlessly; 196 acceptance checks cover E4-8 and E4-9,
     including the wear curves and floors, steering pull, live smoke, stall/cooldown/restart, HUD
     engine states, generated stall/restart audio, directional repair, car-to-car closing-speed
     and impulse maths, a live two-car shunt, the traffic subclass response, driverless crash
     recovery, wreck recovery, and save round-trips.
-13. Runs `res://tests/economy_test.tscn` headlessly; 684 acceptance checks cover E4-1 through
+14. Runs `res://tests/economy_test.tscn` headlessly; 684 acceptance checks cover E4-1 through
     E4-5, the E5-4 shop panel, and E5-3 relationship state: ammo sales, reserve caps, multi-box
     quantities, repair quotes, a
     real drive through the service driveway into the garage, car/wall crash condition, used-car
@@ -88,14 +96,14 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
     alarm heat, lock-up hand-over and persistence, shakedown pressure/payout/persistence,
     contact trust from real job signals and save/load, safehouse rest, prompt precedence, and ammo
     persistence.
-14. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
-15. Runs `res://tests/vehicle_class_test.tscn` headlessly; 374 acceptance checks cover E6-2, the
+15. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
+16. Runs `res://tests/vehicle_class_test.tscn` headlessly; 374 acceptance checks cover E6-2, the
     five vehicle classes, procedural bodies and rigs, garage/class persistence, the five-row
     car-lot panel, class-named HUD, traffic/drivable class mixes, door geometry, and theft payout
     scaling.
-16. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
-17. Fails the job if any process exits non-zero.
-18. Uploads the import and test logs as the `test-logs` workflow artifact.
+17. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
+18. Fails the job if any process exits non-zero.
+19. Uploads the import and test logs as the `test-logs` workflow artifact.
 
 The separate `Demo build` workflow runs on a manual dispatch or a `v*` tag, exports the three
 desktop presets, and uploads the archives; see [demo-build.md](../05-production/demo-build.md).
@@ -143,7 +151,11 @@ Run from the editor with F5.
 - [ ] Camera does not clip through buildings when backed into a wall.
 - [ ] A car can be entered with `F` and exited with `F`; no duplicate player or stuck state.
 - [ ] A car starts SODIUM FM 88.4; the HUD track readout appears above the body strip, `T`/D-pad
-      Right toggles `RADIO OFF`, and exiting stops the stereo while re-entering resumes the song.
+      Right toggles `RADIO OFF`, `Y`/D-pad Left switches to KILN FM 101.9, and exiting stops the
+      stereo while re-entering resumes the station and song.
+- [ ] The lower-left HUD shows `ACT 1 · THE CLEARING HOUSE · CH 1/3`; after First Job's opening
+      line fades the narrator's chapter line queues into the same band instead of overwriting Rosa,
+      and the phone's `STORY` tab lists the act, chapters, beats, and $2,500 reward.
 - [ ] Driving accelerates, brakes, reverses, and steers; car does not fall through ground.
 - [ ] The bottom hint line switches to throttle/steer/handbrake/exit while driving; reverse with
       left lock swings the nose right, not left.
@@ -248,7 +260,32 @@ Run from the editor with F5.
 | RA6 | Press `2` or D-pad Right while driving | No pistol or viewmodel appears; D-pad Right only toggles the stereo |
 | RA7 | Press Esc, `M`, and `J` while a song plays, then close each overlay | The music pauses with the game and resumes at the same point |
 | RA8 | Drag the pause-menu Radio slider to 0 and back, then relaunch | The stereo silences and returns independently of SFX and Music; the new level persists while the station resets to track one |
-| RA9 | Launch `--screenshot=radio` | The car sits on the plaza with `88.4 SODIUM FM · Lowline Nights` over the body strip, and the driving hint reads `T radio` |
+| RA9 | Launch `--screenshot=radio` | The sedan sits on the avenue with `88.4 SODIUM FM · Lowline Nights` over the body strip, the driving hint reads `T radio · Y station`, and the HUD strip reads `ACT 1 · THE CLEARING HOUSE · CH 1/3` |
+| RA10 | Press `Y` (or D-pad Left) while driving with the stereo on | The station plays its ident and switches to `101.9 KILN FM · Slag & Steam`; pressing it again wraps to SODIUM FM and restores the track each station left on |
+| RA11 | Cycle to KILN FM, advance to Gatehouse Static, exit, enter another car, cycle away and back | KILN FM resumes Gatehouse Static near where it stopped; with the stereo off, `Y` does nothing and the dial stays locked |
+| RA12 | Press `Y` or `T` on foot | Neither changes the radio; the dial and power state are unchanged |
+| RA13 | Open the pause menu while driving | The control card lists Radio and Station rows; the Radio slider sits on the Radio bus |
+| RA14 | Launch `--screenshot=radio_kiln` | The readout above the body strip reads `101.9 KILN FM · Slag & Steam` and the driving hint reads `T radio · Y station` |
+
+### Story act 1 (E6-4)
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| ST1 | Launch a new run, then check the lower-left HUD and the phone `STORY` tab | The strip reads `ACT 1 · THE CLEARING HOUSE · CH 1/3`; the story tab shows the act title, tagline, summary, three chapters with First Mile `ACTIVE` at 1/5 beats and later chapters `LOCKED`, and `REWARD $2,500 · ON COMPLETION` |
+| ST2 | Let First Job's opening line play out | Rosa's line stays in the band until it fades; the narrator's opening line then presents in the band instead of overwriting it, and the story feed lists the chapter-open notification and opening line under `STORY` |
+| ST3 | Complete First Job | The narrator beat queues behind Rosa's closing line; the closing line stays visible, the beat presents once the band frees, and cash is unchanged until the act closes |
+| ST4 | Complete The Short Straw, Heavy Weather, The Quiet Part, and Rain Check | Each matching contract fires its beat once; re-emitting a completion or finishing an unrelated contract posts no duplicate beat |
+| ST5 | Complete Last Light | First Mile turns `COMPLETE`, The Rent Roll opens `ACTIVE`, a chapter-open notification appears, the HUD strip advances to `CH 2/3`, and $2,500 is still unpaid |
+| ST6 | Start Rent Day, then complete it | The Narrator's start beat queues behind Mara's start line and presents after the band frees; completing Rent Day fires its completion beat |
+| ST7 | Complete Thin Walls, Second Bell, Cold Wash, Paper Trail, then Clock Out | The Closing Book opens in Kilnworks with a chapter-open notification, the HUD strip reads `CH 3/3`, and the story tab shows two complete chapters and one active at 2/5 beats |
+| ST8 | Save mid-act, relaunch, and load | The `story` block restores completed chapters, active chapter, fired beats, and unpaid reward; the catalog matches, no narration is queued, no subtitle or contract line is stale, and loading pays nothing |
+| ST9 | Load a legacy save with no `story` block | Completed chapters derive from the catalog, the active chapter opens silently, completed beats count as fired, and no narration or reward replays |
+| ST10 | Start and complete Closing Book | The closing beat and epilogue deliver, the act reads `COMPLETE`, the HUD strip marks complete, the phone shows `REWARD $2,500 · CLAIMED` and the epilogue card, and $2,500 is paid exactly once |
+| ST11 | Re-emit completion after the act is complete | No second reward, beat, notification, or act-completion event is produced |
+| ST12 | Load a completed save and a legacy completed save | Both restore all three chapters, 15 fired beats, reward-paid and epilogue flags, with no queued narration and no extra payout |
+| ST13 | Validate malformed act data (empty chapters, negative reward, missing epilogue, unknown beat kind, malformed cue, duplicate beat id, missing open/close beat, non-catalog contract) | `StoryDirector.validate_act` rejects every case and a bad file fails closed |
+| ST14 | Drop a matching WAV in `game/assets/audio/vo/` for a story cue, then trigger that beat; remove it and repeat | The cue plays through the director's shared Voice player; without the file the subtitle still presents silently with no error |
+| ST15 | Launch `--screenshot=story` | The phone opens on the `STORY` tab with five tabs, the act card, First Mile `COMPLETE`, The Rent Roll `ACTIVE` with its narrator thread, and the pending $2,500 reward |
 
 ### Vehicle damage, repair, and crash reactions
 
@@ -617,7 +654,7 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 
 | ID | Steps | Expected |
 | --- | --- | --- |
-| PH1 | Press `P` during play, then `P` again | The phone opens over a paused, dimmed world with `CONTRACTS`, `JOBS`, `CONTACTS`, and `MESSAGES` tabs; the second press closes it and resumes |
+| PH1 | Press `P` during play, then `P` again | The phone opens over a paused, dimmed world with `CONTRACTS`, `JOBS`, `STORY`, `CONTACTS`, and `MESSAGES` tabs; the second press closes it and resumes |
 | PH2 | Open `CONTRACTS` on a new run | Twenty contracts appear in order with giver, steps, pay, brief, and status; First Job is `ACTIVE`, the rest are `LOCKED`, and no `START CONTRACT` action is offered |
 | PH3 | Complete First Job, reopen `CONTRACTS` | First Job reads `COMPLETE`, The Short Straw reads `AVAILABLE` with a `START CONTRACT` action, and later contracts stay `LOCKED` |
 | PH4 | Press `START CONTRACT` on The Short Straw | The phone closes, the HUD switches to The Short Straw's first beat, and its marker and objective appear |
@@ -628,7 +665,9 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | PH9 | Try to open the phone over the pause menu, contract desk, shop, or map, and vice versa | Only one paused layer opens; the phone refuses to stack and never traps input |
 | PH10 | Open the pause menu with a gamepad | A `PHONE` button appears beside the map and jobs buttons and opens the same device |
 | PH11 | Save after starting The Short Straw, then load | The completed set keeps First Job, The Short Straw restores at its active step, and the phone marks it `ACTIVE` rather than offering a restart |
-| PH12 | Launch `--screenshot=phone` | Twenty contract cards with complete/available/locked states, the four tabs, the clock/weather/cash header, and the city-map and close actions read at 1280×720 |
+| PH12 | Launch `--screenshot=phone` | Contract cards with complete/available/locked states (First Job complete, The Short Straw available with START CONTRACT, Heavy Weather and The Quiet Part locked), the five tabs, the header, and the city-map and close actions read at 1920×1080 |
+| PH13 | Open `STORY` on a new run, then after each chapter close | The tab shows the act title, tagline, summary, reward line, three chapter cards with ACTIVE/COMPLETE/LOCKED status and beat counts, and the latest narrator thread on the active chapter |
+| PH14 | Finish Closing Book, then reopen `STORY` | All three chapters read `COMPLETE`, the reward line reads `REWARD $2,500 · CLAIMED`, and an `EPILOGUE` card shows the closing narration |
 
 ### Vehicles
 
@@ -741,8 +780,9 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 
 ### Save/load
 
-See [save-system.md](../03-technical/save-system.md) tests S1–S33. All must pass. The v1 migration
-fixture is `game/tests/fixtures/saves/v1_savegame.json`.
+See [save-system.md](../03-technical/save-system.md) tests S1–S35. All must pass. The v1 migration
+fixture is `game/tests/fixtures/saves/v1_savegame.json`. S34–S35 cover the E6-4 `story` block,
+legacy saves without it, and restore guard ordering against `MissionCatalog.prepare_load`.
 
 ### Performance
 

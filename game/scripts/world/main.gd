@@ -26,6 +26,7 @@ const MapScreenScript := preload("res://scripts/ui/map_screen.gd")
 const JobLogScript := preload("res://scripts/ui/job_log.gd")
 const PhoneScript := preload("res://scripts/ui/phone.gd")
 const MissionCatalogScript := preload("res://scripts/missions/mission_catalog.gd")
+const StoryDirectorScript := preload("res://scripts/story/story_director.gd")
 const ShopMenuScript := preload("res://scripts/ui/shop_menu.gd")
 const ContactBookScript := preload("res://scripts/world/contact_book.gd")
 const StreetInteractorScript := preload("res://scripts/world/street_interactor.gd")
@@ -62,6 +63,7 @@ var intimidation_job: IntimidationJob = null
 var job_log: JobLog = null
 var phone: Phone = null
 var mission_catalog: MissionCatalog = null
+var story_director: StoryDirector = null
 var shop_menu: ShopMenu = null
 var contact_book: ContactBook = null
 var street_interactor: StreetInteractor = null
@@ -280,6 +282,14 @@ func _ready() -> void:
 	add_child(mission_catalog)
 	mission_catalog.setup(mission)
 
+	# Act 1 sits on top of the catalog: it listens to contract starts and
+	# completions, narrates chapters, and pays the story reward once. It never
+	# starts or completes a contract itself.
+	story_director = StoryDirectorScript.new()
+	story_director.name = "StoryDirector"
+	add_child(story_director)
+	story_director.setup(mission, mission_catalog, hud)
+
 	# The contract desk reads the mission and all three side jobs. It is built
 	# after them so its first refresh sees real run state.
 	job_log = JobLogScript.new()
@@ -293,7 +303,7 @@ func _ready() -> void:
 	phone = PhoneScript.new()
 	phone.name = "Phone"
 	add_child(phone)
-	phone.setup(player, job_log, contact_book, mission_catalog)
+	phone.setup(player, job_log, contact_book, mission_catalog, story_director)
 
 	# Benches and streetlights are batched per cell; one global interactor
 	# queries those caches and yields to boards, services, and mission prompts.

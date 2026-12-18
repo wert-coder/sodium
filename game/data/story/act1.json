@@ -1,0 +1,162 @@
+{
+  "id": "act1",
+  "number": 1,
+  "title": "The Clearing House",
+  "tagline": "Every district keeps a book.",
+  "summary": "Three districts, three sets of books, one account with no name. Run Lowline's errands, count Ash Row's rent, and haul Kilnworks' freight until the closing ledger balances.",
+  "reward": 2500,
+  "epilogue": {
+    "speaker": "Narrator",
+    "text": "The Clearing House book is whole. Every street in Nightfall has a line in it - and one column pointing past the rail belt.",
+    "voice": "story_act1_complete"
+  },
+  "chapters": [
+    {
+      "id": "lowline",
+      "number": 1,
+      "title": "First Mile",
+      "district": "LOWLINE",
+      "summary": "Rosa's errands look like courier work until a Lowline ledger names half the block. The pages burn, but an account number survives.",
+      "completes_on": "last_light",
+      "beats": [
+        {
+          "id": "act1_ch1_open",
+          "at": "chapter_open",
+          "speaker": "Narrator",
+          "text": "Every district keeps a book. Lowline keeps its lies in the till. Learn the streets, courier - the rest of the city is listening.",
+          "voice": "story_act1_ch1_open"
+        },
+        {
+          "id": "act1_ch1_first_job",
+          "contract": "first_job",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "The first envelope clears. In Lowline, every errand runs on somebody else's account.",
+          "voice": "story_act1_ch1_first_job"
+        },
+        {
+          "id": "act1_ch1_short_straw",
+          "contract": "the_short_straw",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "A sealed envelope left at a cafe counter. It was not a warning - it was rent.",
+          "voice": "story_act1_ch1_short_straw"
+        },
+        {
+          "id": "act1_ch1_heavy_weather",
+          "contract": "heavy_weather",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "Kade's hot car crossed a police sweep and left a favour owing. Lowline is starting to trust you.",
+          "voice": "story_act1_ch1_heavy_weather"
+        },
+        {
+          "id": "act1_ch1_last_light",
+          "contract": "last_light",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "The Lowline ledger burns. In the ash, one account number survives, stamped for Ash Row.",
+          "voice": "story_act1_ch1_last_light"
+        }
+      ]
+    },
+    {
+      "id": "ash_row",
+      "number": 2,
+      "title": "The Rent Roll",
+      "district": "ASH ROW",
+      "summary": "The same account number runs through Ash Row's rent books. The Ash Clock is the drop; the boarding houses keep two sets of tenants.",
+      "completes_on": "clock_out",
+      "beats": [
+        {
+          "id": "act1_ch2_open",
+          "at": "chapter_open",
+          "speaker": "Narrator",
+          "text": "Rosa goes quiet. Her ledger's account number runs east, straight into Ash Row's rent books.",
+          "voice": "story_act1_ch2_open"
+        },
+        {
+          "id": "act1_ch2_rent_start",
+          "contract": "rent_day",
+          "at": "start",
+          "speaker": "Narrator",
+          "text": "Mara's row keeps its books in the open. Start with the bench at the Ash Clock.",
+          "voice": "story_act1_ch2_rent_start"
+        },
+        {
+          "id": "act1_ch2_rent_day",
+          "contract": "rent_day",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "The Ash Clock envelope carries no name - only a Clearing House stamp.",
+          "voice": "story_act1_ch2_rent_day"
+        },
+        {
+          "id": "act1_ch2_cold_wash",
+          "contract": "cold_wash",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "A second rent book washes the first. Someone on Ash Row is keeping two sets of tenants.",
+          "voice": "story_act1_ch2_cold_wash"
+        },
+        {
+          "id": "act1_ch2_clock_out",
+          "contract": "clock_out",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "The clock drop holds a freight docket, not a ledger. Every ton of it is signed through Kilnworks.",
+          "voice": "story_act1_ch2_clock_out"
+        }
+      ]
+    },
+    {
+      "id": "kilnworks",
+      "number": 3,
+      "title": "The Closing Book",
+      "district": "KILNWORKS",
+      "summary": "Kilnworks moves money by weight. Hollis and Wren guard the manifests while the closing book ties all three districts together.",
+      "completes_on": "closing_book",
+      "beats": [
+        {
+          "id": "act1_ch3_open",
+          "at": "chapter_open",
+          "speaker": "Narrator",
+          "text": "Kilnworks moves money by weight. Whatever the Clearing House buried in Lowline and Ash Row ships out through these yards.",
+          "voice": "story_act1_ch3_open"
+        },
+        {
+          "id": "act1_ch3_night_shift",
+          "contract": "night_shift",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "A night crate leaves the warehouse with two manifests and one weight.",
+          "voice": "story_act1_ch3_night_shift"
+        },
+        {
+          "id": "act1_ch3_waybill",
+          "contract": "waybill",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "The missing waybill was never lost. It was rewritten so a debt would weigh less.",
+          "voice": "story_act1_ch3_waybill"
+        },
+        {
+          "id": "act1_ch3_closing_start",
+          "contract": "closing_book",
+          "at": "start",
+          "speaker": "Narrator",
+          "text": "The closing ledger is in the warehouse. Whatever the Clearing House is, it balances tonight.",
+          "voice": "story_act1_ch3_closing_start"
+        },
+        {
+          "id": "act1_ch3_closing_book",
+          "contract": "closing_book",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "Lowline, Ash Row, Kilnworks. The closing book ties every district to the same clearing account.",
+          "voice": "story_act1_ch3_closing_book"
+        }
+      ]
+    }
+  ]
+}

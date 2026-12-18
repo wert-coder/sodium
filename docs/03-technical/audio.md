@@ -1,7 +1,7 @@
 # Audio System
 
-**Status:** Active (buses, settings, pause mixer, layered city ambience, positional combat/weather mix, cruiser sirens, damaged-engine stall/restart cues, and the car radio implemented)
-**Last updated:** 2026-12-13
+**Status:** Active (buses, settings, pause mixer, layered city ambience, positional combat/weather mix, cruiser sirens, damaged-engine stall/restart cues, two-station car radio, and story VO cue hooks implemented)
+**Last updated:** 2026-12-18
 
 ## Bus layout
 
@@ -107,7 +107,7 @@ engine stall and 1.35 s shuddering restart, UI click
 and confirm, cash, door, error, impact, four melee one-shots (swing, hit, block, grab), pistol
 shot/reload/empty, a seamless 2 s siren wail, positional bullet and flesh impacts, a hitmarker
 tick, a tyre screech, a seamless 2 s rolling-tyre bed, a seamless 2 s skid squeal, a 0.55 s
-metal-and-thump crash, the city ambience set, and the radio station ident and three tracks. `engine_loop.wav`, `siren_loop.wav`,
+metal-and-thump crash, the city ambience set, and the two radio station idents and six tracks. `engine_loop.wav`, `siren_loop.wav`,
 `tyre_roll_loop.wav`, and `skid_loop.wav` use whole-cycle partials or circular noise so their loop
 points are sample-exact. The driven-car loops are duplicated at load time, switched to forward
 looping, and kept on the SFX bus. `Sfx.set_engine_running(false)` silences only the engine loop
@@ -172,33 +172,49 @@ day and 13–30 s at night, so cues add depth without masking footsteps, engines
 | Off-screen street life | `distant_siren`, `car_horn`, `dog_bark` | Positional Ambience cues, weighted by hour and weather |
 
 Dialogue and mission stingers are still pending; their buses exist and are mixed in code
-until they have sources. The radio now drives the Radio bus with one original station.
+until they have sources. Story narration uses a shared `Voice` player owned by `StoryDirector` on
+the SFX bus: each beat carries a logical cue (`story_*`), and `res://assets/audio/vo/<cue>.wav`
+(or `.ogg`) plays if the file exists. No story VO is recorded yet, so every beat currently falls
+back to its silent subtitle. The radio drives the Radio bus with two original stations.
 
 ### Car radio
 
 `Radio` (`game/scripts/autoload/radio.gd`) owns the in-world stereo and a data-driven station
-registry. One station ships: **SODIUM FM 88.4**, with a five-second station ident and three
-original tracks (*Lowline Nights*, *Meridian Glass*, *Ash Row Rain*). Every track is a sixteen-bar
-synthesized piece rendered by `tools/generate_audio.py` at 22.05 kHz mono, so the station carries
-no sample-licensing dependency.
+registry. Two stations ship, in dial order:
+
+| Station | Frequency | Tagline | Ident + playlist |
+| --- | --- | --- | --- |
+| **SODIUM FM** (`sodium_fm`, default) | 88.4 | Night drive | 5.25 s ident, then *Lowline Nights* (92 BPM, A minor), *Meridian Glass* (114 BPM, D minor), *Ash Row Rain* (82 BPM, E minor) — sixteen-bar synthwave |
+| **KILN FM** (`kiln_fm`) | 101.9 | Furnace shift | 5.08 s ident (tuning sweep, yard static, anvil hits, minor triad), then *Slag & Steam* (126 BPM, E minor), *Gatehouse Static* (100 BPM, D minor), *Stack Light* (138 BPM, A minor) — sixteen-bar works-yard industrial |
+
+Every ident and track is synthesized by `tools/generate_audio.py` at 22.05 kHz mono, so the dial
+carries no sample-licensing dependency. Adding a station is a new `STATIONS` dictionary entry plus
+its station order entry; the HUD, pause menu, and tests read the registry and never hardcode one.
 
 | API | Behavior |
 | --- | --- |
-| `enter_vehicle()` / `exit_vehicle()` | Start or stop the stereo with the player car. Exiting remembers the track and position, and a later car resumes there; a half-played ident is dropped for the track it introduces. |
+| `enter_vehicle()` / `exit_vehicle()` | Start or stop the stereo with the player car. Exiting remembers the current station's track and position, and a later car resumes that station there; a half-played ident is dropped for the track it introduces. |
 | `toggle()` | Switch the station off or on. Off persists across later cars until switched back on; toggling outside a car returns false. |
-| `next_track()` | Jump to the next track immediately, as a future station wheel will. |
-| `track_changed(station, title)` / `power_changed(on)` | HUD and test hooks; the readout is a single dim line above the body strip. |
+| `cycle_station(direction := 1)` | Wrap through `STATION_ORDER` while in a car with the stereo on. Each station keeps its own track and resume position, so tuning away and back does not restart the dial. Returns false outside a car or with power off. |
+| `set_station(station_id)` | Tune directly to a registry id; returns false when not in a car, powered off, or unknown. |
+| `next_track()` | Jump to the next track immediately. |
+| `track_changed(station, title)` / `power_changed(on)` / `station_changed(station_id)` | HUD and test hooks; the readout is a single dim line above the body strip. |
 | `finish_stream_for_test()` | Runs the same handler as `finished`, because headless playback does not advance a mixer clock. |
-| `station_name()` / `station_frequency()` / `track_title()` / `track_titles()` | Station metadata for the HUD, tests, and tools. |
-| `station_audio()` | Ident plus every track, for asset-audibility checks. |
-| `stream_bus()` / `stream_paused()` / `is_playing()` | Introspection; the stream is always on the Radio bus. |
+| `station_count()` / `station_id()` / `station_name()` / `station_frequency()` / `station_tagline()` | Station metadata for the HUD, tests, and tools. |
+| `track_count()` / `track_title()` / `track_artist()` / `track_title_at(index)` / `track_artist_at(index)` / `track_titles()` / `track_index()` | Playlist metadata. |
+| `station_audio()` / `all_station_audio()` | Current station (or every station) ident plus tracks, for asset-audibility checks. |
+| `stream_bus()` / `stream_paused()` / `is_playing()` / `ident_playing()` / `stream_position()` | Introspection; the stream is always on the Radio bus. |
 
 The player enters and exits a car through `Vehicle.set_driver`, so every enterable car (owned,
 traffic, or stolen) starts the station, and a wreck or death silences it. `T` and D-pad Right
-toggle the stereo; the firearm controller ignores weapon switching while driving so the shared
-D-pad binding cannot arm the pistol from the driver's seat. The pause menu, map, and job log pause
-the tree, whose `NOTIFICATION_PAUSED` stops the stream with the engine loops; closing the overlay
-resumes it. Radio power, station, and position are session-only and never enter a save.
+toggle the stereo; `Y` and D-pad Left cycle stations only while driving with the stereo on, and
+both controls stay inert on foot (the firearm controller ignores weapon switching while driving so
+the shared D-pad bindings cannot arm the pistol from the driver's seat; on foot, `Y` still exits
+nothing and leaves the dial unchanged). The HUD driving hint and the pause-menu control card list
+both radio rows. The pause menu, map, and job log pause the tree, whose `NOTIFICATION_PAUSED`
+stops the stream with the engine loops; closing the overlay resumes it. Radio power, station,
+per-station position, and track are session-only and never enter a save — a fresh launch starts
+with the radio on at SODIUM FM, track one.
 
 ## Pause menu
 
@@ -219,8 +235,8 @@ and quit. Camera preferences live in `user://camera_settings.json`; see
 2. Volume values in code and JSON are linear 0–1; dB conversion happens once in the manager.
 3. UI never owns audio state; it reads and writes the autoload.
 4. New buses must be added to the layout, `BUS_NAMES`, defaults, and this document.
-5. Only `sfx.gd` and `radio.gd` create gameplay `AudioStreamPlayer` nodes; other systems call those
-   autoloads.
+5. Only `sfx.gd`, `radio.gd`, and `story_director.gd`'s shared `Voice` player create gameplay
+   `AudioStreamPlayer` nodes; other systems call those autoloads or the director's cue hook.
 6. Every audible asset needs a licensed source or an original-generation note in the
    [asset register](../04-art-audio/asset-register.md).
 
@@ -242,10 +258,13 @@ The headless smoke test checks:
 - a cruiser dispatch starts its siren, a carjack silences it, and retirement clears the loop;
 - the world suite checks day/night bed weights, rain-bed level, event selection and pacing,
   four live beds, the construction anchor distance, and forced street events;
-- the radio suite checks the one-station registry, generated ident and track audio, the Radio bus
-  and its send, car enter/exit and cross-car resume, power persistence, track/ident sequencing and
-  wrap, the HUD readout, tree pause, the pause-menu Radio slider, session-only save state, and
-  death cleanup;
+- the radio suite checks the two-station registry (SODIUM FM 88.4 and KILN FM 101.9), generated
+  idents and all six tracks, the Radio bus and its send, car enter/exit and cross-car resume,
+  power persistence, station cycling and per-station memory, inert controls outside a car and with
+  power off, track/ident sequencing and wrap, the HUD readout and driving hint, tree pause, the
+  pause-menu Radio slider and station row, session-only save state, and death cleanup;
+- the story suite checks the sixteen VO cue hooks, silent-subtitle fallback when no file exists,
+  and the shared `Voice` player on the SFX bus;
 - the damage suite checks the generated stall/restart assets and confirms the stall/restart cues
   fire with the engine loop silenced.
 

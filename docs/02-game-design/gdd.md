@@ -173,8 +173,12 @@ damage taken. Truck and boat remain later milestones.
   condition, and directional panel damage saved, a wreck waiting for a $150 recovery, and loading
   returning a drivable car to the lot. The raised plaza is entered by car from the west road
   through a marked service driveway.
-- Radio: one original station, SODIUM FM 88.4, plays in every enterable car. Tracks and ident are
-  project-owned synthesis; district-aware stations remain later work.
+- Radio: two original stations play in every enterable car — SODIUM FM 88.4 (night-drive
+  synthwave: *Lowline Nights*, *Meridian Glass*, *Ash Row Rain*) and KILN FM 101.9 (furnace-shift
+  industrial: *Slag & Steam*, *Gatehouse Static*, *Stack Light*). Each station plays its ident
+  before its playlist; `T`/D-pad Right toggles power and `Y`/D-pad Left cycles stations while
+  driving. Every ident and track is project-owned synthesis, and radio state is session-only;
+  more stations and DJ voice remain later work.
 - Enter/exit: anywhere, with a short animation in production. Slice: instant.
 
 ## 7. City life
@@ -245,6 +249,21 @@ active contract save with the game. The contracts use named office, market, bout
 interiors, step timers, a vehicle leg, heat reports, and Rosa/Kade dialogue with VO cue hooks. The
 runner and schema gained `arrive`, `heat`, and `dialogue` fields; the core step model is unchanged.
 
+### 8.3.1 Story act 1 — *The Clearing House*
+
+The 0.7 story layer runs over the twenty-contract catalog as a separate data-driven act
+(`game/data/story/act1.json`). Three chapters follow the districts: **First Mile** (Lowline),
+**The Rent Roll** (Ash Row), and **The Closing Book** (Kilnworks). Each chapter opens with a
+Narrator beat, fires four narration beats across its contracts (start and completion hooks), and
+closes on a specific contract — Last Light, Clock Out, and Closing Book. Fifteen beats and an
+epilogue are voiced through logical cue hooks (`story_*`) that play a matching WAV from
+`game/assets/audio/vo/` if present and otherwise present as a silent subtitle. Story lines queue
+behind contract dialogue so a contract's own line is never overwritten. Closing Book pays a
+$2,500 reward once and closes the act with the epilogue. Progress lives in its own `story` save
+block; older saves derive chapter state from completed contracts without replaying narration or
+reward. Chapters, beats, reward, and save rules are specified in
+[mission-design.md](mission-design.md#story-act-1--the-clearing-house-e6-4).
+
 ### 8.4 Wanted / police
 
 - Heat is a per-district meter, not a universal star count.
@@ -312,16 +331,19 @@ authored values. Gating job tiers, prices, or protection on these scores is futu
 - Full map (`M`) with pan, zoom, mission objective, drivable cars, and safehouse; the map pauses
   the world and never stacks with the pause menu.
 - Contract desk (`J`) with mission and side-job cards, a contacts tab, and the notification log;
-  it is read-only and never accepts work. The phone (`P`) adds a `CONTRACTS` tab that can start the
-  next available authored contract; side jobs still start only at their world boards.
+  it is read-only and never accepts work. The phone (`P`) carries `CONTRACTS`, `JOBS`, `STORY`,
+  `CONTACTS`, and `MESSAGES` tabs; only `CONTRACTS` can start the next available authored
+  contract, while side jobs still start only at their world boards. `STORY` shows the act card,
+  chapter status, beat progress, latest narrator thread, reward state, and epilogue.
 - Full rules in [ui-ux.md](ui-ux.md).
 
 ## 11. Audio
 
 - Diegetic-first: city hum, distant sirens, rain, radio, engine.
 - Music is sparse and reactive; silence is a tool.
-- The slice uses original synthesized footsteps, engine, UI, mission, and impact sounds; ambience
-  and music remain future work. Direction in
+- The slice uses original synthesized footsteps, engine, UI, mission, and impact sounds; layered
+  city ambience and two radio stations now ship as original synthesis, while story and mission VO
+  remain cue hooks with silent-subtitle fallback. Direction in
   [audio-direction.md](../04-art-audio/audio-direction.md).
 
 ## 12. Accessibility

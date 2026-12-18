@@ -2,23 +2,26 @@ extends Node
 ## In-world car radio. Owns the station stream, the track queue, and the
 ## power/vehicle state that the HUD reads.
 ##
-## One station ships in the prototype, but the registry is data-driven: adding
-## a second station is a new dictionary entry, its tracks, and an order entry;
-## the player, HUD, and pause menu never need to change. Playback follows the
-## fiction: the stereo only sounds while the player is in a car. Leaving the
-## car stops the stream and remembers where the song was, so stepping into the
-## next car picks up the same station where it left off. Toggling power off
-## keeps the station silent in every later car until it is switched back on.
+## Two stations ship in the prototype, kept in a data-driven registry: adding
+## another station is a new dictionary entry, its tracks, and an order entry;
+## the player, HUD, and pause menu read the registry and never hardcode a
+## station. Playback follows the fiction: the stereo only sounds while the
+## player is in a car. Leaving the car stops the stream and remembers where the
+## song was, so stepping into the next car picks up the same station where it
+## left off. Cycling stations remembers each station's track and position, so
+## tuning away and back does not restart the dial. Toggling power off keeps the
+## station silent in every later car until it is switched back on.
 ##
 ## The stream rides the Radio bus, which sends to Music and follows the music
-## slider. Nothing here is saved; a fresh launch starts with the radio on at the
-## first track.
+## slider. Nothing here is saved; a fresh launch starts with the radio on at
+## SODIUM FM.
 
 signal power_changed(on: bool)
 signal track_changed(station_name: String, title: String)
 signal station_changed(station_id: String)
 
-const STATION_ORDER: Array[String] = ["sodium_fm"]
+const STATION_ORDER: Array[String] = ["sodium_fm", "kiln_fm"]
+const DEFAULT_STATION_ID := "sodium_fm"
 
 const STATIONS := {
 	"sodium_fm": {
@@ -44,13 +47,39 @@ const STATIONS := {
 			},
 		],
 	},
+	"kiln_fm": {
+		"name": "KILN FM",
+		"frequency": "101.9",
+		"tagline": "Furnace shift",
+		"ident": preload("res://assets/audio/radio_kiln_ident.wav"),
+		"tracks": [
+			{
+				"title": "Slag & Steam",
+				"artist": "The Stack Choir",
+				"stream": preload("res://assets/audio/radio_slag_and_steam.wav"),
+			},
+			{
+				"title": "Gatehouse Static",
+				"artist": "The Stack Choir",
+				"stream": preload("res://assets/audio/radio_gatehouse_static.wav"),
+			},
+			{
+				"title": "Stack Light",
+				"artist": "The Stack Choir",
+				"stream": preload("res://assets/audio/radio_stack_light.wav"),
+			},
+		],
+	},
 }
 
 var _player: AudioStreamPlayer = null
-var _station_id := "sodium_fm"
+var _station_id := DEFAULT_STATION_ID
+## Per-station track and resume position, written whenever the dial moves.
+var _station_states: Dictionary = {}
 var _track_index := 0
 var _pending_track := 0
 var _ident_playing := false
+var _pending_position := 0.0
 var _power := true
 var _in_vehicle := false
 var _resume_position := 0.0
@@ -99,7 +128,7 @@ func exit_vehicle() -> void:
 	if not _in_vehicle:
 		return
 	_in_vehicle = false
-	_remember_position()
+	_remember_station()
 	_player.stop()
 
 
@@ -112,14 +141,47 @@ func toggle() -> bool:
 	if _power:
 		_resume()
 	else:
-		_remember_position()
+		_remember_station()
 		_player.stop()
 	power_changed.emit(_power)
 	return true
 
 
-## Advances one track immediately, as a future station wheel or next button
-## would. Only meaningful while the radio is on in a car.
+## Tunes to the next station in the registry (or the previous one with a
+## negative direction). Only meaningful while the radio is on in a car.
+func cycle_station(direction := 1) -> bool:
+	if not _in_vehicle or not _power or direction == 0 or STATION_ORDER.size() <= 1:
+		return false
+	var current := STATION_ORDER.find(_station_id)
+	if current < 0:
+		current = 0
+	var step := 1 if direction > 0 else -1
+	var next := posmod(current + step, STATION_ORDER.size())
+	return set_station(STATION_ORDER[next])
+
+
+## Tunes directly to a registered station. Saves the outgoing station's track
+## and position, restores the incoming station's, and plays its ident before
+## resuming that track. Returns false when the dial cannot move.
+func set_station(station_id: String) -> bool:
+	if (
+		not _in_vehicle
+		or not _power
+		or not STATIONS.has(station_id)
+		or station_id == _station_id
+	):
+		return false
+	_remember_station()
+	_station_id = station_id
+	_load_station_state(station_id)
+	_player.stop()
+	station_changed.emit(_station_id)
+	_play_ident(_track_index, _resume_position)
+	return true
+
+
+## Advances one track immediately, as the next-track control does. Only
+## meaningful while the radio is on in a car.
 func next_track() -> bool:
 	if not _in_vehicle or not _power:
 		return false
@@ -134,10 +196,9 @@ func _resume() -> void:
 	if not _power or not _in_vehicle or _player.playing:
 		return
 	if _ident_playing:
-		# Power cycled mid-ident: skip the rest of the imaging and start the
-		# track the ident was introducing.
-		_ident_playing = false
-		_start_track(_pending_track)
+		# Power cycled mid-ident: skip the rest of the tuning or station
+		# imaging and start the track it was introducing.
+		_start_track(_pending_track, _pending_position)
 		return
 	_start_track(_track_index, _resume_position)
 
@@ -145,6 +206,7 @@ func _resume() -> void:
 func _start_track(index: int, position := 0.0) -> void:
 	_track_index = wrapi(index, 0, track_count())
 	_pending_track = _track_index
+	_pending_position = 0.0
 	_ident_playing = false
 	_resume_position = 0.0
 	_player.stream = _track_stream(_track_index)
@@ -153,8 +215,9 @@ func _start_track(index: int, position := 0.0) -> void:
 	track_changed.emit(station_name(), track_title())
 
 
-func _play_ident() -> void:
-	_pending_track = (_track_index + 1) % track_count()
+func _play_ident(next_track_index: int, next_position := 0.0) -> void:
+	_pending_track = wrapi(next_track_index, 0, track_count())
+	_pending_position = maxf(next_position, 0.0)
 	_ident_playing = true
 	_player.stream = _station()["ident"] as AudioStream
 	_player.stream_paused = false
@@ -165,9 +228,9 @@ func _on_stream_finished() -> void:
 	if not _in_vehicle or not _power:
 		return
 	if _ident_playing:
-		_start_track(_pending_track)
+		_start_track(_pending_track, _pending_position)
 	else:
-		_play_ident()
+		_play_ident((_track_index + 1) % track_count())
 
 
 ## Saves where the song was before a stop. Idents are not resumed; the track
@@ -176,12 +239,33 @@ func _on_stream_finished() -> void:
 ## the stopped player.
 func _remember_position() -> void:
 	if _ident_playing:
+		_track_index = wrapi(_pending_track, 0, track_count())
+		_resume_position = maxf(_pending_position, 0.0)
+		_pending_track = _track_index
+		_pending_position = 0.0
 		_ident_playing = false
-		_track_index = _pending_track
-		_resume_position = 0.0
 		return
 	if _player.playing:
 		_resume_position = _player.get_playback_position()
+
+
+## Captures the live track and position under the current station id, so the
+## dial can leave and come back to the same spot.
+func _remember_station() -> void:
+	_remember_position()
+	_station_states[_station_id] = {
+		"track_index": _track_index,
+		"position": maxf(_resume_position, 0.0),
+	}
+
+
+func _load_station_state(station_id: String) -> void:
+	var saved: Dictionary = _station_states.get(station_id, {})
+	_track_index = wrapi(int(saved.get("track_index", 0)), 0, track_count())
+	_pending_track = _track_index
+	_pending_position = 0.0
+	_resume_position = maxf(float(saved.get("position", 0.0)), 0.0)
+	_ident_playing = false
 
 
 # --- Station data ------------------------------------------------------------
@@ -195,12 +279,29 @@ func _track_stream(index: int) -> AudioStream:
 	return tracks[wrapi(index, 0, tracks.size())]["stream"] as AudioStream
 
 
+## Station ids in dial order.
+func station_ids() -> Array[String]:
+	return STATION_ORDER.duplicate()
+
+
 ## All audio belonging to the current station: the ident first, then tracks.
 ## Tests use this to verify every file carries samples.
 func station_audio() -> Array[AudioStream]:
 	var audio: Array[AudioStream] = [_station()["ident"] as AudioStream]
 	for track in _station()["tracks"] as Array:
 		audio.append(track["stream"] as AudioStream)
+	return audio
+
+
+## Every ident and track in the registry, for asset-audibility checks that run
+## before the player has reached a car.
+func all_station_audio() -> Array[AudioStream]:
+	var audio: Array[AudioStream] = []
+	for station_id in STATION_ORDER:
+		var station: Dictionary = STATIONS[station_id] as Dictionary
+		audio.append(station["ident"] as AudioStream)
+		for track in station["tracks"] as Array:
+			audio.append(track["stream"] as AudioStream)
 	return audio
 
 
@@ -298,15 +399,18 @@ func finish_stream_for_test() -> void:
 	_on_stream_finished()
 
 
-## Clears car and power state between acceptance cases without restarting the
-## autoload. Leaves the stream stopped and the power switch on.
+## Clears car, power, and station state between acceptance cases without
+## restarting the autoload. Leaves the stream stopped and the power switch on.
 func reset_for_test() -> void:
+	_station_id = DEFAULT_STATION_ID
+	_station_states.clear()
 	_in_vehicle = false
 	_power = true
 	_ident_playing = false
 	_track_index = 0
 	_pending_track = 0
 	_resume_position = 0.0
+	_pending_position = 0.0
 	if _player != null:
 		_player.stop()
 		_player.stream_paused = false

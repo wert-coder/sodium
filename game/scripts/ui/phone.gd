@@ -1,18 +1,20 @@
 class_name Phone
 extends CanvasLayer
-## In-world phone: authored contracts, active work, contacts, messages, and a
-## map shortcut.
+## In-world phone: authored contracts, active work, story chapters, contacts,
+## messages, and a map shortcut.
 ##
-## The phone is a view over the mission catalog, side jobs, contact book, and
-## notification feed. It can start an available authored contract, but it never
-## accepts side jobs, pays money, or changes a run by itself. `P` opens it
-## during play; the pause menu exposes it for controller use.
+## The phone is a view over the mission catalog, side jobs, story director,
+## contact book, and notification feed. It can start an available authored
+## contract, but it never accepts side jobs, pays money, or changes a run by
+## itself. `P` opens it during play; the pause menu exposes it for controller
+## use.
 
 const TAB_CONTRACTS := "CONTRACTS"
 const TAB_JOBS := "JOBS"
+const TAB_STORY := "STORY"
 const TAB_CONTACTS := "CONTACTS"
 const TAB_MESSAGES := "MESSAGES"
-const TAB_ORDER := [TAB_CONTRACTS, TAB_JOBS, TAB_CONTACTS, TAB_MESSAGES]
+const TAB_ORDER := [TAB_CONTRACTS, TAB_JOBS, TAB_STORY, TAB_CONTACTS, TAB_MESSAGES]
 const REFRESH_SECONDS := 0.5
 
 const CATEGORY_COLORS := {
@@ -21,6 +23,7 @@ const CATEGORY_COLORS := {
 	"THEFT": Color("#F0A93B"),
 	"SHAKEDOWN": Color("#C07CFF"),
 	"CONTACT": Color("#6FE3C1"),
+	"STORY": Color("#E8C56B"),
 	"POLICE": Color("#FF6B72"),
 	"ECONOMY": Color("#8FD3FF"),
 	"SYSTEM": Color("#B7C4D0"),
@@ -42,6 +45,7 @@ var player: PlayerController = null
 var job_log: JobLog = null
 var contacts: ContactBook = null
 var catalog: MissionCatalog = null
+var story: StoryDirector = null
 
 var _root: Control = null
 var _clock_label: Label = null
@@ -71,12 +75,14 @@ func setup(
 	player_ref: PlayerController,
 	job_log_ref: JobLog,
 	contacts_ref: ContactBook = null,
-	catalog_ref: MissionCatalog = null
+	catalog_ref: MissionCatalog = null,
+	story_ref: StoryDirector = null
 ) -> void:
 	player = player_ref
 	job_log = job_log_ref
 	contacts = contacts_ref
 	catalog = catalog_ref
+	story = story_ref
 
 
 func _process(delta: float) -> void:
@@ -192,6 +198,15 @@ func messages() -> Array[Dictionary]:
 	return _messages
 
 
+## Story tab data, kept on the phone so the view and tests read one snapshot.
+func story_act() -> Dictionary:
+	return story.act_snapshot() if story != null else {}
+
+
+func story_chapters() -> Array[Dictionary]:
+	return story.chapter_entries() if story != null else []
+
+
 ## The mission is presented in CONTRACTS; JOBS is the three repeatable boards.
 func side_job_entries() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -244,6 +259,7 @@ func _update_tabs() -> void:
 	var counts := {
 		TAB_CONTRACTS: _contract_entries.size(),
 		TAB_JOBS: side_job_entries().size(),
+		TAB_STORY: 1 if story != null and story.is_loaded() else 0,
 		TAB_CONTACTS: _contact_entries.size(),
 		TAB_MESSAGES: _messages.size(),
 	}
@@ -272,6 +288,8 @@ func _rebuild_content() -> void:
 			_build_contracts()
 		TAB_JOBS:
 			_build_jobs()
+		TAB_STORY:
+			_build_story()
 		TAB_CONTACTS:
 			_build_contacts()
 		TAB_MESSAGES:
@@ -400,6 +418,127 @@ func _job_meta(entry: Dictionary) -> String:
 	var reward := int(entry.get("reward", 0))
 	var reward_text := "$%d" % reward if reward > 0 else "NO PAY"
 	return "%s · %s · %s" % [group, distance_text, reward_text]
+
+
+func _build_story() -> void:
+	var info := story_act()
+	var loaded := bool(info.get("loaded", false))
+	_add_heading(
+		"STORY",
+		("ACT %d" % int(info.get("number", 1))) if loaded else "NO STORY"
+	)
+	if not loaded:
+		_add_empty("No story act is loaded.")
+		return
+
+	var complete := bool(info.get("act_complete", false))
+	var state_text := "COMPLETE" if complete else "%d / %d CHAPTERS" % [
+		int(info.get("chapters_completed", 0)), int(info.get("chapter_count", 0))
+	]
+	var head := _add_card(Color("#E8C56B"))
+	var eyebrow := Label.new()
+	eyebrow.text = "ACT %d · %s" % [int(info.get("number", 1)), state_text]
+	eyebrow.add_theme_font_size_override("font_size", 9)
+	eyebrow.add_theme_color_override("font_color", Color("#E8C56B"))
+	head.add_child(eyebrow)
+	var title := Label.new()
+	title.text = str(info.get("title", "Story"))
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color("#F2F0EA"))
+	head.add_child(title)
+	var tagline := Label.new()
+	tagline.text = str(info.get("tagline", ""))
+	tagline.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tagline.add_theme_font_size_override("font_size", 11)
+	tagline.add_theme_color_override("font_color", Color("#E8C56B"))
+	head.add_child(tagline)
+	var summary := Label.new()
+	summary.text = str(info.get("summary", ""))
+	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	summary.add_theme_font_size_override("font_size", 11)
+	summary.add_theme_color_override("font_color", Color("#B7C4D0"))
+	head.add_child(summary)
+	var reward := Label.new()
+	reward.text = "REWARD %s · %s" % [
+		StoryDirector.format_money(int(info.get("reward", 0))),
+		"CLAIMED" if bool(info.get("reward_paid", false)) else "ON COMPLETION",
+	]
+	reward.add_theme_font_size_override("font_size", 9)
+	reward.add_theme_color_override("font_color", Color("#F5C451"))
+	head.add_child(reward)
+
+	var chapters := story_chapters()
+	for chapter in chapters:
+		var status := str(chapter.get("status", "LOCKED"))
+		var color := _status_color(status)
+		var box := _add_card(color)
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 8)
+		box.add_child(top)
+		var number := Label.new()
+		number.text = "CH %d" % int(chapter.get("number", 0))
+		number.add_theme_font_size_override("font_size", 9)
+		number.add_theme_color_override("font_color", color)
+		top.add_child(number)
+		var chapter_title := Label.new()
+		chapter_title.text = str(chapter.get("title", "Chapter"))
+		chapter_title.add_theme_font_size_override("font_size", 16)
+		chapter_title.add_theme_color_override("font_color", Color("#F2F0EA"))
+		chapter_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(chapter_title)
+		var status_label := Label.new()
+		status_label.text = status
+		status_label.add_theme_font_size_override("font_size", 9)
+		status_label.add_theme_color_override("font_color", color)
+		top.add_child(status_label)
+		var district := Label.new()
+		district.text = str(chapter.get("district", ""))
+		district.add_theme_font_size_override("font_size", 9)
+		district.add_theme_color_override("font_color", Color("#7F8E9B"))
+		box.add_child(district)
+		var chapter_summary := Label.new()
+		chapter_summary.text = str(chapter.get("summary", ""))
+		chapter_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		chapter_summary.add_theme_font_size_override("font_size", 11)
+		chapter_summary.add_theme_color_override("font_color", Color("#B7C4D0"))
+		box.add_child(chapter_summary)
+		var meta := Label.new()
+		meta.text = "Closes on %s · %d / %d beats" % [
+			str(chapter.get("completes_on_title", "")),
+			int(chapter.get("beats_fired", 0)),
+			int(chapter.get("beats_total", 0)),
+		]
+		meta.add_theme_font_size_override("font_size", 9)
+		meta.add_theme_color_override("font_color", Color("#7F8E9B"))
+		box.add_child(meta)
+		if status == "ACTIVE" and story != null and not story.last_beat.is_empty():
+			var last := story.last_beat
+			if str(last.get("chapter", "")) == str(chapter.get("id", "")):
+				var thread := Label.new()
+				thread.text = "THREAD — %s: %s" % [
+					str(last.get("speaker", "Narrator")), str(last.get("text", ""))
+				]
+				thread.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				thread.add_theme_font_size_override("font_size", 10)
+				thread.add_theme_color_override("font_color", Color("#93A4B1"))
+				box.add_child(thread)
+
+	if complete:
+		var epilogue_value: Variant = info.get("epilogue", {})
+		if typeof(epilogue_value) == TYPE_DICTIONARY:
+			var epilogue := epilogue_value as Dictionary
+			var epilogue_box := _add_card(Color("#E8C56B"))
+			var epilogue_tag := Label.new()
+			epilogue_tag.text = "EPILOGUE"
+			epilogue_tag.add_theme_font_size_override("font_size", 9)
+			epilogue_tag.add_theme_color_override("font_color", Color("#E8C56B"))
+			epilogue_box.add_child(epilogue_tag)
+			var epilogue_text := Label.new()
+			epilogue_text.text = str(epilogue.get("text", ""))
+			epilogue_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			epilogue_text.add_theme_font_size_override("font_size", 11)
+			epilogue_text.add_theme_color_override("font_color", Color("#D8E1E7"))
+			epilogue_box.add_child(epilogue_text)
 
 
 func _build_contacts() -> void:
@@ -566,7 +705,7 @@ func _build_ui() -> void:
 	_root.add_child(center)
 
 	var body := PanelContainer.new()
-	body.custom_minimum_size = Vector2(460.0, 660.0)
+	body.custom_minimum_size = Vector2(500.0, 660.0)
 	body.add_theme_stylebox_override(
 		"panel", UIStyle.panel_box(UIStyle.TEAL, 18.0, 0.995)
 	)
@@ -637,7 +776,7 @@ func _build_ui() -> void:
 	box.add_child(rule)
 
 	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 6)
+	tabs.add_theme_constant_override("separation", 4)
 	box.add_child(tabs)
 	for key in TAB_ORDER:
 		var button := Button.new()
@@ -687,7 +826,7 @@ func _on_tab_pressed(key: String) -> void:
 
 
 func _style_tab(button: Button) -> void:
-	button.add_theme_font_size_override("font_size", 10)
+	button.add_theme_font_size_override("font_size", 9)
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = Color(0.035, 0.050, 0.060, 0.86)
 	normal.border_color = Color(0.15, 0.23, 0.28, 0.75)

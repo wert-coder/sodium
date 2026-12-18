@@ -113,6 +113,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 	var intimidation := get_tree().get_first_node_in_group("intimidation_job")
 	var contacts := get_tree().get_first_node_in_group("contact_book")
 	var mission_catalog := get_tree().get_first_node_in_group("mission_catalog")
+	var story := get_tree().get_first_node_in_group("story_director")
 	var world_clock := get_tree().get_first_node_in_group("world_clock")
 	var data := {
 		"version": SAVE_VERSION,
@@ -122,6 +123,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 		"money": GameState.money,
 		"mission": mission.get_save_data() if mission else {},
 		"missions": mission_catalog.get_save_data() if mission_catalog else {},
+		"story": story.get_save_data() if story else {},
 		"player": player.get_save_data() if player else {},
 		"garage": garage.get_save_data() if garage else {},
 		"delivery": delivery.get_save_data() if delivery else {},
@@ -202,6 +204,9 @@ func load_game(slot: int = -1) -> bool:
 	# Restore the unlocked contract set first, then switch the runner to the
 	# saved definition before applying its step and checkpoint. Older saves
 	# without a missions block simply leave the catalog empty.
+	var story := get_tree().get_first_node_in_group("story_director")
+	if story != null and story.has_method("begin_restore"):
+		story.begin_restore()
 	var mission_catalog := get_tree().get_first_node_in_group("mission_catalog")
 	if mission_catalog:
 		var catalog_value: Variant = data.get("missions", {})
@@ -212,6 +217,17 @@ func load_game(slot: int = -1) -> bool:
 		mission.load_save_data(mission_data)
 	if mission_catalog:
 		mission_catalog.reconcile()
+
+	# Story restores after the catalog and runner are settled. Saves written
+	# before the story layer have no block, so derive chapter progress from
+	# the restored catalog instead of replaying narration or reward payouts.
+	if story:
+		var story_value: Variant = data.get("story", {})
+		if typeof(story_value) == TYPE_DICTIONARY and not (story_value as Dictionary).is_empty():
+			story.load_save_data(story_value as Dictionary)
+		else:
+			story.reconcile_from_catalog()
+		story.end_restore()
 
 	GameState.set_money(int(data.get("money", GameState.STARTING_MONEY)))
 
