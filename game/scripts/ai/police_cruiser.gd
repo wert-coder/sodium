@@ -424,7 +424,8 @@ func _choose_turn() -> Vector3:
 	var best := direction
 	var best_score := INF
 	for option in options:
-		var exit := _intersection_center + option * EXIT_DISTANCE + _lane_offset(option)
+		var exit := _intersection_center + option * EXIT_DISTANCE \
+			+ _lane_offset_at(option, _intersection_center)
 		var score := exit.distance_squared_to(target_position)
 		if option == direction:
 			score *= 0.92

@@ -29,6 +29,10 @@ const SIGNAL_GREEN := Color(0.20, 1.0, 0.38, 0.95)
 
 var director: TrafficDirector = null
 var road_centers: Array[float] = []
+var road_centers_x: Array[float] = []
+var road_centers_z: Array[float] = []
+var road_widths_x: Array[float] = []
+var road_widths_z: Array[float] = []
 var sidewalk_graph: SidewalkGraph = null
 
 var _enabled := false
@@ -80,8 +84,30 @@ func setup(
 	centers: Array[float],
 	graph_ref: SidewalkGraph = null
 ) -> void:
+	setup_axes(director_ref, centers, centers, [], [], graph_ref)
+
+
+func setup_axes(
+	director_ref: TrafficDirector,
+	x_centers: Array[float],
+	z_centers: Array[float],
+	x_widths: Array[float],
+	z_widths: Array[float],
+	graph_ref: SidewalkGraph = null
+) -> void:
 	director = director_ref
-	road_centers = centers
+	road_centers_x = x_centers.duplicate()
+	road_centers_z = z_centers.duplicate()
+	road_widths_x = x_widths.duplicate()
+	road_widths_z = z_widths.duplicate()
+	road_centers.clear()
+	for value in x_centers:
+		if not road_centers.has(value):
+			road_centers.append(value)
+	for value in z_centers:
+		if not road_centers.has(value):
+			road_centers.append(value)
+	road_centers.sort()
 	sidewalk_graph = graph_ref
 	if _enabled:
 		_rebuild()
@@ -117,25 +143,34 @@ func _process(delta: float) -> void:
 
 func _rebuild() -> void:
 	_mesh.clear_surfaces()
-	if director == null or road_centers.is_empty():
+	if director == null or road_centers_x.is_empty() or road_centers_z.is_empty():
 		return
 
 	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half := (CityGenerator.GRID_SIZE - 1) * CityGenerator.PITCH * 0.5 \
-		+ CityGenerator.BLOCK_SIZE * 0.5
+	var half := CityGenerator.CITY_EXTENT
 	var y := 0.18
 
-	for road in road_centers:
-		for lane in [-TrafficCar.LANE_OFFSET, TrafficCar.LANE_OFFSET]:
+	for index in road_centers_z.size():
+		var road: float = road_centers_z[index]
+		var lane := TrafficCar.LANE_OFFSET
+		if index < road_widths_z.size():
+			lane = clampf(road_widths_z[index] * 0.214, 2.5, 3.3)
+		for side in [-lane, lane]:
 			_quad(
-				Vector3(-half, y, road + lane),
-				Vector3(half, y, road + lane),
+				Vector3(-half, y, road + side),
+				Vector3(half, y, road + side),
 				LANE_WIDTH,
 				LANE_COLOR
 			)
+	for index in road_centers_x.size():
+		var road: float = road_centers_x[index]
+		var lane := TrafficCar.LANE_OFFSET
+		if index < road_widths_x.size():
+			lane = clampf(road_widths_x[index] * 0.214, 2.5, 3.3)
+		for side in [-lane, lane]:
 			_quad(
-				Vector3(road + lane, y, -half),
-				Vector3(road + lane, y, half),
+				Vector3(road + side, y, -half),
+				Vector3(road + side, y, half),
 				LANE_WIDTH,
 				LANE_COLOR
 			)
@@ -157,10 +192,10 @@ func _rebuild() -> void:
 				)
 				_quad(from, to, GRAPH_WIDTH, color)
 
-	for x in road_centers.size():
-		for z in road_centers.size():
+	for x in road_centers_x.size():
+		for z in road_centers_z.size():
 			var key := Vector2i(x, z)
-			var center := Vector3(road_centers[x], MARKER_HEIGHT, road_centers[z])
+			var center := Vector3(road_centers_x[x], MARKER_HEIGHT, road_centers_z[z])
 			_quad(
 				center + Vector3(-2.4, 0, 0),
 				center + Vector3(-2.4, 0, MARKER_LENGTH),

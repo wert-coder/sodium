@@ -1,7 +1,7 @@
 # Backlog
 
 **Status:** Active
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-18
 
 The backlog is ordered by value, not by ease. Priority: **P0** blocks the current milestone,
 **P1** required for the next milestone, **P2** valuable but deferrable, **P3** idea parking lot.
@@ -38,8 +38,9 @@ milestone grooming. Later epics stay in this view rather than being opened early
 
 ## Epic E2 — Core sandbox foundations (0.2)
 
-**Status:** all E2 stories are shipped; E6-2 vehicle classes and bikes is complete, and E6-3's
-third district and eight missions are the next active story. Epic E2 through E5 are shipped: audio,
+**Status:** all E2 stories are shipped; E6-2 vehicle classes and the irregular city-plan rebuild
+are complete, and E6-3's third district and eight missions are the next active story. Epic E2
+through E5 are shipped: audio,
 pause/settings, data-driven missions, checkpoints, save v2, minimap/map, traffic and pedestrian
 navigation, controller support, streaming, the district-scale city, melee, firearms, death,
 cover, police heat and pursuit, combat audio, shops, garage, safehouse, owned vehicles, courier,
@@ -326,7 +327,7 @@ reads as intentional (CO1–CO7 in
 
 ## Epic E5 — Production district (0.5)
 
-**E5-1:** the Lowline street kit is in. The commercial ring is named Lowline in the HUD, city map,
+**E5-1:** the Lowline street kit is in. The commercial district is named Lowline in the HUD, city map,
 and police panel. Every district now has a street-dressing style: awning and sign-box palettes, how
 often a bay gets one, and its neon colours. Lowline runs denser awnings and sign boxes, magenta,
 cyan, violet, and amber neon, a continuous band above the shopfronts, and projecting blade
@@ -388,9 +389,10 @@ same version string. The packages are unsigned, so Gatekeeper and SmartScreen wa
 signing, notarisation, a Windows/Linux launch pass, and attaching the archives to a public release
 remain.
 
-**E6-1:** Ash Row is built as the second named district. The residential ring now displays
-`ASH ROW` on the HUD, map, and police panel; its central plaza at block `(6, 16)` carries a 43.5 m
-freestanding Ash Clock tower (brick plinth and shaft, stone cornices, corner pinnacles, four
+**E6-1:** Ash Row is built as the second named district. The west and north residential terraces
+now display `ASH ROW` on the HUD, map, and police panel; its central plaza at block `(6, 16)`
+carries a 43.5 m freestanding Ash Clock tower (brick plinth and shaft, stone cornices, corner
+pinnacles, four
 emissive cream clock faces with hands, slate roof, finial, and one solid collision box) instead of
 a fountain. The residential kerb kit adds one news box, one bike rack, one utility cabinet, two
 wheelie bins, one notice board, and one post box per block, all at least 0.65 m off the walking
@@ -415,6 +417,18 @@ maps legacy `vehicle_id` saves, and the used-car lot sells all five classes in a
 panel with the sedan row first. The driving HUD names the class, entry/exit geometry follows each
 body, and chop-shop payouts scale from $350 to $530. The new `vehicle_class_test` suite adds 374
 checks.
+
+**City plan (E6-3 prerequisite):** the uniform grid is gone. Each axis now carries authored
+block-centre and width tables plus per-road carriageway widths, tiling exactly from −830 to
++830 m; blocks run 34–47 m and roads 9.5–21.5 m while the 31 × 31 indexing and all pinned slice
+anchors stay fixed. District membership moved from radius rings to a spatial table (153 downtown,
+199 commercial, 374 residential, 235 industrial blocks). Building massing follows typology —
+downtown towers, commercial perimeter courts, residential rowhouse terraces, industrial sheds and
+yards — producing 3,281 buildings, 574 enterable frontages, and 11 upper floors (7 mixed-use
+apartments above shops, 4 office workrooms). Street props total 199 poster columns, 772 news
+boxes, 573 bike racks, 573 cabinets, 748 wheelie bins, 374 notice boards, 374 post boxes, and 53
+sandwich boards. Traffic lane offsets scale with carriageway width, and the sidewalk graph rebuilt
+to 3,844 nodes, 7,444 edges, and 3,600 crossings. The world suite holds 878 checks and smoke 551.
 
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |

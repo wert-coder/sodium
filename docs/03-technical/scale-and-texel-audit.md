@@ -61,12 +61,12 @@ takes a 5 cm step over the sill; the 0.35 m step assist handles it without a tel
 
 | Element | Shipped value | Reference | Test |
 | --- | --- | --- | --- |
-| Block | 40 × 40 m | Dense city block | — |
-| Carriageway | 14.0 m curb to curb | 4-lane boulevard | `boulevard carriageway is 14 m…` |
-| Grid pitch | 54.0 m | Block + road | — |
-| Marked lane edge | ±6.15 m from the centre line | 0.85 m gutter to the curb | — |
-| Traffic lane centre | 3.0 m from the centre line | Centre of the marked half | `traffic runs 3 m from the centre line` |
-| Opposing mirror gap | 3.9 m | > 1.0 m | `opposing cars keep more than a metre…` |
+| Block | 34–47 m per axis (core 40 m) | Dense city block | `block mapping follows the surveyed block centres…` |
+| Carriageway | 9.5–21.5 m curb to curb (core 14.0 m) | 4-lane boulevard to narrow side street | `boulevard carriageway is 14 m…` |
+| Grid pitch | Variable (block + road) | — | — |
+| Marked lane edge | `width / 2 − 0.85` m from the centre line | 0.85 m gutter to the curb | — |
+| Traffic lane centre | `clamp(width × 0.214, 2.5, 3.3)` m | Centre of the marked half | `traffic runs 3 m from the centre line` |
+| Opposing mirror gap | ≥ 2.9 m at the narrowest road; 3.9 m on a 14 m core road | > 1.0 m | `opposing cars keep more than a metre…` |
 | Centre line | Double solid, 0.12 m wide, 0.28 m apart | — | — |
 | Crosswalk stripe | 2.2 × 0.45 m, 1.0 m pitch | — | — |
 | Sidewalk slab top | 0.12 m | Curb/kerb 0.10–0.20 m | `the sidewalk slab and walker plane…` |
@@ -78,10 +78,12 @@ takes a 5 cm step over the sill; the 0.35 m step assist handles it without a tel
 | Sedan, hero collision | 4.7 × 2.0 × 1.35 m box | Slightly inset from the visual | — |
 | Traffic sedan root | 0.05 m above the road; wheels at 0.051 m | Tyre contact | — |
 
-The marked half-carriageway is 6.15 m wide because the boulevard only uses one travel lane per
-direction. Traffic drives on the 3.0 m centre of that lane, leaving 3.15 m to the edge line and
-3.0 m to the centre line. This is a forgiving **wide boulevard lane**, not a 3.5 m urban lane; if
-traffic density grows, R3 can split it into two marked lanes without moving the 14 m carriageway.
+Lane paint scales with the carriageway: the marked edge sits 0.85 m inside the curb, and traffic
+uses `clamp(width × 0.214, 2.5, 3.3)` from the centre line. On the 14 m core roads that resolves to
+the legacy 3.0 m lane and 6.15 m marked edge, so the synthetic probe constants stay valid. Narrow
+9.5 m side streets pull traffic in to 2.5 m, and 21.5 m arterials cap at 3.3 m. The core boulevard
+is still a forgiving wide lane, not a 3.5 m urban lane; if traffic density grows, R3 can split it
+into two marked lanes without moving the 14 m carriageway.
 
 ## 4. Texel density
 
@@ -124,8 +126,9 @@ part of the metre table.
 
 - The curb top is 4 cm proud of the 0.12 m sidewalk slab. A flush top would z-fight the slab; the
   0.35 m step assist makes the lip walkable.
-- The 14 m boulevard uses one marked 6.15 m lane per direction instead of two 3.5 m lanes. It reads
-  as a wide city avenue; splitting lanes is an R3 traffic-density decision, not an import error.
+- The core 14 m boulevard uses one marked 6.15 m lane per direction instead of two 3.5 m lanes.
+  It reads as a wide city avenue; narrower and wider roads scale the same single-lane rule, and
+  splitting lanes is an R3 traffic-density decision, not an import error.
 - The shop entrance is one 1.62 m pivoting glass leaf in a 1.8 m opening, not a pair of 0.9 m
   leaves. It is wider than a domestic door but common for a glazed retail frontage.
 - The upper workroom is capped at 2.55 m because it is carved from the space above the 3.0–3.9 m

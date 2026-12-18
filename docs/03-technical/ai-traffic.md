@@ -1,15 +1,18 @@
 # AI and Traffic
 
 **Status:** Active for the slice; target design is proposed
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-18
 
 ## Current implementation (0.1 + post-release polish)
 
 ### Traffic cars
 
-- Spawned by `CityGenerator` on the correct right-hand lane, offset 3 m from the road centre.
-- Follows a small lane graph built from `CityGenerator.road_centers`: each car drives to a lane
-  point short of the next intersection, then continues straight or takes a random turn.
+- Spawned by `CityGenerator` on the correct right-hand lane. The lane offset scales with the
+  carriageway width: `clamp(width × 0.214, 2.5, 3.3)` m from the road centre (3.0 m on the 14 m
+  core roads).
+- Follows a small lane graph built from the per-axis `CityGenerator.road_centers_x` /
+  `road_centers_z` and road-width arrays: each car drives to a lane point short of the next
+  intersection, then continues straight or takes a random turn.
 - Turn mix is 55% straight, 25% right, 20% left. Corners use a quadratic Bezier through the point
   where the two lane lines meet, so cars stay on asphalt instead of cutting the corner.
 - `TrafficDirector` owns first-come-first-served reservations for every intersection. A car
@@ -137,16 +140,16 @@ Godot --headless --fixed-fps 60 --path game res://tests/traffic_soak.tscn -- --s
 ```
 
 `--fixed-fps 60` simulates the same physics ticks without waiting in real time. The current
-30-second gate passes with 0 stalled windows, 65 turns, 154 signal stops, 0 ambient detours,
-0 reverse recoveries, 160 pedestrians, and 24 pedestrian crossings; the forced-obstruction check
+30-second gate passes with 0 stalled windows, 66 turns, 152 signal stops, 0 ambient detours,
+0 reverse recoveries, 160 pedestrians, and 29 pedestrian crossings; the forced-obstruction check
 records one detour and a clean pass.
 
 **Known limitations:**
 
 - Detours require one clear side. A lane fully blocked by a wide obstruction still waits, and
   detours are skipped close enough to an intersection that they would end inside the box.
-- The lane offset is fixed at 3 m outside detours; there is no destination-driven lane choice,
-  merging, or high-speed overtaking.
+- The lane offset follows the carriageway width but is fixed outside detours; there is no
+  destination-driven lane choice, merging, or high-speed overtaking.
 - Signals are fixed-time, not demand-actuated, and there are no pedestrian signals.
 - Turns are random per leg, not destination-driven.
 - No horns or persistent skid marks.
@@ -160,19 +163,19 @@ records one detour and a clean pass.
   opening view and safehouse stay busy; 45% of the remaining spawns land within nine blocks of
   the centre and the rest fill the citywide grid.
 - The pool is bounded by a local working set instead of simulating every walker. Walkers within
-  135 m of the player simulate and animate; walkers beyond 165 m sleep; walkers beyond 220 m are
-  hidden. The 30 m gap between the simulation and sleep thresholds is hysteresis, and the 55 m gap
+  115 m of the player simulate and animate; walkers beyond 165 m sleep; walkers beyond 220 m are
+  hidden. The 50 m gap between the simulation and sleep thresholds is hysteresis, and the 55 m gap
   between sleep and the draw edge hides the state change inside fog.
-- When fewer than 48 walkers are active, hidden dormant walkers recycle onto sidewalk nodes
-  105–135 m from the player, six per 0.5 s. A recycled walker gets a full-health reset and a fresh
+- When fewer than 32 walkers are active, hidden dormant walkers recycle onto sidewalk nodes
+  90–112 m from the player, six per 0.5 s. A recycled walker gets a full-health reset and a fresh
   route, while walkers that are held by melee, knocked down, or debug-placed are never recycled.
   The half-second refresh and small batch keep relocation out of the frame spike path.
 - `CityGenerator.crowd_stats()` exposes total, active, visible, and relocation counters for tests.
   The smoke suite checks that distant walkers sleep, that a long move recycles hidden walkers into
   the local ring, and that the opening spawn crowd is captured before the player moves.
-- The graph has four corner nodes per block (3,844 total), 1.5 m inside each 40 m slab. Ring
-  edges connect the corners around a block; crossing edges connect neighbouring blocks only
-  at painted crosswalks. That yields 7,444 edges, including 3,600 crossings.
+- The graph has four corner nodes per block (3,844 total), 1.5 m inside each block's own slab
+  edges. Ring edges connect the corners around a block; crossing edges connect neighbouring blocks
+  only at painted crosswalks. That yields 7,444 edges, including 3,600 crossings.
 - A* pathfinding over node IDs (`find_path`), so a route between blocks always uses a
   crosswalk instead of jaywalking. The graph contains no randomness: the same block layout
   always produces the same nodes, edges, and paths.
@@ -209,11 +212,11 @@ keep to the slabs, cross where the city paints stripes, and stay out of building
 
 **Validation:** the smoke suite checks the 3,844 nodes, 7,444 edges, 3,600 crossings,
 whole-graph connectivity, building clearance, deterministic graph and pathfinding, crosswalk use
-between distant blocks, 160 pooled walkers with 48 active near the player, 24 starting around the
+between distant blocks, 160 pooled walkers with 32 active near the player, 24 starting around the
 spawn and safehouse, movement over four seconds, bounds, a pedestrian blocked by a parked car, the
 idle transition, local crowd recycling, aimed-pistol panic, crowd panic, and the avoidance helper.
-The 60-second soak gate adds pedestrian movement windows, crossings, bounds, and a
-building-penetration check; the current run records 137 turns, 275 signal stops, 27 crossings, and
+The 30-second soak gate adds pedestrian movement windows, crossings, bounds, and a
+building-penetration check; the current run records 66 turns, 152 signal stops, 29 crossings, and
 zero stalled windows.
 
 **Known limitations:**
@@ -283,10 +286,10 @@ fades out; respawn reuses the pool.
 ### 4. Crowd density control
 
 - Target visible pedestrians: 40–80 in a busy district, 10–20 in industrial areas. The current
-  slice uses a flat 48-active local target drawn from a 160-walker pool.
-- Spawn/despawn off-camera; keep a pool of reusable agents. Hidden walkers recycle into a
-  105–135 m ring behind the 220 m draw edge.
-- Reduce simulation level with distance, never with a visible pop. The current 135/165/220 m
+  slice uses a flat 32-active local target drawn from a 160-walker pool.
+- Spawn/despawn off-camera; keep a pool of reusable agents. Hidden walkers recycle onto sidewalk
+  nodes 90–112 m from the player, inside the 220 m draw edge.
+- Reduce simulation level with distance, never with a visible pop. The current 115/165/220 m
   rings implement this as simulate, sleep, and hide tiers.
 
 ### 5. Police
@@ -313,15 +316,15 @@ system.
 
 | System | Budget (CPU) |
 | --- | --- |
-| Traffic steering (48 active) | 1.2 ms |
-| Pedestrian navigation (48 active, 160 pooled) | 1.5 ms |
+| Traffic steering (48 cars) | 1.2 ms |
+| Pedestrian navigation (32 active, 160 pooled) | 1.5 ms |
 | Lane graph queries | 0.3 ms |
 | Police director | 0.5 ms |
 | **Total AI** | **≤ 3.5 ms/frame** |
 
 Walkers beyond 165 m are dormant and cost effectively nothing, and walkers beyond 220 m are not
 drawn; mid-distance walkers keep drawn poses but skip physics and perception. The local working
-set is capped at 48 active walkers.
+set is capped at 32 active walkers.
 
 ## Testing
 

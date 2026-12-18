@@ -679,20 +679,31 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				camera_rig.rotation.y = PI
 				camera_rig.set_look_pitch(-0.14)
 		"facade":
-			# Look straight up the storefront wall from the opposite curb so
-			# glazing, signs, awnings, pilasters, sills, and cornices read.
+			# Look at the nearest shop wall from across the curb so glazing,
+			# signs, awnings, pilasters, sills, and cornices read.
 			var facade_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
 			if facade_clock != null:
 				facade_clock.set_hour(9.7, true)
 				facade_clock.set_weather("clear", true)
 				facade_clock.time_scale = 0.0
-			player.global_position = Vector3(18.6, 0.32, -16.5)
+			var facade_city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var facade_pick := _nearest_enterable(
+				facade_city, player.global_position, "shop", ""
+			)
+			if facade_pick.is_empty():
+				push_warning("[Screenshot] No shop frontage found for facade")
+				return
+			var facade_outward: Vector3 = facade_pick["outward"]
+			var facade_door: Vector3 = facade_pick["door"]
+			player.global_position = (
+				facade_door + facade_outward * 6.5 + Vector3(0.0, 0.2, 0.0)
+			)
 			if camera_rig:
-				camera_rig.rotation.y = 0.0
-				camera_rig.set_look_pitch(0.26)
-				var spring := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
-				if spring:
-					spring.rotation.x = 0.26
+				camera_rig.rotation.y = atan2(facade_outward.x, facade_outward.z)
+				camera_rig.set_look_pitch(0.14)
+				var facade_spring := camera_rig.get_node_or_null("SpringArm3D") as SpringArm3D
+				if facade_spring:
+					facade_spring.rotation.x = 0.14
 		"pause":
 			var menu := player.get_parent().get_node_or_null("PauseMenu") as PauseMenu
 			if menu != null:
@@ -823,9 +834,11 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 						outward.y = 0.0
 						if outward.length_squared() < 0.01:
 							continue
-						var edge := Vector2i(
-							roundi(outward.x / 19.38), roundi(outward.z / 19.38)
-						)
+						var edge := Vector2i.ZERO
+						if absf(outward.x) > absf(outward.z):
+							edge.x = 1 if outward.x > 0.0 else -1
+						else:
+							edge.y = 1 if outward.z > 0.0 else -1
 						if not by_edge.has(edge):
 							by_edge[edge] = []
 						(by_edge[edge] as Array).append(entry)
@@ -981,11 +994,18 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 					best = distance
 					target = base
 			# Stand in the intersection outside the block so the facade does
-			# not crowd the frame; 54 m is the block-plus-road pitch.
-			var block_center := Vector3(
-				round(target.x / 54.0) * 54.0, 0.0,
-				round(target.z / 54.0) * 54.0
-			)
+			# not crowd the frame. The block centre comes from the authored
+			# plan, not a nominal 54 m pitch.
+			var night_city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var block_center := Vector3.ZERO
+			if night_city != null:
+				var night_block := night_city.block_at_world(target)
+				block_center = night_city.block_center(night_block.x, night_block.y)
+			else:
+				block_center = Vector3(
+					round(target.x / 54.0) * 54.0, 0.0,
+					round(target.z / 54.0) * 54.0
+				)
 			var outward := target - block_center
 			outward.y = 0.0
 			outward = outward.normalized()
@@ -1243,6 +1263,8 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				archetype = "office"
 			elif scenario == "interior_cafe":
 				layout = "cafe"
+			elif scenario == "interior":
+				layout = "market"
 			elif scenario == "interior_boutique":
 				layout = "boutique"
 			elif scenario == "interior_club":
@@ -1617,11 +1639,15 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			if camera_rig:
 				camera_rig.rotation.y = 0.5
 			var traffic_city := player.get_parent().get_node_or_null("City") as CityGenerator
-			if traffic_city != null and traffic_city.road_centers.size() >= 2:
+			if (
+				traffic_city != null
+				and not traffic_city.road_centers_x.is_empty()
+				and not traffic_city.road_centers_z.is_empty()
+			):
 				var junction := player.global_position
 				var junction_distance := INF
-				for road_x in traffic_city.road_centers:
-					for road_z in traffic_city.road_centers:
+				for road_x in traffic_city.road_centers_x:
+					for road_z in traffic_city.road_centers_z:
 						var center := Vector3(road_x, 0.0, road_z)
 						var distance := center.distance_squared_to(player.global_position)
 						if distance < junction_distance:
@@ -2536,9 +2562,13 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 										silo_position = prop["position"]
 							if teeth == 0:
 								continue
+							var spec_size: Vector3 = spec["size"]
 							var score := block_distance - (
 								90.0 if silo_position != Vector3.ZERO else 0.0
 							)
+							# Prefer low sheds: a tall brick block hides its own
+							# sawtooth roof from the street-level camera.
+							score += spec_size.y * 4.0
 							if score >= best_score:
 								continue
 							best_score = score
@@ -2569,12 +2599,12 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			# loading canopy, sawtooth silhouette, and side-yard silo all read
 			# from street level. Keep enough distance to avoid a wall-only frame.
 			industrial_camera.global_position = (
-				target_face + target_outward * 18.0
-				+ tangent * 22.0 * yard_side + Vector3.UP * 3.6
+				target_face + target_outward * 24.0
+				+ tangent * 26.0 * yard_side + Vector3.UP * 7.5
 			)
 			industrial_camera.look_at(
 				target_face + tangent * 3.0 * yard_side
-				+ Vector3.UP * 4.2,
+				+ Vector3.UP * 6.5,
 				Vector3.UP
 			)
 			industrial_camera.current = true

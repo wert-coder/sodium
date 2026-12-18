@@ -9,6 +9,7 @@ extends Node3D
 ## nodes. Masts are decorative and have no collision.
 
 const REFRESH_INTERVAL := 0.1
+## Legacy offset for a 14 m carriageway: 7 m half-width + 1.2 m kerb clearance.
 const CORNER_OFFSET := 8.2
 const POLE_HEIGHT := 4.4
 const LAMP_HEIGHT := 4.25
@@ -26,23 +27,43 @@ var _head_mesh: BoxMesh = null
 var _lamp_mesh: BoxMesh = null
 
 
+## Legacy uniform setup for synthetic probes: both axes share one road list.
 func setup(director_ref: TrafficDirector, road_centers: Array[float]) -> void:
+	setup_axes(director_ref, road_centers, road_centers, [], [])
+
+
+## Builds one mast pair per real intersection. The corner clearance follows
+## each road's own half-width so a mast never stands in a wide arterial.
+func setup_axes(
+	director_ref: TrafficDirector,
+	x_centers: Array[float],
+	z_centers: Array[float],
+	x_widths: Array[float],
+	z_widths: Array[float]
+) -> void:
 	director = director_ref
 	_build_materials()
+	_intersections.clear()
 
 	var pole_transforms: Array[Transform3D] = []
 	var head_transforms: Array[Transform3D] = []
 	var lamp_transforms: Array[Transform3D] = []
 
-	for x in road_centers.size():
-		for z in road_centers.size():
-			var center := Vector3(road_centers[x], 0.0, road_centers[z])
+	for x in x_centers.size():
+		var x_half := 7.0
+		if x < x_widths.size():
+			x_half = x_widths[x] * 0.5
+		for z in z_centers.size():
+			var z_half := 7.0
+			if z < z_widths.size():
+				z_half = z_widths[z] * 0.5
+			var center := Vector3(x_centers[x], 0.0, z_centers[z])
 			var key := Vector2i(x, z)
 			var ns_indices: Array[int] = []
 			var ew_indices: Array[int] = []
 			for corner in [
-				Vector3(CORNER_OFFSET, 0.12, -CORNER_OFFSET),
-				Vector3(-CORNER_OFFSET, 0.12, CORNER_OFFSET),
+				Vector3(x_half + 1.2, 0.12, -(z_half + 1.2)),
+				Vector3(-(x_half + 1.2), 0.12, z_half + 1.2),
 			]:
 				var mast_transform := Transform3D(Basis.IDENTITY, center + corner).looking_at(
 					center + Vector3(0, corner.y, 0),

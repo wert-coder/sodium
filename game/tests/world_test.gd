@@ -954,7 +954,7 @@ func _check_pedestrian_activities() -> void:
 			"the shelter query returns the doorway threshold"
 		)
 		_check(
-			city.nearest_shelter(Vector3(600.0, 0.0, 600.0)) == Vector3.ZERO,
+			city.nearest_shelter(Vector3(4000.0, 0.0, 4000.0)) == Vector3.ZERO,
 			"the shelter query rejects doorways beyond its reach"
 		)
 
@@ -1186,7 +1186,23 @@ func _check_street_activity() -> void:
 
 	if city.street_vendors.is_empty():
 		return
+	# The pose probe needs the cart inside the crowd's live radius. Pick the
+	# nearest stall and stand on its customer side, then let the crowd manager
+	# activate the vendor before measuring the blend.
 	var stall: Dictionary = city.street_vendors[0]
+	var nearest := INF
+	for raw in city.street_vendors:
+		var candidate := raw as Dictionary
+		var candidate_staff: Vector3 = candidate["staff"]
+		var distance := candidate_staff.distance_squared_to(player.global_position)
+		if distance < nearest:
+			nearest = distance
+			stall = candidate
+	var vendor_outward: Vector3 = (stall["outward"] as Vector3).normalized()
+	player.teleport_to(
+		(stall["staff"] as Vector3) + vendor_outward * 3.0 + Vector3.UP * 0.2
+	)
+	await _wait_physics(20)
 	var anchor: Vector3 = stall["anchor"]
 	var outward: Vector3 = (stall["outward"] as Vector3).normalized()
 	var staff: Vector3 = stall["staff"]

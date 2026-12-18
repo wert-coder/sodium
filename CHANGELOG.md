@@ -10,6 +10,22 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- City layout overhaul (E6-3 prerequisite): the uniform 40 m block / 14 m road grid is replaced by
+  authored per-axis block-centre, block-width, road-centre, and road-width tables. Blocks now run
+  34–47 m and roads 9.5–21.5 m, tiling exactly from −830 m to +830 m while the 31 × 31 indexing API
+  and every pinned slice anchor stay fixed. District membership moved from radius rings to a
+  spatial table (153 downtown, 199 commercial, 374 residential, 235 industrial blocks). Building
+  massing now follows typology: downtown towers with rear annexes, commercial perimeter walls
+  around service courts, residential rowhouse terraces, and industrial sheds with yards. The city
+  generates 3,281 buildings, 574 enterable frontages, and 11 upper floors (7 mixed-use apartments
+  above shops, 4 office workrooms). Street props now total 199 poster columns, 772 news boxes, 573
+  bike racks, 573 cabinets, 748 wheelie bins, 374 notice boards, 374 post boxes, and 53 sandwich
+  boards. Traffic lane offsets scale with carriageway width
+  (`clamp(width × 0.214, 2.5, 3.3)`), the sidewalk graph rebuilt to 3,844 nodes / 7,444 edges /
+  3,600 crossings, and the map, signals, police mapping, ambient events, and screenshot framing
+  follow the per-axis roads. The 60 s streaming sweep passes with 0 visible misses, 7.80 ms build
+  p95, 6.88 ms streaming p95, and 540.4 MB peak static memory; smoke stays at 551 checks, world at
+  878, and police at 254.
 - Vehicle classes and bikes (E6-2): `VehicleClass` registers five drivable classes — sedan ($600,
   Marrow 4-door), coupe ($3,200, Vesper GT), muscle ($4,500, Rook V8), van ($2,400, Hauler), and
   motorbike ($900, Wasp) — with top speed, power, brake, grip, steering, damage-taken, and theft

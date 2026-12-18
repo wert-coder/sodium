@@ -161,11 +161,12 @@ Pick up the package, deliver it, and collect $500.
 ### Beats
 
 1. **Spawn** on the road at dusk. HUD shows: *"First Job — pick up the package"* and a distance.
-2. **Locate** the yellow marker on the sidewalk 20 m away. The marker floats and pulses.
+2. **Locate** the yellow marker through the reception doorway across the road, about 14 m north.
+   The marker floats and pulses.
 3. **Collect** by pressing `E` within 3 m. The marker disappears, a confirmation toast appears,
    and the objective changes.
-4. **Travel** to the green delivery marker 54 m east. The player can walk or take one of three
-   cars.
+4. **Travel** to the green delivery marker about 72 m east. The player can walk or take one of
+   three cars.
 5. **Deliver** by pressing `E` within 3 m. Cash increases by $500, the HUD confirms completion,
    and the mission ends.
 

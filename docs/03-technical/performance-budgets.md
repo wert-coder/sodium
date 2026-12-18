@@ -95,7 +95,7 @@ V-Sync disabled. Debug build, so treat these as upper bounds.
 
 | Scene | FPS | Frame ms | Draw calls | Triangles | Notes |
 | --- | --- | --- | --- | --- | --- |
-| Spawn, on foot | 12.9–13.9 avg, p95 16.9–17.9 | Three 600-frame `--perf` runs after the crowd LOD pass; max 19.9–63.8 ms with one launch hitch | TBD | TBD | 48 traffic + 160 pedestrians (48 active) + 900 signal intersections |
+| Spawn, on foot | 12.9–13.9 avg, p95 16.9–17.9 | Three 600-frame `--perf` runs after the crowd LOD pass; max 19.9–63.8 ms with one launch hitch | TBD | TBD | Historical: 48 traffic + 160 pedestrians with the former 48-walker ring + 900 signal intersections |
 | Full map open | 47–63 | 15.8–21.5 avg, p95 19.9–29.6, max 43.9–79.4 | TBD | TBD | `--perf-map`, city fit zoom; six background runs |
 | Driving through centre | TBD | TBD | TBD | TBD | Measure on dev machine |
 | Looking at skyline | TBD | TBD | TBD | TBD | Worst-case draw distance |
@@ -164,7 +164,7 @@ shared-runner allowance for streaming p95.
 
 R4-13 re-ran the sweep with the door glide and doorway scan active. The transition itself is
 event-driven: one quadratic path evaluation per frame only while entering or exiting, and a 5 Hz
-doorway check over the 528 enterable records within 2 m. Two runs on the same battery/Low Power
+doorway check over the 528 enterable records of that build (574 today) within 2 m. Two runs on the same battery/Low Power
 host reported streaming p95/max 7.63/9.54 ms and 7.46/7.67 ms, build p95 up to 8.38 ms, planning
 max 32.99 ms, 10,823 peak nodes, and 465.8 MB peak static memory, with zero visible misses and all
 node/memory/ceiling checks green. Only the strict 7 ms local p95 overran, matching the R4-6
@@ -298,6 +298,16 @@ floor ray, a body overlap, and two sight-line rays each; agents query every 0.55
 chosen point every 0.75 s. The drill adds two static barriers and one `CharacterBody3D` to the
 main scene, which moved the streaming node baseline by 17 nodes and memory by about 1.3 MB. The
 agent does not allocate per frame and has no navmesh, animation tree, or weapon logic.
+
+The E6-3 prerequisite city plan re-ran the 60 s sweep after the authored per-axis street tables
+and typology massing: cell build p95/max 7.80/8.20 ms, planning max 19.52 ms, main-thread streaming
+p95/max 6.88/8.44 ms, zero visible misses, node count 9,053 → 9,330 (peak 9,706), and static memory
+533.2 → 537.7 MB (peak 540.4 MB). The larger memory footprint reflects 3,281 buildings, 574
+enterable frontages, and the full street-prop kit; frame p95 still passes the strict 7 ms local
+gate. Full sequential gate green: smoke 551, world 878, police 254, economy 684,
+vehicle_class 374, and the melee, firearm, death, cover, ambient, radio, damage, and streaming
+suites all pass; the 30 s traffic soak records 0 stalled windows, 66 turns, 152 signal stops, 160
+pedestrians, and 29 crossings.
 
 ## Future considerations
 

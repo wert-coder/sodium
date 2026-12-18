@@ -32,12 +32,12 @@ triangular blocks and memorable intersections.
 
 The slice represents a generic **central block** of Lowline/Ash Row: mixed mid-rise buildings,
 neon signage, and through-traffic. It is a test bed, not canon geography. In game the commercial
-ring carries the Lowline name on the HUD, map, and police panel, plus the street kit: a neon band
-over the shopfronts, projecting blade signs, denser awnings, and rain-slick streets. Its enterable
-frontages include a nightclub and hotel lobbies, and the fixed landmark tower carries oversized lit
-boards and a neon crown. The residential ring carries the Ash Row name and a second landmark, the
-43.5 m **Ash Clock** tower on its central plaza, with terrace streets dressed by wheelie bins,
-notice boards, post boxes, bike racks, and utility cabinets.
+district carries the Lowline name on the HUD, map, and police panel, plus the street kit: a neon
+band over the shopfronts, projecting blade signs, denser awnings, and rain-slick streets. Its
+enterable frontages include a nightclub and hotel lobbies, and the fixed landmark tower carries
+oversized lit boards and a neon crown. The west and north residential terraces carry the Ash Row
+name and a second landmark, the 43.5 m **Ash Clock** tower on its central plaza, with terrace
+streets dressed by wheelie bins, notice boards, post boxes, bike racks, and utility cabinets.
 
 ### Map size target
 
@@ -48,17 +48,19 @@ notice boards, post boxes, bike racks, and utility cabinets.
 
 ## Current map (0.3–0.6)
 
-The playable city is a 31 × 31 grid of 40 m blocks separated by 14 m roads, with block centres
-spaced 54 m apart. The footprint is about **1.66 km × 1.66 km** (roughly 2.8 km²). Block
-`(15, 15)` sits at world origin, so the original 5 × 5 slice — and every spawn and mission
-coordinate — remains the centre of the larger city.
+The playable city is a 31 × 31 plan with an authored street survey: block widths run 34–47 m and
+road widths 9.5–21.5 m, with each block centre and road width coming from per-axis tables instead
+of a fixed pitch. The footprint is about **1.66 km × 1.66 km** (roughly 2.8 km²) and tiles exactly
+from −830 m to +830 m. Block `(15, 15)` sits at world origin, so the original 5 × 5 slice — and
+every spawn and mission coordinate — remains the centre of the larger city. The original core
+keeps its 14 m roads and pinned block centres.
 
 ```
-   31 × 31 blocks, 54 m pitch, 128 m streaming cells
+   31 × 31 blocks, authored per-axis street tables, 128 m streaming cells
 
-   industrial ring        residential        commercial        downtown
+   west terraces / Ash Row      downtown core / Lowline      industry / rail belt
    ┌──────────────────────────────────────────────────────────────┐
-   │  low sheds   ·   apartments / parks   ·   shops   ·  towers  │
+   │  rowhouse terraces  ·   towers, shops, service courts  · sheds│
    └──────────────────────────────────────────────────────────────┘
                               ↑
                      block (15,15) = world origin
@@ -67,40 +69,47 @@ coordinate — remains the centre of the larger city.
 
 ### Generation rules
 
-- **Grid:** 31 × 31 blocks, deterministic seed `20261114`.
-- **Block plot:** 40 × 40 m, with a 4 m sidewalk margin. Buildings occupy the inner 32 × 32 m.
-- **Road:** a 14 m boulevard between blocks with one wide 6.15 m marked travel lane per direction,
-  double-solid centre line, edge lines, zebra crossings, and fixed-time signals at every
-  intersection.
-- **Districts:** downtown (≤ 3.5 blocks), commercial (≤ 8.5), residential (≤ 14), industrial
-  (outer ring), each with its own palette, height range, window density, and neon chance.
-- **Block kinds:** buildings (with two sidewalk benches on a hashed edge), parks (grass, paths,
-  trees, benches), plazas (paving, fountain, benches), one fixed landmark tower, one fixed Ash
-  Clock plaza (paving, clock tower, trees, benches, planters), and one fixed spawn plaza.
-- **Buildings:** 1–6 per block, 8–150 m tall, tiered setbacks above 32 m and 80 m, articulated
-  podiums, cornices, balconies, rooftop boxes, antennas, water tanks, warm/cool/dark window grids,
-  ground-floor storefronts, and neon bands.
-- **Interiors:** 528 enterable ground-floor frontages across three archetypes and nine floor
-  plans, with a real doorway, interior collision, batched furniture, and practical lighting. Ten
-  frontages also carry a real stair and upper room, dressed as an apartment or office workroom.
-- **Street furniture:** two streetlights per block plus hydrants, bins, benches, bollards, bus
-  stops, planters, lane dashes, double-yellow centre lines, white edge lines, zebra crosswalks,
-  and raised curbs. Lowline adds a wider street prop kit — poster columns, newspaper boxes, bike
-  racks with parked bikes, utility cabinets, and chalk-lined sandwich boards — clustered on each
-  block's curb hub. Ash Row adds its own residential kit — a news box, bike rack, utility cabinet,
-  two wheelie bins, a notice board, and a post box per block. Street benches sit on every building
-  block and are crafted into the same batched seat/back/leg geometry as park benches; only park
-  benches spawn the slim path lamps.
+- **Grid:** 31 × 31 blocks, deterministic seed `20261114`. X and Z each have authored block-centre
+  and width tables, and every road keeps its own width; the 31 × 31 indexing API is unchanged.
+- **Block plot:** 34–47 m wide per axis, with a 4 m sidewalk margin. Core slice blocks stay 40 m.
+- **Road:** 9.5–21.5 m carriageways (core roads 14 m) with one wide marked travel lane per
+  direction, double-solid centre line, edge lines, zebra crossings, and fixed-time signals at every
+  intersection. The traffic lane offset scales with the carriageway width.
+- **Districts:** an authored spatial table, not radius rings — 153 downtown blocks around the old
+  crossing, 199 commercial blocks along the south seam, 374 residential blocks across the west and
+  north, and 235 industrial blocks on the east and south rail belt. Each district has its own
+  palette, height range, window density, and neon chance.
+- **Block kinds:** 889 building blocks (with two sidewalk benches on a hashed edge), 36 parks
+  (grass, paths, trees, benches), 36 plazas (paving, fountain, benches), one fixed landmark tower,
+  one fixed Ash Clock plaza (paving, clock tower, trees, benches, planters), and one fixed spawn
+  plaza. The four blocks facing the Ash Clock are forced to buildings so the home terraces exist.
+- **Buildings:** 3,281 total, 8–150 m tall, massed by typology — downtown towers with rear annexes,
+  commercial perimeter walls around service courts, residential rowhouse terraces, and industrial
+  sheds with working yards. Tiered setbacks above 32 m and 80 m, articulated podiums, cornices,
+  balconies, rooftop boxes, antennas, water tanks, warm/cool/dark window grids, ground-floor
+  storefronts, and neon bands.
+- **Interiors:** 574 enterable ground-floor frontages across three archetypes and nine floor plans,
+  with a real doorway, interior collision, batched furniture, and practical lighting. Eleven
+  frontages also carry a real stair and upper room: seven apartments above shops (mixed-use) and
+  four office workrooms.
+- **Street furniture:** four streetlight poles per block (two carrying practical lights) plus
+  hydrants, bins, benches, bollards, bus stops, planters, lane dashes, double-yellow centre lines,
+  white edge lines, zebra crosswalks, and raised curbs. Lowline adds a wider street prop kit — 199
+  poster columns, 398 newspaper boxes, 199 bike racks with parked bikes, 199 utility cabinets, and
+  53 chalk-lined sandwich boards — clustered on each block's curb hub. Ash Row adds its own
+  residential kit — a news box, bike rack, utility cabinet, two wheelie bins, a notice board, and a
+  post box per block. Street benches sit on every building block and are crafted into the same
+  batched seat/back/leg geometry as park benches; only park benches spawn the slim path lamps.
 - **Lighting and weather:** a full day-night cycle drives sun/moon, sky, exposure, window glow, and
   practicals; five weather states add rain, fog, wet streets, deterministic gutter puddles,
   lightning, and thunder. Wet asphalt cuts grip, acceleration, steering response, and braking;
   ambient traffic brakes earlier and dims its spot beams in daylight.
-- **Ambient population:** 48 traffic cars, a 160-walker pedestrian pool (24 kept around the
-  spawn and safehouse, 48 active near the player through distance LOD), plus parked drivable
-  cars. The `CitySchedule` rules hurry commuters during rush hour, let the crowd linger at
-  night, send walkers indoors when it rains, and slow the traffic flow after dark and on wet
-  roads. Idle walkers mix look-arounds with talk, phone, smoke, lean, and bench-sit beats, or
-  shelter under an enterable doorway in heavy rain.
+- **Ambient population:** 48 traffic cars, a 160-walker pedestrian pool (24 kept around the spawn
+  and safehouse, 32 active near the player through distance LOD), plus parked drivable cars. The
+  `CitySchedule` rules hurry commuters during rush hour, let the crowd linger at night, send walkers
+  indoors when it rains, and slow the traffic flow after dark and on wet roads. Idle walkers mix
+  look-arounds with talk, phone, smoke, lean, and bench-sit beats, or shelter under an enterable
+  doorway in heavy rain.
 - **Landmarks:** the 150 m Lowline tower on block `(16, 15)`, the 43.5 m Ash Clock on residential
   block `(6, 16)` at `(-486, 0, 54)`, and the safehouse plaza on `(15, 16)`.
 
@@ -112,8 +121,8 @@ coordinate — remains the centre of the larger city.
 | Drivable car 1 | (−8, 0, 27) | 8 m west of spawn |
 | Drivable car 2 | (27, 0, −40) | North-east road |
 | Drivable car 3 | (−27, 0, 60) | South-west road |
-| Package pickup | (18, 0.3, 18) | Sidewalk, south-east corner of central block |
-| Delivery | (72, 0.3, 18) | Sidewalk, south-west corner of the block at (54, 0) |
+| Package pickup | `focus_reception` anchor | Indoors at the forced reception facing the safehouse plaza |
+| Delivery | (72, 0.13, 18) | Sidewalk, south-east corner of the landmark block at (54, 0) |
 
 Distances are tuned so the first mission is a 1–2 minute walk or a 30-second drive.
 
@@ -124,10 +133,10 @@ Ash Row's authored contracts resolve these anchors rather than hand-placed coord
 | `ash_clock` | (−486, 0.14, 63) | Paving south of the Ash Clock tower |
 | `ash_clock_north` | (−486, 0.14, 45) | North bench of the clock plaza |
 | `ash_clock_kerb` | (−486, 0.14, 67.5) | Kerb drop on the clock plaza |
-| `home_ash_row_west` | (−552.1, 0.12, 108) | West terrace front room (kerb at −558.3) |
-| `home_ash_row_east` | (−441, 0.12, 93.8) | East terrace front room (kerb at 87.6) |
-| `home_ash_row_north` | (−477, 0.12, −13.6) | North terrace front room (kerb at −19.6) |
-| `home_ash_row_south` | (−474.3, 0.12, 216) | South terrace front room (kerb at −468.1) |
+| `home_ash_row_west` | (−526.75, 0.12, 44.53) | West terrace front room |
+| `home_ash_row_east` | (−445.37, 0.12, 44.96) | East terrace front room |
+| `home_ash_row_north` | (−492.70, 0.12, 14.02) | North terrace front room |
+| `home_ash_row_south` | (−495.77, 0.12, 94.26) | South terrace front room |
 
 ## Streets and movement rules
 

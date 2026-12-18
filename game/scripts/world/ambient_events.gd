@@ -650,8 +650,12 @@ func _lead_distance(base: float, per_speed: float) -> float:
 func _road_frame(near: Vector3) -> Dictionary:
 	if city == null or city.road_centers.is_empty():
 		return {}
-	var x_road := _nearest_road(near.x)
-	var z_road := _nearest_road(near.z)
+	var x_centers := city.road_centers_x \
+		if not city.road_centers_x.is_empty() else city.road_centers
+	var z_centers := city.road_centers_z \
+		if not city.road_centers_z.is_empty() else city.road_centers
+	var x_road := _nearest_road_in(x_centers, near.x)
+	var z_road := _nearest_road_in(z_centers, near.z)
 	var horizontal := absf(near.z - z_road) <= absf(near.x - x_road)
 	var axis := Vector3.RIGHT if horizontal else Vector3.BACK
 	var forward := _player_forward()
@@ -665,10 +669,10 @@ func _road_frame(near: Vector3) -> Dictionary:
 	}
 
 
-func _nearest_road(value: float) -> float:
+func _nearest_road_in(centers: Array[float], value: float) -> float:
 	var best := 0.0
 	var best_distance := INF
-	for center in city.road_centers:
+	for center in centers:
 		var distance := absf(center - value)
 		if distance < best_distance:
 			best_distance = distance
@@ -720,12 +724,18 @@ func _lane_clear(point: Vector3, radius := 5.0) -> bool:
 
 
 func _near_junction(point: Vector3) -> bool:
-	var spacing := CityGenerator.BLOCK_SIZE + CityGenerator.ROAD_WIDTH
-	var offset := spacing * 0.5
-	var dx := fposmod(point.x - offset, spacing)
-	var dz := fposmod(point.z - offset, spacing)
-	var x_clear := minf(dx, spacing - dx)
-	var z_clear := minf(dz, spacing - dz)
+	if city == null:
+		return false
+	var x_centers := city.road_centers_x \
+		if not city.road_centers_x.is_empty() else city.road_centers
+	var z_centers := city.road_centers_z \
+		if not city.road_centers_z.is_empty() else city.road_centers
+	var x_clear := INF
+	for center in x_centers:
+		x_clear = minf(x_clear, absf(center - point.x))
+	var z_clear := INF
+	for center in z_centers:
+		z_clear = minf(z_clear, absf(center - point.z))
 	return x_clear < JUNCTION_CLEARANCE and z_clear < JUNCTION_CLEARANCE
 
 

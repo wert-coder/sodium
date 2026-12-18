@@ -1,45 +1,61 @@
 # World Generation
 
-**Status:** Implemented through R9-3; district identity, LOD impostors, and production kits pending
-**Last updated:** 2026-12-06
+**Status:** Implemented through E6-2; LOD impostors and production kits pending
+**Last updated:** 2026-12-18
 
 ## Shape of the city
 
-Nightfall City is a deterministic 31 × 31 grid of 40 m blocks separated by 14 m roads. The pitch
-is 54 m, so the walkable footprint is about **1.66 km × 1.66 km** — roughly 2.8 km². Block
-`(15, 15)` sits at world origin, which keeps the original vertical-slice spawn, safehouse,
-training dummy, and mission coordinates unchanged.
+Nightfall City is a deterministic 31 × 31 plan built from authored per-axis street tables rather
+than a uniform grid. Each block owns its centre and width on X and Z, and each road keeps its own
+carriageway width, so the survey reads like a real city: a few wide arterials, narrower side
+streets, and block depths that vary with what was built on them. Blocks run 34–47 m wide and roads
+9.5–21.5 m; the original core streets keep their 14 m width. The plan tiles exactly from −830 m to
++830 m on both axes — about **1.66 km × 1.66 km**, roughly 2.8 km². Block `(15, 15)` remains centred
+on world origin, which keeps the original vertical-slice spawn, safehouse, training dummy, and
+mission coordinates unchanged. The 31 × 31 indexing and `block_center()` API are unchanged;
+`road_centers_x`, `road_centers_z`, and the matching width arrays are authoritative, while
+`road_centers` stays a sorted union alias for probes.
+
+The growth kept the slice anchors pinned: blocks 12–19 on X and blocks 12–17 on Z retain their old
+centres, block 6 stays at `-486` m with a 40 m width, the core roads and the spawn road at centre
+`27` keep 14 m carriageways, block `(15, 15)` stays at `(0, 0)`, the safehouse lot stays at
+z 34.3–43.3, and the landmark `(16, 15)`, Ash Clock `(6, 16)`, and `(19, 17)` centre `(216, 108)`
+do not move.
 
 | Parameter | Value |
 | --- | --- |
 | Blocks | 31 × 31 (961) |
-| Block size | 40 m |
-| Road width | 14 m |
-| Block pitch | 54 m |
-| City extent (half-width) | 830 m |
+| Block width | 34–47 m (per axis, authored table) |
+| Road width | 9.5–21.5 m (core roads 14 m) |
+| Block pitch | Variable |
+| Plan extent | −830 m to +830 m per axis |
 | Streaming cell | 128 m |
 | Streaming cells | 14 × 14 (196) |
 | Seed | `20261114` |
-| Buildings | ~2,750 |
+| Buildings | 3,281 |
+| Block kinds | 889 buildings, 36 plazas, 36 parks |
+| Sidewalk graph | 3,844 nodes, 7,444 edges, 3,600 crossings |
 | Ambient traffic | 48 cars (20-slot class mix: 13 sedan, 3 coupe, 1 muscle, 1 van, 1 bike) |
 | Pedestrians | 160 pooled |
-| Active pedestrians | 48 target within 135 m of the player |
+| Active pedestrians | 32 target within 115 m of the player |
 | Spawn-area walkers | 24 on the centre block and its four neighbours |
 
-The old 5 × 5 slice is the centre of the grid. Nothing about the mission layout moved; the city
+The old 5 × 5 slice is the centre of the plan. Nothing about the mission layout moved; the city
 grew around it.
 
 ## Districts
 
-Distance from the centre, plus a small deterministic wobble, selects a district. The wobble keeps
-the borders from reading as perfect circles.
+District membership is an authored spatial table (`DISTRICT_ROWS`, one row per Z block) rather
+than distance rings. Downtown grew around the old crossing, Ash Row holds the west terraces,
+industry owns the east and south rail belt, and commercial streets fill the seams. The borders no
+longer read as circles; `(17, 15)` and `(17, 17)` are both downtown while `(30, 15)` is industrial.
 
-| District | Radius (blocks) | Height range | Character |
-| --- | --- | --- | --- |
-| Downtown | ≤ 3.5 | 45–110 m | Towers, deep street canyons, dense lit windows, frequent neon |
-| Lowline (commercial) | 3.5–8.5 | 18–55 m | Mid-rise offices and shops, brightest storefronts, dense signage |
-| Residential | 8.5–14 | 9–28 m | Low apartments, water tanks, more parks, sparse neon |
-| Industrial | > 14 | 8–18 m | Wide sheds, few windows, plain facades, no storefronts |
+| District | Blocks | Buildings | Height range | Character |
+| --- | --- | --- | --- | --- |
+| Downtown | 153 | 218 | 45–110 m | Towers, deep street canyons, dense lit windows, frequent neon |
+| Lowline (commercial) | 199 | 401 | 18–55 m | Mid-rise offices and shops, brightest storefronts, dense signage |
+| Residential | 374 | 2,391 | 9–28 m | Low rowhouse terraces, water tanks, more parks, sparse neon |
+| Industrial | 235 | 271 | 8–18 m | Wide sheds, few windows, plain facades, no storefronts |
 
 Each district owns a colour palette (`DOWNTOWN_COLORS`, `COMMERCIAL_COLORS`, and so on). Colours
 are pre-created as shared materials so cells never multiply material resources.
@@ -53,19 +69,22 @@ of drawn from the block RNG.
 
 ## Block kinds
 
-Every block is planned once at startup from its own seed:
+Every block is planned once at startup from its own seed. 889 blocks build, 36 are parks, and 36
+are plazas:
 
 | Kind | Chance | Contents |
 | --- | --- | --- |
-| `buildings` | Most blocks | 1–6 buildings depending on district, plus two sidewalk benches |
-| `park` | 2–8% by district | Grass, crossed paths, trees, benches, planters |
-| `plaza` | 1–5% by district | Paved square, fountain, trees, benches |
+| `buildings` | Most blocks (889) | 1–8 buildings depending on district, plus two sidewalk benches |
+| `park` | 2–8% by district (36) | Grass, crossed paths, trees, benches, planters |
+| `plaza` | 1–5% by district (36) | Paved square, fountain, trees, benches |
 | Landmark | Fixed block `(16, 15)` | A single 30 × 30 m, 150 m tower |
 | Ash Clock plaza | Fixed block `(6, 16)` | Residential plaza with a 43.5 m clock tower in place of the fountain |
 | Spawn plaza | Fixed block `(15, 16)` | The safehouse plaza, kept clear to the north |
 
 The landmark, Ash Clock plaza, and spawn plaza are fixed so the opening view, Ash Row's centre,
-and the safehouse approach stay readable.
+and the safehouse approach stay readable. The four blocks facing the Ash Clock — `(5, 16)`,
+`(7, 16)`, `(6, 15)`, and `(6, 17)` — are forced to `buildings` so the authored home terraces and
+their mission anchors always exist.
 Every other block is seeded, so two runs of the same build produce the same city. The landmark
 tower carries two oversized 14 m sign boards on its first tier — gold facing south toward the
 plaza, teal facing west — each with a neon underline, plus a four-band neon crown around the top
@@ -77,6 +96,11 @@ extra draw call.
 A building spec contains its base centre, footprint, height, colour, tiers, roof props, window
 settings, and an optional storefront.
 
+- **Massing by typology.** Downtown parcels get one or two towers with a rear annex; commercial
+  blocks build perimeter street walls around a service court; residential blocks build attached
+  rowhouse terraces in runs of three or four; industrial blocks build one shed with a working yard,
+  or two sheds split along the long axis. The block silhouette differs by district before
+  materials, signage, or props are applied.
 - **Tiers.** Buildings over 32 m get two tiers and buildings over 80 m get three. Each tier steps
   in by 16%, producing a simple setback silhouette instead of a single extruded box. Podiums,
   parapets, cornices, floor belts, corner quoins, pilasters, balconies, and roof caps carry the
@@ -108,18 +132,20 @@ settings, and an optional storefront.
   bike rack with two parked bikes, a utility cabinet with vents, and up to two shopfront sandwich
   boards with chalk lines. Placement runs on its own seeded RNG after the shared furniture, so
   the block RNG draw count never moves. The poster column picks the block's curb edge and the
-  shared fixtures try that edge first, so most blocks read as one street hub. The kit places 185
-  poster columns, 370 newspaper boxes, 185 bike racks, 185 cabinets, and 114 sandwich boards
-  city-wide, all at least 0.65 m off the walking line. Columns and racks weld into the
+  shared fixtures try that edge first, so most blocks read as one street hub. Across the commercial
+  ring the kit places 199 poster columns, 398 newspaper boxes, 199 bike racks, 199 cabinets, and
+  53 sandwich boards, all at least 0.65 m off the walking line. Columns and racks weld into the
   street-furniture batch; boxes, cabinets, boards, bikes, and kiosk bands ride per-instance colour
   MultiMeshes. Every family contributes one coarse collision box to the shared prop body.
-- **Ash Row street props.** The same `DISTRICT_PROP_STYLE` table gives the residential ring its
+- **Ash Row street props.** The same `DISTRICT_PROP_STYLE` table gives the residential blocks their
   own six-piece kit: one news box, one bike rack, one utility cabinet, two wheelie bins, one
-  notice board, and one post box per block. Notice boards carry pinned paper sheets, wheelie bins
-  use a coloured lid and dark body, and post boxes are a deep red pillar. The new families reuse
-  the same welded bodies and per-instance colour MultiMeshes, keep the same 0.65 m walking-line
-  clearance, and add one coarse collision box per family. The layout digests and other districts'
-  kits stay unchanged.
+  notice board, and one post box per block. Across the 374 residential blocks that comes to 374
+  notice boards, 748 wheelie bins, 374 post boxes, 374 news boxes, 374 bike racks, and 374
+  cabinets (772 news boxes, 573 bike racks, and 573 cabinets city-wide once Lowline is included).
+  Notice boards carry pinned paper sheets, wheelie bins use a coloured lid and dark body, and post
+  boxes are a deep red pillar. The new families reuse the same welded bodies and per-instance
+  colour MultiMeshes, keep the same 0.65 m walking-line clearance, and add one coarse collision box
+  per family. The layout digests and other districts' kits stay unchanged.
 - **Ash Clock.** Block `(6, 16)` is forced to a residential plaza at `(-486, 0, 54)`; its
   fountain is replaced by a 43.5 m freestanding clock tower. The cell builds a brick plinth and
   shaft, stone lower and upper cornices, four corner pinnacles, a clock stage with four emissive
@@ -137,9 +163,10 @@ building; the owning cell carves the ground floor when it builds:
   masses close the shell, a lintel closes the facade above a **1.8 × 2.35 m** doorway, and two
   glazed infills frame the opening. A plaster room with floor, ceiling, skirting, threshold, a
   propped glass leaf, and one practical light is batched into the cell.
-- **Entry chance.** Commercial blocks 34%, downtown 22%, residential 28%. Industrial blocks are
+- **Entry chance.** Commercial blocks 32%, downtown 22%, residential 26%. Industrial blocks are
   not enterable. The frontage across from the spawn plaza is forced to a reception office facing
-  +Z so the First Job always starts indoors.
+  +Z so the First Job always starts indoors. The four terraces facing the Ash Clock are forced to
+  home halls for the Ash Row anchors.
 - **Ground plans.** Shops use market, boutique, or café floor plans; offices use reception or
   open-plan; residential buildings use a lobby bank or a home entry hall. Lowline also turns a
   small slice of its market frontages into a **club** (bar, back-bar bottles, dance floor, DJ booth
@@ -147,11 +174,11 @@ building; the owning cell carves the ground floor when it builds:
   cart, waiting bench, elevator). The roll reuses the stored interior seed, so the city layout is
   unchanged. Counters, desks, shelving, coolers, benches, mailboxes, plants, and elevators differ
   per plan, and solid fittings get coarse collision boxes on the building body.
-- **Upper rooms.** Ten frontages currently qualify for a real upper floor: a straight stair with
+- **Upper rooms.** Eleven frontages currently qualify for a real upper floor: a straight stair with
   ramp collision, handrail, guard, landing, floor slab, practical light, and a carved room inside
-  the first tier. The room is dressed as an **apartment** above shops and residential lobbies
-  (mixed-use and housing) or as a **workroom** above offices. Home halls are skipped because their
-  rear furniture occupies the stair strip.
+  the first tier. Seven are apartments above shops, which makes them the city's mixed-use case;
+  four are office workrooms above offices. Home halls are skipped because their rear furniture
+  occupies the stair strip.
 - **Services.** Café, market, and club counters sell coffee and snacks, office front desks open
   the contract desk, and mailbox banks return flavour. The full map marks these interior services
   with amber dots; mission JSON can target a semantic anchor such as `focus_reception`.
@@ -165,10 +192,10 @@ building; the owning cell carves the ground floor when it builds:
   in the collision shell, the floor is within 5 cm of the sidewalk, and the player walks in under
   the normal movement controller.
 
-Generated totals for seed `20261114`: **528 enterable frontages**, comprising 180 lobby, 202 home,
-42 market, 49 boutique, 41 café, 3 hotel lobbies, 1 club, 5 reception, and 5 open-plan rooms. Ten
-have upper floors: nine apartments and one office, including one shop-over-dwelling mixed-use
-frontage.
+Generated totals for seed `20261114`: **574 enterable frontages** — 454 residential (239 lobby
+banks, 215 home halls), 87 shops (34 cafés, 25 markets, 24 boutiques, 3 hotel lobbies, 1 club), and
+33 offices (18 open-plan rooms, 15 receptions). Eleven have upper floors: seven apartments above
+shops (all mixed-use) and four office workrooms.
 
 ## Determinism and threading
 
@@ -217,17 +244,18 @@ sidewalk nodes around the player as the local working set empties.
 
 ## Budgets and measured results
 
-Measured on the target Apple-silicon machine with Godot 4.7.2 headless (2026-12-06, R9-2/R9-3 gate):
+Measured on the target Apple-silicon machine with Godot 4.7.2 headless (2026-12-18, E6-2 city-plan
+gate):
 
 | Metric | Result |
 | --- | --- |
-| Cell plan max | 24.83 ms |
-| Cell build p95 / max | 4.86 ms / 4.98 ms |
-| Streaming main-thread p95 / max | 4.97 ms / 5.22 ms (budget 7 ms p95, 16.7 ms ceiling) |
+| Cell plan max | 19.52 ms |
+| Cell build p95 / max | 7.80 ms / 8.20 ms |
+| Streaming main-thread p95 / max | 6.88 ms / 8.44 ms (local budget 7 ms p95; CI allows 17 ms p95 and a 25 ms frame) |
 | Resident cells, peak | 9 (3 × 3 ring with hysteresis) |
 | Missing visible cells | 0 frames |
-| Node count, 60 s sweep | 9,297 → 9,789 (peak 10,566) |
-| Static memory, 60 s sweep | 448.2 → 453.5 MB (peak 458.5 MB) |
+| Node count, 60 s sweep | 9,053 → 9,330 (peak 9,706) |
+| Static memory, 60 s sweep | 533.2 → 537.7 MB (peak 540.4 MB) |
 
 The 60-second acceptance sweep still runs on a 122 m square in the centre, so it exercises cell
 boundaries without spending the whole test crossing the map. A separate manual drive is still the
@@ -245,6 +273,9 @@ right way to judge pop-in at speed across districts.
 
 ## Known limits
 
+- The street plan varies block and road widths but remains axis-aligned. True diagonal avenues and
+  triangular blocks would touch slabs, curbs, paint, the sidewalk graph, traffic lanes, the map,
+  and cell clipping together, so they remain deferred.
 - Industrial blocks are still plain sheds. Sawtooth roofs, silos, fences, and loading bays are the
   next visual pass.
 - Building LODs and impostors are not implemented; every resident cell keeps full meshes.
@@ -264,3 +295,4 @@ right way to judge pop-in at speed across districts.
 - [Architecture](architecture.md)
 - [World design](../02-game-design/world-design.md)
 - [ADR-0004: procedural city generation](../06-adr/0004-procedural-city-generation.md)
+- [ADR-0008: authored per-axis street plan](../06-adr/0008-authored-irregular-street-plan.md)

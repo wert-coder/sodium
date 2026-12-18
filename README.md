@@ -197,7 +197,7 @@ for deadzones, sensitivity, and the full binding table.
 
 | Police response | Police pursuit and roadblock | Police loot drop |
 | --- | --- | --- |
-| ![Two officers in profile holding a two-handed pistol aim across the street at night, one wounded with a health strip, while the HUD shows WANTED heat](docs/media/screenshot-police.png) | ![A police cruiser parked across the lane with a red and blue light bar while a second cruiser closes, the minimap shows red/blue police blips, and the HUD shows LOCKDOWN heat](docs/media/screenshot-pursuit.png) | ![A downed officer leaves a glowing pistol pickup on the road while the HUD shows WANTED heat](docs/media/screenshot-loot.png) |
+| ![Two officers in caps and vests aim pistols across a downtown street at night, a health strip over one of them and the HUD showing WANTED heat](docs/media/screenshot-police.png) | ![A dark police cruiser with a glowing red light bar stopped in the road at night, two pedestrians crossing in the foreground, and the HUD showing LOCKDOWN heat](docs/media/screenshot-pursuit.png) | ![A downed officer leaves a glowing pistol pickup on the road while the HUD shows WANTED heat](docs/media/screenshot-loot.png) |
 
 | Police crew deployment |
 | --- |
@@ -217,23 +217,23 @@ for deadzones, sensitivity, and the full binding table.
 
 | Brick residential frontage |
 | --- |
-| ![Sunlit weathered brick frontage with real masonry relief, staggered windows, downpipes, a meter box, and dark shop glazing under awnings](docs/media/screenshot-masonry.png) |
+| ![Sunlit weathered brick frontage with real masonry relief, narrow windows, downpipes, a meter box, and a pink awning over dark glazing](docs/media/screenshot-masonry.png) |
 
 | Industrial yard |
 | --- |
-| ![Sawtooth warehouse roof, pale eaves fascia, truck canopies on yellow posts, crates, and a banded silo in the industrial outer ring](docs/media/screenshot-industrial.png) |
+| ![A brick industrial block with a pale sawtooth roof, a ground-level loading canopy, traffic signals, and crosswalks in the industrial district](docs/media/screenshot-industrial.png) |
 
 | Park | Full city map |
 | --- | --- |
-| ![Park with grass, crossed paths, trees, benches, and planters surrounded by buildings](docs/media/screenshot-park.png) | ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
+| ![Park with grass, crossed paths, trees, benches, and planters surrounded by buildings](docs/media/screenshot-park.png) | ![Full map with the street plan, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
 
 | Shopfront | Inside the shop |
 | --- | --- |
-| ![Brick storefront with an open doorway, lit interior, dark shop glazing, canvas awning, pilasters, and upper-floor windows](docs/media/screenshot-storefront.png) | ![Shop interior with a counter, stocked shelving, ceiling lights, and the open street doorway](docs/media/screenshot-interior.png) |
+| ![A Lowline shopfront with a pink neon band, an open doorway showing a lit interior, pilasters, bollards, and a grey pavement bin](docs/media/screenshot-storefront.png) | ![Shop interior with a counter, stocked shelving, ceiling lights, and the open street doorway](docs/media/screenshot-interior.png) |
 
 | Boutique | Café |
 | --- | --- |
-| ![Boutique interior with side rails of hanging clothes, a folded-stock table, mirror, and open doorway](docs/media/screenshot-interior-boutique.png) | ![Café interior with a service bar, pastry case, menu board, tables, and open doorway to the street](docs/media/screenshot-interior-cafe.png) |
+| ![Boutique interior with hanging clothes on side rails, a folded-stock table, wall shelves, and a green door](docs/media/screenshot-interior-boutique.png) | ![A café interior with a service bar, menu board, tables, and an open doorway to the street](docs/media/screenshot-interior-cafe.png) |
 
 | Residential entry hall | Office reception |
 | --- | --- |
@@ -241,15 +241,15 @@ for deadzones, sensitivity, and the full binding table.
 
 | Stair from the shop floor | Upper workroom |
 | --- | --- |
-| ![A ground-floor office with a reception counter, an open stair rising through the ceiling slot, and a handrail](docs/media/screenshot-interior-upper.png) | ![An upper workroom with a desk, lamp, crates, cabinet, rug, guard rail, and stair opening](docs/media/screenshot-interior-upper-room.png) |
+| ![A ground-floor office with a reception counter, an open stair rising through the ceiling slot, and a handrail](docs/media/screenshot-interior-upper.png) | ![An upper workroom with a desk, lamp, storage crates, cabinet, and framed wall art](docs/media/screenshot-interior-upper-room.png) |
 
 | Mixed-use apartment above a shop |
 | --- |
-| ![An apartment above a shop with a bed, nightstand, wardrobe, sofa, coffee table, rug, and street windows](docs/media/screenshot-interior-apartment.png) |
+| ![An apartment above a shop with a bed, nightstand lamp, wardrobe, sofa, coffee table, and framed wall art](docs/media/screenshot-interior-apartment.png) |
 
 | Lowline club | Lowline hotel lobby |
 | --- | --- |
-| ![A magenta-lit club interior with an underlit bar counter, back-bar bottle row, dance floor with light strips, DJ booth and speaker towers, and booth seating](docs/media/screenshot-interior-club.png) | ![A hotel lobby with a reception desk and bell, key-cubby board, luggage cart, waiting bench, plant, and elevator doors](docs/media/screenshot-interior-hotel.png) |
+| ![A magenta-lit club with an underlit bar counter, DJ booth and speaker towers, and dance-floor light strips](docs/media/screenshot-interior-club.png) | ![A hotel lobby with a reception desk and bell, a key-cubby board behind it, a waiting bench, and elevator doors](docs/media/screenshot-interior-hotel.png) |
 
 | Café service counter | First Job pickup |
 | --- | --- |
@@ -257,15 +257,15 @@ for deadzones, sensitivity, and the full binding table.
 
 | Vehicle entry prompt |
 | --- |
-| ![A red sedan at dusk with the player beside it and an Enter vehicle prompt](docs/media/screenshot-vehicle-prompt.png) |
+| ![A red sedan at dusk with the player standing behind it and an Enter vehicle prompt](docs/media/screenshot-vehicle-prompt.png) |
 
 | Driven sedan cornering | Directional panel damage |
 | --- | --- |
-| ![A dark-red sedan rolling through a daylight corner at 35 km/h, seen from the chase camera](docs/media/screenshot-vehicle-drive.png) | ![A red sedan from the front-left with dark dent patches on the front bumper and left rear door](docs/media/screenshot-vehicle-damage.png) |
+| ![A dark-red sedan rolling down a daylight street at 35 km/h, seen from the chase camera](docs/media/screenshot-vehicle-drive.png) | ![A red sedan with a smoking front end and 28% body condition, with FRONT damage named on the driving HUD](docs/media/screenshot-vehicle-damage.png) |
 
 | Handbrake skid trails |
 | --- |
-| ![A red sedan at the end of a handbrake turn with two curved black tyre trails and soft smoke behind it](docs/media/screenshot-vehicle-skid.png) |
+| ![A red sedan at the end of a handbrake turn with soft smoke puffs and dark tyre marks behind it](docs/media/screenshot-vehicle-skid.png) |
 
 | Driving HUD at 1080p |
 | --- |
@@ -281,11 +281,11 @@ for deadzones, sensitivity, and the full binding table.
 
 | Lowline street prop kit |
 | --- |
-| ![A dusk Lowline curb with a teal-banded poster column and utility cabinet, a bike rack holding two parked bikes, teal and yellow newspaper boxes, a snack cart, and a chalk-lined sandwich board beside an open shop door](docs/media/screenshot-street-props.png) |
+| ![A dusk Lowline curb with a glowing poster column, teal and yellow newspaper boxes, a bike rack holding two parked bikes, and a utility cabinet](docs/media/screenshot-street-props.png) |
 
 | Ash Row and the Ash Clock |
 | --- |
-| ![A tall brick Ash Clock tower with a cream clock face and hands rising above Ash Row's brick terraces at dusk, with a blue wheelie bin and notice-box on the kerb, the HUD labelled ASH ROW · CALM, and the Rent Day objective](docs/media/screenshot-ash-clock.png) |
+| ![A tall brick Ash Clock tower with a cream clock face and hands rising above Ash Row's brick terraces at dusk, with a blue wheelie bin and teal post box on the kerb, the HUD labelled ASH ROW · CALM, and the Rent Day objective](docs/media/screenshot-ash-clock.png) |
 
 | Rain puddles and wet asphalt |
 | --- |
@@ -297,7 +297,7 @@ for deadzones, sensitivity, and the full binding table.
 
 | Safehouse services | Service driveway | Used-car lot | Courier board | Chop shop | Shakedown board |
 | --- | --- | --- | --- | --- | --- |
-| ![A lit ammo kiosk on the night sidewalk with a Buy 24 rounds prompt, the safehouse porch and sign to the left, and office towers behind](docs/media/screenshot-economy.png) | ![A car on the marked service entrance from the west road, with the entrance sign, garage, and used-car lot beyond](docs/media/screenshot-driveway.png) | ![The orange used-car lot with its USED CARS / From $600 sign, the purchased sedan in its stall, the repair bay, and the plaza beyond](docs/media/screenshot-carlot.png) | ![Amber courier board in the safehouse plaza with its start-run prompt and the First Job objective on the HUD](docs/media/screenshot-courier.png) | ![Gold chop-shop shutter with its sign, a marked Vulture GT, the target marker, and the live theft objective](docs/media/screenshot-theft.png) | ![Violet shakedown board on the west sidewalk with its sign, a debtor under a violet marker, and the live hold-at-gunpoint objective](docs/media/screenshot-intimidation.png) |
+| ![A lit ammo kiosk on the night sidewalk with a Buy 24 rounds prompt, the safehouse porch and sign to the left, and office towers behind](docs/media/screenshot-economy.png) | ![A car on the marked service entrance from the west road, with the entrance sign, garage, and used-car lot beyond](docs/media/screenshot-driveway.png) | ![The orange used-car lot with its USED CARS / From $600 sign, the purchased sedan in its stall, the repair bay, and the plaza beyond](docs/media/screenshot-carlot.png) | ![Amber courier board in the safehouse plaza with its start-run prompt and the First Job objective on the HUD](docs/media/screenshot-courier.png) | ![A yellow Vulture GT outside the chop shop, with the CHOP SHOP sign, a marker over the car, and the live theft objective](docs/media/screenshot-theft.png) | ![Violet shakedown board on a downtown sidewalk with its sign, a debtor under a violet marker, and the live hold-at-gunpoint objective](docs/media/screenshot-intimidation.png) |
 
 | Pause and audio settings | Mission failure and retry |
 | --- | --- |
@@ -321,7 +321,7 @@ for deadzones, sensitivity, and the full binding table.
 
 | Controller glyphs | Full city map |
 | --- | --- |
-| ![Gamepad HUD showing stick, trigger, and face-button prompts](docs/media/screenshot-gamepad.png) | ![Full map with city grid, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
+| ![Gamepad HUD showing stick, trigger, and face-button prompts](docs/media/screenshot-gamepad.png) | ![Full map with the street plan, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
 
 Captured from the current build with the in-project screenshot harness.
 
@@ -404,11 +404,13 @@ the issue tracker, pull requests, CI, and release assets.
   shows the current district's tier and heat, and the safehouse or a respawn clears the response.
   Arrests and PIT manoeuvres are not
   part of this pass
-- Procedurally generated 31 × 31-block city (~1.66 km) with four districts, tiered buildings,
-  lit window grids, ground-floor storefronts, rooftop props, neon, parks, plazas, roads,
-  sidewalks, a full day-night cycle, five weather states, wet-grip handling, and rain puddles.
-  The residential ring is Ash Row: working terraces around the 43.5 m Ash Clock tower, with
-  wheelie bins, notice boards, post boxes, bike racks, and utility cabinets on its kerbs
+- Procedurally generated 31 × 31-block city (~1.66 km) with an authored irregular street plan:
+  block widths run 34–47 m and roads 9.5–21.5 m, with a surveyed district table for four
+  districts, tiered buildings, lit window grids, ground-floor storefronts, rooftop props, neon,
+  parks, plazas, roads, sidewalks, a full day-night cycle, five weather states, wet-grip handling,
+  and rain puddles. The west and north residential terraces are Ash Row: working rowhouses around
+  the 43.5 m Ash Clock tower, with wheelie bins, notice boards, post boxes, bike racks, and
+  utility cabinets on its kerbs
 - Time-and-weather schedules: rush-hour commuters hurry, nightlife lingers, rain sends the crowd
   indoors and shrinks the visible ring, and traffic flow follows the clock and road wetness
 - Layered city ambience: day and night traffic beds crossfade through dawn and dusk, rain and
@@ -418,10 +420,10 @@ the issue tracker, pull requests, CI, and release assets.
 - Shared humanoid animation state machine: idle, walk, run, aim, hit, and death resolve from real
   speed and combat state with hysteresis; the player and crowd scale their walk cycles and lean
   into a run while guards, flinches, knockdowns, and respawns blend cleanly
-- 528 enterable ground-floor frontages across nine shop, office, and home plans (including a
+- 574 enterable ground-floor frontages across nine shop, office, and home plans (including a
   Lowline club and hotel lobbies), with real carved doorways, batched furniture, practical
-  lighting, and ten climbable upper floors dressed
-  as apartments or workrooms; one shop carries a mixed-use dwelling above it
+  lighting, and eleven climbable upper floors dressed
+  as apartments or workrooms; seven shops carry a mixed-use dwelling above them
 - Static city content streamed in 196 128 m cells with asynchronous planning, hysteresis, and a
   7 ms p95 frame budget; batched building masses and streetlight fixtures keep resident cells at
   149–201 nodes and 12–15 practicals, while cars, pedestrians, signals, and mission markers persist
@@ -465,13 +467,14 @@ the issue tracker, pull requests, CI, and release assets.
 - Fixed-time traffic signals with visible masts: cars stop on red, commit through yellow, and
   proceed on green; a 10-minute soak verifies no gridlock or missed signals
 - Walkable raised sidewalks and curbs, with a recorded 1:1 scale contract: 1.8 m player and
-  pedestrian envelopes, 1.8 × 2.35 m shop entrances, 2.55–3.05 m interior clear heights, a 14 m
-  boulevard, 0.12 m sidewalks, 0.16 m curbs, and a 4.9 m sedan; the shared asphalt and concrete
-  scans repeat every 2.9 m and 4.5 m so texel density stays consistent across streamed cells
-- A streamed crowd of 160 pedestrians (24 starting near spawn, 48 simulated near the player) that
+  pedestrian envelopes, 1.8 × 2.35 m shop entrances, 2.55–3.05 m interior clear heights, 9.5–21.5 m
+  carriageways (14 m core boulevard), 0.12 m sidewalks, 0.16 m curbs, and a 4.9 m sedan; the shared
+  asphalt and concrete scans repeat every 2.9 m and 4.5 m so texel density stays consistent across
+  streamed cells
+- A streamed crowd of 160 pedestrians (24 starting near spawn, 32 simulated near the player) that
   navigates a 3,844-node sidewalk graph, crosses only at painted crosswalks, avoids the player and
   cars, waits briefly at destinations, and cannot walk through buildings or parked cars. Distant
-  walkers sleep beyond the 135 m simulation ring, stop drawing beyond 220 m, and recycle into the
+  walkers sleep beyond the 115 m simulation ring, stop drawing beyond 220 m, and recycle into the
   local street, so the crowd stays busy
   without paying for every actor at once. Articulated limbs, clothing variants, hats, bags,
   head-look, walk/flee poses, and aimed-pistol panic make the crowd read at street level; idle
@@ -485,13 +488,14 @@ the issue tracker, pull requests, CI, and release assets.
 - Data-driven mission runner: JSON definitions, schema validation, one marker per step, checkpoints,
   death/timeout/vehicle failure, arrival steps, heat reports, dialogue subtitles with VO cue hooks,
   and `R` retry
-- Six authored contracts with sequential unlocks: **First Job**, **The Short Straw**,
-  **Heavy Weather**, **The Quiet Part**, **Rain Check**, and **Last Light**. The phone's
-  `CONTRACTS` tab starts the next available contract, and the completed set plus active contract
-  save with the game. Each contract opens, beats, and closes with Rosa or Kade dialogue over a
-  secure line; recorded VO can drop into `assets/audio/vo/` against the authored cue names. A
-  repeatable courier run, car theft at the chop shop, and shakedown at the collection board remain
-  available from their world boards
+- Twelve authored contracts with sequential unlocks: **First Job**, **The Short Straw**,
+  **Heavy Weather**, **The Quiet Part**, **Rain Check**, and **Last Light** from Rosa and Kade,
+  then **Rent Day**, **Thin Walls**, **Second Bell**, **Cold Wash**, **Paper Trail**, and
+  **Clock Out** from Mara and Nell. The phone's `CONTRACTS` tab starts the next available
+  contract, and the completed set plus active contract save with the game. Each contract opens,
+  beats, and closes with dialogue over a secure line; recorded VO can drop into `assets/audio/vo/`
+  against the authored cue names. A repeatable courier run, car theft at the chop shop, and
+  shakedown at the collection board remain available from their world boards
 - HUD with money, health, objective, prompts, mission dialogue, target health, and speed
 - North-up minimap with objective, courier-drop, theft-target, and shakedown-debtor markers,
   drivable cars, safehouse, and a rotating player arrow
