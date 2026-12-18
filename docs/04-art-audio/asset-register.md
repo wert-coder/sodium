@@ -1,7 +1,7 @@
 # Asset Register
 
 **Status:** Active
-**Last updated:** 2026-12-13
+**Last updated:** 2026-12-18
 
 Every asset added to the project is recorded here. No entry, no merge.
 
@@ -62,6 +62,10 @@ approved-source envelope around them.
 | `radio_lowline_nights.wav` | Radio | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-13 | 44.1 s sixteen-bar A-minor synthwave track at 92 BPM |
 | `radio_meridian_glass.wav` | Radio | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-13 | 36.1 s sixteen-bar D-minor synthwave track at 114 BPM |
 | `radio_ash_row_rain.wav` | Radio | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-13 | 49.2 s sixteen-bar E-minor synthwave track at 82 BPM |
+| `radio_kiln_ident.wav` | Radio | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-18 | 5.08 s KILN FM tuning sweep, yard static, anvil hits, and minor triad |
+| `radio_slag_and_steam.wav` | Radio | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-18 | 32.9 s sixteen-bar E-minor works-yard industrial track at 126 BPM |
+| `radio_gatehouse_static.wav` | Radio | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-18 | 40.8 s sixteen-bar D-minor works-yard industrial track at 100 BPM |
+| `radio_stack_light.wav` | Radio | `game/assets/audio/` | Project | Original — CC BY 4.0 | `tools/generate_audio.py` | 2026-12-18 | 30.2 s sixteen-bar A-minor works-yard industrial track at 138 BPM |
 
 ## Approved sources (pre-cleared)
 
@@ -92,5 +96,6 @@ These sources are acceptable for prototypes and, with registration, for release:
 | Production vehicle engine layers | Core sandbox | Audio | Prototype loop done; RPM layers pending |
 | Footstep material sets | Core sandbox | Audio | Concrete prototype done; other surfaces pending |
 | Ambience beds (city, traffic, wind) | Core sandbox | Audio | Not started |
-| Radio tracks (4 stations) | Content build | Audio/Music | One station and three tracks done; three stations pending |
+| Radio tracks (4 stations) | Content build | Audio/Music | Two stations and six tracks done (SODIUM FM, KILN FM); two stations pending |
+| Recorded story/mission VO | Content build | Audio | Cue hooks and silent-subtitle fallback ship; recordings pending |
 | Character base mesh | Content build | Art | Done: Tevy casual walker base with five pedestrian silhouettes and three officer liveries |

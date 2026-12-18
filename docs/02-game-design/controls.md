@@ -55,6 +55,7 @@ renders `E — Pick up package` or `X — Pick up package` without a scene chang
 | Steer | `A` `D` | Left stick X | Speed-sensitive and analogue |
 | Handbrake | `Space` | `LB` / `L1` | Drops rear grip for a readable handbrake turn |
 | Radio on/off | `T` | D-pad Right | Only while driving; remembers the station, track position, and power state across cars in the session |
+| Next station | `Y` | D-pad Left | Only while driving with the stereo on; cycles SODIUM FM 88.4 and KILN FM 101.9 and remembers each station's track position |
 | Exit vehicle | `F` | `Y` / Triangle | Places player on the left side |
 
 The handbrake is a rear-only brake: it locks the rear wheels, reduces their lateral grip, and

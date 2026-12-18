@@ -740,6 +740,26 @@ def _music_brush(seed: int) -> list[float]:
     return samples
 
 
+def _music_anvil(seed: int) -> list[float]:
+    """A short inharmonic clank used by KILN FM's works-yard percussion."""
+    rng = random.Random(seed)
+    duration = 0.34
+    count = int(SAMPLE_RATE * duration)
+    samples: list[float] = []
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        envelope = math.exp(-time * 15.0)
+        ring = (
+            math.sin(2.0 * math.pi * 412.0 * time) * 0.40
+            + math.sin(2.0 * math.pi * 739.0 * time) * 0.30
+            + math.sin(2.0 * math.pi * 1187.0 * time) * 0.22
+            + math.sin(2.0 * math.pi * 1663.0 * time) * 0.12
+        )
+        strike = rng.uniform(-1.0, 1.0) * math.exp(-time * 70.0) * 0.45
+        samples.append((ring + strike) * envelope)
+    return samples
+
+
 def _radio_track(
     bpm: float,
     chords: list[dict],
@@ -754,6 +774,13 @@ def _radio_track(
     total_seconds = bars * bar + 2.4
     samples = [0.0] * int(SAMPLE_RATE * total_seconds)
     lead = [0.0] * len(samples)
+    works = style == "works"
+    bass_partials = [(1.0, 1.0), (2.0, 0.42), (3.0, 0.22)] if works else [
+        (1.0, 1.0), (2.0, 0.34), (3.0, 0.10)
+    ]
+    lead_partials = [(1.0, 1.0), (2.0, 0.42), (3.0, 0.26), (4.0, 0.14)] if works else [
+        (1.0, 1.0), (3.0, 0.14), (5.0, 0.04)
+    ]
 
     for bar_index in range(bars):
         start = bar_index * bar
@@ -783,8 +810,8 @@ def _radio_track(
                 0.006,
                 0.24,
                 beat * 0.42,
-                [(1.0, 1.0), (2.0, 0.34), (3.0, 0.10)],
-                0.30,
+                bass_partials,
+                0.32 if works else 0.30,
             )
             _mix(samples, voice, start + step * beat * 0.5)
         scale = sorted(chord["pad"])
@@ -800,8 +827,8 @@ def _radio_track(
                 0.012,
                 0.2,
                 beat * 0.52,
-                [(1.0, 1.0), (3.0, 0.14), (5.0, 0.04)],
-                0.075,
+                lead_partials,
+                0.080 if works else 0.075,
                 5.6,
                 0.0022,
             )
@@ -825,6 +852,15 @@ def _radio_track(
             for index in range(4):
                 _mix(samples, hat, start + index * beat, 0.5)
                 _mix(samples, _music_rim(seed + 31 + index), start + index * beat, 0.3)
+        elif style == "works":
+            for index in (0, 1.5, 2.0):
+                _mix(samples, kick, start + index * beat)
+            for index in (1, 3):
+                _mix(samples, snare, start + index * beat, 0.86)
+            for index in range(8):
+                _mix(samples, hat, start + index * beat * 0.5, 0.55 if index % 2 else 0.92)
+            _mix(samples, _music_anvil(seed + 71 + bar_index), start + 1.0 * beat, 0.26)
+            _mix(samples, _music_anvil(seed + 73 + bar_index), start + 3.5 * beat, 0.20)
         else:
             for index in (0, 2.5):
                 _mix(samples, kick, start + index * beat)
@@ -895,6 +931,50 @@ def _radio_ident() -> list[float]:
             1.0,
         )
         _mix(samples, voice, offset, gain)
+    fade = int(0.12 * SAMPLE_RATE)
+    for index in range(fade):
+        samples[index] *= index / fade
+        samples[len(samples) - 1 - index] *= index / fade
+    return samples
+
+
+def _kiln_ident() -> list[float]:
+    """KILN FM imaging: lower tuning sweep, yard static, anvil hits, minor triad."""
+    duration = 5.0
+    count = int(SAMPLE_RATE * duration)
+    samples = [0.0] * count
+    rng = random.Random(7702)
+    lowpass = 0.0
+    sweep_phase = 2.0 * math.pi * 760.0
+    for index in range(count):
+        time = index / SAMPLE_RATE
+        static = rng.uniform(-1.0, 1.0)
+        lowpass += (static - lowpass) * 0.22
+        if 0.0 <= time < 1.0:
+            blend = time / 1.0
+            frequency = 760.0 - 380.0 * blend
+            sweep_phase += 2.0 * math.pi * frequency / SAMPLE_RATE
+            samples[index] += math.sin(sweep_phase) * 0.12 * (1.0 - blend)
+        samples[index] += lowpass * 0.055 * min(1.0, time * 8.0) * max(0.0, 1.0 - time / 1.2)
+    for offset, note, gain in [
+        (0.55, 45, 0.22),
+        (0.95, 52, 0.20),
+        (1.32, 55, 0.18),
+        (1.68, 57, 0.16),
+        (0.30, 33, 0.20),
+    ]:
+        voice = _music_voice(
+            _midi_hz(note),
+            3.4,
+            0.03,
+            0.48,
+            2.2,
+            [(1.0, 1.0), (2.0, 0.48), (3.0, 0.28), (4.0, 0.16)],
+            1.0,
+        )
+        _mix(samples, voice, offset, gain)
+    for index, offset in enumerate((0.18, 0.90, 1.58, 2.30)):
+        _mix(samples, _music_anvil(7710 + index), offset, 0.22)
     fade = int(0.12 * SAMPLE_RATE)
     for index in range(fade):
         samples[index] *= index / fade
@@ -999,6 +1079,67 @@ def main() -> None:
     )
 
     _write_wav("radio_sodium_ident.wav", _radio_ident(), peak=0.55)
+
+    # KILN FM 101.9 is the second station: a harder, clankier works-yard sound
+    # in E minor so the dial has a clear alternative to SODIUM FM's night drive.
+    slag = [
+        {"root": 40, "pad": (52, 55, 59, 64)},    # Em
+        {"root": 36, "pad": (48, 55, 60, 64)},    # C
+        {"root": 43, "pad": (55, 59, 62, 67)},    # G
+        {"root": 38, "pad": (50, 53, 57, 62)},    # D
+    ]
+    _write_wav(
+        "radio_slag_and_steam.wav",
+        _radio_track(
+            126.0,
+            slag,
+            [0, 0, 12, 0, 7, 0, 12, 7],
+            [0, None, 2, 1, None, 4, 3, 2],
+            "works",
+            4404,
+        ),
+        peak=0.62,
+    )
+
+    gatehouse = [
+        {"root": 38, "pad": (50, 53, 57, 62)},    # Dm
+        {"root": 34, "pad": (46, 53, 58, 62)},    # Bb
+        {"root": 41, "pad": (53, 57, 60, 65)},    # F
+        {"root": 36, "pad": (48, 55, 60, 64)},    # C
+    ]
+    _write_wav(
+        "radio_gatehouse_static.wav",
+        _radio_track(
+            100.0,
+            gatehouse,
+            [0, None, 0, 7, 0, None, 12, 7],
+            [None, 0, 1, None, 2, 3, None, 1],
+            "works",
+            5505,
+        ),
+        peak=0.62,
+    )
+
+    stack_light = [
+        {"root": 45, "pad": (57, 60, 64, 69)},    # Am
+        {"root": 41, "pad": (53, 57, 60, 65)},    # F
+        {"root": 36, "pad": (48, 55, 60, 64)},    # C
+        {"root": 43, "pad": (55, 59, 62, 67)},    # G
+    ]
+    _write_wav(
+        "radio_stack_light.wav",
+        _radio_track(
+            138.0,
+            stack_light,
+            [0, 0, 7, 12, 0, 7, 12, 7],
+            [4, 2, 0, 2, 5, 4, 3, 1],
+            "works",
+            6606,
+        ),
+        peak=0.62,
+    )
+
+    _write_wav("radio_kiln_ident.wav", _kiln_ident(), peak=0.55)
 
 
 if __name__ == "__main__":

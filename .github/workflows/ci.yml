@@ -109,6 +109,12 @@ jobs:
           set -o pipefail
           godot --headless --path game res://tests/radio_test.tscn 2>&1 | tee "$RUNNER_TEMP/radio.log"
 
+      - name: Story acceptance test
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path game res://tests/story_test.tscn 2>&1 | tee "$RUNNER_TEMP/story.log"
+
       - name: Vehicle damage acceptance test
         shell: bash
         run: |
@@ -152,6 +158,7 @@ jobs:
           test -f game/tests/police_test.tscn
           test -f game/tests/ambient_test.tscn
           test -f game/tests/radio_test.tscn
+          test -f game/tests/story_test.tscn
           test -f game/tests/damage_test.tscn
           test -f game/tests/traffic_soak.tscn
           test -f game/tests/vehicle_class_test.tscn
@@ -165,9 +172,12 @@ jobs:
           test -f game/scripts/ui/phone.gd
           test -f game/scripts/world/contact_book.gd
           test -f game/scripts/missions/mission_catalog.gd
+          test -f game/scripts/story/story_director.gd
           test -f game/data/missions/catalog.json
+          test -f game/data/story/act1.json
           for mission in first_job the_short_straw heavy_weather the_quiet_part rain_check last_light \
-            rent_day thin_walls second_bell cold_wash paper_trail clock_out; do
+            rent_day thin_walls second_bell cold_wash paper_trail clock_out \
+            night_shift hot_lot stack_watch last_load waybill paper_cut freight_line closing_book; do
             test -f "game/data/missions/$mission.json"
           done
           test -f game/assets/audio/vo/README.md

@@ -16,6 +16,7 @@ extends Node
 ##   Godot --path game -- --screenshot=vehicle_exit
 ##   Godot --path game -- --screenshot=vehicle_drive
 ##   Godot --path game -- --screenshot=radio
+##   Godot --path game -- --screenshot=radio_kiln
 ##   Godot --path game -- --screenshot=vehicle_damage
 ##   Godot --path game -- --screenshot=hud_driving
 ##   Godot --path game -- --screenshot=vehicle_skid
@@ -53,6 +54,7 @@ extends Node
 ##   Godot --path game -- --screenshot=interior_boutique|interior_cafe|interior_home|interior_office|interior_pickup|interior_service
 ##   Godot --path game -- --screenshot=interior_upper|interior_upper_room|interior_apartment
 ##   Godot --path game -- --screenshot=phone
+##   Godot --path game -- --screenshot=story
 ##   Godot --path game -- --screenshot=dialogue
 ##
 ## Output: user://sodium_screenshot_<scenario>.png
@@ -188,7 +190,7 @@ func _run() -> void:
 		Input.action_release("move_left")
 		Input.action_release("accelerate")
 		await get_tree().process_frame
-	elif _scenario == "radio" and _vehicle_drive_car != null:
+	elif (_scenario == "radio" or _scenario == "radio_kiln") and _vehicle_drive_car != null:
 		# The stereo readout updates on the track signal; hold the car at rest
 		# so the HUD line is the subject rather than motion blur or body roll.
 		await get_tree().process_frame
@@ -744,6 +746,56 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				phone.open()
 			else:
 				push_warning("[Screenshot] Phone not found")
+		"story":
+			var story_phone := player.get_parent().get_node_or_null("Phone") as Phone
+			if story_phone != null:
+				# Stage the reachable mid-act moment: Lowline's six contracts
+				# are done, Ash Row is open, and Rent Day is the live contract.
+				var story_mission := player.get_parent().get_node_or_null(
+					"Mission"
+				) as MissionManager
+				var story_catalog := player.get_parent().get_node_or_null(
+					"MissionCatalog"
+				) as MissionCatalog
+				var story_director := player.get_parent().get_node_or_null(
+					"StoryDirector"
+				) as StoryDirector
+				if story_catalog != null and story_mission != null:
+					story_catalog.completed.clear()
+					for mission_id in [
+						"first_job",
+						"the_short_straw",
+						"heavy_weather",
+						"the_quiet_part",
+						"rain_check",
+						"last_light",
+					]:
+						story_catalog.completed[mission_id] = true
+					story_catalog.active_id = ""
+					if story_catalog.can_start("rent_day"):
+						story_catalog.start("rent_day")
+				if story_director != null:
+					story_director.load_save_data({
+						"act_id": "act1",
+						"active_chapter": "ash_row",
+						"completed_chapters": ["lowline"],
+						"fired_beats": [
+							"act1_ch1_open",
+							"act1_ch1_first_job",
+							"act1_ch1_short_straw",
+							"act1_ch1_heavy_weather",
+							"act1_ch1_last_light",
+							"act1_ch2_open",
+							"act1_ch2_rent_start",
+						],
+						"epilogue_played": false,
+						"reward_paid": false,
+						"act_complete": false,
+					})
+				story_phone.open()
+				story_phone.set_tab(Phone.TAB_STORY)
+			else:
+				push_warning("[Screenshot] Phone not found for story capture")
 		"lowline":
 			# Lowline's identity: a night storefront street in the commercial
 			# ring, with rain, layered awnings, blade signs, and neon. Search
@@ -1849,11 +1901,11 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 			player.call("enter_vehicle", car)
 			if camera_rig:
 				camera_rig.rotation.y = car.rotation.y
-		"vehicle_drive", "radio":
+		"vehicle_drive", "radio", "radio_kiln":
 			# A daylight cornering capture: the sedan is entered on the spawn
 			# plaza, then the capture hook accelerates and turns so the body
 			# roll, suspension travel, and wheel steer are all visible. The
-			# radio variant holds still and shows the station readout instead.
+			# radio variants hold still and show a station readout instead.
 			var drive_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
 			if drive_clock != null:
 				drive_clock.set_hour(15.5, true)
@@ -1876,6 +1928,9 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				drive_controller.global_position = VehicleTransition.seat_point(
 					drive_car.global_position
 				)
+			if _scenario == "radio_kiln":
+				Radio.set_station("kiln_fm")
+				Radio.finish_stream_for_test()
 			if camera_rig:
 				camera_rig.rotation.y = drive_car.rotation.y
 		"vehicle_damage", "vehicle_skid", "hud_driving":

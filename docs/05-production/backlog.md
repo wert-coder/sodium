@@ -38,8 +38,8 @@ milestone grooming. Later epics stay in this view rather than being opened early
 
 ## Epic E2 — Core sandbox foundations (0.2)
 
-**Status:** all E2 stories are shipped; E6-3 Kilnworks and the eight-contract yard arc are
-complete, and E6-4 story act 1 and radio stations are the next active story. Epic E2
+**Status:** all E2 stories are shipped; E6-4 story act 1 and the second radio station are
+complete, and E6-5 (fourth district and ten missions) is the next active story. Epic E2
 through E5 are shipped: audio,
 pause/settings, data-driven missions, checkpoints, save v2, minimap/map, traffic and pedestrian
 navigation, controller support, streaming, the district-scale city, melee, firearms, death,
@@ -51,7 +51,10 @@ Row contracts, Mara and Nell, and the `giver` credit path. E6-2 adds five drivab
 (sedan, coupe, muscle, van, bike), procedural class bodies, class-aware handling/damage, a
 multi-class garage and car lot, ambient class mixing, and scaled theft payouts. E6-3 adds
 Kilnworks, the 68 m brick stack, the industrial street kit, enterable warehouse and workshop
-frontages, Hollis and Wren, and eight yard contracts. Recorded VO,
+frontages, Hollis and Wren, and eight yard contracts. E6-4 adds story act 1 *The Clearing House*
+(three chapters, fifteen narrator beats, epilogue, 16 VO cue hooks with silent fallback, $2,500
+one-time reward, phone `STORY` tab, HUD strip, `story` save block) and KILN FM 101.9 (ident plus
+three generated works-yard tracks, station cycling, per-station resume). Recorded VO,
 signing/notarisation, platform launch checks, and the public release remain.
 
 | ID | Story | Priority | Est. | Milestone |
@@ -450,6 +453,40 @@ and 53 sandwich boards. Traffic lane offsets scale with carriageway width, and t
 rebuilt to 3,844 nodes, 7,444 edges, and 3,600 crossings. The world suite grew to 878 checks and
 smoke 551 at that point.
 
+**E6-4:** story act 1 and the second radio station are built. `game/data/story/act1.json` defines
+*The Clearing House* over the twenty-contract catalog: First Mile (Lowline, closes on Last Light),
+The Rent Roll (Ash Row, closes on Clock Out), and The Closing Book (Kilnworks, closes on Closing
+Book), with five beats per chapter (a chapter-open beat plus contract start/complete beats),
+fifteen beats total, an epilogue, and sixteen distinct lowercase `story_*` VO cue hooks. No VO
+recording ships; each beat presents as a silent subtitle, and a matching
+`assets/audio/vo/<cue>.wav|ogg` plays through the director's shared `Voice` player (SFX bus) when
+present. `StoryDirector` validates the act and fails closed on malformed content, opens each
+chapter on the previous chapter's `completes_on` contract, listens to
+`mission_started`/`mission_completed`, fires each beat once, queues narration behind the visible
+HUD contract dialogue band (8.0 s hold, 0.6 s gap) so Rosa's or a contact's line is never
+overwritten, posts narration beats to the feed and chapter-open/act-complete notifications under a
+new `STORY` category (`#E8C56B` in the HUD, contract desk, and phone), and pays the $2,500 reward
+once when Closing Book completes. The HUD gains an act/chapter strip
+(`ACT 1 · THE CLEARING HOUSE · CH n/3`); the phone gains a fifth `STORY` tab (body widened to
+500×660, tab font 9, separation 4) showing the act title, tagline, summary, reward state, chapter
+cards with ACTIVE/COMPLETE/LOCKED status, beat count, closing contract, latest narrator thread, and
+an epilogue card when complete. Saves add a `story` block (`act_id`, `active_chapter`,
+`completed_chapters`, `fired_beats`, `epilogue_played`, `reward_paid`, `act_complete`), restored
+between `begin_restore()` and `end_restore()` after the catalog and runner settle; older saves
+without the block reconcile silently from the catalog without replaying narration, epilogue, or
+reward. On the radio, KILN FM 101.9 ("Furnace shift") joins SODIUM FM with a 5.08 s ident and
+three generated works-yard tracks (*Slag & Steam* 126 BPM E minor, *Gatehouse Static* 100 BPM D
+minor, *Stack Light* 138 BPM A minor) using inharmonic clank percussion; `Radio` gains
+`cycle_station`/`set_station`, `radio_next` on `Y`/D-pad Left cycles stations only in a car with
+the stereo on, each station remembers its own track and resume position across cars, power stays
+locked across cars, and the driving hint and pause control card list the station row. Radio
+remains session-only. The radio suite grew 72→131 checks, the new `story_test` suite adds 249
+checks to CI, and `story`, `radio`, and `radio_kiln` captures plus a refreshed `phone` capture
+join the media set; smoke stays 551 and world 990. A manual pass remains for story pacing and
+narration hold in play, phone `STORY` legibility at 1080p, five-tab focus order, KILN FM's mix
+against SODIUM FM at speed, and whether station cycling while driving feels natural (RA1–RA14,
+ST1–ST15, PH1–PH14 in [the test plan](../07-qa-release/test-plan.md)).
+
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
 | E5-1 | Art-pass Lowline district with kits (street kit landed) | P0 | XL | 0.5 |
@@ -468,7 +505,7 @@ smoke 551 at that point.
 | E6-1 | Second district + 6 missions (Ash Row, Ash Clock, Mara/Nell) | P0 | XL | 0.6 ✅ |
 | E6-2 | Vehicle classes + bikes | P1 | XL | 0.6 ✅ |
 | E6-3 | Third district + 8 missions (Kilnworks, Hollis/Wren) | P0 | XL | 0.6 ✅ |
-| E6-4 | Story act 1 + radio stations | P0 | XL | 0.7 |
+| E6-4 | Story act 1 + radio stations | P0 | XL | 0.7 ✅ |
 | E6-5 | Fourth district + 10 missions | P0 | XL | 0.8 |
 | E6-6 | Story act 2 + pursuit | P0 | XL | 0.8 |
 | E6-7 | Boats and waterfront | P1 | XL | 0.8 |

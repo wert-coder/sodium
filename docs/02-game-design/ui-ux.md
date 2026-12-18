@@ -1,7 +1,7 @@
 # UI / UX
 
-**Status:** Active (HUD/UI art pass landed)
-**Last updated:** 2026-12-16
+**Status:** Active (HUD/UI art pass landed; story strip and phone STORY tab landed in E6-4)
+**Last updated:** 2026-12-18
 
 ## UX principles
 
@@ -38,6 +38,7 @@ band for three seconds after each landed hit.
 | --- | --- | --- |
 | Top-left | Title (small), cash (large, gold) | Top-left |
 | Top-left, below cash | Police district/tier line, 0–100 heat bar, numeric heat | Top-left |
+| Left, below the heat panel | Story strip: `ACT 1 · THE CLEARING HOUSE · CH 2/3` while an act is active, switching to its complete state at the end | Left, 24 px inset |
 | Top-right | Objective panel with title, instruction, distance | Top-right |
 | Bottom-left | Health bar with label | Bottom-left |
 | Bottom-left, above health | Minimap, 200 × 200 px | Bottom-left, 24 px inset |
@@ -45,6 +46,7 @@ band for three seconds after each landed hit.
 | Above the interaction prompt | Mission dialogue: speaker tag and one line, held for about 5.5 s | Centre-bottom |
 | Above the dialogue band | Target card with name and segmented health bar after a hit | Centre-bottom |
 | Bottom-right | Vehicle speed (visible only while driving) | Bottom-right |
+| Bottom-right, above the body strip | Car radio readout: `frequency STATION · track` or `RADIO OFF` (visible only while driving) | Bottom-right |
 | Top-centre | Toast notifications (fade in/out) | Top-centre |
 | Full screen | Knockout shade, title, medical bill, and safehouse line; display-only | Full screen |
 | Bottom edge | Controls hint, small and dim, below the health bar | Bottom-centre |
@@ -87,7 +89,10 @@ geometry in `game/scripts/ui/ui_style.gd` and `game/scripts/ui/segmented_bar.gd`
 - **Dialogue:** a contact line uses a separate band above the prompt with the speaker in accent
   teal and the line in paper white. It never replaces the objective or the toast, fades on its own,
   clears on a line-less beat, and leaves no stale text after a load. Recorded VO is optional; the
-  subtitle is the source of truth.
+  subtitle is the source of truth. Story narration shares the same band but queues behind contract
+  dialogue: a narrator line waits until the band is hidden, holds for 8 s, and gives way with a
+  short gap before the next queued line. Chapter opens and act completion also post story-category
+  toasts and feed entries, coloured `#E8C56B` in the HUD, contract desk, and phone.
 - **Success:** toast + cash pulse + sound (audio planned).
 - **Failure:** error sound + cause text + immediate retry prompt; markers hide. A knockout
   replaces the prompt with a full-screen shade for 2.2 s, then returns to the retry prompt.
@@ -138,7 +143,7 @@ geometry in `game/scripts/ui/ui_style.gd` and `game/scripts/ui/segmented_bar.gd`
 | Settings | Audio, video, controls, accessibility | Partial: audio and camera (0.2) |
 | Map | City grid, player, objective, drivable cars, safehouse, shops, pan/zoom | Built (0.2, E2-7; shops E5-4) |
 | Shop | Ammo boxes with quantity, repair/repaint/recover, used-car purchase, cash | Built (E5-4) |
-| Phone | Authored contracts, side jobs, contacts, messages, map shortcut | Built and art-passed (E5-6; contracts E5-2) |
+| Phone | Authored contracts, side jobs, story act, contacts, messages, map shortcut | Built and art-passed (E5-6; contracts E5-2; story tab E6-4) |
 | Garage | Vehicle list, repair, customise | Repair bay and shop panel built (E4-1, E5-4); list/customise pending |
 
 ## Map and minimap (E2-7)
@@ -185,14 +190,17 @@ another repaint) and closes it when the service has nothing left to sell. Repair
 recoveries, and car purchases are still instant transactions; the panel only adds the confirmation
 and quantity step.
 
-## Phone (E5-6, contracts E5-2)
+## Phone (E5-6, contracts E5-2, story E6-4)
 
-`P` opens a paused device with four tabs. `CONTRACTS` lists the twenty authored contracts in
+`P` opens a paused device with five tabs. `CONTRACTS` lists the twenty authored contracts in
 order with giver, step count, pay, brief, and derived status; only an `AVAILABLE` contract shows
 the `START CONTRACT` action, and starting it closes the phone and hands the definition to the
 mission runner. `JOBS` is the three repeatable side jobs only, with live status, distance, and
-pay. `CONTACTS` shows Rosa, Kade, Mara, Nell, Hollis, and Wren's tier, trust bar, next threshold, lifetime
-counts, and last reason.
+pay. `STORY` shows the active act: title, tagline, summary, reward state
+(`REWARD $2,500 · ON COMPLETION` or `CLAIMED`), one card per chapter with `ACTIVE`, `COMPLETE`,
+or `LOCKED` status, beat count, closing contract, and the latest narrator thread line, plus an
+epilogue card once the act closes. `CONTACTS` shows Rosa, Kade, Mara, Nell, Hollis, and Wren's
+tier, trust bar, next threshold, lifetime counts, and last reason.
 `MESSAGES` lists the notification feed newest first with category colour and time. A city-map
 shortcut closes the phone into the full map. The phone never starts a side job, moves money, or
 changes the active contract except through the explicit start action, and it refuses to stack on
@@ -235,5 +243,5 @@ See [controls.md](controls.md) for the full list. UI-specific commitments:
 2. ~~Is a minimap necessary in the sandbox phase?~~ **Resolved (E2-7):** yes, a north-up minimap
    with a rotating player arrow and an `N` indicator.
 3. ~~How much diegetic UI (phone, in-world markers) vs screen UI?~~ **Resolved (E5-6):** the phone
-   carries contracts, jobs, contacts, messages, and the map shortcut; the screen HUD keeps only
-   immediate state.
+   carries contracts, jobs, story, contacts, messages, and the map shortcut; the screen HUD keeps
+   only immediate state.

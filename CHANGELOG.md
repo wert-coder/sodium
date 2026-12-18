@@ -10,6 +10,25 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Story act 1 and second radio station (E6-4): `game/data/story/act1.json` adds *The Clearing
+  House*, a three-chapter act over the twenty-contract catalog — First Mile (Lowline, closes on
+  Last Light), The Rent Roll (Ash Row, closes on Clock Out), and The Closing Book (Kilnworks,
+  closes on Closing Book) — with fifteen narrated beats, an epilogue, logical VO cue hooks with
+  silent-subtitle fallback, and a $2,500 completion reward. `StoryDirector` validates the act,
+  tracks chapters and fired beats, listens to `mission_started`/`mission_completed`, queues
+  narration behind the HUD dialogue band so contract lines are never overwritten, publishes story
+  notifications under a new `STORY` category, and pays the reward once. The HUD gains an act and
+  chapter strip, the phone gains a fifth `STORY` tab showing the act card, chapter status, beat
+  progress, latest thread, reward state, and epilogue, and saves gain a `story` block; saves
+  written before the story layer derive chapter state from completed contracts without replaying
+  narration or paying an old reward. The car radio gains **KILN FM 101.9** ("Furnace shift") with
+  an original ident and three generated tracks (*Slag & Steam*, *Gatehouse Static*, *Stack
+  Light*). `Y` / D-pad Left cycles stations while driving, per-station track and resume position
+  are remembered across cars, power stays locked across cars, and the pause control card lists
+  the station row. Radio remains session-only. The radio suite grew from 72 to 131 checks, a new
+  249-check `story_test` acceptance suite and CI step cover the act, and `story`, `radio`, and
+  `radio_kiln` captures join the refreshed `phone` screenshot; smoke stays at 551 and world at
+  990.
 - Kilnworks third district (E6-3): the east and south rail belt now displays `KILNWORKS` on the
   HUD, map, and police panel. Its forced plaza at block `(25, 16)` replaces the fountain with a
   68 m brick stack — square plinth and stone cap, tapered shaft with three stone bands, a metal

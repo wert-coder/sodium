@@ -1,7 +1,7 @@
 # Save System
 
-**Status:** Active (v2 implemented; firearm ammo, owned vehicle and its panel damage/wreck state, active courier/theft/shakedown runs, and the authored-contract catalog)
-**Last updated:** 2026-12-15
+**Status:** Active (v2 implemented; firearm ammo, owned vehicle and its panel damage/wreck state, active courier/theft/shakedown runs, the authored-contract catalog, and story act progress)
+**Last updated:** 2026-12-18
 
 ## Goals
 
@@ -61,6 +61,15 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
   "missions": {
     "completed": [],
     "active": "first_job"
+  },
+  "story": {
+    "act_id": "act1",
+    "active_chapter": "lowline",
+    "completed_chapters": [],
+    "fired_beats": ["act1_ch1_open"],
+    "epilogue_played": false,
+    "reward_paid": false,
+    "act_complete": false
   },
   "player": {
     "position": [12.5, 0.2, 18.0],
@@ -129,6 +138,14 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
 | `missions` | object | Optional; a missing block derives the catalog from the live mission, so older saves still load. |
 | `missions.completed` | string[] | Catalog ids already finished. Unknown ids are ignored; order is not significant. |
 | `missions.active` | string | Catalog id the runner is on, or empty when the contract is finished. A stale id is cleared. |
+| `story` | object | Optional; a missing block reconciles silently from the restored catalog, so saves written before E6-4 still load and gain story progress without replaying narration. |
+| `story.act_id` | string | Act id the block was written for; a mismatch reconciles from the catalog instead of applying stale progress. |
+| `story.active_chapter` | string | Chapter id at the front of the act; empty once complete. Only the leading contiguous run of `completed_chapters` counts. |
+| `story.completed_chapters` | string[] | Chapter ids closed so far; unknown ids are ignored and a gap stops the run, so stale later ids cannot skip a chapter. |
+| `story.fired_beats` | string[] | Beat ids already delivered in the active chapter; completed chapters count all their beats as fired. Unknown ids are ignored. |
+| `story.epilogue_played` | bool | True once the epilogue has delivered (always true for a completed act). |
+| `story.reward_paid` | bool | True once the $2,500 act reward has paid; loading never adds money. A completed act restores as already paid. |
+| `story.act_complete` | bool | Derived/restored completion flag; true when every chapter is complete. |
 | `player.position` | [x, y, z] | Floats; clamped to world bounds; y ≥ 0. |
 | `player.rotation_y` | float | Radians. |
 | `player.health` | float | 0–100. |
@@ -258,6 +275,23 @@ restores on foot, so a save taken while driving returns the player at the saved 
 the car aside when it would overlap them. Older saves without a `theft` block load with an idle
 shutter, and expiry, a lost car, or a knockout drops the target before the next autosave.
 
+### Story progress and restore ordering
+
+The `story` block stores act progress only; the contract catalog and live mission still own
+mission state. `SaveManager.load_game` brackets the restore so story state can never observe a
+half-restored catalog: it calls `StoryDirector.begin_restore()` before restoring `missions` and
+the mission runner, lets `MissionCatalog.reconcile()` settle, then calls `story.load_save_data()`
+when a non-empty `story` block is present or `story.reconcile_from_catalog()` when it is missing
+or names another act, and finally calls `story.end_restore()`. Restoring clears queued narration
+and the HUD dialogue band, so no stale subtitle survives a load.
+
+A legacy save without a `story` block derives everything from the catalog: chapters whose
+`completes_on` contract is already complete stay complete, the first unfinished chapter opens with
+its chapter-open beat marked fired, `start` beats count as fired when their contract is complete
+or is the active contract, `complete` beats count as fired when their contract is complete, and a
+completed act restores as complete with the epilogue and reward already paid. The reconciliation
+writes no money and plays no narration.
+
 ### Active shakedown runs
 
 The shakedown board saves the debtor spot, remaining time, accumulated gunpoint pressure, and
@@ -344,6 +378,7 @@ shows the mission id until the game saves that slot again.
 | Mission state (definition id, title, step, checkpoint, timer, reward flag) | Owned car street position (returns to its lot) |
 | Playtime and save timestamp | Camera orbit |
 | Owned vehicle id, paint, condition, panel damage, and wreck flag | Current pause state |
+| Story act progress (chapters, fired beats, epilogue and reward flags) | Radio power, station, track, and position (session-only) |
 | (Future) inventory, world flags | UI state, mouse capture |
 | Audio mix in `settings.json` (separate file) | Selected slot between sessions |
 | Camera sensitivity, invert Y, FOV in `camera_settings.json` (separate file) | Save thumbnails in headless runs |
@@ -406,3 +441,5 @@ state dictionary, not scene paths. See [world-streaming.md](world-streaming.md).
 | S31 | Load a garage block without `damage` or `wrecked` | The car restores at the saved condition with straight panels and is not treated as a wreck |
 | S32 | Complete First Job, start The Short Straw, save, reload | The completed set keeps First Job, The Short Straw restores at its active step, and the phone refuses to restart either one |
 | S33 | Load a save without a `missions` block, with a finished mission | The catalog derives the completion from the runner, leaves the finished contract complete, and unlocks the next |
+| S34 | Save mid-act, relaunch, and load; then finish the act, save, and reload | The `story` block restores the active chapter, completed chapters, and fired beats with no queued narration or stale subtitle; a completed act restores all chapters, epilogue, and reward-paid flags without paying again |
+| S35 | Load a save without a `story` block (or with another `act_id`) at several catalog points, including all contracts complete | Chapters derive from the restored catalog, the first unfinished chapter opens silently with its matching beats fired, no narration or epilogue plays, and no reward is paid on load |

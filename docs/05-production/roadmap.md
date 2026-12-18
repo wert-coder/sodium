@@ -211,5 +211,12 @@ tyre stacks, plus forced warehouse and workshop frontages with their own interio
 foreman and Wren the rail clerk join the contact book at 9 and 7 trust, and eight contracts
 (`Night Shift` through `Closing Book`) extend the catalog to twenty. The city now generates 3,280
 buildings, 576 enterable frontages, and 11 upper floors. The world suite holds 990 checks and
-police 254. Next: **E6-4** story act 1 and radio stations.
-Recorded mission VO, signing/notarisation, platform launch checks, and the public release remain.
+police 254. **E6-4 is complete** on 0.6.0-dev: story act 1 *The Clearing House* layers three
+chapters, fifteen narrator beats, an epilogue, sixteen VO cue hooks with silent-subtitle fallback,
+a $2,500 one-time reward, a HUD act strip, and a phone `STORY` tab over the twenty-contract
+catalog, saved in a `story` block with silent legacy reconciliation; the car radio adds KILN FM
+101.9 ("Furnace shift") beside SODIUM FM 88.4, with `Y`/D-pad Left station cycling and per-station
+resume. The radio suite grew from 72 to 131 checks, a new 249-check `story_test` suite joined CI,
+and the media set gains `story`, `radio`, and `radio_kiln` captures plus a refreshed `phone`
+capture. Next: **E6-5** fourth district and ten missions.
+Recorded mission and story VO, signing/notarisation, platform launch checks, and the public release remain.

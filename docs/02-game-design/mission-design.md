@@ -172,6 +172,72 @@ meter and lets the existing patrol, wanted, and lockdown response react. A playe
 the escape by breaking line of sight, changing vehicle, or reaching the safehouse; heat never gates
 completion by itself.
 
+## Story act 1 — The Clearing House (E6-4)
+
+**Status:** Implemented (data-driven act, three chapters, fifteen beats, epilogue, $2,500 reward)
+**Data:** `game/data/story/act1.json`, owned by `StoryDirector`
+**Selection:** Phone → `STORY` (read-only; narration follows contract start/completion signals)
+**Save:** `story` block (`act_id`, `active_chapter`, `completed_chapters`, `fired_beats`,
+`epilogue_played`, `reward_paid`, `act_complete`)
+
+The act layers over the contract catalog without adding or replacing contracts. Each chapter opens
+when the previous chapter's `completes_on` contract is finished, plays its `chapter_open` beat, and
+fires contract beats when `mission_started` or `mission_completed` names the contract. A beat fires
+at most once. Story narration queues behind contract dialogue in the HUD band (8.0 s hold, 0.6 s
+gap), and a matching WAV in `game/assets/audio/vo/` for the beat's `voice` cue plays through the
+shared Voice player; without a file the subtitle still presents silently.
+
+| Chapter | District | Opens | Beats | Closes on |
+| --- | --- | --- | --- | --- |
+| 1 — First Mile | Lowline | New run | Chapter open; complete `first_job`, `the_short_straw`, `heavy_weather`, `last_light` | `last_light` |
+| 2 — The Rent Roll | Ash Row | After Last Light | Chapter open; start and complete `rent_day`; complete `cold_wash`, `clock_out` | `clock_out` |
+| 3 — The Closing Book | Kilnworks | After Clock Out | Chapter open; complete `night_shift`, `waybill`; start and complete `closing_book` | `closing_book` |
+
+Act definition schema:
+
+```json
+{
+  "id": "act1",
+  "number": 1,
+  "title": "The Clearing House",
+  "tagline": "Every district keeps a book.",
+  "summary": "…",
+  "reward": 2500,
+  "epilogue": {"speaker": "Narrator", "text": "…", "voice": "story_act1_complete"},
+  "chapters": [
+    {
+      "id": "lowline",
+      "number": 1,
+      "title": "First Mile",
+      "district": "LOWLINE",
+      "summary": "…",
+      "completes_on": "last_light",
+      "beats": [
+        {"id": "act1_ch1_open", "at": "chapter_open", "speaker": "Narrator", "text": "…", "voice": "story_act1_ch1_open"},
+        {"id": "act1_ch1_first_job", "contract": "first_job", "at": "complete", "speaker": "Narrator", "text": "…", "voice": "story_act1_ch1_first_job"}
+      ]
+    }
+  ]
+}
+```
+
+- `at` is `chapter_open`, `start`, or `complete`; every non-open beat names a catalog contract.
+- `voice` is a logical cue (`story_*`); sixteen distinct cues are referenced in total.
+- `StoryDirector.validate_act()` rejects malformed content — non-object data, missing
+  id/title/tagline/summary/number or epilogue, a negative reward, an empty chapter list, missing
+  or duplicated chapter ids, non-positive chapter numbers, missing chapter fields, a
+  `completes_on` contract outside the catalog, empty beat lists, duplicate or reserved
+  (`epilogue`) beat ids, unknown `at` kinds, a chapter-open beat that names a contract, a beat with
+  an unknown contract or missing speaker/text/voice, a non-lowercase cue name, a missing
+  chapter-open beat, or no `complete` beat for `completes_on` — and a bad file fails closed without
+  loading.
+- Loading a save with no `story` block reconciles silently from the catalog: chapters whose
+  `completes_on` contracts are complete stay complete, the first unfinished chapter opens with its
+  chapter-open beat marked fired, its `start` beats count as fired when their contract is complete
+  or is the active catalog contract, its `complete` beats count as fired when their contract is
+  complete, and no narration, epilogue, or reward replays (a completed act restores as already
+  paid). The HUD strip and phone STORY tab carry that state forward.
+
 ## Slice mission — "First Job"
 
 **Status:** Implemented (first catalog entry; data-driven; checkpoints/retry; marker occlusion open)

@@ -12,6 +12,7 @@ const MAX_NOTIFICATIONS := 40
 const CATEGORY_MISSION := "MISSION"
 const CATEGORY_JOB := "JOB"
 const CATEGORY_CONTACT := "CONTACT"
+const CATEGORY_STORY := "STORY"
 const CATEGORY_POLICE := "POLICE"
 const CATEGORY_ECONOMY := "ECONOMY"
 const CATEGORY_SYSTEM := "SYSTEM"
@@ -71,6 +72,8 @@ func _append_notification(category: String, message: String) -> void:
 ## caller. Specific domains win over the generic money/system wording.
 static func infer_category(message: String) -> String:
 	var text := message.to_lower()
+	if text.contains("story") or text.contains("act 1") or text.contains("chapter "):
+		return CATEGORY_STORY
 	if text.contains("mission") or text.contains("checkpoint"):
 		return CATEGORY_MISSION
 	if (

@@ -9,6 +9,8 @@ var prompt_label: Label
 var speed_label: Label
 var vehicle_condition_label: Label
 var radio_label: Label
+var story_panel: PanelContainer = null
+var story_label: Label = null
 var weapon_panel: Control
 var weapon_label: Label
 var ammo_label: Label
@@ -102,6 +104,7 @@ func _ready() -> void:
 	GameState.toast.connect(toast)
 	Radio.track_changed.connect(_on_radio_changed)
 	Radio.power_changed.connect(_on_radio_power_changed)
+	Radio.station_changed.connect(_on_radio_station_changed)
 	get_viewport().size_changed.connect(_fit_toast_width)
 	_on_money_changed(GameState.money)
 	set_health(100.0)
@@ -220,6 +223,27 @@ func _build_ui() -> void:
 	police_detail_label.add_theme_font_size_override("font_size", 11)
 	police_detail_label.add_theme_color_override("font_color", Color("#9AA3B2"))
 	police_box.add_child(police_detail_label)
+
+	# Story act/chapter strip below the heat panel. StoryDirector owns the
+	# text; the HUD only presents it so the live act is readable at a glance.
+	story_panel = PanelContainer.new()
+	story_panel.name = "StoryPanel"
+	story_panel.position = Vector2(24, 210)
+	story_panel.size = Vector2(300, 36)
+	story_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	story_panel.add_theme_stylebox_override(
+		"panel", UIStyle.panel_box(UIStyle.GOLD, 8.0, 0.86)
+	)
+	story_panel.visible = false
+	root.add_child(story_panel)
+
+	story_label = Label.new()
+	story_label.name = "StoryLabel"
+	story_label.text = ""
+	story_label.clip_text = true
+	story_label.add_theme_font_size_override("font_size", 10)
+	story_label.add_theme_color_override("font_color", Color("#F5C451"))
+	story_panel.add_child(story_label)
 
 	var objective_panel := PanelContainer.new()
 	objective_panel.anchor_left = 1.0
@@ -1205,6 +1229,19 @@ func _on_radio_power_changed(_on: bool) -> void:
 	_refresh_radio()
 
 
+func _on_radio_station_changed(_station_id: String) -> void:
+	_refresh_radio()
+
+
+## Story act/chapter strip under the heat panel. Empty hides the strip.
+func set_story_line(text: String) -> void:
+	if story_label == null:
+		return
+	story_label.text = text
+	if story_panel != null:
+		story_panel.visible = not text.is_empty()
+
+
 ## Vehicle body strip above the speed readout while driving. `zone` is the
 ## worst damaged panel and is omitted when the body is straight. `state` is
 ## empty, "STEAMING", "SMOKING", or "STALLED" once engine wear reaches a band.
@@ -1454,6 +1491,8 @@ func _notification_color(category: String) -> Color:
 			return Color("#F5C451")
 		GameState.CATEGORY_CONTACT:
 			return Color("#6FE3C1")
+		GameState.CATEGORY_STORY:
+			return Color("#E8C56B")
 		GameState.CATEGORY_POLICE:
 			return Color("#FF6B72")
 		GameState.CATEGORY_ECONOMY:

@@ -21,6 +21,7 @@ const CATEGORY_COLORS := {
 	"THEFT": Color("#F0A93B"),
 	"SHAKEDOWN": Color("#C07CFF"),
 	"CONTACT": Color("#6FE3C1"),
+	"STORY": Color("#E8C56B"),
 	"POLICE": Color("#FF6B72"),
 	"ECONOMY": Color("#8FD3FF"),
 	"SYSTEM": Color("#B7C4D0"),
