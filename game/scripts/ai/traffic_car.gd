@@ -95,6 +95,15 @@ var driver_color := Color(0.2, 0.24, 0.32)
 var cruise_speed := 10.0
 var bounds := 140.0
 var road_centers: Array[float] = []
+## Authored axis road lines and carriageway widths. Empty on synthetic probes,
+## which fall back to the legacy single `road_centers` list at LANE_OFFSET.
+var road_centers_x: Array[float] = []
+var road_centers_z: Array[float] = []
+var road_widths_x: Array[float] = []
+var road_widths_z: Array[float] = []
+var _current_lane_offset := LANE_OFFSET
+var _next_lane_offset := LANE_OFFSET
+var _approach_distance := APPROACH_DISTANCE
 var sidewalk_graph: SidewalkGraph = null
 var director: TrafficDirector = null
 var turns_taken := 0
@@ -162,6 +171,21 @@ func setup(
 	body_color = color
 	bounds = bounds_value
 	set_vehicle_class(class_id)
+
+
+## Supplies the irregular street plan. `road_centers` stays populated as the
+## sorted union for legacy callers, while lane planning reads the axis lists
+## and per-road widths.
+func setup_road_axes(
+	x_centers: Array[float],
+	z_centers: Array[float],
+	x_widths: Array[float],
+	z_widths: Array[float]
+) -> void:
+	road_centers_x = x_centers.duplicate()
+	road_centers_z = z_centers.duplicate()
+	road_widths_x = x_widths.duplicate()
+	road_widths_z = z_widths.duplicate()
 
 
 func _ready() -> void:
@@ -536,7 +560,7 @@ func _physics_process(delta: float) -> void:
 	elif not _inside_reserved_turn():
 		target_speed = _sensor_speed_cap(blocker_gap, target_speed)
 	if _reverse_time <= 0.0 and _is_turning() \
-		and global_position.distance_to(_intersection_center) < TURN_SPEED_DISTANCE:
+		and global_position.distance_to(_intersection_center) < _approach_distance + 7.0:
 		target_speed = minf(target_speed, TURN_LIMIT)
 	if _reverse_time <= 0.0:
 		target_speed = minf(target_speed, _pedestrian_speed_cap(pedestrian_gap))
@@ -750,24 +774,36 @@ func recycle_to(
 	min_distance: float,
 	max_distance: float
 ) -> bool:
-	if road_centers.is_empty():
+	var x_centers := _axis_x_centers()
+	var z_centers := _axis_z_centers()
+	if x_centers.is_empty() or z_centers.is_empty():
 		return false
 	for _attempt in 14:
-		var road: float = road_centers[rng.randi_range(0, road_centers.size() - 1)]
+		var horizontal := rng.randf() < 0.5
+		var sign_value := 1.0 if rng.randf() < 0.5 else -1.0
+		var road_index: int
+		var road: float
+		var lane_offset: float
+		if horizontal:
+			road_index = rng.randi_range(0, z_centers.size() - 1)
+			road = z_centers[road_index]
+			lane_offset = _lane_magnitude_for_width(road_widths_z, road_index)
+		else:
+			road_index = rng.randi_range(0, x_centers.size() - 1)
+			road = x_centers[road_index]
+			lane_offset = _lane_magnitude_for_width(road_widths_x, road_index)
 		var along := clampf(
 			rng.randfn(0.0, bounds * 0.38),
 			-bounds + 28.0,
 			bounds - 28.0
 		)
-		var horizontal := rng.randf() < 0.5
-		var sign_value := 1.0 if rng.randf() < 0.5 else -1.0
 		var point := Vector3.ZERO
 		var lane_direction := Vector3.ZERO
 		if horizontal:
-			point = Vector3(along, 0.05, road + LANE_OFFSET * sign_value)
+			point = Vector3(along, 0.05, road + lane_offset * sign_value)
 			lane_direction = Vector3(sign_value, 0.0, 0.0)
 		else:
-			point = Vector3(road - LANE_OFFSET * sign_value, 0.05, along)
+			point = Vector3(road - lane_offset * sign_value, 0.05, along)
 			lane_direction = Vector3(0.0, 0.0, sign_value)
 		var distance := point.distance_to(center)
 		if distance < min_distance or distance > max_distance:
@@ -871,7 +907,9 @@ func _plan_next_leg() -> void:
 	_was_signal_stopped = false
 	_intersection_key = Vector2i(-1, -1)
 
-	if road_centers.is_empty():
+	var x_centers := _axis_x_centers()
+	var z_centers := _axis_z_centers()
+	if x_centers.is_empty() or z_centers.is_empty():
 		# Test probes and fallback mode: drive straight forever.
 		_next_direction = direction
 		_path.append(global_position + direction * 20.0)
@@ -880,14 +918,21 @@ func _plan_next_leg() -> void:
 	var horizontal := absf(direction.x) > 0.1
 	var sign_axis := signf(direction.x) if horizontal else signf(direction.z)
 	var origin := global_position.x if horizontal else global_position.z
-	var current_road := _nearest_road(
-		global_position.z - LANE_OFFSET * signf(direction.x)
+	var lateral_centers := z_centers if horizontal else x_centers
+	var cross_centers := x_centers if horizontal else z_centers
+	var lateral_probe := (
+		global_position.z - _current_lane_offset * signf(direction.x)
 		if horizontal
-		else global_position.x + LANE_OFFSET * signf(direction.z)
+		else global_position.x + _current_lane_offset * signf(direction.z)
+	)
+	var lateral_index := _nearest_index(lateral_centers, lateral_probe)
+	var current_road: float = lateral_centers[lateral_index]
+	_current_lane_offset = _lane_magnitude_for_width(
+		road_widths_z if horizontal else road_widths_x, lateral_index
 	)
 
 	var candidates: Array[float] = []
-	for road in road_centers:
+	for road in cross_centers:
 		if (road - origin) * sign_axis > 12.0:
 			candidates.append(road)
 	if candidates.is_empty():
@@ -902,6 +947,7 @@ func _plan_next_leg() -> void:
 
 	candidates.sort()
 	var next_road: float = candidates[0] if sign_axis > 0.0 else candidates[-1]
+	var next_index := _index_of_in(cross_centers, next_road)
 	var center := (
 		Vector3(next_road, 0.0, current_road)
 		if horizontal
@@ -909,14 +955,28 @@ func _plan_next_leg() -> void:
 	)
 	_intersection_center = center
 	_intersection_key = (
-		Vector2i(_index_of(next_road), _index_of(current_road))
+		Vector2i(next_index, lateral_index)
 		if horizontal
-		else Vector2i(_index_of(current_road), _index_of(next_road))
+		else Vector2i(lateral_index, next_index)
 	)
 
+	# The clear box is the crossing road's carriageway, not a nominal pitch.
+	var x_half := _half_width_at_x(next_road)
+	var z_half := _half_width_at_z(current_road)
+	_approach_distance = (x_half if horizontal else z_half) + 3.0
+
 	_next_direction = _choose_turn()
-	var entry := center - direction * APPROACH_DISTANCE + _lane_offset(direction)
-	var exit := center + _next_direction * EXIT_DISTANCE + _lane_offset(_next_direction)
+	var next_horizontal := absf(_next_direction.x) > 0.1
+	var exit_distance := (x_half if next_horizontal else z_half) + 3.0
+	_next_lane_offset = (
+		_lane_magnitude_at_z(center.z)
+		if next_horizontal
+		else _lane_magnitude_at_x(center.x)
+	)
+	var entry := center - direction * _approach_distance \
+		+ _offset_for(direction, _current_lane_offset)
+	var exit := center + _next_direction * exit_distance \
+		+ _offset_for(_next_direction, _next_lane_offset)
 
 	_path.append(entry)
 	if _next_direction == direction:
@@ -943,11 +1003,14 @@ func _choose_turn() -> Vector3:
 	# Ambient cars are not random walkers: each one carries a cross-city
 	# destination and picks the legal forward turn that reduces the grid
 	# distance to it. The small straight preference stops needless weaving.
-	if destination != Vector3.ZERO and not road_centers.is_empty():
+	if destination != Vector3.ZERO \
+		and not _axis_x_centers().is_empty() \
+		and not _axis_z_centers().is_empty():
 		var best := direction
 		var best_score := INF
 		for option in options:
-			var exit := _intersection_center + option * EXIT_DISTANCE + _lane_offset(option)
+			var exit := _intersection_center + option * EXIT_DISTANCE \
+				+ _lane_offset_at(option, _intersection_center)
 			var score := (
 				absf(exit.x - destination.x)
 				+ absf(exit.z - destination.z)
@@ -974,17 +1037,19 @@ func _choose_turn() -> Vector3:
 
 
 ## Picks a new map point at least one district away. Destinations come from the
-## same road-centre grid the lane follower already uses, so the route is always
+## same axis road lines the lane follower already uses, so the route is always
 ## drivable and no new pathfinding graph is needed.
 func _pick_destination() -> void:
-	if road_centers.is_empty():
+	var x_centers := _axis_x_centers()
+	var z_centers := _axis_z_centers()
+	if x_centers.is_empty() or z_centers.is_empty():
 		destination = global_position + direction * 120.0
 		return
 	var best := Vector3.ZERO
 	var best_distance := -1.0
 	for _attempt in 6:
-		var x: float = road_centers[_rng.randi_range(0, road_centers.size() - 1)]
-		var z: float = road_centers[_rng.randi_range(0, road_centers.size() - 1)]
+		var x: float = x_centers[_rng.randi_range(0, x_centers.size() - 1)]
+		var z: float = z_centers[_rng.randi_range(0, z_centers.size() - 1)]
 		var point := Vector3(x, 0.0, z)
 		var distance := point.distance_to(global_position)
 		if distance >= DESTINATION_MIN_DISTANCE:
@@ -1145,7 +1210,7 @@ func _detour_has_room(along: float, blocker: Object) -> bool:
 	if forward <= 0.0:
 		return false
 	var blocker_along := along - forward
-	return blocker_along > APPROACH_DISTANCE + DETOUR_PASS_DISTANCE + DETOUR_END_MARGIN
+	return blocker_along > _approach_distance + DETOUR_PASS_DISTANCE + DETOUR_END_MARGIN
 
 
 func _is_detour_blocker(blocker: Object) -> bool:
@@ -1202,10 +1267,74 @@ func _direction_yaw(value: Vector3) -> float:
 	return atan2(-value.x, -value.z)
 
 
+func _axis_x_centers() -> Array[float]:
+	return road_centers_x if not road_centers_x.is_empty() else road_centers
+
+
+func _axis_z_centers() -> Array[float]:
+	return road_centers_z if not road_centers_z.is_empty() else road_centers
+
+
+func _lane_magnitude_for_width(widths: Array[float], index: int) -> float:
+	if index >= 0 and index < widths.size():
+		return clampf(widths[index] * 0.214, 2.5, 3.3)
+	return LANE_OFFSET
+
+
+func _lane_magnitude_at_x(x: float) -> float:
+	var centers := _axis_x_centers()
+	if centers.is_empty():
+		return LANE_OFFSET
+	return _lane_magnitude_for_width(
+		road_widths_x, _nearest_index(centers, x)
+	)
+
+
+func _lane_magnitude_at_z(z: float) -> float:
+	var centers := _axis_z_centers()
+	if centers.is_empty():
+		return LANE_OFFSET
+	return _lane_magnitude_for_width(
+		road_widths_z, _nearest_index(centers, z)
+	)
+
+
+func _half_width_at_x(x: float) -> float:
+	var centers := _axis_x_centers()
+	if centers.is_empty():
+		return 7.0
+	var index := _nearest_index(centers, x)
+	if index < road_widths_x.size():
+		return road_widths_x[index] * 0.5
+	return 7.0
+
+
+func _half_width_at_z(z: float) -> float:
+	var centers := _axis_z_centers()
+	if centers.is_empty():
+		return 7.0
+	var index := _nearest_index(centers, z)
+	if index < road_widths_z.size():
+		return road_widths_z[index] * 0.5
+	return 7.0
+
+
+## Lane centre displacement for a travel direction, relative to the road that
+## carries that direction. The magnitude comes from that road's width.
 func _lane_offset(travel_direction: Vector3) -> Vector3:
+	return _offset_for(travel_direction, _current_lane_offset)
+
+
+func _lane_offset_at(travel_direction: Vector3, center: Vector3) -> Vector3:
 	if absf(travel_direction.x) > 0.1:
-		return Vector3(0, 0, LANE_OFFSET * signf(travel_direction.x))
-	return Vector3(-LANE_OFFSET * signf(travel_direction.z), 0, 0)
+		return _offset_for(travel_direction, _lane_magnitude_at_z(center.z))
+	return _offset_for(travel_direction, _lane_magnitude_at_x(center.x))
+
+
+func _offset_for(travel_direction: Vector3, magnitude: float) -> Vector3:
+	if absf(travel_direction.x) > 0.1:
+		return Vector3(0, 0, magnitude * signf(travel_direction.x))
+	return Vector3(-magnitude * signf(travel_direction.z), 0, 0)
 
 
 func _bezier(a: Vector3, control: Vector3, b: Vector3, t: float) -> Vector3:
@@ -1219,17 +1348,20 @@ func _snap_axis(value: Vector3) -> Vector3:
 	return Vector3(0, 0, signf(value.z))
 
 
-func _nearest_road(value: float) -> float:
-	var best := road_centers[0]
-	for road in road_centers:
-		if absf(road - value) < absf(best - value):
-			best = road
+func _nearest_index(centers: Array[float], value: float) -> int:
+	var best := 0
+	var best_distance := INF
+	for index in centers.size():
+		var distance := absf(centers[index] - value)
+		if distance < best_distance:
+			best_distance = distance
+			best = index
 	return best
 
 
-func _index_of(value: float) -> int:
-	for index in road_centers.size():
-		if is_equal_approx(road_centers[index], value):
+func _index_of_in(centers: Array[float], value: float) -> int:
+	for index in centers.size():
+		if is_equal_approx(centers[index], value):
 			return index
 	return 0
 
@@ -1253,7 +1385,7 @@ func _update_reservation(along: float, hold_for_light: bool) -> void:
 	if director == null:
 		_waiting = false
 		return
-	if along > 0.0 and along < RESERVE_DISTANCE:
+	if along > 0.0 and along < _approach_distance * 2.0:
 		if director.request(_intersection_key, self):
 			_has_reservation = true
 			_waiting = false
@@ -1272,12 +1404,12 @@ func _signal_state_for_approach() -> int:
 ## Cars stop before the stop line on red, and on yellow unless they are close
 ## enough to clear the intersection safely.
 func _must_stop_for_signal(along: float, state: int) -> bool:
-	if along <= STOP_DISTANCE:
+	if along <= _approach_distance:
 		return false
 	if state == TrafficDirector.LIGHT_GREEN:
 		return false
 	if state == TrafficDirector.LIGHT_YELLOW:
-		return along > SIGNAL_COMMIT_DISTANCE
+		return along > _approach_distance + 3.0
 	return true
 
 
@@ -1319,6 +1451,7 @@ func _complete_leg() -> void:
 	_release_reservation()
 	_waiting = false
 	direction = _next_direction
+	_current_lane_offset = _next_lane_offset
 	if destination != Vector3.ZERO and global_position.distance_to(destination) < 28.0:
 		_pick_destination()
 	_plan_next_leg()

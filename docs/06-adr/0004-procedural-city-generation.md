@@ -20,6 +20,10 @@ mission code.
 
 > **Update (E2-12):** the grid grew to 31 × 31 blocks. The runtime-procedural decision, the
 > deterministic seed, and the separation from gameplay are unchanged.
+>
+> **Update (E6-3 prerequisite):** the uniform pitch was replaced by authored per-axis block and
+> road tables. The city is still generated at runtime from a deterministic seed and still
+> separates layout from gameplay; see [ADR-0008](0008-authored-irregular-street-plan.md).
 
 ## Options considered
 

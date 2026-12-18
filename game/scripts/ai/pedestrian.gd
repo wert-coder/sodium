@@ -1291,11 +1291,20 @@ func set_population_active(active: bool) -> void:
 		_nearby_cars.clear()
 		_nearby_people.clear()
 		_pause_walker(true)
-		if state == State.WALK or state == State.IDLE or state == State.FLEE:
-			state = State.WALK
-		_set_panic_mark(false)
+		# Posted vendors and staged walkers keep their duty state while the
+		# crowd is asleep; waking them as ordinary walkers would send a
+		# vendor off the cart the moment the player comes into range.
+		if not _vendor_duty and not _post_duty:
+			if state == State.WALK or state == State.IDLE or state == State.FLEE:
+				state = State.WALK
+			_set_panic_mark(false)
 	elif state == State.WALK and (path.is_empty() or path_index >= path.size()):
-		_choose_destination()
+		if _vendor_duty:
+			_enter_vendor_post()
+		elif _post_duty:
+			_enter_post()
+		else:
+			_choose_destination()
 
 
 func set_population_visible(visible_now: bool) -> void:

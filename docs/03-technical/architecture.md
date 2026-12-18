@@ -185,7 +185,7 @@ from the gameplay dependency map above.
 | `vehicle.gd` | Driven-car loop: action mapping, pure drivetrain/dynamics step, collision-checked velocity, rpm engine/tyre/skid audio, directional condition damage, car-to-car push/spin/stun, crash feedback | Spawn itself, run AI, or charge the player |
 | `car.gd` | Parked paint, `cars` registration, built-on-entry `DrivenRig`, four suspension rays, wheel steer/spin, body heave/pitch/roll, dent patches, light dimming, skid FX | Spawn itself; manage traffic; move the collision shape with the cosmetic body |
 | `skid_fx.gd` | World-space tyre-mark ring buffer and capped billboard smoke pool | Own vehicle state or audio |
-| `city_generator.gd` | 31 × 31 immutable block specs, districts, global ground/paint, ambient spawns, cell planning API, hashed browse/break errands, and bounded street-vendor staffing | Hold gameplay state or build cells directly |
+| `city_generator.gd` | 31 × 31 immutable block specs from authored per-axis street tables, spatial districts, global ground/paint, ambient spawns, cell planning API, hashed browse/break errands, and bounded street-vendor staffing | Hold gameplay state or build cells directly |
 | `city_cell_plan.gd` | Pure per-cell data (slabs, buildings, windows, storefronts, curbs, lights, neon, park/street benches, café furniture, vendor carts and services) | Create nodes or resources |
 | `city_cell.gd` | One cell's static geometry and collision | Own gameplay actors or global systems |
 | `city_streamer.gd` | Load/unload policy, worker planning, frame budget, streaming stats | Modify cells, actors, or mission state |

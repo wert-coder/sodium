@@ -49,7 +49,7 @@ const DISTRICT_TINTS := [
 	Color(0.130, 0.105, 0.085),
 ]
 ## Thirty roads cross the grid in each direction. Index 0 is the north/west
-## edge, matching CityGenerator.road_centers ascending from -EXTENT.
+## road, matching the surveyed road centres from west/north to east/south.
 const AVENUE_NAMES := [
 	"WESTGATE AVE", "FOUNDRY AVE", "CANAL AVE", "PARK AVE", "5TH AVE",
 	"4TH AVE", "3RD AVE", "2ND AVE", "1ST AVE", "CENTRAL AVE", "MAIN AVE",
@@ -86,17 +86,25 @@ static func draw_city(
 	var footprint := Rect2(city_origin - Vector2(half, half), Vector2(half, half) * 2.0)
 	canvas.draw_rect(footprint, ROAD_FILL)
 
-	var block_size := CityGenerator.BLOCK_SIZE * pixels_per_meter
-	var block_extent := Vector2(block_size, block_size) * 0.5
-	var offset := (CityGenerator.GRID_SIZE - 1) * CityGenerator.PITCH * 0.5
+	# Each block draws its own planned footprint, so narrow side-street lots
+	# and deep rail parcels read on the map exactly as they stand in the world.
 	for column in CityGenerator.GRID_SIZE:
 		for row in CityGenerator.GRID_SIZE:
-			var world := Vector2(
-				column * CityGenerator.PITCH - offset,
-				row * CityGenerator.PITCH - offset
-			)
-			var screen := origin + (world - center) * pixels_per_meter
-			var rect := Rect2(screen - block_extent, Vector2(block_size, block_size))
+			var rect := Rect2()
+			if city != null:
+				rect = _world_rect_to_screen(
+					city.block_rect(column, row), center, origin, pixels_per_meter
+				)
+			else:
+				var world := Vector2(
+					(column - CityGenerator.CENTER_INDEX) * CityGenerator.PITCH,
+					(row - CityGenerator.CENTER_INDEX) * CityGenerator.PITCH
+				)
+				var screen := origin + (world - center) * pixels_per_meter
+				var block_extent := Vector2(
+					CityGenerator.BLOCK_SIZE, CityGenerator.BLOCK_SIZE
+				) * (0.5 * pixels_per_meter)
+				rect = Rect2(screen - block_extent, block_extent * 2.0)
 			if view_rect.size.x > 0.0 and not view_rect.intersects(rect):
 				continue
 			canvas.draw_rect(rect, BLOCK_FILL)
@@ -117,7 +125,9 @@ static func _draw_road_lines(
 	view_rect: Rect2
 ) -> void:
 	var half := EXTENT * pixels_per_meter
-	for road_x in city.road_centers:
+	var x_roads := city.road_centers_x if not city.road_centers_x.is_empty() else city.road_centers
+	var z_roads := city.road_centers_z if not city.road_centers_z.is_empty() else city.road_centers
+	for road_x in x_roads:
 		var screen_x := origin.x + (road_x - center.x) * pixels_per_meter
 		if view_rect.size.x > 0.0 and (screen_x < view_rect.position.x or screen_x > view_rect.end.x):
 			continue
@@ -129,7 +139,7 @@ static func _draw_road_lines(
 			9.0,
 			true
 		)
-	for road_z in city.road_centers:
+	for road_z in z_roads:
 		var screen_y := origin.y + (road_z - center.y) * pixels_per_meter
 		if view_rect.size.y > 0.0 and (screen_y < view_rect.position.y or screen_y > view_rect.end.y):
 			continue
@@ -313,8 +323,10 @@ static func draw_street_labels(
 	var font := ThemeDB.fallback_font
 	var size := 10
 	var step := 360.0
-	for index in city.road_centers.size():
-		var road_z: float = city.road_centers[index]
+	var z_roads := city.road_centers_z if not city.road_centers_z.is_empty() else city.road_centers
+	var x_roads := city.road_centers_x if not city.road_centers_x.is_empty() else city.road_centers
+	for index in z_roads.size():
+		var road_z: float = z_roads[index]
 		var screen_y := origin.y + (road_z - center.y) * pixels_per_meter
 		if view_rect.size.y > 0.0 and (screen_y < view_rect.position.y - 8.0 or screen_y > view_rect.end.y + 8.0):
 			continue
@@ -326,8 +338,8 @@ static func draw_street_labels(
 			if view_rect.size.x > 0.0 and (screen_x < view_rect.position.x or screen_x > view_rect.end.x):
 				continue
 			_draw_label(canvas, font, name, Vector2(screen_x, screen_y - 5.0), size)
-	for index in city.road_centers.size():
-		var road_x: float = city.road_centers[index]
+	for index in x_roads.size():
+		var road_x: float = x_roads[index]
 		var screen_x := origin.x + (road_x - center.x) * pixels_per_meter
 		if view_rect.size.x > 0.0 and (screen_x < view_rect.position.x - 8.0 or screen_x > view_rect.end.x + 8.0):
 			continue
@@ -354,13 +366,10 @@ static func draw_district_labels(
 	if city == null or pixels_per_meter < 0.75:
 		return
 	var font := ThemeDB.fallback_font
-	var step := CityGenerator.PITCH * 6
 	for i in range(0, CityGenerator.GRID_SIZE, 6):
 		for j in range(0, CityGenerator.GRID_SIZE, 6):
-			var world := Vector2(
-				(i - CityGenerator.CENTER_INDEX) * CityGenerator.PITCH,
-				(j - CityGenerator.CENTER_INDEX) * CityGenerator.PITCH
-			)
+			var block_position := city.block_center(i, j)
+			var world := Vector2(block_position.x, block_position.z)
 			var screen := origin + (world - center) * pixels_per_meter
 			if view_rect.size.x > 0.0 and not view_rect.has_point(screen):
 				continue

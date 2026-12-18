@@ -1,7 +1,7 @@
 # Roadmap
 
 **Status:** Active
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-18
 **Planning assumption:** one developer working 10–15 hours/week with AI assistance. Calendar
 estimates are ranges, not promises. Content scope may shrink; quality gates may not.
 
@@ -191,15 +191,19 @@ compliance.
 **Phase 4 — Content build (0.6 in progress).** Phase 3 shipped the Lowline vertical slice: six
 authored contracts with dialogue, VO cue hooks, and branching approaches; two contacts with saved
 trust; the Lowline street and wider prop kits; club and hotel interiors; the lit landmark tower;
-and the unsigned demo pipeline. **E6-1 is complete** on 0.6.0-dev: the residential ring is Ash
-Row, with the 43.5 m Ash Clock tower replacing its plaza fountain, a residential kerb kit
-(wheelie bins, notice boards, post boxes, plus news boxes, bike racks, and utility cabinets), six
-new contracts from Mara and Nell (`Rent Day` through `Clock Out`), a `giver` field that credits the
-right contact on completion, four contacts in the phone, and a twelve-contract catalog. The world
-suite holds 878 checks and police 254. **E6-2 is complete** on 0.6.0-dev: five drivable vehicle
-classes (sedan, coupe, muscle, van, and motorbike) with original procedural bodies, class-aware
-handling and damage scales, a turning bike fork and rider, multi-class parked and ambient traffic
-mixes, a five-row used-car lot and class-persisting garage, class-named driving HUD, class door
-geometry, scaled chop-shop payouts, and the 374-check `vehicle_class_test` suite. Next: **E6-3**
-third district and eight missions, then E6-4 story act 1 and radio stations. Recorded mission VO,
-signing/notarisation, platform launch checks, and the public release remain.
+and the unsigned demo pipeline. **E6-1 is complete** on 0.6.0-dev: Ash Row holds the west and north
+residential terraces, with the 43.5 m Ash Clock tower replacing its plaza fountain, a residential
+kerb kit (wheelie bins, notice boards, post boxes, plus news boxes, bike racks, and utility
+cabinets), six new contracts from Mara and Nell (`Rent Day` through `Clock Out`), a `giver` field
+that credits the right contact on completion, four contacts in the phone, and a twelve-contract
+catalog. The world suite holds 878 checks and police 254. **E6-2 is complete** on 0.6.0-dev: five
+drivable vehicle classes (sedan, coupe, muscle, van, and motorbike) with original procedural
+bodies, class-aware handling and damage scales, a turning bike fork and rider, multi-class parked
+and ambient traffic mixes, a five-row used-car lot and class-persisting garage, class-named
+driving HUD, class door geometry, scaled chop-shop payouts, and the 374-check `vehicle_class_test`
+suite. The uniform grid has been replaced by an authored street survey ahead of E6-3: per-axis
+block and road tables (34–47 m blocks, 9.5–21.5 m roads), a spatial district table, typology
+massing (towers, perimeter courts, rowhouse terraces, sheds), 3,281 buildings, 574 enterable
+frontages, 11 upper floors, and width-aware traffic lanes, with all pinned slice anchors intact.
+Next: **E6-3** third district and eight missions, then E6-4 story act 1 and radio stations.
+Recorded mission VO, signing/notarisation, platform launch checks, and the public release remain.

@@ -48,11 +48,11 @@ officer recalls to its home corner.
 
 ## District mapping
 
-`CityGenerator.block_at_world()` converts an XZ position to clamped block coordinates using the
-same 54 m pitch as the city, and `district_at_world()` resolves the district from that block.
-The existing district rule is unchanged: downtown inside roughly 3.5 blocks, commercial to 8.5,
-residential to 14, and industrial outside that. This keeps heat attached to the place a crime
-happened without adding a parallel map.
+`CityGenerator.block_at_world()` finds the nearest X and Z block centres in the authored street
+tables, and `district_at_world()` resolves the district from that block. District membership is a
+spatial table rather than a radius rule: downtown and Lowline fill the centre and south seam,
+residential owns the west and north, and industry owns the east and south rail belt. This keeps
+heat attached to the place a crime happened without adding a parallel map.
 
 ## Director
 

@@ -61,8 +61,9 @@ through the docks. The game begins at dusk and the slice holds that moment perma
 
 The city is a grid of blocks separated by roads, interrupted by a diagonal avenue, a waterfront,
 a rail corridor, and elevated highways. The full game targets **four districts** within roughly
-**4 km²**. The current build is a **31 × 31-block greybox city** (~1.66 km across) that
-already contains all four district characters — see [world-design.md](world-design.md).
+**4 km²**. The current build is a **31 × 31-block greybox city** (~1.66 km across) with an
+authored, irregular street plan; the diagonal avenue remains a full-game target. It already
+contains all four district characters — see [world-design.md](world-design.md).
 
 ### 4.3 Traversal
 
@@ -184,8 +185,8 @@ damage taken. Truck and boat remain later milestones.
 - Current: a 160-walker pool on a 3,844-node sidewalk graph with 3,600 painted crossings, seeded
   destinations and idle pauses, local avoidance around the player and cars, aimed-weapon panic,
   and solid collision against cars. Twenty-four start around the spawn and safehouse. Walkers
-  within 135 m simulate, walkers beyond 165 m sleep, walkers beyond 220 m hide, and hidden walkers
-  recycle into the local ring to hold a 48-active target.
+  within 115 m simulate, walkers beyond 165 m sleep, walkers beyond 220 m hide, and hidden walkers
+  recycle into the local ring to hold a 32-active target.
 - Full game: schedule-based destinations, small group conversations, phone use, umbrellas in rain,
   and signal-aware crossing queues.
 

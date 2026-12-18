@@ -102,9 +102,9 @@ func _check_tier_math() -> void:
 func _check_world_mapping() -> void:
 	_check(city.block_at_world(Vector3.ZERO) == Vector2i(15, 15), "world origin maps to the centre block")
 	_check(
-		city.block_at_world(Vector3(CityGenerator.PITCH * 2.0, 0.0, -CityGenerator.PITCH * 3.0))
-		== Vector2i(17, 12),
-		"block mapping follows the city pitch"
+		city.block_at_world(city.block_center(20, 20)) == Vector2i(20, 20)
+		and city.block_rect(20, 20).size != Vector2(40.0, 40.0),
+		"block mapping follows the surveyed block centres and footprints"
 	)
 	_check(
 		city.block_at_world(Vector3(99999.0, 0.0, -99999.0)) == Vector2i(30, 0),
@@ -617,8 +617,11 @@ func _check_cruisers() -> void:
 
 
 func _near_road(world_position: Vector3) -> bool:
-	for road in city.road_centers:
-		if absf(world_position.x - road) <= 4.5 or absf(world_position.z - road) <= 4.5:
+	for road in city.road_centers_x:
+		if absf(world_position.x - road) <= 4.5:
+			return true
+	for road in city.road_centers_z:
+		if absf(world_position.z - road) <= 4.5:
 			return true
 	return false
 
@@ -1146,6 +1149,12 @@ func _check_main_wiring() -> void:
 	# A roadblock sleeps with physics off, so this also proves entry wakes it.
 	var stolen := PoliceCruiser.new()
 	stolen.name = "StolenRoadblock"
+	stolen.setup_road_axes(
+		main_police.city.road_centers_x,
+		main_police.city.road_centers_z,
+		main_police.city.road_widths_x,
+		main_police.city.road_widths_z
+	)
 	stolen.setup_roadblock(
 		main_police.city.road_centers,
 		main_police.city.sidewalk_graph,

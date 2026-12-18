@@ -34,6 +34,74 @@ var _pitch := 0.0
 var _radius := 0.0
 var _origin_offset := 0.0
 var _block_nodes: Array = []
+## Irregular layout tables. Empty for the legacy uniform `build`.
+var _layout_centers_x: Array[float] = []
+var _layout_centers_z: Array[float] = []
+var _layout_half_x: Array[float] = []
+var _layout_half_z: Array[float] = []
+var _layout_rects: Array[Rect2] = []
+
+
+## Builds the real city graph from per-block footprints. The plan already
+## carries an X and a Z centre and size per block, so corners sit 1.5 m inside
+## each slab and crossings still meet only at the painted intersections.
+func build_layout(block_rects: Array[Rect2], grid_size: int) -> void:
+	astar.clear()
+	points.clear()
+	block_centers.clear()
+	crossing_edges.clear()
+	_block_nodes.clear()
+	edge_count = 0
+	_grid_size = grid_size
+	_block_size = 0.0
+	_pitch = 0.0
+	_radius = 0.0
+	_origin_offset = 0.0
+	_layout_centers_x.clear()
+	_layout_centers_z.clear()
+	_layout_half_x.clear()
+	_layout_half_z.clear()
+	_layout_rects.clear()
+
+	if block_rects.size() != grid_size * grid_size:
+		return
+	for i in grid_size:
+		var column: Array = []
+		for j in grid_size:
+			var rect := block_rects[i * grid_size + j]
+			_layout_rects.append(rect)
+			var center_2d := rect.get_center()
+			if j == 0:
+				_layout_centers_x.append(center_2d.x)
+				_layout_half_x.append(rect.size.x * 0.5)
+			if i == 0:
+				_layout_centers_z.append(center_2d.y)
+				_layout_half_z.append(rect.size.y * 0.5)
+			var center := Vector3(center_2d.x, SIDEWALK_Y, center_2d.y)
+			block_centers.append(center)
+			var radius_x := rect.size.x * 0.5 - NODE_INSET
+			var radius_z := rect.size.y * 0.5 - NODE_INSET
+
+			var ids: Array[int] = []
+			for corner in 4:
+				var corner_offset: Vector3 = CORNER_OFFSETS[corner]
+				var point := center + Vector3(
+					corner_offset.x * radius_x, 0.0,
+					corner_offset.z * radius_z
+				)
+				var id := points.size()
+				points.append(point)
+				astar.add_point(id, point)
+				ids.append(id)
+			column.append(ids)
+
+			_connect(ids[0], ids[1])
+			_connect(ids[1], ids[2])
+			_connect(ids[2], ids[3])
+			_connect(ids[3], ids[0])
+		_block_nodes.append(column)
+
+	_connect_crossings(grid_size)
 
 
 func build(road_centers: Array[float], grid_size: int, block_size: float, pitch: float) -> void:
@@ -43,6 +111,11 @@ func build(road_centers: Array[float], grid_size: int, block_size: float, pitch:
 	crossing_edges.clear()
 	_block_nodes.clear()
 	edge_count = 0
+	_layout_centers_x.clear()
+	_layout_centers_z.clear()
+	_layout_half_x.clear()
+	_layout_half_z.clear()
+	_layout_rects.clear()
 	_grid_size = grid_size
 	_block_size = block_size
 	_pitch = pitch
@@ -78,6 +151,15 @@ func build(road_centers: Array[float], grid_size: int, block_size: float, pitch:
 			_connect(ids[3], ids[0])
 		_block_nodes.append(column)
 
+	for i in grid_size:
+		_layout_centers_x.append(i * pitch - _origin_offset)
+		_layout_centers_z.append(i * pitch - _origin_offset)
+		_layout_half_x.append(block_size * 0.5)
+		_layout_half_z.append(block_size * 0.5)
+	_connect_crossings(grid_size)
+
+
+func _connect_crossings(grid_size: int) -> void:
 	for i in grid_size:
 		for j in grid_size:
 			if i + 1 < grid_size:
@@ -122,15 +204,30 @@ func block_of_node(id: int) -> int:
 	return id / 4
 
 
-## Block index containing a world position, using the same grid rounding as
+## Block index containing a world position, using the same plan tables as
 ## [method sidewalk_height]. Trip planning uses this to reject errands on the
 ## walker's current block without a nearest-node search.
 func block_of_position(position: Vector3) -> int:
 	if _grid_size <= 0:
 		return -1
+	if _layout_centers_x.size() == _grid_size and _layout_centers_z.size() == _grid_size:
+		var i := _nearest_layout_index(_layout_centers_x, position.x)
+		var j := _nearest_layout_index(_layout_centers_z, position.z)
+		return i * _grid_size + j
 	var i := clampi(roundi((position.x + _origin_offset) / _pitch), 0, _grid_size - 1)
 	var j := clampi(roundi((position.z + _origin_offset) / _pitch), 0, _grid_size - 1)
 	return i * _grid_size + j
+
+
+func _nearest_layout_index(centers: Array[float], value: float) -> int:
+	var best := 0
+	var best_distance := INF
+	for index in centers.size():
+		var distance := absf(centers[index] - value)
+		if distance < best_distance:
+			best_distance = distance
+			best = index
+	return best
 
 
 func point(id: int) -> Vector3:
@@ -180,6 +277,16 @@ func is_crossing(a: int, b: int) -> bool:
 ## road surface everywhere else.
 func sidewalk_height(position: Vector3) -> float:
 	if _grid_size <= 0:
+		return ROAD_Y
+	if _layout_centers_x.size() == _grid_size and _layout_centers_z.size() == _grid_size:
+		var i := _nearest_layout_index(_layout_centers_x, position.x)
+		var j := _nearest_layout_index(_layout_centers_z, position.z)
+		var center := block_centers[i * _grid_size + j]
+		if (
+			absf(position.x - center.x) <= _layout_half_x[i]
+			and absf(position.z - center.z) <= _layout_half_z[j]
+		):
+			return SIDEWALK_Y
 		return ROAD_Y
 	var i := clampi(roundi((position.x + _origin_offset) / _pitch), 0, _grid_size - 1)
 	var j := clampi(roundi((position.z + _origin_offset) / _pitch), 0, _grid_size - 1)

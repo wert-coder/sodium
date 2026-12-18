@@ -319,8 +319,10 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
 - Deterministic `RandomNumberGenerator` seeded with `20261114`. All random decisions (buildings,
   neon, ambient spawns) happen once during `generate()`, before any cell can be requested, so load
   order cannot change the city.
-- 31 × 31 blocks, 40 m plot, 14 m roads, 54 m pitch, within a 1.66 km × 1.66 km footprint.
-  Block (15, 15) is anchored at the origin so the original slice coordinates do not move.
+- 31 × 31 blocks within a 1.66 km × 1.66 km footprint, tiling exactly from −830 m to +830 m.
+  Block centres and widths come from per-axis authored tables (34–47 m blocks, 9.5–21.5 m roads,
+  core roads 14 m), so the plan is irregular while the 31 × 31 indexing API stays fixed. Block
+  (15, 15) is anchored at the origin so the original slice coordinates do not move.
 - Static block content is split into 196 128 m × 128 m cells (14 × 14) around the origin.
   `CityGenerator` stores immutable block specs; `plan_cell()` clips sidewalks and curbs with
   `Rect2.intersection` and assigns buildings, streetlights, and neon by centre position. Planning
@@ -332,10 +334,12 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
   A cell is fully built while detached, then added, so partial cells are never visible.
 - The initial resident set (six cells at spawn) loads synchronously before the first frame.
 - One ground body (3,000 × 3,000 m) whose visual top matches its collision surface at y = 0.
-- One sidewalk slab per block (40 × 40 m, 0.12 m above the road) with matching static collision
-  and a raised curb ring. Slabs and curbs that cross a cell boundary are clipped to each cell.
-- 1–6 tiered buildings per block, 8–150 m tall, with matching static collision, window grids,
-  ground-floor storefronts, rooftop props, and optional neon.
+- One sidewalk slab per block (the block's own width and depth, 0.12 m above the road) with
+  matching static collision and a raised curb ring. Slabs and curbs that cross a cell boundary are
+  clipped to each cell.
+- 1–8 tiered buildings per block, 8–150 m tall, massed by district typology (towers, commercial
+  perimeter courts, rowhouse terraces, industrial sheds), with matching static collision, window
+  grids, ground-floor storefronts, rooftop props, and optional neon.
 - Neon facade strips on downtown/commercial blocks (emissive material), batched by colour.
   Lowline adds a continuous neon band above its shopfronts and projecting blade lightboxes.
 - `DISTRICT_STREET_STYLE` owns the per-district awning and sign palettes, their odds, and the neon
@@ -495,9 +499,9 @@ to keep material count low.
   car. Local steering avoids the player (2.2 m) and cars (3.0 m), and the feet follow sidewalk
   height 0.12 m versus road height 0.0 m. See [ai-traffic.md](ai-traffic.md).
 - The 160-walker pool is distance-tiered. `CityGenerator.refresh_crowd()` runs at 2 Hz and marks
-  walkers within 135 m active, walkers past 165 m dormant, and walkers past 220 m invisible.
+  walkers within 115 m active, walkers past 165 m dormant, and walkers past 220 m invisible.
   Dormant walkers keep their route but skip physics, perception, animation, and collision; hidden
-  walkers can be recycled onto sidewalk nodes 105–135 m from the player, six per refresh, until 48
+  walkers can be recycled onto sidewalk nodes 90–112 m from the player, six per refresh, until 32
   are active. Walkers held by melee, defeated, or placed by a debug helper are exempt from
   recycling. `crowd_stats()` exposes total/active/visible/relocation counts to the smoke test.
 - All three humanoid bodies feed `CharacterAnimState` once per frame. The shared machine applies
@@ -868,9 +872,9 @@ buildings and vehicles, and walk through pedestrians.
 ## 11. Performance
 
 Targets and measurement method are in [performance-budgets.md](performance-budgets.md). Slice
-expectations: < 250 draw calls, < 300k triangles, 48 traffic cars + 160 pooled / 48 active pedestrians, one shadowed
-directional light, no real-time GI. Streaming is limited to one cell per frame and 7 ms p95 of
-main-thread work, with a one-frame ceiling; planning runs on workers.
+expectations: < 250 draw calls, < 300k triangles, 48 traffic cars + 160 pooled / 32 active
+pedestrians, one shadowed directional light, no real-time GI. Streaming is limited to one cell per
+frame and 7 ms p95 of main-thread work, with a one-frame ceiling; planning runs on workers.
 
 ## 12. Testing and CI
 

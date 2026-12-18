@@ -16,12 +16,128 @@ extends Node3D
 enum District { DOWNTOWN, COMMERCIAL, RESIDENTIAL, INDUSTRIAL }
 
 const GRID_SIZE := 31
+## Compatibility aliases for probes and older tools. The real city is not a
+## uniform grid any more: each axis has its own block centres and widths, and
+## each road has its own carriageway width. These constants stay because a
+## synthetic probe still needs a nominal block and pitch.
 const BLOCK_SIZE := 40.0
 const ROAD_WIDTH := 14.0
 ## Face height from asphalt to curb top. The sidewalk slab is 0.12 m, leaving
 ## the curb 4 cm proud so its top face cannot z-fight the slab.
 const CURB_HEIGHT := 0.16
 const PITCH := BLOCK_SIZE + ROAD_WIDTH
+
+## The authored street plan. X and Z are independent so the city grows like a
+## real survey: old arterial roads keep their width, side streets narrow, and
+## block depths vary with what was built on them. Index i/j still addresses a
+## block, but its centre and size come from these tables instead of i * PITCH.
+const BLOCK_CENTERS_X := [
+	-808.75, -748.75, -691.00, -639.00, -585.00, -537.00,
+	-486.00, -430.00, -372.88, -320.00, -268.62, -213.25,
+	-162.00, -108.00, -54.00, 0.00, 54.00, 108.00,
+	162.00, 216.00, 267.62, 321.62, 373.38, 423.50,
+	475.12, 533.88, 595.25, 653.62, 707.75, 761.12,
+	811.38,
+]
+const BLOCK_WIDTHS_X := [
+	42.50, 43.50, 38.50, 37.00, 35.50, 34.00,
+	40.00, 44.00, 38.75, 37.00, 35.75, 34.00,
+	40.00, 40.00, 40.00, 40.00, 40.00, 40.00,
+	40.00, 40.00, 44.25, 40.25, 39.75, 36.00,
+	34.25, 40.25, 47.00, 45.25, 42.00, 41.75,
+	37.25,
+]
+const ROAD_CENTERS_X := [
+	-779.00, -718.62, -664.62, -611.62, -560.62, -513.00,
+	-459.00, -400.12, -346.00, -294.00, -240.50, -189.12,
+	-135.00, -81.00, -27.00, 27.00, 81.00, 135.00,
+	189.00, 240.75, 295.62, 347.62, 399.38, 449.75,
+	503.00, 562.88, 624.88, 681.50, 734.50, 787.38,
+]
+const ROAD_WIDTHS_X := [
+	17.00, 16.75, 14.25, 17.75, 13.25, 14.00,
+	14.00, 15.75, 15.00, 15.00, 20.50, 14.25,
+	14.00, 14.00, 14.00, 14.00, 14.00, 14.00,
+	14.00, 9.50, 11.75, 11.75, 12.25, 16.50,
+	21.50, 17.75, 12.25, 10.50, 11.50, 10.75,
+]
+const BLOCK_CENTERS_Z := [
+	-806.88, -745.75, -691.62, -640.25, -586.12, -541.50,
+	-495.38, -443.50, -385.50, -328.00, -273.25, -216.25,
+	-162.00, -108.00, -54.00, 0.00, 54.00, 108.00,
+	166.25, 219.62, 273.25, 326.75, 378.75, 430.62,
+	479.25, 531.75, 586.12, 646.12, 703.88, 756.50,
+	809.00,
+]
+const BLOCK_WIDTHS_Z := [
+	46.25, 41.50, 37.25, 37.00, 34.25, 34.00,
+	39.25, 45.50, 43.00, 39.50, 39.00, 35.00,
+	40.00, 40.00, 40.00, 40.00, 40.00, 40.00,
+	34.00, 40.75, 45.50, 42.50, 40.50, 39.75,
+	34.50, 34.00, 37.75, 43.75, 42.75, 42.00,
+	42.00,
+]
+const ROAD_CENTERS_Z := [
+	-775.12, -717.62, -665.88, -612.50, -563.75, -519.75,
+	-471.00, -413.88, -355.88, -300.50, -243.75, -190.38,
+	-135.00, -81.00, -27.00, 27.00, 81.00, 138.62,
+	191.25, 245.25, 300.75, 353.25, 404.88, 456.25,
+	505.62, 558.00, 614.62, 675.25, 730.38, 782.75,
+]
+const ROAD_WIDTHS_Z := [
+	17.25, 14.75, 14.25, 18.50, 10.50, 9.50,
+	9.50, 13.75, 16.25, 15.50, 20.00, 16.75,
+	14.00, 14.00, 14.00, 14.00, 14.00, 21.25,
+	16.00, 10.50, 9.50, 10.50, 11.75, 11.50,
+	18.25, 18.50, 19.25, 14.50, 10.25, 10.50,
+]
+## The plan tiles exactly from -830 to +830 on both axes.
+const CITY_EXTENT := 830.0
+## District boundaries are spatial, not radial rings: downtown grew around the
+## old crossing, Ash Row holds the west terraces, industry owns the east and
+## south rail belt, and commercial streets fill the seams. One row per Z block,
+## one character per X block.
+const DISTRICT_ROWS := [
+	"RRRRRRRRRRRRRRRRRRRRRRIIIIIIIII",
+	"RRRRRRRRRRRRRRRRDDRRRIIIIIIIIII",
+	"RRRRRRRRRRRRRRDDDDDDIIIIIIIIIII",
+	"RRRRRRRRRRRRDDDDDDDIIIIIIIIIIII",
+	"RRRRRRRRRRRRDDDDDDDIIIIIIIIIIII",
+	"RRRRRRRRRRRRDDDDDDDDDIIIIIIIIII",
+	"RRRRRRRRRRRRRRDDDDDDDDDIIIIIIII",
+	"RRRRRRRRRRRRRRDDDDDDDDDIIIIIIII",
+	"RRRRRRRRRRRRRDDDDDDDDDDIIIIIIII",
+	"RRRRRRRRRRRRRDDDDDDDDDDIIIIIIII",
+	"RRRRRRRRRRRRRDDDDDDDDDDDIIIIIII",
+	"RRRRRRRRRRRRRRDDDDDDDDDDDIIIIII",
+	"RRRRRRRRRRRRRRDDDDDDDDDDDIIIIII",
+	"RRRRRRRRRRRRDDDDDDDDDDDIIIIIIII",
+	"RRRRRRRRRRDDDDDDDDDDDIIIIIIIIII",
+	"RRRRRRRRRRDDDDDDDDDDIIIIIIIIIII",
+	"RRRRRRRRRRDDDDDDDDDDIIIIIIIIIII",
+	"RRRRRRRRRRRRCCDDCDDDDIIIIIIIIII",
+	"RRRRRRRRRRRCCCCCCCCDDIIIIIIIIII",
+	"RRRRRRRRRRRCCCCCCCCDIIIIIIIIIII",
+	"RRRRRRRRRRRCCCCCCCCCIIIIIIIIIII",
+	"RRRRRRRRRRRCCCCCCCCCCCIIIIIIIII",
+	"RRRRRRRRRRRRCCCCCCCCCCCCIIIIIII",
+	"RRRRRRRRRRRRCCCCCCCCCCCCCCCCIII",
+	"RRRRRRRRRRRCCCCCCCCCCCCCCCCCIII",
+	"RRRRRRRRRRCCCCCCCCCCCCCCCCCCIII",
+	"RRRRRRRRRRCCCCCCCCCCCCCCCCCCIII",
+	"RRRRRRRRRRCCCCCCCCCCCCCCCCCCIII",
+	"RRRRRRRRRRCCCCCCCCCCCCCCCCCCCII",
+	"RRRRRRRRRCCCCCCCCCCCCCCCCCCCCII",
+	"RRRRRRCCCCCCCCCCCCCCCCCCCCCCIII",
+]
+## Ash Row's four home terraces face the clock from the next block in each
+## direction, so the authored anchors always resolve inside the district.
+const ASH_HOME_BLOCKS := {
+	Vector2i(5, 16): 3,
+	Vector2i(7, 16): 2,
+	Vector2i(6, 15): 1,
+	Vector2i(6, 17): 0,
+}
 ## The hand-authored safehouse lot. City plans leave this rectangle clear so a
 ## procedural facade, tree, bench, or planter cannot grow through the house.
 const SAFEHOUSE_LOT := Rect2(-3.5, 34.3, 7.0, 9.0)
@@ -99,7 +215,6 @@ const SPAWN_PEDESTRIAN_NODES := [
 
 ## Streaming grid. The city footprint is 14×14 cells.
 const CELL_SIZE := 128.0
-const CITY_EXTENT := CENTER_INDEX * PITCH + BLOCK_SIZE * 0.5
 ## The asphalt slab only needs to cover the playable grid; natural terrain
 ## takes over immediately outside it.
 const GROUND_SIZE := (CITY_EXTENT + 4.0) * 2.0
@@ -276,6 +391,12 @@ const JACKET_COLORS := [
 
 var rng := RandomNumberGenerator.new()
 var road_centers: Array[float] = []
+## Axis road lists and per-road carriageway widths. `road_centers` stays as the
+## sorted union for legacy probes that only want "is this near any road".
+var road_centers_x: Array[float] = []
+var road_centers_z: Array[float] = []
+var road_widths_x: Array[float] = []
+var road_widths_z: Array[float] = []
 var sidewalk_graph: SidewalkGraph = null
 var building_bounds: Array[AABB] = []
 ## Street-level interiors generated with the block plan. Each entry carries
@@ -314,8 +435,11 @@ var terrain: CityTerrain = null
 var _materials: Dictionary = {}
 var _building_materials: Dictionary = {}
 var _blocks: Array[Dictionary] = []
+var _block_rects: Array[Rect2] = []
 var _cell_coords: Array[Vector2i] = []
 var _lane_segment_cache: Array[Vector2] = []
+var _lane_segment_cache_x: Array[Vector2] = []
+var _lane_segment_cache_z: Array[Vector2] = []
 var _traffic_director: TrafficDirector = null
 ## Crowd-activity lookups built once from the immutable block plan: bench seats
 ## for idle sitting and doorway thresholds for rain shelter. Pedestrians query
@@ -459,13 +583,15 @@ func _anchor_building(anchor: String) -> Dictionary:
 			if side == "west" and not (dx < 0.0 and absf(dx) > absf(dz)):
 				continue
 		else:
+			# Compass sides follow the map: +X east, +Z south. The 20 m
+			# margin keeps a named anchor on the real side of the core.
 			if side == "north" and center.z >= -20.0:
 				continue
-			if side == "south" and center.z >= 0.0:
+			if side == "south" and center.z <= 20.0:
 				continue
-			if side == "east" and center.x <= 0.0:
+			if side == "east" and center.x <= 20.0:
 				continue
-			if side == "west" and center.x >= 0.0:
+			if side == "west" and center.x >= -20.0:
 				continue
 		var distance := center.distance_squared_to(origin)
 		if distance < best_distance:
@@ -477,14 +603,15 @@ func _anchor_building(anchor: String) -> Dictionary:
 func generate() -> void:
 	add_to_group("city")
 	rng.seed = SEED
-	road_centers = _compute_road_centers()
+	_compute_road_centers()
 	_cell_coords = _compute_cell_coords()
 	_compute_lane_segments()
 	_create_materials()
+	_build_block_rects()
 	_build_block_specs()
 
 	sidewalk_graph = SidewalkGraphScript.new()
-	sidewalk_graph.build(road_centers, GRID_SIZE, BLOCK_SIZE, PITCH)
+	sidewalk_graph.build_layout(_block_rects, GRID_SIZE)
 
 	_create_ground()
 	_create_terrain()
@@ -500,19 +627,35 @@ func generate() -> void:
 	var signals: TrafficSignals = TrafficSignalsScript.new()
 	signals.name = "TrafficSignals"
 	add_child(signals)
-	signals.setup(_traffic_director, road_centers)
+	signals.setup_axes(
+		_traffic_director,
+		road_centers_x,
+		road_centers_z,
+		road_widths_x,
+		road_widths_z
+	)
 
 	var traffic_debug: TrafficDebug = TrafficDebugScript.new()
 	traffic_debug.name = "TrafficDebug"
 	add_child(traffic_debug)
-	traffic_debug.setup(_traffic_director, road_centers, sidewalk_graph)
+	traffic_debug.setup_axes(
+		_traffic_director,
+		road_centers_x,
+		road_centers_z,
+		road_widths_x,
+		road_widths_z,
+		sidewalk_graph
+	)
 
 	_spawn_drivable_cars()
 	_spawn_traffic()
 	_spawn_pedestrians()
 	print(
-		"[City] Generated %d×%d blocks across %d cells, %d road lines, %d buildings"
-		% [GRID_SIZE, GRID_SIZE, _cell_coords.size(), road_centers.size(), building_bounds.size()]
+		"[City] Generated %d×%d blocks across %d cells, %d+%d road lines, %d buildings"
+		% [
+			GRID_SIZE, GRID_SIZE, _cell_coords.size(),
+			road_centers_x.size(), road_centers_z.size(), building_bounds.size()
+		]
 	)
 
 
@@ -712,12 +855,20 @@ func _on_cell_loaded(coord: Vector2i) -> void:
 		pedestrian.rescue_to_sidewalk(node)
 
 
-func _compute_road_centers() -> Array[float]:
-	var centers: Array[float] = []
-	var offset := CENTER_INDEX * PITCH
-	for i in GRID_SIZE - 1:
-		centers.append(-offset + i * PITCH + PITCH * 0.5)
-	return centers
+func _compute_road_centers() -> void:
+	road_centers_x.assign(ROAD_CENTERS_X)
+	road_centers_z.assign(ROAD_CENTERS_Z)
+	road_widths_x.assign(ROAD_WIDTHS_X)
+	road_widths_z.assign(ROAD_WIDTHS_Z)
+	# Sorted union for legacy callers that only ask "is this near a road".
+	road_centers.clear()
+	for value in road_centers_x:
+		if not road_centers.has(value):
+			road_centers.append(value)
+	for value in road_centers_z:
+		if not road_centers.has(value):
+			road_centers.append(value)
+	road_centers.sort()
 
 
 func _compute_cell_coords() -> Array[Vector2i]:
@@ -730,8 +881,67 @@ func _compute_cell_coords() -> Array[Vector2i]:
 	return coords
 
 
+func _build_block_rects() -> void:
+	_block_rects.clear()
+	for i in GRID_SIZE:
+		for j in GRID_SIZE:
+			_block_rects.append(block_rect(i, j))
+
+
 func _block_center(i: int, j: int) -> Vector3:
-	return Vector3((i - CENTER_INDEX) * PITCH, 0.0, (j - CENTER_INDEX) * PITCH)
+	return Vector3(BLOCK_CENTERS_X[i], 0.0, BLOCK_CENTERS_Z[j])
+
+
+## World-space footprint of one block. X and Z sizes come from the authored
+## plan, so a block can be a narrow side-street lot or a deep rail parcel.
+func block_rect(i: int, j: int) -> Rect2:
+	if i < 0 or i >= GRID_SIZE or j < 0 or j >= GRID_SIZE:
+		return Rect2()
+	var width: float = BLOCK_WIDTHS_X[i]
+	var depth: float = BLOCK_WIDTHS_Z[j]
+	return Rect2(
+		float(BLOCK_CENTERS_X[i]) - width * 0.5,
+		float(BLOCK_CENTERS_Z[j]) - depth * 0.5,
+		width,
+		depth
+	)
+
+
+## Every block footprint in row-major order, matching [method block_rect].
+func block_rects() -> Array[Rect2]:
+	return _block_rects.duplicate()
+
+
+## Nearest block centre on one axis. The tables are monotonic, so a linear
+## scan over 31 entries is cheaper than building a lookup tree.
+static func nearest_axis_index(centers: Array, value: float) -> int:
+	var best := 0
+	var best_distance := INF
+	for index in centers.size():
+		var distance := absf(float(centers[index]) - value)
+		if distance < best_distance:
+			best_distance = distance
+			best = index
+	return best
+
+
+func road_width_x(index: int) -> float:
+	if index < 0 or index >= road_widths_x.size():
+		return ROAD_WIDTH
+	return road_widths_x[index]
+
+
+func road_width_z(index: int) -> float:
+	if index < 0 or index >= road_widths_z.size():
+		return ROAD_WIDTH
+	return road_widths_z[index]
+
+
+## Lane centre offset for a carriageway. Narrow side streets keep a smaller
+## offset so mirrors clear the kerb; arterials cap out before the car reads as
+## straddling the centre line.
+static func lane_offset_for_width(width: float) -> float:
+	return clampf(width * 0.214, 2.5, 3.3)
 
 
 ## Public read-only views of the immutable block plan. Screenshots, the map,
@@ -785,8 +995,8 @@ func district_at(i: int, j: int) -> int:
 
 ## Block coordinates for a world XZ position, clamped to the city grid.
 func block_at_world(position: Vector3) -> Vector2i:
-	var i := clampi(roundi(position.x / PITCH) + CENTER_INDEX, 0, GRID_SIZE - 1)
-	var j := clampi(roundi(position.z / PITCH) + CENTER_INDEX, 0, GRID_SIZE - 1)
+	var i := nearest_axis_index(BLOCK_CENTERS_X, position.x)
+	var j := nearest_axis_index(BLOCK_CENTERS_Z, position.z)
 	return Vector2i(i, j)
 
 
@@ -801,19 +1011,18 @@ func _block_seed(i: int, j: int, salt := 0) -> int:
 
 
 func _district_for(i: int, j: int) -> int:
-	var dx := float(i - CENTER_INDEX)
-	var dz := float(j - CENTER_INDEX)
-	var distance := sqrt(dx * dx + dz * dz)
-	# A small deterministic wobble keeps the district borders from looking like
-	# perfect circles.
-	distance += float(_block_seed(i, j, 17) % 1000) / 1000.0 * 1.6 - 0.8
-	if distance <= 3.5:
-		return District.DOWNTOWN
-	if distance <= 8.5:
+	if i < 0 or i >= GRID_SIZE or j < 0 or j >= GRID_SIZE:
 		return District.COMMERCIAL
-	if distance <= 14.0:
-		return District.RESIDENTIAL
-	return District.INDUSTRIAL
+	var row: String = DISTRICT_ROWS[j]
+	match row.unicode_at(i):
+		82: # R
+			return District.RESIDENTIAL
+		68: # D
+			return District.DOWNTOWN
+		73: # I
+			return District.INDUSTRIAL
+		_:
+			return District.COMMERCIAL
 
 
 ## Street dressing for a district. Unknown values fall back to the Lowline
@@ -1159,7 +1368,8 @@ func _build_map_layout() -> void:
 
 
 func _plan_block(i: int, j: int) -> Dictionary:
-	var center := _block_center(i, j)
+	var rect := block_rect(i, j)
+	var center := Vector3(rect.get_center().x, 0.0, rect.get_center().y)
 	var district := _district_for(i, j)
 	var block_rng := RandomNumberGenerator.new()
 	block_rng.seed = _block_seed(i, j)
@@ -1178,20 +1388,22 @@ func _plan_block(i: int, j: int) -> Dictionary:
 	var commerce := {}
 
 	if kind == "buildings":
-		buildings = _plan_buildings(center, i, j, district, block_rng)
-		street_benches = _plan_street_benches(center, i, j)
+		buildings = _plan_buildings(rect, i, j, district, block_rng)
+		street_benches = _plan_street_benches(rect, i, j)
 		commerce = _plan_street_commerce(
-			buildings, center, district, street_benches
+			buildings, rect, district, street_benches
 		)
 	elif kind == "park":
-		var park := _plan_park(center, block_rng)
+		var park := _plan_park(rect, block_rng)
 		grass_rects = park["grass_rects"]
 		path_rects = park["path_rects"]
 		trees = park["trees"]
 		benches = park["benches"]
 		planters = park["planters"]
 	else:
-		var plaza := _plan_plaza(center, block_rng, i == CENTER_INDEX and j == CENTER_INDEX + 1)
+		var plaza := _plan_plaza(
+			rect, block_rng, i == CENTER_INDEX and j == CENTER_INDEX + 1
+		)
 		plaza_rects = plaza["plaza_rects"]
 		path_rects = plaza["path_rects"]
 		trees = plaza["trees"]
@@ -1210,24 +1422,19 @@ func _plan_block(i: int, j: int) -> Dictionary:
 	# Keep the existing draw order for the shared block RNG. The wider prop
 	# kit runs after the shared hardware and uses its own seed, so adding it
 	# never reshuffles buildings, signs, or streetlights.
-	var streetlights := _plan_streetlights(center, block_rng)
+	var streetlights := _plan_streetlights(rect, block_rng)
 	var neon := _plan_neon(buildings, district, block_rng)
-	var furniture := _plan_street_furniture(center, block_rng)
+	var furniture := _plan_street_furniture(rect, i, j, block_rng)
 	var props := _plan_street_props(
-		center, district, buildings, commerce, street_benches, streetlights, furniture
+		rect, district, buildings, commerce, street_benches, streetlights, furniture
 	)
 
 	return {
 		"center": center,
 		"district": district,
 		"kind": kind,
-		"sidewalk": Rect2(
-			center.x - BLOCK_SIZE * 0.5,
-			center.z - BLOCK_SIZE * 0.5,
-			BLOCK_SIZE,
-			BLOCK_SIZE
-		),
-		"curbs": _block_curbs(center),
+		"sidewalk": rect,
+		"curbs": _block_curbs(rect),
 		"buildings": buildings,
 		"streetlights": streetlights,
 		"neon": neon,
@@ -1250,95 +1457,119 @@ func _plan_block(i: int, j: int) -> Dictionary:
 ## bins and bollards along the curb, and manhole/drain covers on the asphalt.
 ## Everything is planned here so streaming cells only ever clip transforms.
 func _plan_street_furniture(
-	center: Vector3,
+	rect: Rect2,
+	i: int,
+	j: int,
 	block_rng: RandomNumberGenerator
 ) -> Dictionary:
-	# Curb line at +/-20 m. Hydrants, bins, and bollards stay on the curbside
-	# 0.7 m strip, well clear of the sidewalk walking line at +/-18.5 m, so a
-	# patrolling officer cannot wedge against them or stand inside one.
-	var edge := BLOCK_SIZE * 0.5 - 0.7
-	var gutter := BLOCK_SIZE * 0.5 + 0.3
+	# Curb line sits 0.7 m inside the slab edge. Hydrants, bins, and bollards
+	# stay on that curbside strip, well clear of the sidewalk walking line at
+	# 1.5 m, so a patrolling officer cannot wedge against them.
+	var center := Vector3(rect.get_center().x, 0.0, rect.get_center().y)
+	var half_x := rect.size.x * 0.5
+	var half_z := rect.size.y * 0.5
+	var edge_x := half_x - 0.7
+	var edge_z := half_z - 0.7
+	var along_x := maxf(4.0, half_x - 5.0)
+	var along_z := maxf(4.0, half_z - 5.0)
 
 	var hydrants: Array[Transform3D] = []
 	if block_rng.randf() < 0.58:
 		hydrants.append(Transform3D(
 			Basis(Vector3.UP, block_rng.randf_range(0.0, TAU)),
 			center + Vector3(
-				edge * (1.0 if block_rng.randf() < 0.5 else -1.0),
+				edge_x * (1.0 if block_rng.randf() < 0.5 else -1.0),
 				0.0,
-				edge * (1.0 if block_rng.randf() < 0.5 else -1.0)
+				edge_z * (1.0 if block_rng.randf() < 0.5 else -1.0)
 			)
 		))
 
 	var bins: Array[Transform3D] = []
 	for index in 2:
 		var edge_index := block_rng.randi_range(0, 3)
-		var along := block_rng.randf_range(-12.0, 12.0)
+		var along := block_rng.randf_range(
+			-along_z if edge_index < 2 else -along_x,
+			along_z if edge_index < 2 else along_x
+		)
 		var offset: Vector3
 		var yaw: float
 		match edge_index:
 			0:
-				offset = Vector3(edge, 0.0, along)
+				offset = Vector3(edge_x, 0.0, along)
 				yaw = -PI * 0.5
 			1:
-				offset = Vector3(-edge, 0.0, along)
+				offset = Vector3(-edge_x, 0.0, along)
 				yaw = PI * 0.5
 			2:
-				offset = Vector3(along, 0.0, edge)
+				offset = Vector3(along, 0.0, edge_z)
 				yaw = PI
 			_:
-				offset = Vector3(along, 0.0, -edge)
+				offset = Vector3(along, 0.0, -edge_z)
 				yaw = 0.0
 		bins.append(Transform3D(Basis(Vector3.UP, yaw), center + offset))
 
 	var bollards: Array[Transform3D] = []
 	var bollard_edge := block_rng.randi_range(0, 3)
-	var anchor := block_rng.randf_range(-9.0, 9.0)
+	var anchor := block_rng.randf_range(
+		-along_z if bollard_edge < 2 else -along_x,
+		along_z if bollard_edge < 2 else along_x
+	)
 	for index in 3:
 		var along := anchor + (float(index) - 1.0) * 1.7
 		var offset := Vector3.ZERO
 		match bollard_edge:
 			0:
-				offset = Vector3(edge, 0.0, along)
+				offset = Vector3(edge_x, 0.0, along)
 			1:
-				offset = Vector3(-edge, 0.0, along)
+				offset = Vector3(-edge_x, 0.0, along)
 			2:
-				offset = Vector3(along, 0.0, edge)
+				offset = Vector3(along, 0.0, edge_z)
 			_:
-				offset = Vector3(along, 0.0, -edge)
+				offset = Vector3(along, 0.0, -edge_z)
 		bollards.append(Transform3D(Basis.IDENTITY, center + offset))
 
-	# One cover on the eastbound road and one on the southbound road. Because
-	# adjacent blocks share those road centres, each segment gets exactly one.
-	var road := BLOCK_SIZE * 0.5 + ROAD_WIDTH * 0.5
+	# One cover on the eastbound road and one on the southbound road. The
+	# road centre comes from the axis table so the cover lands in the lane,
+	# not at a nominal 27 m pitch.
+	var road_x := _east_road_center(i)
+	var road_z := _south_road_center(j)
 	var manholes: Array[Transform3D] = [
 		Transform3D(
 			Basis.IDENTITY,
-			center + Vector3(road, 0.012, block_rng.randf_range(-8.0, 8.0))
+			Vector3(
+				road_x, 0.012,
+				center.z + block_rng.randf_range(-along_z, along_z)
+			)
 		),
 		Transform3D(
 			Basis(Vector3.UP, PI * 0.5),
-			center + Vector3(block_rng.randf_range(-8.0, 8.0), 0.012, road)
+			Vector3(
+				center.x + block_rng.randf_range(-along_x, along_x),
+				0.012, road_z
+			)
 		),
 	]
 
 	var drains: Array[Transform3D] = []
 	for edge_index in 4:
-		var jitter := block_rng.randf_range(-6.0, 6.0)
+		var jitter := block_rng.randf_range(
+			-along_z if edge_index < 2 else -along_x,
+			along_z if edge_index < 2 else along_x
+		)
 		var offset: Vector3
 		var yaw: float
 		match edge_index:
 			0:
-				offset = Vector3(gutter, 0.0, jitter)
+				offset = Vector3(half_x + 0.3, 0.0, jitter)
 				yaw = PI * 0.5
 			1:
-				offset = Vector3(-gutter, 0.0, -jitter)
+				offset = Vector3(-half_x - 0.3, 0.0, -jitter)
 				yaw = PI * 0.5
 			2:
-				offset = Vector3(jitter, 0.0, gutter)
+				offset = Vector3(jitter, 0.0, half_z + 0.3)
 				yaw = 0.0
 			_:
-				offset = Vector3(-jitter, 0.0, -gutter)
+				offset = Vector3(-jitter, 0.0, -half_z - 0.3)
 				yaw = 0.0
 		drains.append(Transform3D(Basis(Vector3.UP, yaw), center + offset))
 
@@ -1351,12 +1582,24 @@ func _plan_street_furniture(
 	}
 
 
+func _east_road_center(i: int) -> float:
+	if i >= 0 and i < road_centers_x.size():
+		return road_centers_x[i]
+	return road_centers_x[road_centers_x.size() - 1]
+
+
+func _south_road_center(j: int) -> float:
+	if j >= 0 and j < road_centers_z.size():
+		return road_centers_z[j]
+	return road_centers_z[road_centers_z.size() - 1]
+
+
 ## Lowline's wider street prop kit: poster columns, newspaper boxes, bike
 ## racks, utility cabinets, and shopfront sandwich boards. Placement runs on
 ## its own seeded RNG after the shared furniture, so the block RNG draw count
 ## never changes. Returns an empty list for districts without a style entry.
 func _plan_street_props(
-	center: Vector3,
+	rect: Rect2,
 	district: int,
 	buildings: Array[Dictionary],
 	commerce: Dictionary,
@@ -1367,6 +1610,9 @@ func _plan_street_props(
 	var style: Dictionary = DISTRICT_PROP_STYLE.get(district, {})
 	if style.is_empty():
 		return []
+	var center := Vector3(rect.get_center().x, 0.0, rect.get_center().y)
+	var half_x := rect.size.x * 0.5
+	var half_z := rect.size.y * 0.5
 	var props: Array[Dictionary] = []
 	var blocked: Array[Vector3] = []
 	for bench in street_benches:
@@ -1393,7 +1639,6 @@ func _plan_street_props(
 	prop_rng.seed = absi(hash(Vector3i(
 		roundi(center.x * 10.0), roundi(center.z * 10.0), 2711
 	)))
-	var curb := BLOCK_SIZE * 0.5 - 0.62
 	var poster_colors: Array = style.get("poster_colors", [Color("#FF4FA3")])
 	var bike_colors: Array = style.get(
 		"bike_colors", style.get("poster_colors", [Color("#7C8B73")])
@@ -1405,7 +1650,7 @@ func _plan_street_props(
 	var kiosk_edge := -1
 	for index in int(style.get("poster_kiosks", 0)):
 		var slot := _prop_curb_slot(
-			prop_rng, center, blocked, 1.05, 1, 0.0, curb, kiosk_edge
+			prop_rng, center, half_x, half_z, blocked, 1.05, 1, 0.0, kiosk_edge
 		)
 		if slot.is_empty():
 			continue
@@ -1425,7 +1670,7 @@ func _plan_street_props(
 	# the rest of the kit. One board per block keeps the notice density local.
 	for index in int(style.get("notice_boards", 0)):
 		var slot := _prop_curb_slot(
-			prop_rng, center, blocked, 1.05, 1, 0.0, curb, kiosk_edge
+			prop_rng, center, half_x, half_z, blocked, 1.05, 1, 0.0, kiosk_edge
 		)
 		if slot.is_empty():
 			continue
@@ -1457,7 +1702,7 @@ func _plan_street_props(
 	if news_count > 0:
 		var news_colors: Array = style.get("news_colors", [Color("#2C6E9B")])
 		var slot := _prop_curb_slot(
-			prop_rng, center, blocked, 0.72, news_count, 0.56, curb, kiosk_edge
+			prop_rng, center, half_x, half_z, blocked, 0.72, news_count, 0.56, kiosk_edge
 		)
 		if not slot.is_empty():
 			var points: Array = slot["points"]
@@ -1481,7 +1726,7 @@ func _plan_street_props(
 	if bin_count > 0:
 		var bin_colors: Array = style.get("bin_colors", [Color("#3E5A4A")])
 		var slot := _prop_curb_slot(
-			prop_rng, center, blocked, 0.66, bin_count, 0.74, curb, kiosk_edge
+			prop_rng, center, half_x, half_z, blocked, 0.66, bin_count, 0.74, kiosk_edge
 		)
 		if not slot.is_empty():
 			var points: Array = slot["points"]
@@ -1501,7 +1746,7 @@ func _plan_street_props(
 
 	for index in int(style.get("post_boxes", 0)):
 		var slot := _prop_curb_slot(
-			prop_rng, center, blocked, 0.62, 1, 0.0, curb, kiosk_edge
+			prop_rng, center, half_x, half_z, blocked, 0.62, 1, 0.0, kiosk_edge
 		)
 		if slot.is_empty():
 			continue
@@ -1522,7 +1767,7 @@ func _plan_street_props(
 
 	for index in int(style.get("bike_racks", 0)):
 		var slot := _prop_curb_slot(
-			prop_rng, center, blocked, 1.15, 1, 0.0, curb, kiosk_edge
+			prop_rng, center, half_x, half_z, blocked, 1.15, 1, 0.0, kiosk_edge
 		)
 		if slot.is_empty():
 			continue
@@ -1543,7 +1788,7 @@ func _plan_street_props(
 
 	for index in int(style.get("utility_cabinets", 0)):
 		var slot := _prop_curb_slot(
-			prop_rng, center, blocked, 0.90, 1, 0.0, curb, kiosk_edge
+			prop_rng, center, half_x, half_z, blocked, 0.90, 1, 0.0, kiosk_edge
 		)
 		if slot.is_empty():
 			continue
@@ -1612,19 +1857,25 @@ func _plan_street_props(
 func _prop_curb_slot(
 	rng: RandomNumberGenerator,
 	center: Vector3,
+	half_x: float,
+	half_z: float,
 	blocked: Array[Vector3],
 	radius: float,
 	count: int,
 	spacing: float,
-	curb: float,
 	edge_hint := -1
 ) -> Dictionary:
 	var base_edge := edge_hint if edge_hint >= 0 else rng.randi_range(0, 3)
-	var anchor := rng.randf_range(-11.0, 11.0)
+	var anchor_x := rng.randf_range(-maxf(4.0, half_x - 5.0), maxf(4.0, half_x - 5.0))
+	var anchor_z := rng.randf_range(-maxf(4.0, half_z - 5.0), maxf(4.0, half_z - 5.0))
 	for edge_try in 4:
 		var edge_index := (base_edge + edge_try) % 4
+		var curb := half_x - 0.62 if edge_index < 2 else half_z - 0.62
+		var limit := maxf(4.0, half_z - 5.0) if edge_index < 2 \
+			else maxf(4.0, half_x - 5.0)
+		var anchor := anchor_z if edge_index < 2 else anchor_x
 		for anchor_try in 2:
-			var along := anchor if anchor_try == 0 else rng.randf_range(-11.0, 11.0)
+			var along := anchor if anchor_try == 0 else rng.randf_range(-limit, limit)
 			var outward: Vector3 = [
 				Vector3(1.0, 0.0, 0.0),
 				Vector3(-1.0, 0.0, 0.0),
@@ -1638,7 +1889,7 @@ func _prop_curb_slot(
 				var offset_along := (
 					along + (float(index) - float(count - 1) * 0.5) * spacing
 				)
-				if absf(offset_along) > 12.0:
+				if absf(offset_along) > limit:
 					clear = false
 					break
 				var point: Vector3 = center + outward * curb + tangent * offset_along
@@ -1715,9 +1966,14 @@ func _choose_block_kind(
 		return "plaza"
 	if i == CENTER_INDEX + 1 and j == CENTER_INDEX:
 		return "buildings"
-	# Ash Row's clock tower owns its plaza regardless of the district roll.
+	if i == CENTER_INDEX and j == CENTER_INDEX:
+		return "buildings"
+	# Ash Row's clock tower owns its plaza regardless of the district roll, and
+	# the four blocks facing it always build terraces so the home anchors exist.
 	if i == ASH_CLOCK_BLOCK.x and j == ASH_CLOCK_BLOCK.y:
 		return "plaza"
+	if ASH_HOME_BLOCKS.has(Vector2i(i, j)):
+		return "buildings"
 
 	var park_chance := 0.03
 	var plaza_chance := 0.02
@@ -1739,160 +1995,385 @@ func _choose_block_kind(
 	return "buildings"
 
 
+## Block massing. Real blocks are not a fixed set of four corner slots: a
+## downtown parcel gets a tower and a rear annex, commercial streets get
+## perimeter walls around a service court, residential blocks get attached
+## terraces, and industry gets one shed with a working yard.
 func _plan_buildings(
-	center: Vector3,
+	rect: Rect2,
 	i: int,
 	j: int,
 	district: int,
 	block_rng: RandomNumberGenerator
 ) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
+	var center := rect.get_center()
 	var landmark := i == CENTER_INDEX + 1 and j == CENTER_INDEX
 	if landmark:
 		result.append(_make_building(
-			center, 30.0, 30.0, 150.0,
+			Vector3(center.x, 0.12, center.y), 30.0, 30.0, 150.0,
 			Color("#3D5268"), District.DOWNTOWN, block_rng, true
 		))
 		return result
 
-	var layouts: Array[Vector2] = []
+	var force_focus := i == CENTER_INDEX and j == CENTER_INDEX
+	var home_edge := int(ASH_HOME_BLOCKS.get(Vector2i(i, j), -1))
 	match district:
 		District.DOWNTOWN:
-			if block_rng.randf() < 0.55:
-				layouts = [Vector2.ZERO]
-			else:
-				layouts = [Vector2(-8.5, 0.0), Vector2(8.5, 0.0)]
+			_plan_downtown_buildings(result, rect, block_rng, force_focus)
 		District.COMMERCIAL:
-			var commercial_count := block_rng.randi_range(2, 4)
-			layouts = [
-				Vector2(-8.5, -8.5),
-				Vector2(8.5, -8.5),
-				Vector2(-8.5, 8.5),
-				Vector2(8.5, 8.5),
-			]
-			while layouts.size() > commercial_count:
-				layouts.remove_at(block_rng.randi_range(0, layouts.size() - 1))
+			_plan_commercial_buildings(result, rect, block_rng)
 		District.RESIDENTIAL:
-			var residential_count := block_rng.randi_range(4, 6)
-			layouts = [
-				Vector2(-9.0, -12.0),
-				Vector2(9.0, -12.0),
-				Vector2(-9.0, 0.0),
-				Vector2(9.0, 0.0),
-				Vector2(-9.0, 12.0),
-				Vector2(9.0, 12.0),
-			]
-			while layouts.size() > residential_count:
-				layouts.remove_at(block_rng.randi_range(0, layouts.size() - 1))
-		District.INDUSTRIAL:
-			if block_rng.randf() < 0.8:
-				layouts = [Vector2.ZERO]
-			else:
-				layouts = [Vector2(-8.5, 0.0), Vector2(8.5, 0.0)]
-
-	var height_range := _district_height_range(district)
-	var colors := _district_colors(district)
-	# The block south of the safehouse always gets one enterable frontage so
-	# the opening view has a real shop within sight instead of relying on a
-	# random roll. It faces the plaza across the road (+Z).
-	var focus_offset: Vector2 = layouts[0]
-	var force_focus := i == CENTER_INDEX and j == CENTER_INDEX
-	if force_focus:
-		for candidate in layouts:
-			if (
-				candidate.y > focus_offset.y
-				or (candidate.y == focus_offset.y and candidate.x > focus_offset.x)
-			):
-				focus_offset = candidate
-
-	for offset in layouts:
-		var width := 14.0
-		var depth := 14.0
-		match district:
-			District.DOWNTOWN:
-				if layouts.size() == 1:
-					width = block_rng.randf_range(23.0, 29.0)
-					depth = block_rng.randf_range(23.0, 29.0)
-				else:
-					width = block_rng.randf_range(14.0, 16.0)
-					depth = block_rng.randf_range(22.0, 28.0)
-			District.COMMERCIAL:
-				width = block_rng.randf_range(12.0, 16.0)
-				depth = block_rng.randf_range(12.0, 17.0)
-			District.RESIDENTIAL:
-				width = block_rng.randf_range(11.0, 15.0)
-				depth = block_rng.randf_range(9.0, 12.0)
-			District.INDUSTRIAL:
-				if layouts.size() == 1:
-					width = block_rng.randf_range(26.0, 31.0)
-					depth = block_rng.randf_range(22.0, 30.0)
-				else:
-					width = block_rng.randf_range(14.0, 16.0)
-					depth = block_rng.randf_range(20.0, 26.0)
-
-		var height := block_rng.randf_range(height_range.x, height_range.y)
-		if district == District.DOWNTOWN and layouts.size() > 1:
-			height *= 0.72
-		var color: Color = colors[block_rng.randi_range(0, colors.size() - 1)]
-		var foot := Vector3(center.x + offset.x, 0.12, center.z + offset.y)
-		var footprint := Rect2(
-			foot.x - width * 0.5,
-			foot.z - depth * 0.5,
-			width,
-			depth
-		)
-		if footprint.intersects(SAFEHOUSE_LOT):
-			continue
-		var building := _make_building(
-			foot, width, depth, height, color, district, block_rng, false
-		)
-		var outward := _outward_direction(offset, force_focus, block_rng)
-		# Stored so cell planning can keep glazing, awnings, and signs on the
-		# street face instead of wrapping every elevation.
-		building["outward"] = outward
-		if district == District.INDUSTRIAL:
-			_plan_industrial_kit(
-				building, outward, center, layouts.size() == 1
-			)
-		var enterable_chance := 0.34
-		if district == District.DOWNTOWN:
-			enterable_chance = 0.22
-		elif district == District.RESIDENTIAL:
-			enterable_chance = 0.28
-		var is_focus := force_focus and offset == focus_offset
-		var want_enterable := is_focus or block_rng.randf() < enterable_chance
-		if (
-			want_enterable
-			and district != District.INDUSTRIAL
-			and not (building["storefront"] as Dictionary).is_empty()
-		):
-			enterable_buildings.append(_attach_interior(
-				building, outward, district, block_rng, is_focus
-			))
-		result.append(building)
-
+			_plan_residential_buildings(result, rect, block_rng, home_edge)
+		_:
+			_plan_industrial_buildings(result, rect, block_rng)
 	return result
 
 
-## Picks the street-facing side of a lot. Corner buildings alternate between
-## their two outward faces so a commercial block does not put every door on the
-## same avenue. The safehouse frontage always faces +Z, toward the plaza.
-func _outward_direction(
-	offset: Vector2,
-	force_focus: bool,
-	rng: RandomNumberGenerator
-) -> Vector3:
+func _plan_downtown_buildings(
+	result: Array[Dictionary],
+	rect: Rect2,
+	rng: RandomNumberGenerator,
+	force_focus: bool
+) -> void:
+	var center := rect.get_center()
+	var mx := rect.size.x * 0.5 - 3.4
+	var mz := rect.size.y * 0.5 - 3.4
+	var colors := DOWNTOWN_COLORS
+
 	if force_focus:
-		return Vector3(0.0, 0.0, 1.0)
-	if absf(offset.x) > absf(offset.y) + 0.01:
-		return Vector3(signf(offset.x), 0.0, 0.0)
-	if absf(offset.y) > absf(offset.x) + 0.01:
-		return Vector3(0.0, 0.0, signf(offset.y))
-	if offset == Vector2.ZERO:
-		return Vector3(0.0, 0.0, 1.0)
-	if rng.randf() < 0.5:
-		return Vector3(signf(offset.x), 0.0, 0.0)
-	return Vector3(0.0, 0.0, signf(offset.y))
+		# A street-level reception podium on the south edge, facing the plaza
+		# and the safehouse across the road, with a taller rear tower.
+		var depth := clampf(mz * 0.72, 10.5, 14.0)
+		var width := clampf(mx * 1.35, 16.0, 24.0)
+		_place_building(
+			result, rect, center.x, center.y + mz - depth * 0.5,
+			width, depth, rng.randf_range(40.0, 68.0),
+			colors[rng.randi_range(0, colors.size() - 1)],
+			Vector3(0.0, 0.0, 1.0), rng, 0.0, true, false, true, false
+		)
+		var rear_depth := clampf(mz * 0.52, 8.0, 13.0)
+		var rear_width := clampf(mx * 1.05, 14.0, 22.0)
+		_place_building(
+			result, rect, center.x, center.y - mz + rear_depth * 0.5,
+			rear_width, rear_depth, rng.randf_range(55.0, 92.0),
+			colors[rng.randi_range(0, colors.size() - 1)],
+			Vector3(0.0, 0.0, -1.0), rng, 0.16
+		)
+		return
+
+	var single := rng.randf() < 0.54 or minf(mx, mz) < 13.5
+	if single:
+		var width := clampf(minf(mx, mz) * rng.randf_range(1.16, 1.52), 16.0, 27.0)
+		var depth := clampf(minf(mx, mz) * rng.randf_range(1.12, 1.48), 16.0, 27.0)
+		width = minf(width, mx * 2.0)
+		depth = minf(depth, mz * 2.0)
+		var ox := clampf(rng.randf_range(-1.8, 1.8), -mx + width * 0.5, mx - width * 0.5)
+		var oz := clampf(rng.randf_range(-1.8, 1.8), -mz + depth * 0.5, mz - depth * 0.5)
+		_place_building(
+			result, rect, center.x + ox, center.y + oz, width, depth,
+			rng.randf_range(45.0, 110.0),
+			colors[rng.randi_range(0, colors.size() - 1)],
+			Vector3(0.0, 0.0, 1.0), rng, 0.22
+		)
+		return
+
+	# Twin towers split the long axis with a real gap between them.
+	var gap := 5.0
+	if mx >= mz:
+		var width := clampf((2.0 * mx - gap) * 0.46, 11.0, 20.0)
+		var depth := clampf(2.0 * mz * 0.74, 16.0, 24.0)
+		for side in [-1.0, 1.0]:
+			var outward := Vector3(side, 0.0, 0.0)
+			_place_building(
+				result, rect, center.x + side * (width * 0.5 + gap * 0.5),
+				center.y + rng.randf_range(-1.0, 1.0), width, depth,
+				rng.randf_range(38.0, 78.0),
+				colors[rng.randi_range(0, colors.size() - 1)],
+				outward, rng, 0.24
+			)
+	else:
+		var width := clampf(2.0 * mx * 0.74, 16.0, 24.0)
+		var depth := clampf((2.0 * mz - gap) * 0.46, 11.0, 20.0)
+		for side in [-1.0, 1.0]:
+			var outward := Vector3(0.0, 0.0, side)
+			_place_building(
+				result, rect, center.x + rng.randf_range(-1.0, 1.0),
+				center.y + side * (depth * 0.5 + gap * 0.5), width, depth,
+				rng.randf_range(38.0, 78.0),
+				colors[rng.randi_range(0, colors.size() - 1)],
+				outward, rng, 0.24
+			)
+
+
+func _plan_commercial_buildings(
+	result: Array[Dictionary],
+	rect: Rect2,
+	rng: RandomNumberGenerator
+) -> void:
+	var center := rect.get_center()
+	var mx := rect.size.x * 0.5 - 3.2
+	var mz := rect.size.y * 0.5 - 3.2
+	var colors := COMMERCIAL_COLORS
+	var mode := rng.randf()
+	var edges: Array[int] = []
+	if mode < 0.46:
+		if rng.randf() < 0.5:
+			edges = [0, 1]
+		else:
+			edges = [2, 3]
+	elif mode < 0.78:
+		var drop := rng.randi_range(0, 3)
+		for edge in 4:
+			if edge != drop:
+				edges.append(edge)
+	else:
+		edges = [0, 1, 2, 3]
+
+	# Two opposite street walls leave a deep rear court. Three or four edges
+	# wrap a smaller service court, with the corner bays left to the
+	# perpendicular building.
+	var ring := edges.size() >= 3
+	var ring_depth := clampf(rng.randf_range(9.5, 13.5), 8.0, minf(mx, mz) * 0.78)
+	var ring_span_ns := 2.0 * (mx - ring_depth - 0.8)
+	var ring_span_ew := 2.0 * (mz - ring_depth - 0.8)
+	if ring and (ring_span_ns < 7.0 or ring_span_ew < 7.0):
+		if rng.randf() < 0.5:
+			edges = [0, 1]
+		else:
+			edges = [2, 3]
+		ring = false
+
+	for edge in edges:
+		var height := rng.randf_range(18.0, 55.0)
+		if rng.randf() < 0.18:
+			height = rng.randf_range(12.0, 19.0)
+		var color: Color = colors[rng.randi_range(0, colors.size() - 1)]
+		var along_offset := rng.randf_range(-1.0, 1.0)
+		if edge < 2:
+			var depth := ring_depth if ring else clampf(
+				rng.randf_range(10.5, 14.5), 8.0, mz * 0.88
+			)
+			var width := ring_span_ns if ring else maxf(8.0, 2.0 * mx - 2.0)
+			var z := center.y + (-mz + depth * 0.5 if edge == 0 else mz - depth * 0.5)
+			var outward := Vector3(0.0, 0.0, -1.0 if edge == 0 else 1.0)
+			_place_building(
+				result, rect, center.x + along_offset, z, width, depth,
+				height, color, outward, rng, 0.32
+			)
+		else:
+			var depth := ring_depth if ring else clampf(
+				rng.randf_range(10.5, 14.5), 8.0, mx * 0.88
+			)
+			var span := ring_span_ew if ring else maxf(8.0, 2.0 * mz - 2.0)
+			var x := center.x + (-mx + depth * 0.5 if edge == 2 else mx - depth * 0.5)
+			var outward := Vector3(-1.0 if edge == 2 else 1.0, 0.0, 0.0)
+			_place_building(
+				result, rect, x, center.y + along_offset, depth, span,
+				height, color, outward, rng, 0.32
+			)
+
+
+func _plan_residential_buildings(
+	result: Array[Dictionary],
+	rect: Rect2,
+	rng: RandomNumberGenerator,
+	home_edge: int
+) -> void:
+	var center := rect.get_center()
+	var mx := rect.size.x * 0.5 - 3.0
+	var mz := rect.size.y * 0.5 - 3.0
+	var colors := RESIDENTIAL_COLORS
+	var edges: Array[int] = [0, 1]
+	if rng.randf() >= 0.5:
+		edges = [2, 3]
+	if home_edge >= 0:
+		if home_edge < 2:
+			edges = [0, 1]
+		else:
+			edges = [2, 3]
+
+	for edge in edges:
+		var depth := clampf(
+			rng.randf_range(9.0, 12.0), 8.0,
+			(mz if edge < 2 else mx) * 0.90
+		)
+		var house_count := rng.randi_range(3, 4)
+		var widths: Array[float] = []
+		var total := 0.0
+		for house in house_count:
+			var house_width := rng.randf_range(5.6, 7.0)
+			widths.append(house_width)
+			total += house_width
+		var span_limit := maxf(10.0, (2.0 * mx if edge < 2 else 2.0 * mz) - 2.0)
+		if total > span_limit:
+			var scale := span_limit / total
+			for index in widths.size():
+				widths[index] *= scale
+			total = span_limit
+		var cursor := -total * 0.5
+		for house in house_count:
+			var house_width: float = widths[house]
+			var along := cursor + house_width * 0.5
+			cursor += house_width
+			var height := rng.randf_range(9.5, 28.0)
+			if house % 2 == 1:
+				height *= 0.86
+			var color: Color = colors[rng.randi_range(0, colors.size() - 1)]
+			var is_home := home_edge == edge and house == 0
+			match edge:
+				0:
+					_place_building(
+						result, rect, center.x + along, center.y - mz + depth * 0.5,
+						house_width, depth, height, color,
+						Vector3(0.0, 0.0, -1.0), rng, 0.26, false, is_home, is_home
+					)
+				1:
+					_place_building(
+						result, rect, center.x + along, center.y + mz - depth * 0.5,
+						house_width, depth, height, color,
+						Vector3(0.0, 0.0, 1.0), rng, 0.26, false, is_home, is_home
+					)
+				2:
+					_place_building(
+						result, rect, center.x - mx + depth * 0.5, center.y + along,
+						depth, house_width, height, color,
+						Vector3(-1.0, 0.0, 0.0), rng, 0.26, false, is_home, is_home
+					)
+				_:
+					_place_building(
+						result, rect, center.x + mx - depth * 0.5, center.y + along,
+						depth, house_width, height, color,
+						Vector3(1.0, 0.0, 0.0), rng, 0.26, false, is_home, is_home
+					)
+
+
+func _plan_industrial_buildings(
+	result: Array[Dictionary],
+	rect: Rect2,
+	rng: RandomNumberGenerator
+) -> void:
+	var center := rect.get_center()
+	var mx := rect.size.x * 0.5 - 3.2
+	var mz := rect.size.y * 0.5 - 3.2
+	var colors := INDUSTRIAL_COLORS
+	var single := rng.randf() < 0.78 or minf(mx, mz) < 13.0
+	if single:
+		var width := clampf(2.0 * mx * rng.randf_range(0.68, 0.84), 16.0, 30.0)
+		var depth := clampf(2.0 * mz * rng.randf_range(0.62, 0.80), 14.0, 26.0)
+		var outward := _cardinal_outward(rng.randi_range(0, 3))
+		var ox := rng.randf_range(-1.5, 1.5)
+		var oz := rng.randf_range(-1.5, 1.5)
+		_place_building(
+			result, rect, center.x + ox, center.y + oz, width, depth,
+			rng.randf_range(8.0, 18.0),
+			colors[rng.randi_range(0, colors.size() - 1)],
+			outward, rng, 0.0, false, false, false, true
+		)
+		return
+
+	var gap := 4.0
+	if mx >= mz:
+		var width := clampf((2.0 * mx - gap) * 0.46, 10.0, 18.0)
+		var depth := clampf(2.0 * mz * 0.70, 12.0, 22.0)
+		for side in [-1.0, 1.0]:
+			_place_building(
+				result, rect, center.x + side * (width * 0.5 + gap * 0.5),
+				center.y + rng.randf_range(-1.0, 1.0), width, depth,
+				rng.randf_range(7.5, 15.0),
+				colors[rng.randi_range(0, colors.size() - 1)],
+				Vector3(0.0, 0.0, 1.0), rng, 0.0
+			)
+	else:
+		var width := clampf(2.0 * mx * 0.70, 12.0, 22.0)
+		var depth := clampf((2.0 * mz - gap) * 0.46, 10.0, 18.0)
+		for side in [-1.0, 1.0]:
+			_place_building(
+				result, rect, center.x + rng.randf_range(-1.0, 1.0),
+				center.y + side * (depth * 0.5 + gap * 0.5), width, depth,
+				rng.randf_range(7.5, 15.0),
+				colors[rng.randi_range(0, colors.size() - 1)],
+				Vector3(1.0, 0.0, 0.0), rng, 0.0
+			)
+
+
+func _cardinal_outward(edge: int) -> Vector3:
+	match edge:
+		0:
+			return Vector3(0.0, 0.0, -1.0)
+		1:
+			return Vector3(0.0, 0.0, 1.0)
+		2:
+			return Vector3(-1.0, 0.0, 0.0)
+		_:
+			return Vector3(1.0, 0.0, 0.0)
+
+
+## Creates one building, attaches its street face and optional interior, and
+## appends it to the block plan. Every typology funnels through here so the
+## safehouse, landmark, and industrial contracts stay in one place.
+func _place_building(
+	result: Array[Dictionary],
+	rect: Rect2,
+	x: float,
+	z: float,
+	width: float,
+	depth: float,
+	height: float,
+	color: Color,
+	outward: Vector3,
+	rng: RandomNumberGenerator,
+	enterable_chance: float,
+	force_focus := false,
+	force_home := false,
+	force_storefront := false,
+	single_lot := false
+) -> Dictionary:
+	var width_clamped := clampf(width, 2.0, rect.size.x - 1.0)
+	var depth_clamped := clampf(depth, 2.0, rect.size.y - 1.0)
+	var half_x := rect.size.x * 0.5
+	var half_z := rect.size.y * 0.5
+	x = clampf(x, rect.position.x + width_clamped * 0.5, rect.end.x - width_clamped * 0.5)
+	z = clampf(z, rect.position.y + depth_clamped * 0.5, rect.end.y - depth_clamped * 0.5)
+	var footprint := Rect2(
+		x - width_clamped * 0.5, z - depth_clamped * 0.5,
+		width_clamped, depth_clamped
+	)
+	if footprint.intersects(SAFEHOUSE_LOT):
+		return {}
+	var building := _make_building(
+		Vector3(x, 0.12, z), width_clamped, depth_clamped, height,
+		color, _district_for(0, 0), rng, false
+	)
+	# `_make_building` only needs a district for its palette and window style;
+	# use the block's district rather than the placeholder above.
+	building["district"] = _district_for(
+		nearest_axis_index(BLOCK_CENTERS_X, rect.get_center().x),
+		nearest_axis_index(BLOCK_CENTERS_Z, rect.get_center().y)
+	)
+	building["outward"] = outward
+	if force_storefront or force_focus or force_home:
+		if (building["storefront"] as Dictionary).is_empty():
+			building["storefront"] = {
+				"height": rng.randf_range(3.0, 3.9),
+				"color": color.darkened(rng.randf_range(0.28, 0.48)),
+				"seed": rng.randi(),
+			}
+	var district := int(building["district"])
+	if district == District.INDUSTRIAL:
+		_plan_industrial_kit(building, outward, rect, single_lot)
+	var want_enterable := force_focus or force_home \
+		or rng.randf() < enterable_chance
+	if (
+		want_enterable
+		and district != District.INDUSTRIAL
+		and not (building["storefront"] as Dictionary).is_empty()
+	):
+		enterable_buildings.append(_attach_interior(
+			building, outward, district, rng, force_focus, force_home
+		))
+	result.append(building)
+	return building
 
 
 ## Industrial lots need more than a blank shed wall. Sawtooth roofs, silos, and
@@ -1901,7 +2382,7 @@ func _outward_direction(
 func _plan_industrial_kit(
 	building: Dictionary,
 	outward: Vector3,
-	block_center: Vector3,
+	block_rect: Rect2,
 	single_lot: bool
 ) -> void:
 	var base: Vector3 = building["center"]
@@ -2029,9 +2510,13 @@ func _plan_industrial_kit(
 			))
 
 	if single_lot and (seed_value >> 9) % 100 < 46:
-		# Keep the silo clear of the 18.5 m walker ring, so the side yard reads
+		# Keep the silo clear of the 1.5 m walker ring, so the side yard reads
 		# as industrial without dropping a solid cylinder across a sidewalk.
-		var radius := clampf((18.0 - span * 0.5 - 0.45) * 0.5, 0.9, 1.8)
+		var half_x := block_rect.size.x * 0.5
+		var half_z := block_rect.size.y * 0.5
+		var radius := clampf(
+			(minf(half_x, half_z) - 2.0 - span * 0.5 - 0.45) * 0.5, 0.9, 1.8
+		)
 		var side := 1.0 if ((seed_value >> 11) & 1) == 0 else -1.0
 		var silo_center := base
 		# Silos stand in the side yard, where they read from the street as a
@@ -2039,9 +2524,10 @@ func _plan_industrial_kit(
 		silo_center += tangent * side * (span * 0.5 + radius + 0.45)
 		silo_center -= outward * (run * 0.18)
 		silo_center.y = base.y
+		var block_mid := block_rect.get_center()
 		var fits := (
-			absf(silo_center.x - block_center.x) + radius <= 18.2
-			and absf(silo_center.z - block_center.z) + radius <= 18.2
+			absf(silo_center.x - block_mid.x) + radius <= half_x - 1.8
+			and absf(silo_center.z - block_mid.y) + radius <= half_z - 1.8
 		)
 		if fits:
 			var silo_height := clampf(height + 3.2, 11.5, 19.0)
@@ -2111,7 +2597,8 @@ func _attach_interior(
 	outward: Vector3,
 	district: int,
 	rng: RandomNumberGenerator,
-	is_focus: bool
+	is_focus: bool,
+	force_home := false
 ) -> Dictionary:
 	var size: Vector3 = building["size"]
 	var base: Vector3 = building["center"]
@@ -2144,15 +2631,21 @@ func _attach_interior(
 		layout = ["market", "boutique", "cafe"][interior_seed % 3]
 	elif archetype == "office":
 		layout = "reception" if is_focus else ["reception", "open"][interior_seed % 2]
+	elif force_home:
+		# The authored Ash Row terraces must always read as homes, even though
+		# the focus roll would otherwise pick a generic lobby.
+		layout = "home"
 	else:
 		layout = "lobby" if is_focus else ["lobby", "home"][interior_seed % 2]
 	# A slice of Lowline's market frontages becomes a nightclub or a hotel.
 	# The roll reuses the interior seed, so no extra RNG draw moves the city.
 	if archetype == "shop" and district == District.COMMERCIAL and layout == "market":
-		var lowline_roll := interior_seed % 13
+		# A smaller modulus keeps both venue types present now that the
+		# commercial district is a compact wedge instead of a full ring.
+		var lowline_roll := interior_seed % 11
 		if lowline_roll == 0:
 			layout = "club"
-		elif lowline_roll == 12:
+		elif lowline_roll == 1:
 			layout = "hotel"
 	# A subset of wide frontages gets a real upper floor. The first tier must
 	# carry a stair rise plus a room and its top slab; home halls are skipped
@@ -2166,7 +2659,7 @@ func _attach_interior(
 		and room_width >= 6.0
 		and room_depth >= 6.5
 		and upper_headroom >= 3.35
-		and (is_focus or interior_seed % 29 == 0)
+		and (is_focus or interior_seed % 13 == 0)
 	):
 		# Commercial ground floors get a dwelling above, which is the city's
 		# mixed-use case. Offices keep an office upstairs. Lobbies are already
@@ -2465,26 +2958,31 @@ func _make_building(
 ## Two benches on the sidewalk ring of a building block. The corner choice is
 ## hashed from the block coordinate rather than drawn from the block RNG, so
 ## adding street seating does not reshuffle buildings, trees, or lights.
-func _plan_street_benches(center: Vector3, i: int, j: int) -> Array[Transform3D]:
+func _plan_street_benches(rect: Rect2, i: int, j: int) -> Array[Transform3D]:
+	var center := Vector3(rect.get_center().x, 0.0, rect.get_center().y)
+	var half_x := rect.size.x * 0.5
+	var half_z := rect.size.y * 0.5
 	var edge := absi(i * 92821 + j * 68917) % 4
-	var edge_offset := BLOCK_SIZE * 0.5 - 1.05
-	var along := BLOCK_SIZE * 0.5 - 3.2
+	var edge_offset_x := half_x - 1.05
+	var edge_offset_z := half_z - 1.05
+	var along_x := maxf(2.0, half_x - 3.2)
+	var along_z := maxf(2.0, half_z - 3.2)
 	var result: Array[Transform3D] = []
 	for side in [-1.0, 1.0]:
 		var offset := Vector3.ZERO
 		var yaw := 0.0
 		match edge:
 			0:
-				offset = Vector3(edge_offset, 0.0, side * along)
+				offset = Vector3(edge_offset_x, 0.0, side * along_z)
 				yaw = PI * 0.5
 			1:
-				offset = Vector3(-edge_offset, 0.0, side * along)
+				offset = Vector3(-edge_offset_x, 0.0, side * along_z)
 				yaw = -PI * 0.5
 			2:
-				offset = Vector3(side * along, 0.0, edge_offset)
+				offset = Vector3(side * along_x, 0.0, edge_offset_z)
 				yaw = 0.0
 			_:
-				offset = Vector3(side * along, 0.0, -edge_offset)
+				offset = Vector3(side * along_x, 0.0, -edge_offset_z)
 				yaw = PI
 		result.append(_bench(center + Vector3(offset.x, 0.14, offset.z), yaw))
 	return result
@@ -2495,10 +2993,13 @@ func _plan_street_benches(center: Vector3, i: int, j: int) -> Array[Transform3D]
 ## block_rng, so adding commerce cannot reshuffle buildings or street props.
 func _plan_street_commerce(
 	buildings: Array[Dictionary],
-	center: Vector3,
+	rect: Rect2,
 	district: int,
 	street_benches: Array[Transform3D]
 ) -> Dictionary:
+	var center := Vector3(rect.get_center().x, 0.0, rect.get_center().y)
+	var half_x := rect.size.x * 0.5
+	var half_z := rect.size.y * 0.5
 	var cafe_sets: Array[Dictionary] = []
 	var vendor_sets: Array[Dictionary] = []
 	var cafe_limit := 2
@@ -2527,9 +3028,10 @@ func _plan_street_commerce(
 		var front_offset := Vector2(
 			door.x - center.x, door.z - center.z
 		).dot(Vector2(outward.x, outward.z))
-		var available := (BLOCK_SIZE * 0.5 - 1.3) - front_offset
+		var half_toward := half_x if absf(outward.x) > 0.5 else half_z
+		var available := (half_toward - 1.3) - front_offset
 		var side := -1.0 if (seed_value & 1) == 0 else 1.0
-		if layout == "cafe" and cafe_sets.size() < cafe_limit and available >= 2.0:
+		if layout == "cafe" and cafe_sets.size() < cafe_limit and available >= 1.5:
 			var out_dist := clampf(available - 1.10, 1.35, 2.10)
 			var tables: Array[Transform3D] = []
 			var chairs: Array[Transform3D] = []
@@ -2569,7 +3071,7 @@ func _plan_street_commerce(
 		elif (
 			layout in ["market", "boutique"]
 			and vendor_sets.size() < vendor_limit
-			and available >= 2.5
+			and available >= 1.5
 			and (seed_value & 7) < 5
 		):
 			var out_dist := clampf(available - 1.55, 1.25, 2.0)
@@ -2620,36 +3122,45 @@ func _commerce_conflicts(
 	return false
 
 
-func _plan_park(center: Vector3, block_rng: RandomNumberGenerator) -> Dictionary:
-	var grass_rects: Array[Rect2] = [
-		Rect2(center.x - 16.0, center.z - 16.0, 32.0, 32.0)
-	]
+func _plan_park(rect: Rect2, block_rng: RandomNumberGenerator) -> Dictionary:
+	var grass := Rect2(
+		rect.position + Vector2(4.0, 4.0),
+		rect.size - Vector2(8.0, 8.0)
+	)
+	var grass_center := grass.get_center()
+	var grass_half_x := grass.size.x * 0.5
+	var grass_half_z := grass.size.y * 0.5
+	var grass_rects: Array[Rect2] = [grass]
 	var path_rects: Array[Rect2] = [
-		Rect2(center.x - 16.0, center.z - 1.5, 32.0, 3.0),
-		Rect2(center.x - 1.5, center.z - 16.0, 3.0, 32.0),
+		Rect2(grass.position.x, grass_center.y - 1.5, grass.size.x, 3.0),
+		Rect2(grass_center.x - 1.5, grass.position.y, 3.0, grass.size.y),
 	]
 	var trees: Array[Dictionary] = []
-	for gx in [-10.0, 0.0, 10.0]:
-		for gz in [-10.0, 0.0, 10.0]:
-			if absf(gx) < 2.0 or absf(gz) < 2.0:
+	for gx in [-0.625, 0.0, 0.625]:
+		for gz in [-0.625, 0.0, 0.625]:
+			if absf(gx) < 0.13 or absf(gz) < 0.13:
 				continue
 			if block_rng.randf() < 0.22:
 				continue
 			trees.append({
-				"position": Vector3(center.x + gx, 0.13, center.z + gz),
+				"position": Vector3(
+					grass_center.x + gx * grass_half_x, 0.13,
+					grass_center.y + gz * grass_half_z
+				),
 				"scale": block_rng.randf_range(0.8, 1.35),
 			})
 
 	var benches: Array[Transform3D] = [
-		_bench(center + Vector3(-6.0, 0.14, 3.2), PI),
-		_bench(center + Vector3(6.0, 0.14, -3.2), 0.0),
-		_bench(center + Vector3(3.2, 0.14, 6.0), -PI * 0.5),
-		_bench(center + Vector3(-3.2, 0.14, -6.0), PI * 0.5),
+		_bench(Vector3(grass_center.x - grass_half_x * 0.375, 0.14, grass_center.y + grass_half_z * 0.20), PI),
+		_bench(Vector3(grass_center.x + grass_half_x * 0.375, 0.14, grass_center.y - grass_half_z * 0.20), 0.0),
+		_bench(Vector3(grass_center.x + grass_half_x * 0.20, 0.14, grass_center.y + grass_half_z * 0.375), -PI * 0.5),
+		_bench(Vector3(grass_center.x - grass_half_x * 0.20, 0.14, grass_center.y - grass_half_z * 0.375), PI * 0.5),
 	]
 	var planters: Array[Transform3D] = []
-	for offset in [Vector2(-14.0, -14.0), Vector2(14.0, 14.0)]:
+	for offset in [Vector2(-0.875, -0.875), Vector2(0.875, 0.875)]:
 		planters.append(Transform3D(Basis.IDENTITY, Vector3(
-			center.x + offset.x, 0.14, center.z + offset.y
+			grass_center.x + offset.x * grass_half_x, 0.14,
+			grass_center.y + offset.y * grass_half_z
 		)))
 	return {
 		"grass_rects": grass_rects,
@@ -2661,29 +3172,40 @@ func _plan_park(center: Vector3, block_rng: RandomNumberGenerator) -> Dictionary
 
 
 func _plan_plaza(
-	center: Vector3,
+	rect: Rect2,
 	block_rng: RandomNumberGenerator,
 	clear_north: bool
 ) -> Dictionary:
-	var plaza_rects: Array[Rect2] = [
-		Rect2(center.x - 17.0, center.z - 17.0, 34.0, 34.0)
-	]
+	var plaza := Rect2(
+		rect.position + Vector2(3.0, 3.0),
+		rect.size - Vector2(6.0, 6.0)
+	)
+	var plaza_center := plaza.get_center()
+	var half_x := plaza.size.x * 0.5
+	var half_z := plaza.size.y * 0.5
+	var plaza_rects: Array[Rect2] = [plaza]
 	var path_rects: Array[Rect2] = [
-		Rect2(center.x - 17.0, center.z - 1.2, 34.0, 2.4),
-		Rect2(center.x - 1.2, center.z - 17.0, 2.4, 34.0),
+		Rect2(plaza.position.x, plaza_center.y - 1.2, plaza.size.x, 2.4),
+		Rect2(plaza_center.x - 1.2, plaza.position.y, 2.4, plaza.size.y),
 	]
 	var fountains: Array[Dictionary] = [{
-		"center": Vector3(center.x, 0.14, center.z),
+		"center": Vector3(plaza_center.x, 0.14, plaza_center.y),
 		"radius": block_rng.randf_range(2.6, 3.6),
 	}]
 
 	var trees: Array[Dictionary] = []
-	for offset in [Vector2(-12.0, -12.0), Vector2(12.0, -12.0), Vector2(-12.0, 12.0), Vector2(12.0, 12.0)]:
+	for offset in [
+		Vector2(-0.706, -0.706), Vector2(0.706, -0.706),
+		Vector2(-0.706, 0.706), Vector2(0.706, 0.706),
+	]:
 		if clear_north and offset.y < 0.0:
 			continue
 		if block_rng.randf() < 0.2:
 			continue
-		var tree_position := Vector3(center.x + offset.x, 0.14, center.z + offset.y)
+		var tree_position := Vector3(
+			plaza_center.x + offset.x * half_x, 0.14,
+			plaza_center.y + offset.y * half_z
+		)
 		if SAFEHOUSE_LOT.has_point(Vector2(tree_position.x, tree_position.z)):
 			continue
 		trees.append({
@@ -2693,14 +3215,17 @@ func _plan_plaza(
 
 	var benches: Array[Transform3D] = []
 	for offset in [
-		Vector2(-6.5, 6.0),
-		Vector2(6.5, 6.0),
-		Vector2(-6.5, -6.0),
-		Vector2(6.5, -6.0),
+		Vector2(-0.382, 0.353),
+		Vector2(0.382, 0.353),
+		Vector2(-0.382, -0.353),
+		Vector2(0.382, -0.353),
 	]:
 		if clear_north and offset.y < 0.0:
 			continue
-		var bench_position := center + Vector3(offset.x, 0.14, offset.y)
+		var bench_position := Vector3(
+			plaza_center.x + offset.x * half_x, 0.14,
+			plaza_center.y + offset.y * half_z
+		)
 		if SAFEHOUSE_LOT.has_point(Vector2(bench_position.x, bench_position.z)):
 			continue
 		var yaw := PI if offset.y > 0.0 else 0.0
@@ -2708,15 +3233,16 @@ func _plan_plaza(
 
 	var planters: Array[Transform3D] = []
 	for offset in [
-		Vector2(-14.5, 14.5),
-		Vector2(14.5, 14.5),
-		Vector2(-14.5, -14.5),
-		Vector2(14.5, -14.5),
+		Vector2(-0.853, 0.853),
+		Vector2(0.853, 0.853),
+		Vector2(-0.853, -0.853),
+		Vector2(0.853, -0.853),
 	]:
 		if clear_north and offset.y < 0.0:
 			continue
 		var planter_position := Vector3(
-			center.x + offset.x, 0.14, center.z + offset.y
+			plaza_center.x + offset.x * half_x, 0.14,
+			plaza_center.y + offset.y * half_z
 		)
 		if SAFEHOUSE_LOT.has_point(Vector2(planter_position.x, planter_position.z)):
 			continue
@@ -2736,19 +3262,22 @@ func _bench(position: Vector3, yaw: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, yaw), position)
 
 
-func _plan_streetlights(center: Vector3, block_rng: RandomNumberGenerator) -> Array[Dictionary]:
+func _plan_streetlights(rect: Rect2, block_rng: RandomNumberGenerator) -> Array[Dictionary]:
 	# One pole at each block corner. Every street edge then has a practical
 	# close enough to lay a readable pool on the curb, while the diagonal
 	# arrangement keeps intersections from stacking four lights in one spot.
 	# Poles sit on the curbside strip, 0.8 m outside the sidewalk walking line,
 	# so a patrolling officer never spawns or pauses inside one.
+	var center := Vector3(rect.get_center().x, 0.0, rect.get_center().y)
+	var edge_x := rect.size.x * 0.5 - 0.7
+	var edge_z := rect.size.y * 0.5 - 0.7
 	var lights: Array[Dictionary] = []
 	for index in 4:
 		var corner: Vector3 = [
-			Vector3(-19.3, 0.0, 19.3),
-			Vector3(19.3, 0.0, -19.3),
-			Vector3(19.3, 0.0, 19.3),
-			Vector3(-19.3, 0.0, -19.3),
+			Vector3(-edge_x, 0.0, edge_z),
+			Vector3(edge_x, 0.0, -edge_z),
+			Vector3(edge_x, 0.0, edge_z),
+			Vector3(-edge_x, 0.0, -edge_z),
 		][index]
 		var position: Vector3 = center + corner
 		# One roll keeps the block RNG sequence stable: 3.5% broken, 8%
@@ -2916,15 +3445,16 @@ func _building_material(color: Color) -> StandardMaterial3D:
 
 ## Block data
 
-func _block_curbs(center: Vector3) -> Array[Rect2]:
+func _block_curbs(rect: Rect2) -> Array[Rect2]:
 	var thickness := 0.3
-	var half := BLOCK_SIZE * 0.5
-	var edge := half - thickness * 0.5
+	var edge_x := rect.size.x * 0.5 - thickness * 0.5
+	var edge_z := rect.size.y * 0.5 - thickness * 0.5
+	var center := rect.get_center()
 	var rects: Array[Rect2] = []
-	rects.append(Rect2(center.x - half, center.z - edge - thickness * 0.5, BLOCK_SIZE, thickness))
-	rects.append(Rect2(center.x - half, center.z + edge - thickness * 0.5, BLOCK_SIZE, thickness))
-	rects.append(Rect2(center.x - edge - thickness * 0.5, center.z - half, thickness, BLOCK_SIZE))
-	rects.append(Rect2(center.x + edge - thickness * 0.5, center.z - half, thickness, BLOCK_SIZE))
+	rects.append(Rect2(rect.position.x, center.y - edge_z - thickness * 0.5, rect.size.x, thickness))
+	rects.append(Rect2(rect.position.x, center.y + edge_z - thickness * 0.5, rect.size.x, thickness))
+	rects.append(Rect2(center.x - edge_x - thickness * 0.5, rect.position.y, thickness, rect.size.y))
+	rects.append(Rect2(center.x + edge_x - thickness * 0.5, rect.position.y, thickness, rect.size.y))
 	return rects
 
 
@@ -3534,10 +4064,13 @@ func _add_window(
 
 
 func _append_paint(plan: CityCellPlan) -> void:
-	for z in road_centers:
+	for index in road_centers_z.size():
+		var z: float = road_centers_z[index]
 		if z < plan.rect.position.y or z >= plan.rect.end.y:
 			continue
-		for segment in _lane_segment_cache:
+		var width := road_width_z(index)
+		var edge_offset := width * 0.5 - 0.85
+		for segment in _lane_segment_cache_x:
 			var start := maxf(segment.x, plan.rect.position.x)
 			var end := minf(segment.y, plan.rect.end.x)
 			if end - start <= 1.0:
@@ -3551,14 +4084,17 @@ func _append_paint(plan: CityCellPlan) -> void:
 				))
 			for side: float in [-1.0, 1.0]:
 				plan.paint_edge.append(_box_transform(
-					Vector3(middle, 0.016, z + side * 6.15),
+					Vector3(middle, 0.016, z + side * edge_offset),
 					Vector3(length, 0.02, 0.1)
 				))
 
-	for x in road_centers:
+	for index in road_centers_x.size():
+		var x: float = road_centers_x[index]
 		if x < plan.rect.position.x or x >= plan.rect.end.x:
 			continue
-		for segment in _lane_segment_cache:
+		var width := road_width_x(index)
+		var edge_offset := width * 0.5 - 0.85
+		for segment in _lane_segment_cache_z:
 			var start := maxf(segment.x, plan.rect.position.y)
 			var end := minf(segment.y, plan.rect.end.y)
 			if end - start <= 1.0:
@@ -3572,24 +4108,32 @@ func _append_paint(plan: CityCellPlan) -> void:
 				))
 			for side: float in [-1.0, 1.0]:
 				plan.paint_edge.append(_box_transform(
-					Vector3(x + side * 6.15, 0.016, middle),
+					Vector3(x + side * edge_offset, 0.016, middle),
 					Vector3(0.1, 0.02, length)
 				))
 
 	var stripe_size := Vector3(2.2, 0.02, 0.45)
-	for x in road_centers:
-		for z in road_centers:
+	for xi in road_centers_x.size():
+		var x: float = road_centers_x[xi]
+		if x < plan.rect.position.x - 4.0 or x >= plan.rect.end.x + 4.0:
+			continue
+		var x_half := road_width_x(xi) * 0.5
+		for zi in road_centers_z.size():
+			var z: float = road_centers_z[zi]
 			if not plan.rect.has_point(Vector2(x, z)):
 				continue
+			var z_half := road_width_z(zi) * 0.5
 			for side: float in [-1.0, 1.0]:
-				var band_x: float = x + side * 8.2
-				for step in range(-6, 7):
+				var band_x: float = x + side * (x_half + 1.2)
+				var z_reach := int(floor(maxf(1.0, z_half - 1.0)))
+				for step in range(-z_reach, z_reach + 1):
 					plan.paint_crosswalk.append(_box_transform(
 						Vector3(band_x, 0.02, z + step * 1.0),
 						stripe_size
 					))
-				var band_z: float = z + side * 8.2
-				for step in range(-6, 7):
+				var band_z: float = z + side * (z_half + 1.2)
+				var x_reach := int(floor(maxf(1.0, x_half - 1.0)))
+				for step in range(-x_reach, x_reach + 1):
 					plan.paint_crosswalk.append(_box_transform(
 						Vector3(x + step * 1.0, 0.02, band_z),
 						stripe_size,
@@ -3609,10 +4153,12 @@ func _append_puddles(plan: CityCellPlan) -> void:
 		^ SEED
 	)
 
-	for z in road_centers:
+	for index in road_centers_z.size():
+		var z: float = road_centers_z[index]
 		if z < plan.rect.position.y or z >= plan.rect.end.y:
 			continue
-		for segment in _lane_segment_cache:
+		var half := road_width_z(index) * 0.5
+		for segment in _lane_segment_cache_x:
 			var start := maxf(segment.x, plan.rect.position.x)
 			var end := minf(segment.y, plan.rect.end.x)
 			var length := end - start
@@ -3625,9 +4171,9 @@ func _append_puddles(plan: CityCellPlan) -> void:
 				var side := -1.0 if puddle_rng.randf() < 0.5 else 1.0
 				var gutter := puddle_rng.randf() < 0.72
 				var offset := side * (
-					puddle_rng.randf_range(4.9, 5.9)
+					maxf(0.8, half - puddle_rng.randf_range(1.1, 2.1))
 					if gutter
-					else puddle_rng.randf_range(1.4, 2.6)
+					else puddle_rng.randf_range(1.0, 2.0)
 				)
 				var along := puddle_rng.randf_range(1.0, 2.0)
 				var across := (
@@ -3642,10 +4188,12 @@ func _append_puddles(plan: CityCellPlan) -> void:
 					0.0
 				))
 
-	for x in road_centers:
+	for index in road_centers_x.size():
+		var x: float = road_centers_x[index]
 		if x < plan.rect.position.x or x >= plan.rect.end.x:
 			continue
-		for segment in _lane_segment_cache:
+		var half := road_width_x(index) * 0.5
+		for segment in _lane_segment_cache_z:
 			var start := maxf(segment.x, plan.rect.position.y)
 			var end := minf(segment.y, plan.rect.end.y)
 			var length := end - start
@@ -3658,9 +4206,9 @@ func _append_puddles(plan: CityCellPlan) -> void:
 				var side := -1.0 if puddle_rng.randf() < 0.5 else 1.0
 				var gutter := puddle_rng.randf() < 0.72
 				var offset := side * (
-					puddle_rng.randf_range(4.9, 5.9)
+					maxf(0.8, half - puddle_rng.randf_range(1.1, 2.1))
 					if gutter
-					else puddle_rng.randf_range(1.4, 2.6)
+					else puddle_rng.randf_range(1.0, 2.0)
 				)
 				var along := puddle_rng.randf_range(1.0, 2.0)
 				var across := (
@@ -3711,30 +4259,24 @@ func _create_terrain() -> void:
 func _create_city_edge() -> void:
 	var edge := CITY_EXTENT
 	var ring := edge + RING_ROAD_OFFSET
-	var width := ROAD_WIDTH
-	var half_width := width * 0.5
+	var ring_width := ROAD_WIDTH
+	var half_width := ring_width * 0.5
 	var stub_length := ring - edge
 	var strip_length := (ring + half_width) * 2.0
 	var strips: Array[Transform3D] = [
-		_box_transform(Vector3(0.0, 0.02, ring), Vector3(strip_length, 0.04, width)),
-		_box_transform(Vector3(0.0, 0.02, -ring), Vector3(strip_length, 0.04, width)),
-		_box_transform(Vector3(ring, 0.02, 0.0), Vector3(width, 0.04, strip_length)),
-		_box_transform(Vector3(-ring, 0.02, 0.0), Vector3(width, 0.04, strip_length)),
+		_box_transform(Vector3(0.0, 0.02, ring), Vector3(strip_length, 0.04, ring_width)),
+		_box_transform(Vector3(0.0, 0.02, -ring), Vector3(strip_length, 0.04, ring_width)),
+		_box_transform(Vector3(ring, 0.02, 0.0), Vector3(ring_width, 0.04, strip_length)),
+		_box_transform(Vector3(-ring, 0.02, 0.0), Vector3(ring_width, 0.04, strip_length)),
 	]
 	var stubs: Array[Transform3D] = []
 	var dashes: Array[Transform3D] = []
-	for center in road_centers:
+	for index in road_centers_x.size():
+		var center: float = road_centers_x[index]
 		if absf(center) > edge:
 			continue
+		var width := road_width_x(index)
 		var stub_center := edge + stub_length * 0.5
-		stubs.append(_box_transform(
-			Vector3(stub_center, 0.02, center),
-			Vector3(stub_length, 0.04, width)
-		))
-		stubs.append(_box_transform(
-			Vector3(-stub_center, 0.02, center),
-			Vector3(stub_length, 0.04, width)
-		))
 		stubs.append(_box_transform(
 			Vector3(center, 0.02, stub_center),
 			Vector3(width, 0.04, stub_length)
@@ -3747,12 +4289,29 @@ func _create_city_edge() -> void:
 			for step in range(0, 3):
 				var along := edge + 4.0 + step * 8.0
 				dashes.append(_box_transform(
-					Vector3(side * along, 0.045, center),
-					Vector3(3.0, 0.02, 0.14)
-				))
-				dashes.append(_box_transform(
 					Vector3(center, 0.045, side * along),
 					Vector3(0.14, 0.02, 3.0)
+				))
+	for index in road_centers_z.size():
+		var center: float = road_centers_z[index]
+		if absf(center) > edge:
+			continue
+		var width := road_width_z(index)
+		var stub_center := edge + stub_length * 0.5
+		stubs.append(_box_transform(
+			Vector3(stub_center, 0.02, center),
+			Vector3(stub_length, 0.04, width)
+		))
+		stubs.append(_box_transform(
+			Vector3(-stub_center, 0.02, center),
+			Vector3(stub_length, 0.04, width)
+		))
+		for side in [-1.0, 1.0]:
+			for step in range(0, 3):
+				var along := edge + 4.0 + step * 8.0
+				dashes.append(_box_transform(
+					Vector3(side * along, 0.045, center),
+					Vector3(3.0, 0.02, 0.14)
 				))
 	for side in [-1.0, 1.0]:
 		for along in range(-int(ring) + 8, int(ring) - 4, 8):
@@ -3817,20 +4376,37 @@ func _create_ground() -> void:
 
 
 func _compute_lane_segments() -> void:
+	_lane_segment_cache_x = _segments_blocked_by(road_centers_x, road_widths_x)
+	_lane_segment_cache_z = _segments_blocked_by(road_centers_z, road_widths_z)
 	_lane_segment_cache.clear()
-	var centers := road_centers.duplicate()
-	centers.sort()
-	var edges: Array[float] = [-CITY_EXTENT]
-	for center in centers:
-		edges.append(center - 9.3)
-		edges.append(center + 9.3)
-	edges.append(CITY_EXTENT)
+	for segment in _lane_segment_cache_x:
+		if not _lane_segment_cache.has(segment):
+			_lane_segment_cache.append(segment)
+	for segment in _lane_segment_cache_z:
+		if not _lane_segment_cache.has(segment):
+			_lane_segment_cache.append(segment)
 
+
+## Painted lane runs between the clear zones of crossing roads. `centers` and
+## `widths` describe the crossing axis, so a wider arterial clears a wider gap.
+func _segments_blocked_by(centers: Array[float], widths: Array[float]) -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	var edges: Array[float] = [-CITY_EXTENT]
+	for index in centers.size():
+		var half := 0.0
+		if index < widths.size():
+			half = widths[index] * 0.5
+		else:
+			half = ROAD_WIDTH * 0.5
+		edges.append(centers[index] - half - 2.3)
+		edges.append(centers[index] + half + 2.3)
+	edges.append(CITY_EXTENT)
 	for index in range(0, edges.size() - 1, 2):
 		var start := edges[index]
 		var end := edges[index + 1]
 		if end - start > 1.0:
-			_lane_segment_cache.append(Vector2(start, end))
+			result.append(Vector2(start, end))
+	return result
 
 
 func _lane_segments() -> Array[Vector2]:
@@ -3888,7 +4464,17 @@ static func traffic_class_for(index: int) -> String:
 func _spawn_traffic() -> void:
 	for index in TRAFFIC_COUNT:
 		var horizontal := index % 2 == 0
-		var road: float = road_centers[(index >> 1) % road_centers.size()]
+		var road_index := (index >> 1)
+		var road: float
+		var lane_offset: float
+		if horizontal:
+			road_index = road_index % road_centers_z.size()
+			road = road_centers_z[road_index]
+			lane_offset = lane_offset_for_width(road_width_z(road_index))
+		else:
+			road_index = road_index % road_centers_x.size()
+			road = road_centers_x[road_index]
+			lane_offset = lane_offset_for_width(road_width_x(road_index))
 		var direction_sign := 1.0 if rng.randf() < 0.5 else -1.0
 		var along := clampf(
 			rng.randfn(0.0, CITY_EXTENT * 0.45),
@@ -3899,16 +4485,19 @@ func _spawn_traffic() -> void:
 		var start: Vector3
 
 		if horizontal:
-			start = Vector3(along, 0.05, road + 3.0 * direction_sign)
+			start = Vector3(along, 0.05, road + lane_offset * direction_sign)
 			direction = Vector3(direction_sign, 0, 0)
 		else:
-			start = Vector3(road - 3.0 * direction_sign, 0.05, along)
+			start = Vector3(road - lane_offset * direction_sign, 0.05, along)
 			direction = Vector3(0, 0, direction_sign)
 
 		var color: Color = TRAFFIC_COLORS[rng.randi_range(0, TRAFFIC_COLORS.size() - 1)]
 		var driver_color: Color = JACKET_COLORS[rng.randi_range(0, JACKET_COLORS.size() - 1)]
 		var car: TrafficCar = TrafficCarScript.new()
 		car.road_centers = road_centers
+		car.setup_road_axes(
+			road_centers_x, road_centers_z, road_widths_x, road_widths_z
+		)
 		car.director = _traffic_director
 		car.sidewalk_graph = sidewalk_graph
 		car.driver_color = driver_color

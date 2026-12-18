@@ -453,6 +453,12 @@ func _spawn_cruiser(district: int, roadblock: bool) -> PoliceCruiser:
 	var cruiser: PoliceCruiser = PoliceCruiserScript.new()
 	_cruiser_serial += 1
 	cruiser.name = "Cruiser%d" % _cruiser_serial
+	cruiser.setup_road_axes(
+		city.road_centers_x,
+		city.road_centers_z,
+		city.road_widths_x,
+		city.road_widths_z
+	)
 	if roadblock:
 		var block_direction := direction.rotated(Vector3.UP, PI * 0.5)
 		cruiser.setup_roadblock(
@@ -505,7 +511,17 @@ func _cruiser_spot(roadblock: bool) -> Dictionary:
 	var best_score := INF
 	for axis in 2:
 		var line := origin.x if axis == 0 else origin.z
-		var road := _nearest_road_center(line)
+		var centers: Array[float] = (
+			city.road_centers_x if axis == 0 else city.road_centers_z
+		)
+		var widths: Array[float] = (
+			city.road_widths_x if axis == 0 else city.road_widths_z
+		)
+		var road_index := _nearest_road_index(centers, line)
+		var road: float = centers[road_index]
+		var lane_offset := CRUISER_LANE_OFFSET
+		if road_index < widths.size():
+			lane_offset = clampf(widths[road_index] * 0.214, 2.5, 3.3)
 		for sign_value in [1.0, -1.0]:
 			var direction := (
 				Vector3(0.0, 0.0, sign_value)
@@ -520,7 +536,7 @@ func _cruiser_spot(roadblock: bool) -> Dictionary:
 				var lane_sign: float = -sign_value if roadblock else sign_value
 				if axis == 0:
 					point = Vector3(
-						road - CRUISER_LANE_OFFSET * lane_sign,
+						road - lane_offset * lane_sign,
 						0.05,
 						origin.z - direction.z * distance
 					)
@@ -528,7 +544,7 @@ func _cruiser_spot(roadblock: bool) -> Dictionary:
 					point = Vector3(
 						origin.x - direction.x * distance,
 						0.05,
-						road + CRUISER_LANE_OFFSET * lane_sign
+						road + lane_offset * lane_sign
 					)
 				if (
 					absf(point.x) > CityGenerator.CITY_EXTENT - 14.0
@@ -584,11 +600,16 @@ func _cruiser_spot_hidden(point: Vector3) -> bool:
 	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
-func _nearest_road_center(value: float) -> float:
-	var best := city.road_centers[0]
-	for road in city.road_centers:
-		if absf(road - value) < absf(best - value):
-			best = road
+func _nearest_road_index(centers: Array[float], value: float) -> int:
+	if centers.is_empty():
+		return 0
+	var best := 0
+	var best_distance := INF
+	for index in centers.size():
+		var distance := absf(centers[index] - value)
+		if distance < best_distance:
+			best_distance = distance
+			best = index
 	return best
 
 

@@ -18,11 +18,11 @@
 │ SODIUM                                            OBJECTIVE  │
 │ $750                                     First Job — deliver  │
 │ DOWNTOWN · CALM                                the package    │
-│ ▮▮▮▯▯▯▯▯▯▯ 0 HEAT                                54 m         │
+│ ▮▮▮▯▯▯▯▯▯▯ 0 HEAT                                72 m         │
 │                                                              │
 │                                                              │
 │                                                              │
-│  ┌──────────┐                 [ E ] Pick up package          │
+│  ┌──────────┐                 [ E ] Deliver package         │
 │  │ MINIMAP  │                                72 km/h         │
 │  └──────────┘                                                │
 │ HEALTH ██████████    W A S D move · Shift sprint · M map     │

@@ -328,7 +328,7 @@ Run from the editor with F5.
 | PD7 | Run the smoke test | 551 checks pass, including 3,844 sidewalk nodes, 7,444 edges, 3,600 crossings, graph determinism, building clearance, spawn-area density, crowd LOD tiers, hidden-walker recycling, park-car collision, idle, controller input, melee/firearm/police wiring, economy/courier/chop-shop/shakedown wiring, and streaming |
 | PD8 | Launch `--screenshot=pedestrians` | Five walkers appear on a zebra crossing with the sidewalk graph and cyan routes visible |
 | PD9 | Load the game and look around the spawn and safehouse | At least six walkers start within 55 m; the opening street is not empty |
-| PD10 | Travel from the centre to the outer ring, then return | Walkers near the player stay simulated, distant walkers sleep and hide, and hidden walkers recycle into the local ring; the destination street refills without an empty district or a visible pop at the 220 m draw edge |
+| PD10 | Travel from the centre to the outer districts, then return | Walkers near the player stay simulated, distant walkers sleep and hide, and hidden walkers recycle into the local ring; the destination street refills without an empty district or a visible pop at the 220 m draw edge |
 | PD11 | Launch `--screenshot=pedestrian_activity` | A seated walker folds onto a street bench, while nearby walkers hold a phone to the ear, raise a cigarette, gesture mid-conversation, and stand with a relaxed hip lean; props are attached to the correct hand |
 | PD12 | Set heavy rain and watch a sidewalk with enterable frontages | Idle walkers route to the nearest doorway and huddle under the awning in a shelter pose; the distant crowd thins and at least 24 foreground walkers stay active |
 
@@ -351,12 +351,12 @@ Run from the editor with F5.
 | ID | Steps | Expected |
 | --- | --- | --- |
 | ST1 | Drive across every cell boundary at speed | No visible hole or late building pop; the 96 m visibility ring is always covered |
-| ST2 | Drive to the far corner `(783, 783)`, then back to spawn | Central cells unload (four resident at the corner), the six-cell spawn ring reloads on return, and no hitch is attributable to streaming |
+| ST2 | Drive to the far corner of the outermost road ring, then back to spawn | Central cells unload (four resident at the corner), the six-cell spawn ring reloads on return, and no hitch is attributable to streaming |
 | ST3 | Leave a mission marker and a drivable car inside a cell that unloads, then return | Both survive with the same identity; objective state is unchanged |
 | ST4 | Run `streaming_test.tscn` | 60 s sweep passes: 0 visible misses, ≤9 resident cells (3 × 3 hysteresis ring), build p95 under 150 ms, streaming p95 under 7 ms and no frame over 16.7 ms on the development host (17 ms p95 / 25 ms single frame on GitHub's shared runner), bounded nodes/memory, cars and markers intact |
 | ST5 | Run `traffic_soak.tscn -- --soak-seconds=600` after a long drive | 0 stalled windows; traffic and pedestrians are unaffected by cell churn |
-| ST6 | Teleport to `(783, 783)`, then `(-783, -783)`, then spawn | Resident set follows the load ring, never exceeds nine, and returns to the six-cell spawn set |
-| ST7 | Inspect the city plan in the debugger | 196 cells cover 961 blocks and ~2,750 buildings; every building and every slab belongs to exactly one cell |
+| ST6 | Teleport to the far corner of the outermost road ring, then the opposite corner, then spawn | Resident set follows the load ring, never exceeds nine, and returns to the six-cell spawn set |
+| ST7 | Inspect the city plan in the debugger | 196 cells cover 961 blocks and 3,281 buildings; every building and every slab belongs to exactly one cell |
 
 ### World variety
 
@@ -366,7 +366,7 @@ Run from the editor with F5.
 | WT2 | Launch `--screenshot=downtown` | A deep street canyon of 45–110 m towers with dense windows, setbacks, pilasters, balconies, and neon strips |
 | WT3 | Launch `--screenshot=skyline` | A long avenue with layered mid-rise buildings and the downtown towers in the distance |
 | WT4 | Launch `--screenshot=park` | Grass, crossed paths, trees, benches, planters, and a fountain framed by the surrounding district |
-| WT4a | Launch `--screenshot=facade` | Storefront glazing, sign lettering, awnings, pilasters, sills, and cornices read on the wall opposite the camera |
+| WT4a | Launch `--screenshot=facade` | The Lowline shopfront at the tower base reads with its lit doorway, glazing, neon band, pilasters, and bollards, with the tower rising above |
 | WT4b | Launch `--screenshot=edge` | The urban slab meets grass, the perimeter ring road, and the tree belt without a hard seam |
 | WT4c | Launch `--screenshot=coast` | The western bay, shoreline, sand shelf, water plane, and horizon hills read as one landscape |
 | WT4d | Launch `--screenshot=storefront` | The plaza frontage has a set-back shop doorway with side returns and a soffit opening into a lit room; awning, sign boards, pilasters, and upper-floor windows read in daylight |
@@ -401,7 +401,7 @@ Run from the editor with F5.
 | WT4ag | Launch `--screenshot=landmark` | A first-person view up the Lowline landmark tower shows the oversized gold south-face board with its neon underline, lit windows, and the four-band neon crown |
 | WT4ah | Launch `--screenshot=street_props` | A dusk Lowline kerb shows a poster column, utility cabinet, bike rack with two parked bikes, paired coloured newspaper boxes, a snack cart, and a sandwich board by an open shop door |
 | WT4ai | Launch `--screenshot=ash_clock` | A dusk Ash Row street shows the brick Ash Clock tower with a cream clock face, the HUD and police panel labelled ASH ROW, the Rent Day objective, and residential kerb props including a wheelie bin |
-| WT5 | Walk or drive from downtown to the outer ring | Building heights drop, palettes shift, storefronts disappear, and industrial sheds replace towers |
+| WT5 | Walk or drive from downtown to the outer districts | Building heights drop, palettes shift, storefronts disappear, and industrial sheds replace towers |
 | WT6 | Open `M` and the minimap | The full map fits the 1.66 km city; parks are green, plazas grey, amber interior-service dots mark cafés/markets/clubs/receptions, and the player/objective/car/police icons stay on their world positions |
 | WT7 | Run `--perf` at 1080p in each district | Record avg/p95/max; investigate anything above the 16.7 ms budget before the next milestone |
 | WT8 | Run the 30 s traffic soak | 48 cars and the 160-walker pool still produce ≥3 moving cars and ≥6 moving pedestrians per window, with no gridlock |

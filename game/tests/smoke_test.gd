@@ -718,12 +718,7 @@ func _check_sidewalk_graph(scene_ref: Node) -> void:
 		)
 
 	var second := SidewalkGraph.new()
-	second.build(
-		city.road_centers,
-		CityGenerator.GRID_SIZE,
-		CityGenerator.BLOCK_SIZE,
-		CityGenerator.PITCH
-	)
+	second.build_layout(city.block_rects(), CityGenerator.GRID_SIZE)
 	var same_points := second.node_count() == graph.node_count()
 	if same_points:
 		for id in graph.node_count():
@@ -1101,8 +1096,9 @@ func _check_streaming(scene_ref: Node) -> void:
 		for slab in plan.slabs:
 			planned_area += slab.get_area()
 	_check(planned_buildings == city.building_bounds.size(), "cells partition every building")
-	var expected_area := CityGenerator.GRID_SIZE * CityGenerator.GRID_SIZE \
-		* CityGenerator.BLOCK_SIZE * CityGenerator.BLOCK_SIZE
+	var expected_area := 0.0
+	for rect in city.block_rects():
+		expected_area += rect.get_area()
 	_check(
 		is_equal_approx(planned_area, expected_area),
 		"cells partition every sidewalk slab exactly once"

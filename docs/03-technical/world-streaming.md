@@ -1,7 +1,7 @@
 # World Streaming
 
 **Status:** District-scale streaming implemented (E2-11, E2-12); baked cell pipeline pending
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-18
 
 ## Implemented district streaming (0.2–0.3)
 
@@ -19,7 +19,7 @@ so the opening view and mission coordinates are unchanged.
 
 Cells never own gameplay actors. A mission marker, car, or pedestrian whose position falls inside
 an unloaded cell remains alive and keeps its identity; only static geometry disappears. The
-pedestrian pool adds its own distance LOD on top: 135 m simulate, sleep beyond 165 m while still
+pedestrian pool adds its own distance LOD on top: 115 m simulate, sleep beyond 165 m while still
 drawn through 220 m, then hide, with hidden walkers recycling into the local ring.
 
 ### Data flow
@@ -85,18 +85,19 @@ Measured on the target machine (Apple silicon, Godot 4.7.2 headless):
 
 | Metric | Result |
 | --- | --- |
-| Cell build p95 / max | 4.86 ms / 4.98 ms |
-| Plan max | 24.83 ms |
-| Streaming main-thread p95 / max | 4.97 ms / 5.22 ms |
+| Cell build p95 / max | 7.80 ms / 8.20 ms |
+| Plan max | 19.52 ms |
+| Streaming main-thread p95 / max | 6.88 ms / 8.44 ms |
 | Resident cells, peak | 9 during the boundary sweep, 7 at the sweep start |
 | Missing visible cells | 0 frames |
-| Node count, 60 s sweep | 9,297 → 9,789 (peak 10,566) |
-| Static memory, 60 s sweep | 448.2 → 453.5 MB (peak 458.5 MB) |
+| Node count, 60 s sweep | 9,053 → 9,330 (peak 9,706) |
+| Static memory, 60 s sweep | 533.2 → 537.7 MB (peak 540.4 MB) |
 
-Measured after R9-2/R9-3 added wet-weather puddles and the time/weather schedules. Puddles add
-one MultiMesh per wet cell and one visibility check per frame; dry weather draws nothing. The
-window and sill/lintel transforms are still packed into 12-float instance buffers on the worker
-thread, so the attach frame assigns finished buffers instead of walking thousands of instances.
+Measured on 2026-12-18 after the irregular street plan (per-axis block and road tables, 3,281
+buildings, 574 enterable frontages). Wet-weather puddles still add one MultiMesh per wet cell and
+one visibility check per frame; dry weather draws nothing. The window and sill/lintel transforms
+are still packed into instance buffers on the worker thread, so the attach frame assigns finished
+buffers instead of walking thousands of instances.
 
 ### Known limits
 
@@ -143,7 +144,7 @@ for tests and the slice.
 
 - LODs are generated in Blender or via Godot's mesh simplification where acceptable.
 - The current pedestrian pool is distance-tiered rather than mesh-LODed: full simulation within
-  135 m, a drawn but dormant band beyond 165 m, and hidden beyond 220 m. Up to 48 walkers stay
+  115 m, a drawn but dormant band beyond 165 m, and hidden beyond 220 m. Up to 32 walkers stay
   active near the player.
 - Impostors are baked billboards with lighting matched to time of day.
 - Fade distances are tuned per asset class, not globally.
@@ -207,9 +208,9 @@ for tests and the slice.
 
 ## Metrics
 
-- Cell build p95: **< 150 ms** on the target machine. Current: 4.86 ms (max 4.98 ms).
-- Streaming main-thread cost p95: **< 7 ms/frame**. Current p95/max: 4.97 / 5.22 ms; streamer
-  work never exceeded the 16.7 ms frame ceiling.
+- Cell build p95: **< 150 ms** on the target machine. Current: 7.80 ms (max 8.20 ms).
+- Streaming main-thread cost p95: **< 7 ms/frame**. Current p95/max: 6.88 / 8.44 ms; streamer
+  work never exceeded the CI 25 ms frame ceiling, and visible misses stayed at zero.
 - Pop-in: no visible geometry within 100 m. Prototype: 96 m visibility / 120 m load, 0 misses.
-- Memory: under budget after 30 minutes of driving. Current: +5.3 MB over 60 s (peak 458.5 MB).
+- Memory: under budget after 30 minutes of driving. Current: +4.5 MB over 60 s (peak 540.4 MB).
 - Cell crossing: no frame over 33 ms attributable to streaming.
