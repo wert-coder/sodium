@@ -46,7 +46,7 @@ const PERCEPTION_INTERVAL := 0.2
 const OFFICER_SEED := 20261202
 const PATROL_RADIUS := 110.0
 const MAX_PATROL_NODES := 10
-const DISTRICT_NAMES := ["DOWNTOWN", "LOWLINE", "ASH ROW", "INDUSTRIAL"]
+const DISTRICT_NAMES := ["DOWNTOWN", "LOWLINE", "ASH ROW", "KILNWORKS"]
 const STATE_NAMES := ["CALM", "INVESTIGATING", "WANTED", "LOCKDOWN"]
 ## Four patrol officers plus one traffic and one sergeant guarantee all three
 ## uniforms are visible in the opening foot patrol.

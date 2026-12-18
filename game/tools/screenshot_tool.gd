@@ -41,6 +41,7 @@ extends Node
 ##   Godot --path game -- --screenshot=intimidation
 ##   Godot --path game -- --screenshot=downtown
 ##   Godot --path game -- --screenshot=ash_clock
+##   Godot --path game -- --screenshot=kilnworks
 ##   Godot --path game -- --screenshot=skyline
 ##   Godot --path game -- --screenshot=park
 ##   Godot --path game -- --screenshot=industrial
@@ -941,6 +942,35 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 					-(ac_target.x - ac_spot.x), -(ac_target.z - ac_spot.z)
 				)
 				camera_rig.set_look_pitch(0.50)
+		"kilnworks":
+			# Kilnworks' landmark reads from the road south of the gate: the
+			# brick stack, its ember crown, and the two shorter flues rise over
+			# the boiler house while the yard sheds frame the kerb below.
+			var kw_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if kw_clock != null:
+				kw_clock.set_hour(17.8, true)
+				kw_clock.set_weather("clear", true)
+				kw_clock.time_scale = 0.0
+			var kw_mission := get_tree().get_first_node_in_group("mission") as MissionManager
+			if kw_mission != null:
+				kw_mission.start_mission("res://data/missions/night_shift.json", true)
+			var kw_city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var kw_spot := Vector3(533.88, 0.2, 86.0)
+			var kw_target := Vector3(533.88, 26.0, 54.0)
+			if kw_city != null:
+				var kw_center := kw_city.kilnworks_tower_center()
+				kw_target = kw_center + Vector3(0.0, 26.0, 0.0)
+				kw_spot = kw_center + Vector3(0.0, 0.2, 32.0)
+			player.global_position = kw_spot
+			var kw_controller := player as PlayerController
+			if kw_controller != null:
+				kw_controller.firearm.set_armed(false)
+				kw_controller.camera_rig.set_explicit_view(true)
+			if camera_rig != null:
+				camera_rig.rotation.y = atan2(
+					-(kw_target.x - kw_spot.x), -(kw_target.z - kw_spot.z)
+				)
+				camera_rig.set_look_pitch(0.62)
 		"landmark":
 			# The Lowline landmark sign reads from the street south of the
 			# tower: stand in first person on the road and look straight up at

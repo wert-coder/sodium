@@ -1,6 +1,6 @@
 # World Generation
 
-**Status:** Implemented through E6-2; LOD impostors and production kits pending
+**Status:** Implemented through E6-3; LOD impostors and production kits pending
 **Last updated:** 2026-12-18
 
 ## Shape of the city
@@ -32,8 +32,8 @@ do not move.
 | Streaming cell | 128 m |
 | Streaming cells | 14 × 14 (196) |
 | Seed | `20261114` |
-| Buildings | 3,281 |
-| Block kinds | 889 buildings, 36 plazas, 36 parks |
+| Buildings | 3,280 |
+| Block kinds | 888 buildings, 37 plazas, 36 parks |
 | Sidewalk graph | 3,844 nodes, 7,444 edges, 3,600 crossings |
 | Ambient traffic | 48 cars (20-slot class mix: 13 sedan, 3 coupe, 1 muscle, 1 van, 1 bike) |
 | Pedestrians | 160 pooled |
@@ -55,7 +55,7 @@ longer read as circles; `(17, 15)` and `(17, 17)` are both downtown while `(30, 
 | Downtown | 153 | 218 | 45–110 m | Towers, deep street canyons, dense lit windows, frequent neon |
 | Lowline (commercial) | 199 | 401 | 18–55 m | Mid-rise offices and shops, brightest storefronts, dense signage |
 | Residential | 374 | 2,391 | 9–28 m | Low rowhouse terraces, water tanks, more parks, sparse neon |
-| Industrial | 235 | 271 | 8–18 m | Wide sheds, few windows, plain facades, no storefronts |
+| Industrial | 235 | 270 | 8–18 m | Wide sheds, few windows, plain facades, no storefronts |
 
 Each district owns a colour palette (`DOWNTOWN_COLORS`, `COMMERCIAL_COLORS`, and so on). Colours
 are pre-created as shared materials so cells never multiply material resources.
@@ -69,22 +69,25 @@ of drawn from the block RNG.
 
 ## Block kinds
 
-Every block is planned once at startup from its own seed. 889 blocks build, 36 are parks, and 36
+Every block is planned once at startup from its own seed. 888 blocks build, 36 are parks, and 37
 are plazas:
 
 | Kind | Chance | Contents |
 | --- | --- | --- |
-| `buildings` | Most blocks (889) | 1–8 buildings depending on district, plus two sidewalk benches |
+| `buildings` | Most blocks (888) | 1–8 buildings depending on district, plus two sidewalk benches |
 | `park` | 2–8% by district (36) | Grass, crossed paths, trees, benches, planters |
-| `plaza` | 1–5% by district (36) | Paved square, fountain, trees, benches |
+| `plaza` | 1–5% by district (37) | Paved square, fountain where planned, trees, benches |
 | Landmark | Fixed block `(16, 15)` | A single 30 × 30 m, 150 m tower |
 | Ash Clock plaza | Fixed block `(6, 16)` | Residential plaza with a 43.5 m clock tower in place of the fountain |
+| Kilnworks plaza | Fixed block `(25, 16)` | Industrial plaza with a 68 m brick stack in place of the fountain |
 | Spawn plaza | Fixed block `(15, 16)` | The safehouse plaza, kept clear to the north |
 
-The landmark, Ash Clock plaza, and spawn plaza are fixed so the opening view, Ash Row's centre,
-and the safehouse approach stay readable. The four blocks facing the Ash Clock — `(5, 16)`,
-`(7, 16)`, `(6, 15)`, and `(6, 17)` — are forced to `buildings` so the authored home terraces and
-their mission anchors always exist.
+The landmark, Ash Clock plaza, Kilnworks plaza, and spawn plaza are fixed so the opening view,
+Ash Row's centre, Kilnworks' gate, and the safehouse approach stay readable. The four blocks facing
+the Ash Clock — `(5, 16)`, `(7, 16)`, `(6, 15)`, and `(6, 17)` — are forced to `buildings` so the
+authored home terraces and their mission anchors always exist. The warehouse `(24, 16)` and
+workshop `(25, 17)` blocks are forced to `buildings` and their first shed is forced enterable, so
+the Kilnworks frontages always exist.
 Every other block is seeded, so two runs of the same build produce the same city. The landmark
 tower carries two oversized 14 m sign boards on its first tier — gold facing south toward the
 plaza, teal facing west — each with a neon underline, plus a four-band neon crown around the top
@@ -146,6 +149,13 @@ settings, and an optional storefront.
   boxes are a deep red pillar. The new families reuse the same welded bodies and per-instance
   colour MultiMeshes, keep the same 0.65 m walking-line clearance, and add one coarse collision box
   per family. The layout digests and other districts' kits stay unchanged.
+- **Kilnworks street props.** The industrial style adds three working-yard families: a run of
+  three oil drums with painted bands, a pair of pallet stacks with a crate, and one tyre stack.
+  Across the 235 industrial blocks the kit places 705 oil drums, 470 pallet stacks, and 235 tyre
+  stacks, all at least 0.65 m off the walking line. Drums use a shared cylinder batch with
+  per-instance colour, pallets weld into a board batch, and tyres ride a shared cylinder batch;
+  each family contributes one coarse collision shape. The industrial style deliberately omits the
+  residential and commercial props so the Ash Row and Lowline locality checks stay meaningful.
 - **Ash Clock.** Block `(6, 16)` is forced to a residential plaza at `(-486, 0, 54)`; its
   fountain is replaced by a 43.5 m freestanding clock tower. The cell builds a brick plinth and
   shaft, stone lower and upper cornices, four corner pinnacles, a clock stage with four emissive
@@ -153,6 +163,14 @@ settings, and an optional storefront.
   solid collision box covers the full 8.4 m base, and the tower is a fixed landmark rather than
   an interior anchor. The three plaza anchors (`ash_clock`, `ash_clock_north`, `ash_clock_kerb`)
   resolve to the paving, north bench, and kerb around it.
+- **Kilnworks stack.** Block `(25, 16)` is forced to an industrial plaza at `(533.88, 0, 54)`; its
+  fountain is replaced by a 68 m brick stack. The cell builds a square plinth and stone cap, a
+  tapered brick shaft with three stone bands, a metal crown, an emissive ember throat, two shorter
+  brick flues with metal caps, and a brick boiler house with a slate roof and three dark windows.
+  A cylinder collision covers the shaft and a box collision covers the boiler house. The gate,
+  north, and kerb anchors (`kilnworks_gate`, `kilnworks_north`, `kilnworks_kerb`) resolve to the
+  paving around it; four `kilnworks_dock_*` anchors resolve the nearest industrial loading bay on
+  each compass side.
 
 ## Interiors
 
@@ -163,12 +181,15 @@ building; the owning cell carves the ground floor when it builds:
   masses close the shell, a lintel closes the facade above a **1.8 × 2.35 m** doorway, and two
   glazed infills frame the opening. A plaster room with floor, ceiling, skirting, threshold, a
   propped glass leaf, and one practical light is batched into the cell.
-- **Entry chance.** Commercial blocks 32%, downtown 22%, residential 26%. Industrial blocks are
-  not enterable. The frontage across from the spawn plaza is forced to a reception office facing
-  +Z so the First Job always starts indoors. The four terraces facing the Ash Clock are forced to
-  home halls for the Ash Row anchors.
+- **Entry chance.** Commercial blocks 32%, downtown 22%, residential 26%. Industrial blocks never
+  enter through the generic roll; the two authored Kilnworks sheds are forced to a warehouse and a
+  workshop. The frontage across from the spawn plaza is forced to a reception office facing +Z so
+  the First Job always starts indoors. The four terraces facing the Ash Clock are forced to home
+  halls for the Ash Row anchors.
 - **Ground plans.** Shops use market, boutique, or café floor plans; offices use reception or
-  open-plan; residential buildings use a lobby bank or a home entry hall. Lowline also turns a
+  open-plan; residential buildings use a lobby bank or a home entry hall; Kilnworks uses a
+  **warehouse** (steel racking, pallet stacks, roller door, painted walk line) or a **workshop**
+  (bench, pegboard, lockers, parts shelves, drums). Lowline also turns a
   small slice of its market frontages into a **club** (bar, back-bar bottles, dance floor, DJ booth
   and speakers, booth seating) or a **hotel lobby** (reception desk and bell, key cubbies, luggage
   cart, waiting bench, elevator). The roll reuses the stored interior seed, so the city layout is
@@ -187,15 +208,18 @@ building; the owning cell carves the ground floor when it builds:
   can offer an indoor counter and a kerbside hand-off as two real approaches. Ash Row adds the
   clock anchors above and four terrace anchors (`home_ash_row_west`, `_east`, `_north`, `_south`)
   chosen by dominant axis around the clock, so the four always resolve to distinct residential
-  homes.
+  homes. Kilnworks adds the gate, north, and kerb anchors around the stack, the warehouse and
+  workshop front-room anchors, and four `kilnworks_dock_*` anchors that resolve the nearest
+  industrial loading bay on each compass side.
 - **No seam.** There is no loading screen, trigger volume, or teleport. The doorway is a real hole
   in the collision shell, the floor is within 5 cm of the sidewalk, and the player walks in under
   the normal movement controller.
 
-Generated totals for seed `20261114`: **574 enterable frontages** — 454 residential (239 lobby
-banks, 215 home halls), 87 shops (34 cafés, 25 markets, 24 boutiques, 3 hotel lobbies, 1 club), and
-33 offices (18 open-plan rooms, 15 receptions). Eleven have upper floors: seven apartments above
-shops (all mixed-use) and four office workrooms.
+Generated totals for seed `20261114`: **576 enterable frontages** — 454 residential (239 lobby
+banks, 215 home halls), 87 shops (34 cafés, 25 markets, 24 boutiques, 3 hotel lobbies, 1 club),
+33 offices (18 open-plan rooms, 15 receptions), and 2 industrial frontages (1 warehouse, 1
+workshop). Eleven have upper floors: seven apartments above shops (all mixed-use) and four office
+workrooms.
 
 ## Determinism and threading
 
@@ -233,7 +257,7 @@ in `VehicleBody`.
 
 | Owner | Content |
 | --- | --- |
-| `CityCell` (streamed) | Sidewalk slabs, buildings, curbs, streetlights, neon, windows, shopfronts, interior shells and batched dressing, park furniture, street props, fountains, the Ash Clock tower, wet-weather puddle batches |
+| `CityCell` (streamed) | Sidewalk slabs, buildings, curbs, streetlights, neon, windows, shopfronts, interior shells and batched dressing, park furniture, street props, fountains, the Ash Clock tower, the Kilnworks stack, wet-weather puddle batches |
 | `CityGenerator` (global) | Ground plane, lane paint, traffic signals, sidewalk graph, traffic director |
 | Gameplay (global) | Player, drivable cars, ambient traffic, pedestrians, mission markers |
 
@@ -276,8 +300,8 @@ right way to judge pop-in at speed across districts.
 - The street plan varies block and road widths but remains axis-aligned. True diagonal avenues and
   triangular blocks would touch slabs, curbs, paint, the sidewalk graph, traffic lanes, the map,
   and cell clipping together, so they remain deferred.
-- Industrial blocks are still plain sheds. Sawtooth roofs, silos, fences, and loading bays are the
-  next visual pass.
+- Industrial sheds carry sawtooth roofs, silos, loading doors, canopies, and the Kilnworks stack
+  cluster, but fences and bespoke yard dressing are still a future pass.
 - Building LODs and impostors are not implemented; every resident cell keeps full meshes.
   Interiors are batched per cell but are not portal-culled.
 - Ground and lane paint are global meshes, which is fine at 1.66 km but will need chunking before

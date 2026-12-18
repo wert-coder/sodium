@@ -30,7 +30,7 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
 6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
 7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 878 acceptance checks cover the live clock,
+8. Runs `res://tests/world_test.tscn` headlessly; 990 acceptance checks cover the live clock,
    weather, layered city ambience and scheduled street events, wet-road grip and puddles,
    time-and-weather crowd/traffic schedules, the shared
    idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
@@ -47,9 +47,11 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    rain-shelter lookups, seated offset and blend, foreground hand props, and shelter routing),
    view-mode, crouch, running pace, bleeding/bandage, save round-trip, street-furniture
    interaction (including planned broken and flickering streetlights that stay dark), job/
-   notification log and the contacts tab, the twelve-contract catalog with sequential unlock,
+   notification log and the contacts tab, the twenty-contract catalog with sequential unlock,
    phone contract start, arrival and heat steps, dialogue beats and voice cues, the Ash Row clock
-   tower and its four terrace anchors, residential wheelie bins/notice boards/post boxes,
+   tower and its four terrace anchors, the Kilnworks stack, industrial props, and dock anchors,
+   residential wheelie bins/notice boards/post boxes, industrial oil drums/pallet stacks/tyre
+   stacks,
    save/load progression, enterable ground-floor rooms (open doorway, room volume,
    batched dressing,
    practical lighting, solid furniture, walkable floor, distinct shop/office/lobby floor plans,
@@ -356,7 +358,7 @@ Run from the editor with F5.
 | ST4 | Run `streaming_test.tscn` | 60 s sweep passes: 0 visible misses, ≤9 resident cells (3 × 3 hysteresis ring), build p95 under 150 ms, streaming p95 under 7 ms and no frame over 16.7 ms on the development host (17 ms p95 / 25 ms single frame on GitHub's shared runner), bounded nodes/memory, cars and markers intact |
 | ST5 | Run `traffic_soak.tscn -- --soak-seconds=600` after a long drive | 0 stalled windows; traffic and pedestrians are unaffected by cell churn |
 | ST6 | Teleport to the far corner of the outermost road ring, then the opposite corner, then spawn | Resident set follows the load ring, never exceeds nine, and returns to the six-cell spawn set |
-| ST7 | Inspect the city plan in the debugger | 196 cells cover 961 blocks and 3,281 buildings; every building and every slab belongs to exactly one cell |
+| ST7 | Inspect the city plan in the debugger | 196 cells cover 961 blocks and 3,280 buildings; every building and every slab belongs to exactly one cell |
 
 ### World variety
 
@@ -401,6 +403,7 @@ Run from the editor with F5.
 | WT4ag | Launch `--screenshot=landmark` | A first-person view up the Lowline landmark tower shows the oversized gold south-face board with its neon underline, lit windows, and the four-band neon crown |
 | WT4ah | Launch `--screenshot=street_props` | A dusk Lowline kerb shows a poster column, utility cabinet, bike rack with two parked bikes, paired coloured newspaper boxes, a snack cart, and a sandwich board by an open shop door |
 | WT4ai | Launch `--screenshot=ash_clock` | A dusk Ash Row street shows the brick Ash Clock tower with a cream clock face, the HUD and police panel labelled ASH ROW, the Rent Day objective, and residential kerb props including a wheelie bin |
+| WT4aj | Launch `--screenshot=kilnworks` | A dusk Kilnworks street shows the tall brick stack with its dark crown and two shorter flues over the boiler house, the HUD and police panel labelled KILNWORKS, the Night Shift objective, and the yard sheds around the plaza |
 | WT5 | Walk or drive from downtown to the outer districts | Building heights drop, palettes shift, storefronts disappear, and industrial sheds replace towers |
 | WT6 | Open `M` and the minimap | The full map fits the 1.66 km city; parks are green, plazas grey, amber interior-service dots mark cafés/markets/clubs/receptions, and the player/objective/car/police icons stay on their world positions |
 | WT7 | Run `--perf` at 1080p in each district | Record avg/p95/max; investigate anything above the 16.7 ms budget before the next milestone |
@@ -602,30 +605,30 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 
 | ID | Steps | Expected |
 | --- | --- | --- |
-| CO1 | Press `J` and choose the `CONTACTS` filter | Four cards appear — Rosa (Fixer), Kade (Fence), Mara (Landlady), and Nell (Bookkeeper) — each with a trust score out of 100, tier, next-tier threshold, completed/failed counts, and the last recorded reason |
-| CO2 | Deliver a parcel, hand over a stolen car, collect a debt, then finish a Mara contract and a Nell contract | Rosa gains 4 trust per parcel, Kade gains 6 per car and 5 per debt, and each Ash Row contract credits its authored giver; a matching `LAST` reason appears on the right card, and the contract list stays exactly the mission plus three side jobs |
+| CO1 | Press `J` and choose the `CONTACTS` filter | Six cards appear — Rosa (Fixer), Kade (Fence), Mara (Landlady), Nell (Bookkeeper), Hollis (Foreman), and Wren (Rail Clerk) — each with a trust score out of 100, tier, next-tier threshold, completed/failed counts, and the last recorded reason |
+| CO2 | Deliver a parcel, hand over a stolen car, collect a debt, then finish a Mara contract, a Nell contract, a Hollis contract, and a Wren contract | Rosa gains 4 trust per parcel, Kade gains 6 per car and 5 per debt, and each district contract credits its authored giver; a matching `LAST` reason appears on the right card, and the contract list stays exactly the mission plus three side jobs |
 | CO3 | Let a parcel expire, lose a theft car, or fail a shakedown, then reopen the tab | The contact loses 2 trust and the failure count rises; the job's own failure toast is not replaced by a tier message |
 | CO4 | Cross 20, 50, and 80 trust | The card and detail panel read `KNOWN`, `TRUSTED`, and `INNER CIRCLE`; a direct tier change shows "Rosa is now KNOWN" and a job-driven tier change is recorded in the notification log without replacing the payout toast |
 | CO5 | Save with trust and counters, reset the contacts, then load; also load a save without a `contacts` block | The saved trust, completed/failed counts, and last reason return; the legacy save restores the authored starting trust and zero counters |
-| CO6 | Run `world_test.tscn` and `economy_test.tscn` | 878 and 684 checks pass, including the contact book, tier math, live job-signal wiring, contacts tab, contract catalog progression, dialogue beats, branching approaches, and save round-trip |
-| CO7 | Review the contacts tab at 1080p with keyboard and gamepad | Five filter buttons, four cards, and the detail card fit without clipping; focus order reaches the cards; the map button is disabled for a contact because a person has no world marker |
+| CO6 | Run `world_test.tscn` and `economy_test.tscn` | 990 and 684 checks pass, including the contact book, tier math, live job-signal wiring, contacts tab, contract catalog progression, dialogue beats, branching approaches, and save round-trip |
+| CO7 | Review the contacts tab at 1080p with keyboard and gamepad | Five filter buttons, six cards, and the detail card fit without clipping; focus order reaches the cards; the map button is disabled for a contact because a person has no world marker |
 
 ### Phone
 
 | ID | Steps | Expected |
 | --- | --- | --- |
 | PH1 | Press `P` during play, then `P` again | The phone opens over a paused, dimmed world with `CONTRACTS`, `JOBS`, `CONTACTS`, and `MESSAGES` tabs; the second press closes it and resumes |
-| PH2 | Open `CONTRACTS` on a new run | Twelve contracts appear in order with giver, steps, pay, brief, and status; First Job is `ACTIVE`, the rest are `LOCKED`, and no `START CONTRACT` action is offered |
+| PH2 | Open `CONTRACTS` on a new run | Twenty contracts appear in order with giver, steps, pay, brief, and status; First Job is `ACTIVE`, the rest are `LOCKED`, and no `START CONTRACT` action is offered |
 | PH3 | Complete First Job, reopen `CONTRACTS` | First Job reads `COMPLETE`, The Short Straw reads `AVAILABLE` with a `START CONTRACT` action, and later contracts stay `LOCKED` |
 | PH4 | Press `START CONTRACT` on The Short Straw | The phone closes, the HUD switches to The Short Straw's first beat, and its marker and objective appear |
 | PH5 | Open `JOBS` | Only the three side jobs appear with live status, distance, and pay; no row starts or accepts work |
-| PH6 | Open `CONTACTS` | Rosa, Kade, Mara, and Nell appear with tier, trust bar, next threshold, lifetime completed/failed counts, and last reason |
+| PH6 | Open `CONTACTS` | Rosa, Kade, Mara, Nell, Hollis, and Wren appear with tier, trust bar, next threshold, lifetime completed/failed counts, and last reason |
 | PH7 | Open `MESSAGES` after a job and a tier change | Notifications appear newest first with category colour and time; the newest message matches the HUD feed |
 | PH8 | Press `M` or the `CITY MAP` button | The phone closes and the full map opens at the player; closing the map resumes play |
 | PH9 | Try to open the phone over the pause menu, contract desk, shop, or map, and vice versa | Only one paused layer opens; the phone refuses to stack and never traps input |
 | PH10 | Open the pause menu with a gamepad | A `PHONE` button appears beside the map and jobs buttons and opens the same device |
 | PH11 | Save after starting The Short Straw, then load | The completed set keeps First Job, The Short Straw restores at its active step, and the phone marks it `ACTIVE` rather than offering a restart |
-| PH12 | Launch `--screenshot=phone` | Twelve contract cards with complete/available/locked states, the four tabs, the clock/weather/cash header, and the city-map and close actions read at 1280×720 |
+| PH12 | Launch `--screenshot=phone` | Twenty contract cards with complete/available/locked states, the four tabs, the clock/weather/cash header, and the city-map and close actions read at 1280×720 |
 
 ### Vehicles
 
@@ -691,8 +694,8 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 
 | ID | Steps | Expected |
 | --- | --- | --- |
-| CT1 | Launch a new run and open `CONTRACTS` | The catalog lists First Job, The Short Straw, Heavy Weather, The Quiet Part, Rain Check, Last Light, Rent Day, Thin Walls, Second Bell, Cold Wash, Paper Trail, and Clock Out in that order; only First Job is active |
-| CT2 | Complete First Job, then open `CONTRACTS` | First Job is complete, The Short Straw is available, and the remaining four stay locked |
+| CT1 | Launch a new run and open `CONTRACTS` | The catalog lists First Job, The Short Straw, Heavy Weather, The Quiet Part, Rain Check, Last Light, Rent Day, Thin Walls, Second Bell, Cold Wash, Paper Trail, Clock Out, Night Shift, Hot Lot, Stack Watch, Last Load, Waybill, Paper Cut, Freight Line, and Closing Book in that order; only First Job is active |
+| CT2 | Complete First Job, then open `CONTRACTS` | First Job is complete, The Short Straw is available, and the remaining eighteen stay locked |
 | CT3 | Start The Short Straw, then try to start another contract | The new contract becomes active; locked, active, failed, and complete entries have no start action |
 | CT4 | Play The Short Straw's envelope beat, then leave the café counter | The counter reports 12 heat, the police respond in the district, and the escape beat opens with its own timer |
 | CT5 | Reach the safehouse on The Short Straw's `arrive` beat | The step advances on entry without pressing `E`, the reward pays once, and Heavy Weather unlocks |
@@ -700,15 +703,18 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | CT7 | Fail any catalog contract, then open the phone | The contract reads `FAILED` and cannot be restarted from the phone; the HUD `R` retry resumes its checkpoint |
 | CT8 | Save with The Short Straw active, relaunch, load | The completed set and active contract restore; The Short Straw resumes on its saved step and First Job is not restarted |
 | CT9 | Load a save made after First Job completion | First Job stays complete, The Short Straw stays available, and no finished contract is marked active |
-| CT10 | Run `world_test.tscn` | 878 checks pass, including catalog order, unlock, start, refusal states, Lowline and Ash Row anchors, the clock tower, residential props, `arrive`/`heat` fields, dialogue beats, branching approaches, and save/load progression |
+| CT10 | Run `world_test.tscn` | 990 checks pass, including catalog order, unlock, start, refusal states, Lowline, Ash Row, and Kilnworks anchors, the clock tower, the Kilnworks stack, residential and industrial props, `arrive`/`heat` fields, dialogue beats, branching approaches, and save/load progression |
 | CT11 | Reach any authored beat with a line | The speaker and text match the mission JSON above the interact prompt; the cue name is listed in the definition |
 | CT12 | Save mid-contract, relaunch, load | No stale subtitle appears on load; the next authored beat shows its own line |
 | CT13 | Play The Short Straw's counter beat, then its escape | The counter offers an inside drop (12 heat) or a kerb drop (4 heat); the escape objective switches between on foot (60 s) and by car (50 s), and either target advances |
 | CT14 | Take Last Light's café-block escape | The branch runs through the west café kerb, shows its own line, and the safehouse final leg has a fresh 75 s timer; the direct approach still closes the contract in one leg |
 | CT15 | Start Heavy Weather and reach the garage and walk-away beats | The objective switches between on foot and by car at each beat, while the lock-up leg still withholds its prompt outside a vehicle |
 | CT16 | Complete Last Light and start Rent Day from the phone | Rent Day opens at the Ash Clock with Mara's line, the four Ash Row terrace anchors resolve to distinct homes, and completing the contract credits Mara rather than Rosa |
-| CT17 | Play to Clock Out and complete the twelfth contract | Clock Out closes the catalog, the satchel and buyer beats resolve at the clock and west terrace, and Nell receives the completion credit |
+| CT17 | Play to Clock Out and complete the Ash Row arc | Clock Out closes the Ash Row arc, the satchel and buyer beats resolve at the clock and west terrace, and Nell receives the completion credit |
 | CT18 | Run the five Ash Row branches (Rent Day hand-over, Thin Walls tail and press, Second Bell cut-off, Cold Wash doorstep, Paper Trail/Clock Out escape) | Each beat offers the authored inside/kerb, foot/car, or bench/kerb choice, and the tracked marker moves to the matching target |
+| CT19 | Complete Clock Out and start Night Shift from the phone | Night Shift opens at the Kilnworks gate with Hollis's line, the warehouse and workshop anchors resolve to distinct industrial rooms, and completing the contract credits Hollis rather than Rosa |
+| CT20 | Play the Kilnworks branches (Night Shift inside/kerb, Hot Lot north/west dock, Stack Watch east dock/kerb, Last Load bench/kerb, Waybill inside/kerb, Paper Cut north dock/kerb, Freight Line dock/yard, Closing Book inside/kerb) | Each beat offers its authored inside/kerb or dock-line choice, the tracked marker moves to the matching target, and every target sits in the industrial district |
+| CT21 | Complete Closing Book | The catalog closes at twenty contracts, the ledger and gate beats resolve, and Wren receives the completion credit |
 
 ### Mission dialogue
 

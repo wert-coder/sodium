@@ -1,0 +1,121 @@
+{
+  "id": "freight_line",
+  "title": "Freight Line",
+  "giver": "Wren",
+  "reward": 1550,
+  "complete_objective": "Contract closed\nThe line runs clean.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Wren",
+      "text": "A runner's been moving freight off the manifest and onto the street. He starts at the north dock and walks the line east. I want to know where he ends up.",
+      "voice": "wren_freight_line_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Wren",
+      "text": "Meet me at the north dock. He'll make his run before the whistle.",
+      "voice": "wren_freight_line_meet"
+    },
+    {
+      "at": "follow",
+      "speaker": "Wren",
+      "text": "There's the runner. Stay with him to the east dock. Don't get ahead and don't get made.",
+      "voice": "wren_freight_line_follow"
+    },
+    {
+      "at": "report",
+      "speaker": "Wren",
+      "text": "That's the drop point. Come back to the gate and tell me what you saw.",
+      "voice": "wren_freight_line_report"
+    },
+    {
+      "at": "leave",
+      "speaker": "Wren",
+      "text": "We'll have the line watched by morning. Get to the safehouse.",
+      "voice": "wren_freight_line_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Wren",
+      "text": "The line runs clean again. Good eyes.",
+      "voice": "wren_freight_line_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Wren at the north dock",
+      "prompt": "{interact} \u2014 Talk to Wren",
+      "toast": "Wren: follow the runner from the north dock",
+      "sound": "ui_confirm",
+      "position": [540.0, 0.12, 32.0],
+      "anchor": "kilnworks_dock_north",
+      "radius": 3.5,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "follow",
+      "objective": "Follow the runner to the east dock",
+      "prompt": "{interact} \u2014 Note the drop point",
+      "toast": "Drop point marked",
+      "sound": "ui_confirm",
+      "position": [590.0, 0.12, 54.0],
+      "anchor": "kilnworks_dock_east",
+      "radius": 4.0,
+      "time_limit": 110.0,
+      "arrive": true,
+      "heat": 6.0,
+      "marker_color": "#F5C451",
+      "approaches": [
+        {
+          "id": "follow_line",
+          "objective": "Follow the runner along the dock line",
+          "position": [590.0, 0.12, 54.0],
+          "anchor": "kilnworks_dock_east",
+          "radius": 4.0,
+          "arrive": true,
+          "time_limit": 110.0,
+          "heat": 6.0
+        },
+        {
+          "id": "follow_yard",
+          "objective": "Cut through the yard and pick up the runner at the east dock",
+          "toast": "Drop point marked from the yard",
+          "position": [590.0, 0.12, 54.0],
+          "anchor": "kilnworks_dock_east",
+          "radius": 4.0,
+          "arrive": true,
+          "time_limit": 95.0,
+          "heat": 9.0
+        }
+      ]
+    },
+    {
+      "id": "report",
+      "objective": "Report the drop point to Wren at the gate",
+      "prompt": "{interact} \u2014 Report to Wren",
+      "toast": "Wren has the drop point",
+      "sound": "ui_confirm",
+      "position": [533.88, 0.14, 63.0],
+      "anchor": "kilnworks_gate",
+      "radius": 3.0,
+      "time_limit": 100.0,
+      "heat": 4.0,
+      "marker_color": "#F5C451"
+    },
+    {
+      "id": "leave",
+      "objective": "Leave Kilnworks \u2014 reach the safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

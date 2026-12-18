@@ -1,0 +1,120 @@
+{
+  "id": "waybill",
+  "title": "Waybill",
+  "giver": "Wren",
+  "reward": 1300,
+  "complete_objective": "Contract closed\nThe paperwork lines up.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Wren",
+      "text": "I keep the manifests at Kilnworks. One waybill went missing between the gatehouse and the warehouse, and I need it back before the shift changes.",
+      "voice": "wren_waybill_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Wren",
+      "text": "I'm in the workshop office. The waybill should be in the warehouse, or with the loader on the kerb.",
+      "voice": "wren_waybill_meet"
+    },
+    {
+      "at": "collect",
+      "speaker": "Wren",
+      "text": "Warehouse front. An envelope with a yellow corner. Check inside first, then try the kerb.",
+      "voice": "wren_waybill_collect"
+    },
+    {
+      "at": "return",
+      "speaker": "Wren",
+      "text": "Bring it back to the workshop. Don't let anyone read it over your shoulder.",
+      "voice": "wren_waybill_return"
+    },
+    {
+      "at": "leave",
+      "speaker": "Wren",
+      "text": "That's the last of it. Get clear of the yard.",
+      "voice": "wren_waybill_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Wren",
+      "text": "Paperwork lines up again. I owe you one.",
+      "voice": "wren_waybill_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Wren in the Kilnworks workshop office",
+      "prompt": "{interact} \u2014 Talk to Wren",
+      "toast": "Wren: a waybill is missing from the warehouse",
+      "sound": "ui_confirm",
+      "position": [533.88, 0.12, 108.0],
+      "anchor": "kilnworks_workshop",
+      "radius": 3.5,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "collect",
+      "objective": "Find the missing waybill in the warehouse",
+      "prompt": "{interact} \u2014 Take waybill",
+      "toast": "Waybill recovered",
+      "sound": "ui_confirm",
+      "position": [475.12, 0.12, 54.0],
+      "anchor": "kilnworks_warehouse",
+      "radius": 3.0,
+      "time_limit": 150.0,
+      "heat": 5.0,
+      "marker_color": "#F5C451",
+      "approaches": [
+        {
+          "id": "collect_inside",
+          "objective": "Find the missing waybill inside the warehouse",
+          "prompt": "{interact} \u2014 Take waybill",
+          "toast": "Waybill recovered",
+          "position": [475.12, 0.12, 54.0],
+          "anchor": "kilnworks_warehouse",
+          "radius": 3.0,
+          "heat": 5.0
+        },
+        {
+          "id": "collect_kerb",
+          "objective": "Recover the waybill from the warehouse kerb",
+          "prompt": "{interact} \u2014 Pick up waybill",
+          "toast": "Waybill recovered from the kerb",
+          "position": [475.12, 0.12, 54.0],
+          "anchor": "kilnworks_warehouse_kerb",
+          "radius": 3.0,
+          "time_limit": 120.0,
+          "heat": 3.0
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "objective": "Bring the waybill back to Wren",
+      "prompt": "{interact} \u2014 Hand over waybill",
+      "toast": "Wren has the waybill",
+      "sound": "ui_confirm",
+      "position": [533.88, 0.12, 108.0],
+      "anchor": "kilnworks_workshop",
+      "radius": 3.0,
+      "time_limit": 120.0,
+      "heat": 6.0,
+      "marker_color": "#F5C451"
+    },
+    {
+      "id": "leave",
+      "objective": "Leave Kilnworks \u2014 reach the safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

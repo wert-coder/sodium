@@ -10,6 +10,23 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Kilnworks third district (E6-3): the east and south rail belt now displays `KILNWORKS` on the
+  HUD, map, and police panel. Its forced plaza at block `(25, 16)` replaces the fountain with a
+  68 m brick stack — square plinth and stone cap, tapered shaft with three stone bands, a metal
+  crown and emissive ember throat, two shorter flues, and a brick boiler house with a slate roof
+  and three dark windows — with cylinder and box collision. The industrial street style adds 705
+  oil drums, 470 pallet stacks, and 235 tyre stacks, all at least 0.65 m off the walking line and
+  batched into shared cylinder and board draws with coarse collision. Blocks `(24, 16)` and
+  `(25, 17)` are forced to a warehouse and a workshop, each with a new `industrial` interior
+  (steel racking, roller door, and painted walk line; bench, pegboard, lockers, parts shelves, and
+  drums). The gate, north, kerb, front-room, front-room kerb, and four compass loading-bay anchors
+  resolve from the generated city. Hollis the foreman (9 trust) and Wren the rail clerk (7 trust)
+  join the contact book at six contacts. Eight contracts — Night Shift, Hot Lot, Stack Watch, and
+  Last Load from Hollis, then Waybill, Paper Cut, Freight Line, and Closing Book from Wren —
+  extend the catalog to twenty, each with two approaches, start/beat/complete dialogue, and VO
+  cues. The city now generates 3,280 buildings, 576 enterable frontages, and 11 upper floors; the
+  world suite grew from 878 to 990 checks, police stays at 254, smoke at 551, and a `kilnworks`
+  capture joins the media set.
 - City layout overhaul (E6-3 prerequisite): the uniform 40 m block / 14 m road grid is replaced by
   authored per-axis block-centre, block-width, road-centre, and road-width tables. Blocks now run
   34–47 m and roads 9.5–21.5 m, tiling exactly from −830 m to +830 m while the 31 × 31 indexing API

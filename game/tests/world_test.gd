@@ -74,6 +74,7 @@ func _ready() -> void:
 	await _check_street_furniture()
 	await _check_street_props()
 	_check_ash_clock()
+	_check_kilnworks()
 	await _check_vehicle_prompt()
 	await _check_vehicle_transition()
 	await _check_doorway_camera()
@@ -2128,20 +2129,26 @@ func _check_contacts() -> void:
 	if book == null:
 		return
 	_check(
-		book.contact_ids().size() == 4
+		book.contact_ids().size() == 6
 		and book.contact_ids()[0] == "rosa"
 		and book.contact_ids()[1] == "kade"
 		and book.contact_ids()[2] == "mara"
-		and book.contact_ids()[3] == "nell",
-		"the contact book holds Rosa, Kade, Mara, and Nell"
+		and book.contact_ids()[3] == "nell"
+		and book.contact_ids()[4] == "hollis"
+		and book.contact_ids()[5] == "wren",
+		"the contact book holds Rosa, Kade, Mara, Nell, Hollis, and Wren"
 	)
 	_check(book.trust("rosa") == 12, "Rosa starts at her authored trust")
 	_check(book.trust("kade") == 8, "Kade starts at his authored trust")
 	_check(book.trust("mara") == 10, "Mara starts at her authored trust")
 	_check(book.trust("nell") == 6, "Nell starts at her authored trust")
+	_check(book.trust("hollis") == 9, "Hollis starts at his authored trust")
+	_check(book.trust("wren") == 7, "Wren starts at her authored trust")
 	_check(
 		ContactBook.contact_id_for_giver("Mara") == "mara"
-		and ContactBook.contact_id_for_giver("nell") == "nell",
+		and ContactBook.contact_id_for_giver("nell") == "nell"
+		and ContactBook.contact_id_for_giver("Hollis") == "hollis"
+		and ContactBook.contact_id_for_giver("Wren") == "wren",
 		"contract giver names map to their relationship ids"
 	)
 	_check(book.tier("rosa") == "STRANGER", "a new fixer starts as a stranger")
@@ -2228,6 +2235,7 @@ func _check_contacts() -> void:
 	book.load_save_data({})
 	_check(book.trust("rosa") == 12 and book.trust("kade") == 8, "a blank load restores defaults")
 	_check(book.trust("mara") == 10 and book.trust("nell") == 6, "a blank load restores Ash Row")
+	_check(book.trust("hollis") == 9 and book.trust("wren") == 7, "a blank load restores Kilnworks")
 	_check(book.completed("kade") == 0, "a blank load clears counted work")
 
 	# The contract desk exposes the relationships in a dedicated tab.
@@ -2254,7 +2262,7 @@ func _check_contacts() -> void:
 	job_log.set_filter(JobLog.FILTER_CONTACTS)
 	_check(job_log.filter() == JobLog.FILTER_CONTACTS, "the desk filters contacts")
 	var cards := job_log.contact_entries()
-	_check(cards.size() == 4, "the contacts tab holds four cards")
+	_check(cards.size() == 6, "the contacts tab holds six cards")
 	var names := []
 	for card in cards:
 		names.append(str(card.get("title", "")))
@@ -2263,11 +2271,12 @@ func _check_contacts() -> void:
 		_check(str(card.get("detail", "")).contains("LAST"), "a contact card keeps its history")
 	_check(
 		names.has("Rosa") and names.has("Kade")
-		and names.has("Mara") and names.has("Nell"),
-		"the cards name all four contacts"
+		and names.has("Mara") and names.has("Nell")
+		and names.has("Hollis") and names.has("Wren"),
+		"the cards name all six contacts"
 	)
 	_check(
-		job_log.get_node("Root").find_children("*", "Button", true, false).size() >= 7,
+		job_log.get_node("Root").find_children("*", "Button", true, false).size() >= 9,
 		"the contacts tab keeps the filter and card buttons"
 	)
 	job_log.set_filter(JobLog.FILTER_ALL)
@@ -2281,8 +2290,8 @@ func _check_mission_catalog() -> void:
 	if catalog == null:
 		return
 	var entries := catalog.entries()
-	_check(entries.size() == 12, "the catalog holds twelve authored missions")
-	if entries.size() != 12:
+	_check(entries.size() == 20, "the catalog holds twenty authored missions")
+	if entries.size() != 20:
 		return
 	var seen := {}
 	for entry in entries:
@@ -2301,8 +2310,13 @@ func _check_mission_catalog() -> void:
 	_check(str(entries[0].get("status", "")) == "ACTIVE", "the first contract starts active")
 	_check(str(entries[6].get("id", "")) == "rent_day", "Rent Day opens the Ash Row arc")
 	_check(str(entries[11].get("id", "")) == "clock_out", "Clock Out closes the Ash Row arc")
+	_check(str(entries[12].get("id", "")) == "night_shift", "Night Shift opens the Kilnworks yard arc")
+	_check(str(entries[16].get("id", "")) == "waybill", "Waybill opens the Kilnworks paper arc")
+	_check(str(entries[19].get("id", "")) == "closing_book", "Closing Book closes the catalog")
 	_check(str(entries[6].get("giver", "")) == "Mara", "Mara gives the first Ash Row contract")
 	_check(str(entries[9].get("giver", "")) == "Nell", "Nell gives the ledger contracts")
+	_check(str(entries[12].get("giver", "")) == "Hollis", "Hollis gives the yard contracts")
+	_check(str(entries[16].get("giver", "")) == "Wren", "Wren gives the manifest contracts")
 	for index in range(1, entries.size()):
 		_check(
 			str(entries[index].get("status", "")) == "LOCKED",
@@ -2382,6 +2396,17 @@ func _check_mission_catalog() -> void:
 			"home_ash_row_west_kerb",
 			"home_ash_row_east_kerb",
 			"home_ash_row_south_kerb",
+			"kilnworks_gate",
+			"kilnworks_north",
+			"kilnworks_kerb",
+			"kilnworks_warehouse",
+			"kilnworks_workshop",
+			"kilnworks_warehouse_kerb",
+			"kilnworks_workshop_kerb",
+			"kilnworks_dock_north",
+			"kilnworks_dock_south",
+			"kilnworks_dock_east",
+			"kilnworks_dock_west",
 		]:
 			_check(
 				city.interior_anchor(anchor) != Vector3.ZERO,
@@ -2678,8 +2703,8 @@ func _check_phone() -> void:
 	_check(phone.is_open() and get_tree().paused, "phone opens and pauses the tree")
 	_check(phone.tab() == Phone.TAB_CONTRACTS, "phone starts on authored contracts")
 	var contracts := phone.contract_entries()
-	_check(contracts.size() == 12, "phone lists twelve authored contracts")
-	if contracts.size() == 12:
+	_check(contracts.size() == 20, "phone lists twenty authored contracts")
+	if contracts.size() == 20:
 		_check(
 			str(contracts[0].get("status", "")) == "ACTIVE",
 			"phone marks the active contract"
@@ -2689,7 +2714,7 @@ func _check_phone() -> void:
 			"phone locks the next contract until the active one closes"
 		)
 		_check(
-			str(contracts[11].get("status", "")) == "LOCKED",
+			str(contracts[19].get("status", "")) == "LOCKED",
 			"phone locks the finale behind earlier work"
 		)
 	_check(
@@ -2709,7 +2734,7 @@ func _check_phone() -> void:
 	phone.set_tab(Phone.TAB_CONTACTS)
 	_check(phone.tab() == Phone.TAB_CONTACTS, "phone switches to contacts")
 	var people := phone.contact_entries()
-	_check(people.size() == 4, "phone shows all four contacts")
+	_check(people.size() == 6, "phone shows all six contacts")
 	var names := []
 	for person in people:
 		names.append(str(person.get("title", "")))
@@ -2720,8 +2745,9 @@ func _check_phone() -> void:
 		_check(person.has("last"), "a phone contact carries its history field")
 	_check(
 		names.has("Rosa") and names.has("Kade")
-		and names.has("Mara") and names.has("Nell"),
-		"phone names all four contacts"
+		and names.has("Mara") and names.has("Nell")
+		and names.has("Hollis") and names.has("Wren"),
+		"phone names all six contacts"
 	)
 	phone.set_tab(Phone.TAB_MESSAGES)
 	_check(phone.tab() == Phone.TAB_MESSAGES, "phone switches to messages")
@@ -3006,6 +3032,22 @@ func _check_street_props() -> void:
 				ash_row_local = false
 				break
 	_check(ash_row_local, "the residential kit stays inside Ash Row")
+	var kilnworks_kinds := ["oil_drum", "pallet_stack", "tyre_stack"]
+	var kilnworks_complete := true
+	for kind in kilnworks_kinds:
+		if int(counts.get(kind, 0)) < 1:
+			kilnworks_complete = false
+	_check(
+		kilnworks_complete,
+		"Kilnworks plans oil drums, pallets, and tyre stacks"
+	)
+	var kilnworks_local := true
+	for kind in kilnworks_kinds:
+		for transform in city.street_prop_transforms(kind):
+			if city.district_at_world(transform.origin) != CityGenerator.District.INDUSTRIAL:
+				kilnworks_local = false
+				break
+	_check(kilnworks_local, "the industrial kit stays inside Kilnworks")
 
 	var walking_line_clear := true
 	if city.sidewalk_graph != null:
@@ -3118,6 +3160,102 @@ func _check_ash_clock() -> void:
 			all_residential = false
 	_check(all_residential, "the four Ash Row home anchors resolve in the district")
 	_check(distinct.size() == 4, "the four home anchors name four different terraces")
+
+
+## Kilnworks' identity is data first: the industrial plaza owns a brick stack,
+## its fountain is gone, and the gate, dock, and two authored frontages resolve
+## against the real east-belt blocks.
+func _check_kilnworks() -> void:
+	var city := main.get("city") as CityGenerator
+	_check(city != null, "the city is available for the Kilnworks probe")
+	if city == null:
+		return
+	var block := Vector2i(25, 16)
+	var tower_center := city.block_center(block.x, block.y)
+	_check(
+		tower_center.is_equal_approx(Vector3(533.88, 0.0, 54.0)),
+		"the Kilnworks block sits on the east belt"
+	)
+	var plan := city.plan_cell(city.cell_coord_at(tower_center))
+	_check(not plan.kiln_stack.is_empty(), "the Kilnworks plaza plans a brick stack")
+	_check(plan.fountains.is_empty(), "the stack replaces the plaza fountain")
+	if not plan.kiln_stack.is_empty():
+		var center: Vector3 = plan.kiln_stack["center"]
+		_check(
+			center.is_equal_approx(Vector3(533.88, 0.14, 54.0)),
+			"the Kilnworks stack stands on the industrial plaza centre"
+		)
+		_check(
+			float(plan.kiln_stack["height"]) >= 60.0,
+			"the Kilnworks stack rises above the sheds"
+		)
+	_check(
+		city.district_at(block.x, block.y) == CityGenerator.District.INDUSTRIAL,
+		"the Kilnworks block belongs to the industrial district"
+	)
+	_check(
+		city.kilnworks_position().is_equal_approx(Vector3(533.88, 0.14, 63.0)),
+		"the Kilnworks gate sits south of the stack"
+	)
+	_check(
+		city.interior_anchor("kilnworks_gate").is_equal_approx(city.kilnworks_position()),
+		"the Kilnworks gate anchor resolves to the paving"
+	)
+	_check(
+		city.interior_anchor("kilnworks_north").is_equal_approx(
+			Vector3(533.88, 0.14, 45.0)
+		),
+		"the Kilnworks north anchor resolves beside the stack"
+	)
+	_check(
+		city.interior_anchor("kilnworks_kerb").is_equal_approx(
+			Vector3(533.88, 0.14, 67.5)
+		),
+		"the Kilnworks kerb anchor resolves at the gate kerb"
+	)
+
+	var industrial_enterables := 0
+	var layouts := {}
+	for raw in city.enterable_buildings:
+		var entry := raw as Dictionary
+		if String(entry.get("archetype", "")) != "industrial":
+			continue
+		industrial_enterables += 1
+		layouts[String(entry.get("layout", ""))] = true
+	_check(industrial_enterables >= 2, "the industrial belt plans enterable yard rooms")
+	_check(
+		layouts.has("warehouse") and layouts.has("workshop"),
+		"Kilnworks plans a warehouse and a workshop front room"
+	)
+	var warehouse := city.interior_anchor("kilnworks_warehouse")
+	var workshop := city.interior_anchor("kilnworks_workshop")
+	_check(
+		warehouse != Vector3.ZERO and workshop != Vector3.ZERO
+		and warehouse != workshop,
+		"the warehouse and workshop anchors resolve to different rooms"
+	)
+	_check(
+		city.district_at_world(warehouse) == CityGenerator.District.INDUSTRIAL
+		and city.district_at_world(workshop) == CityGenerator.District.INDUSTRIAL,
+		"the two authored Kilnworks frontages sit in the industrial district"
+	)
+	_check(
+		city.interior_anchor("kilnworks_warehouse_kerb") != Vector3.ZERO
+		and city.interior_anchor("kilnworks_workshop_kerb") != Vector3.ZERO,
+		"the warehouse and workshop kerbs resolve outside their doors"
+	)
+
+	var dock_sides := ["north", "south", "east", "west"]
+	var dock_points := {}
+	for side in dock_sides:
+		var point := city.kilnworks_dock(side)
+		_check(point != Vector3.ZERO, "the %s dock anchor resolves" % side)
+		_check(
+			city.district_at_world(point) == CityGenerator.District.INDUSTRIAL,
+			"the %s dock anchor stays in the industrial district" % side
+		)
+		dock_points[Vector2i(roundi(point.x), roundi(point.z))] = true
+	_check(dock_points.size() >= 3, "the four dock sides name different loading bays")
 
 
 ## Interiors are carved out of the ground floor, so the checks look for a real

@@ -1,0 +1,120 @@
+{
+  "id": "closing_book",
+  "title": "Closing Book",
+  "giver": "Wren",
+  "reward": 1750,
+  "complete_objective": "Contract closed\nThe book closes balanced.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Wren",
+      "text": "End of the quarter, and the closing ledger is in the warehouse. It needs to be at the gate before the auditor prints the final sheet.",
+      "voice": "wren_closing_book_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Wren",
+      "text": "Workshop office. The ledger's in the warehouse, and the night crew has been told to look the other way.",
+      "voice": "wren_closing_book_meet"
+    },
+    {
+      "at": "take",
+      "speaker": "Wren",
+      "text": "Warehouse front. Blue cover, heavy. Take it from the office or from the kerb drop.",
+      "voice": "wren_closing_book_take"
+    },
+    {
+      "at": "drop",
+      "speaker": "Wren",
+      "text": "Bring it to the gate. Don't open it; the numbers are already bad enough on their own.",
+      "voice": "wren_closing_book_drop"
+    },
+    {
+      "at": "leave",
+      "speaker": "Wren",
+      "text": "Book's at the gate. Go home.",
+      "voice": "wren_closing_book_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Wren",
+      "text": "Book closes balanced. You're on the payroll as far as I'm concerned.",
+      "voice": "wren_closing_book_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Wren in the Kilnworks workshop office",
+      "prompt": "{interact} \u2014 Talk to Wren",
+      "toast": "Wren: the closing ledger is in the warehouse",
+      "sound": "ui_confirm",
+      "position": [533.88, 0.12, 108.0],
+      "anchor": "kilnworks_workshop",
+      "radius": 3.5,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "take",
+      "objective": "Take the closing ledger from the warehouse",
+      "prompt": "{interact} \u2014 Take closing ledger",
+      "toast": "Closing ledger secured",
+      "sound": "ui_confirm",
+      "position": [475.12, 0.12, 54.0],
+      "anchor": "kilnworks_warehouse",
+      "radius": 3.0,
+      "time_limit": 160.0,
+      "heat": 6.0,
+      "marker_color": "#F5C451",
+      "approaches": [
+        {
+          "id": "take_inside",
+          "objective": "Take the closing ledger from the warehouse office",
+          "prompt": "{interact} \u2014 Take closing ledger",
+          "toast": "Closing ledger secured",
+          "position": [475.12, 0.12, 54.0],
+          "anchor": "kilnworks_warehouse",
+          "radius": 3.0,
+          "heat": 6.0
+        },
+        {
+          "id": "take_kerb",
+          "objective": "Lift the closing ledger from the warehouse kerb",
+          "prompt": "{interact} \u2014 Lift closing ledger",
+          "toast": "Closing ledger lifted from the kerb",
+          "position": [475.12, 0.12, 54.0],
+          "anchor": "kilnworks_warehouse_kerb",
+          "radius": 3.0,
+          "time_limit": 130.0,
+          "heat": 3.0
+        }
+      ]
+    },
+    {
+      "id": "drop",
+      "objective": "Drop the closing ledger at the Kilnworks gate",
+      "prompt": "{interact} \u2014 Hand over closing ledger",
+      "toast": "Closing ledger at the gate",
+      "sound": "ui_confirm",
+      "position": [533.88, 0.14, 63.0],
+      "anchor": "kilnworks_gate",
+      "radius": 3.0,
+      "time_limit": 120.0,
+      "heat": 9.0,
+      "marker_color": "#F5C451"
+    },
+    {
+      "id": "leave",
+      "objective": "Leave Kilnworks \u2014 reach the safehouse",
+      "prompt": "{interact} \u2014 Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [0.0, 0.2, 34.5],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

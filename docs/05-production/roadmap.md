@@ -146,8 +146,8 @@ first good trailer moment.
 
 | Build | Content |
 | --- | --- |
-| 0.6 | Second district (Ash Row), 6 more missions, 2 contacts, vehicle classes |
-| 0.7 | Third district, 8 missions, story act 1 complete, radio stations 1–2 |
+| 0.6 | Second and third districts (Ash Row, Kilnworks), 14 more missions, 4 contacts, vehicle classes |
+| 0.7 | Story act 1 complete, radio stations 1–2 |
 | 0.8 | Fourth district, 10 missions, story act 2, police tactical response, boats |
 | 0.9 | Story act 3, endings, 20+ missions, full radio, collectibles, activities |
 
@@ -196,14 +196,20 @@ residential terraces, with the 43.5 m Ash Clock tower replacing its plaza founta
 kerb kit (wheelie bins, notice boards, post boxes, plus news boxes, bike racks, and utility
 cabinets), six new contracts from Mara and Nell (`Rent Day` through `Clock Out`), a `giver` field
 that credits the right contact on completion, four contacts in the phone, and a twelve-contract
-catalog. The world suite holds 878 checks and police 254. **E6-2 is complete** on 0.6.0-dev: five
+catalog. **E6-2 is complete** on 0.6.0-dev: five
 drivable vehicle classes (sedan, coupe, muscle, van, and motorbike) with original procedural
 bodies, class-aware handling and damage scales, a turning bike fork and rider, multi-class parked
 and ambient traffic mixes, a five-row used-car lot and class-persisting garage, class-named
 driving HUD, class door geometry, scaled chop-shop payouts, and the 374-check `vehicle_class_test`
-suite. The uniform grid has been replaced by an authored street survey ahead of E6-3: per-axis
-block and road tables (34–47 m blocks, 9.5–21.5 m roads), a spatial district table, typology
-massing (towers, perimeter courts, rowhouse terraces, sheds), 3,281 buildings, 574 enterable
-frontages, 11 upper floors, and width-aware traffic lanes, with all pinned slice anchors intact.
-Next: **E6-3** third district and eight missions, then E6-4 story act 1 and radio stations.
+suite. The uniform grid has been replaced by an authored street survey: per-axis block and road
+tables (34–47 m blocks, 9.5–21.5 m roads), a spatial district table, typology massing (towers,
+perimeter courts, rowhouse terraces, sheds), width-aware traffic lanes, and all pinned slice
+anchors intact. **E6-3 is complete** on 0.6.0-dev: Kilnworks is the third named district on the
+east and south rail belt, with a 68 m brick stack on block `(25, 16)`, 235 industrial blocks
+dressed with sawtooth roofs, silos, loading canopies, and 705 oil drums / 470 pallet stacks / 235
+tyre stacks, plus forced warehouse and workshop frontages with their own interiors. Hollis the
+foreman and Wren the rail clerk join the contact book at 9 and 7 trust, and eight contracts
+(`Night Shift` through `Closing Book`) extend the catalog to twenty. The city now generates 3,280
+buildings, 576 enterable frontages, and 11 upper floors. The world suite holds 990 checks and
+police 254. Next: **E6-4** story act 1 and radio stations.
 Recorded mission VO, signing/notarisation, platform launch checks, and the public release remain.

@@ -2,7 +2,7 @@
 
 Version {{VERSION}}
 
-A moody open-world crime sandbox vertical slice. Two districts, twelve authored contracts,
+A moody open-world crime sandbox vertical slice. Three districts, twenty authored contracts,
 repeatable side jobs, police heat, rain, radio, and a drivable city. This is a development demo,
 not a finished game.
 
