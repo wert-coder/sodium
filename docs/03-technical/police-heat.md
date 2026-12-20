@@ -1,6 +1,6 @@
 # Police Heat and Response
 
-**Status:** Implemented (E3-5 and E3-6, 0.3; pursuit and map pass 2026-12-04; shakedown heat 2026-12-05; cruiser crew deployment 2026-12-16)
+**Status:** Implemented (E3-5 and E3-6, 0.3; pursuit and map pass 2026-12-04; shakedown heat 2026-12-05; cruiser crew deployment 2026-12-16; five-district Meridian pass 2026-12-20)
 **Scope:** per-district heat, six visible foot patrols, investigate/search, foot pursuit, baton and
 pistol attacks with aim wind-up and distance/speed accuracy, officer health and down/revive, one
 loot drop per down, wanted-level pursuit cruisers, a lockdown roadblock, and the HUD readout.
@@ -51,14 +51,15 @@ officer recalls to its home corner.
 `CityGenerator.block_at_world()` finds the nearest X and Z block centres in the authored street
 tables, and `district_at_world()` resolves the district from that block. District membership is a
 spatial table rather than a radius rule: downtown and Lowline fill the centre and south seam,
-residential owns the west and north, and industry owns the east and south rail belt. This keeps
-heat attached to the place a crime happened without adding a parallel map.
+residential owns the west and north, industry owns the east and south rail belt, and Meridian owns
+the north-east corporate belt. This keeps heat attached to the place a crime happened without
+adding a parallel map.
 
 ## Director
 
 `PoliceDirector` is a `Node3D` created by `main.gd` after the city and player exist. It owns:
 
-- the four heat values and decay timers;
+- the five heat values and decay timers;
 - six `PoliceOfficer` nodes spawned at fixed sidewalk corners around the centre;
 - the wanted-level `PoliceCruiser` fleet, including one static roadblock;
 - crime counters, dispatch selection, perception, and the current player district.
@@ -278,7 +279,7 @@ rest of the HUD so it tints the scene without hiding labels.
 
 ## Tests
 
-- `game/tests/police_test.tscn` adds 254 checks: tier math, district mapping and clamping, six
+- `game/tests/police_test.tscn` adds 256 checks: tier math, district mapping and clamping, six
   patrol spawns, the three liveries and full duty kit, heat accumulation/cap/cross-district routing,
   decay timing, dispatch counts, patrol/investigate/search/return states, chase movement, aim
   wind-up, distance/speed accuracy falloff, forced hit/miss branches, muzzle-cover blocking,
@@ -287,18 +288,19 @@ rest of the HUD so it tints the scene without hiding labels.
   closing distance, close-range holding and facing, crew deployment and the twelve-officer roster
   cap, shunted-cruiser spin cap, lane spawning, signal bypass, light bar, siren start/stop and
   carjack silencing, hard-stop tyre cue, roadblock parking and cross-lane yaw, fleet retirement,
-  clear/recall, HUD district filtering (including the Ash Row readout), and main-scene gunshot,
-  officer-assault, officer-down, player-damage, safehouse, and HUD wiring.
-- The smoke suite now runs 532 checks with police director, patrol, graph, combat health, melee
+  clear/recall, HUD district filtering (including the Ash Row, Kilnworks, and Meridian readouts),
+  the five-district heat tables, and main-scene gunshot, officer-assault, officer-down,
+  player-damage, safehouse, and HUD wiring.
+- The smoke suite now runs 551 checks with police director, patrol, graph, combat health, melee
   contract, police collision layer, HUD hitmarker, positional combat audio, siren lifecycle,
   minimap/full-map police blips, gunshot-heat, shakedown-heat, clear-heat, and firearm first-person
   wiring checks; the police acceptance scene covers loot drops.
 - The firearm acceptance scene adds 195 checks, including pistol hitscan against police, two-shot
   officer downs, camera recoil, ejected casings, police loot, aimed-pistol panic, positional
   impacts, the HUD hitmarker, and the first-person viewmodel.
-- The full local gate is verify + smoke 541 + melee 144 + firearm 195 + death 76 + cover 48 +
-  economy 650 + streaming 16 + police 195 + world 536 + damage 196 + ambient 54 + radio 72 +
-  the 60 s traffic soak.
+- The full local gate is verify + smoke 551 + melee 143 + firearm 195 + death 76 + cover 48 +
+  economy 684 + streaming 16 + police 256 + world 1,109 + damage 196 + ambient 54 + radio 131 +
+  story 249 + vehicle_class 374 + the 60 s traffic soak.
 - `--screenshot=officers` captures the patrol, traffic, and sergeant liveries side by side with the
   full duty kit and readable `POLICE` tabs.
 - `--screenshot=police` captures a wanted standoff with two officers, drawn pistols, a wounded
