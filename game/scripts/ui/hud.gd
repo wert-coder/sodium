@@ -50,6 +50,7 @@ var damage_overlay: ColorRect
 var death_overlay: Control
 var death_title_label: Label
 var death_detail_label: Label
+var death_hint_label: Label
 var toast_tween: Tween
 var _death_tween: Tween
 var _hitmarker_tween: Tween
@@ -84,6 +85,7 @@ var _firearm_spread := -1.0
 
 const ACCENT_COLOR := Color("#F5C451")
 const DANGER_COLOR := Color("#E5484D")
+const DEFAULT_RESPAWN_HINT := "You wake up at the safehouse"
 const POLICE_COLORS := [
 	Color("#6FE3C1"),
 	Color("#F5C451"),
@@ -741,11 +743,12 @@ func _build_death_overlay(root: Control) -> void:
 	center.add_child(death_detail_label)
 
 	var respawn_hint := Label.new()
-	respawn_hint.text = "You wake up at the safehouse"
+	respawn_hint.text = DEFAULT_RESPAWN_HINT
 	respawn_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	respawn_hint.add_theme_font_size_override("font_size", 13)
 	respawn_hint.add_theme_color_override("font_color", Color("#9AA3B2"))
 	center.add_child(respawn_hint)
+	death_hint_label = respawn_hint
 
 
 func _on_money_changed(amount: int) -> void:
@@ -1421,13 +1424,17 @@ func set_condition(text: String, color := Color("#8FA5A0")) -> void:
 	condition_label.add_theme_color_override("font_color", color)
 
 
-## Fades in the death screen. `detail` is the medical bill or a short reason.
-func show_death(title: String, detail := "") -> void:
+## Fades in the death/busted screen. `detail` is the medical bill or a short
+## reason; `hint` replaces the respawn line when the outcome differs from a
+## knockout (an arrest returns you to the safehouse instead of waking you up).
+func show_death(title: String, detail := "", hint := DEFAULT_RESPAWN_HINT) -> void:
 	if death_overlay == null:
 		return
 	death_title_label.text = title
 	death_detail_label.text = detail
 	death_detail_label.visible = not detail.is_empty()
+	if death_hint_label != null:
+		death_hint_label.text = hint
 	death_overlay.visible = true
 	death_overlay.modulate.a = 0.0
 	if _death_tween and _death_tween.is_valid():

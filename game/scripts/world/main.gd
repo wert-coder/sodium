@@ -18,6 +18,7 @@ const TrainingDummyScript := preload("res://scripts/combat/training_dummy.gd")
 const CoverDrillScript := preload("res://scripts/combat/cover_drill.gd")
 const MissionManagerScript := preload("res://scripts/missions/mission_manager.gd")
 const DeathPenaltyScript := preload("res://scripts/core/death_penalty.gd")
+const ArrestPenaltyScript := preload("res://scripts/core/arrest_penalty.gd")
 const PoliceDirectorScript := preload("res://scripts/ai/police_director.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
 const PauseMenuScript := preload("res://scripts/ui/pause_menu.gd")
@@ -163,8 +164,8 @@ func _ready() -> void:
 	hud.set_health(player.health)
 	world_clock.attach_hud(hud)
 
-	# Per-district heat, six foot patrols, and the wanted-level pursuit fleet.
-	# The director only reacts to crimes; arrests remain out of scope.
+	# Per-district heat, six foot patrols, a wanted-level pursuit fleet, arrests,
+	# and a lockdown roadblock. The director only reacts to crimes and suspects.
 	police = PoliceDirectorScript.new()
 	police.name = "Police"
 	add_child(police)
@@ -181,6 +182,11 @@ func _ready() -> void:
 	death_penalty.name = "DeathPenalty"
 	add_child(death_penalty)
 	death_penalty.setup(player, hud)
+
+	var arrest_penalty: ArrestPenalty = ArrestPenaltyScript.new()
+	arrest_penalty.name = "ArrestPenalty"
+	add_child(arrest_penalty)
+	arrest_penalty.setup(player, hud, police)
 
 	var minimap: Minimap = MinimapScript.new()
 	minimap.name = "Minimap"

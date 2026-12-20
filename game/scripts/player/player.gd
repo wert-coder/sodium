@@ -5,6 +5,7 @@ extends CharacterBody3D
 
 signal died
 signal respawned
+signal arrested
 
 const WALK_SPEED := 5.0
 const SPRINT_SPEED := 8.6
@@ -1131,6 +1132,40 @@ func respawn() -> void:
 		hud.set_health(health)
 	_refresh_condition()
 	respawned.emit()
+
+
+## Taken in by police: leave any seat, return to the safehouse sidewalk, and
+## announce the arrest so missions and penalties can react. Health and
+## inventory stay as they were, unlike a knockout.
+func arrest() -> void:
+	if dead:
+		return
+	if seated:
+		stand_up()
+	if in_vehicle:
+		exit_vehicle()
+	_cancel_ride_transition()
+	collision_layer = 2
+	collision_mask = ON_FOOT_MASK
+	global_position = RESPAWN_POSITION
+	rotation.y = 0.0
+	velocity = Vector3.ZERO
+	crouched = false
+	_crouch_blend = 0.0
+	camera_rig.set_crouch(0.0)
+	_knockback_time = 0.0
+	_hit_direction = Vector3.ZERO
+	_hit_cooldown = RESPAWN_INVULNERABILITY
+	camera_rig.rotation.y = PI * 0.5
+	if melee:
+		melee.reset_state()
+	if firearm:
+		firearm.cancel_action()
+	if hud:
+		hud.set_speed(0.0)
+		hud.set_driving(false)
+	_refresh_condition()
+	arrested.emit()
 
 
 func get_save_data() -> Dictionary:

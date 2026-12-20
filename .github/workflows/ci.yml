@@ -173,8 +173,10 @@ jobs:
           test -f game/scripts/world/contact_book.gd
           test -f game/scripts/missions/mission_catalog.gd
           test -f game/scripts/story/story_director.gd
+          test -f game/scripts/core/arrest_penalty.gd
           test -f game/data/missions/catalog.json
           test -f game/data/story/act1.json
+          test -f game/data/story/act2.json
           for mission in first_job the_short_straw heavy_weather the_quiet_part rain_check last_light \
             rent_day thin_walls second_bell cold_wash paper_trail clock_out \
             night_shift hot_lot stack_watch last_load waybill paper_cut freight_line closing_book \

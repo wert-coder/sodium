@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.8 — Content build (in progress); thirty authored contracts with dialogue, story act 1 *The Clearing House* with a three-chapter arc and a one-time $2,500 payout, a two-station car radio, district-scale city with PBR materials, Ash Row's clock tower, Kilnworks' brick stack, Meridian's glass Spire, five drivable vehicle classes including a motorbike, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and eight contacts with saved trust playable
+**Status:** Milestone 0.8 — Content build (in progress); thirty authored contracts with dialogue, story acts 1–2 (*The Clearing House* and *The Collateral*, six chapters, one-time $2,500 and $4,000 payouts), a two-station car radio, district-scale city with PBR materials, Ash Row's clock tower, Kilnworks' brick stack, Meridian's glass Spire, five drivable vehicle classes including a motorbike, layered ambience, melee, world reactions, first-person firearms, cover, police response with pursuit cruisers, PIT manoeuvres, compliance arrests, and saved wanted state, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and eight contacts with saved trust playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/sodium/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
@@ -80,7 +80,7 @@ notarisation remain release-time work. See [demo-build.md](docs/05-production/de
 # Cover acceptance (48 checks: low/high classification, sight lines, scoring, agent states, drill wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/cover_test.tscn
 
-# Police acceptance (256 checks: per-district heat, thresholds, decay, delayed radio dispatch, patrol/investigate/search/chase, three liveries and duty kit, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, crew deployment and the twelve-officer roster cap, shunted-cruiser spin cap, siren lifecycle, lockdown roadblock, persistent cruiser wrecks, capped knockback, HUD including the Ash Row, Kilnworks, and Meridian district names and the five-district heat tables, main wiring)
+# Police acceptance (313 checks: per-district heat, thresholds, decay, delayed radio dispatch, patrol/investigate/search/chase, three liveries and duty kit, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, crew deployment and the twelve-officer roster cap, shunted-cruiser spin cap, rear-quarter PIT manoeuvres with cooldown, compliance arrests and fine, wanted-state save/load, siren lifecycle, lockdown roadblock, persistent cruiser wrecks, capped knockback, BUSTED overlay, HUD including the Ash Row, Kilnworks, and Meridian district names and the five-district heat tables, main wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/police_test.tscn
 
 # Ambient events acceptance (54 checks: deterministic scheduling, road/sidewalk staging, scripted race and breakdown motion, mugging interrupt and reward, single-event gating, actor cleanup)
@@ -89,7 +89,7 @@ notarisation remain release-time work. See [demo-build.md](docs/05-production/de
 # Radio acceptance (131 checks: two-station registry, generated idents and six tracks, Radio bus/send, enter/exit and cross-car resume, power persistence, station cycling and per-station memory, track/ident sequencing and wrap, HUD readout, tree pause, slider, pause-menu station row, save exclusion, death cleanup)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/radio_test.tscn
 
-# Story act 1 acceptance (249 checks: act schema validation and malformed-content rejection, chapter and beat sequencing across all thirty contracts, narration queueing behind contract dialogue, VO cue hooks with silent fallback, HUD story strip and story notifications, phone STORY tab, $2,500 one-time reward and epilogue, save/load round-trip, duplicate-completion idempotency, and legacy-save reconciliation)
+# Story acceptance (347 checks: two-act schema validation and malformed-content rejection, chapter and beat sequencing across all thirty contracts, narration queueing behind contract dialogue, VO cue hooks with silent fallback, HUD story strip and story notifications, phone STORY tab with one card per act, $2,500 and $4,000 one-time rewards and epilogues, act-to-act handoff, save/load round-trip, duplicate-completion idempotency, and legacy-save reconciliation)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/story_test.tscn
 
 # Vehicle damage acceptance (196 checks: wear curves, power/top-speed/brake loss, steering pull, smoke levels, stall/restart, HUD engine states, generated stall/restart audio, directional repair, car-to-car closing speed/push/spin, a live two-car shunt, traffic-subclass response, driverless crash recovery, owned-car wreck recovery, and damage persistence)
@@ -204,9 +204,9 @@ for deadzones, sensitivity, and the full binding table.
 | --- | --- | --- |
 | ![Two officers in caps and vests aim pistols across a downtown street at night, a health strip over one of them and the HUD showing WANTED heat](docs/media/screenshot-police.png) | ![A dark police cruiser with a glowing red light bar stopped in the road at night, two pedestrians crossing in the foreground, and the HUD showing LOCKDOWN heat](docs/media/screenshot-pursuit.png) | ![A downed officer leaves a glowing pistol pickup on the road while the HUD shows WANTED heat](docs/media/screenshot-loot.png) |
 
-| Police crew deployment |
-| --- |
-| ![Two officers deployed from a cruiser, both on the near side with sidearms drawn and aimed toward the suspect, the cruiser's light bar glowing red and blue behind them during a WANTED response at night](docs/media/screenshot-deployment.png) |
+| Police crew deployment | Arrest and BUSTED overlay |
+| --- | --- |
+| ![Two officers deployed from a cruiser, both on the near side with sidearms drawn and aimed toward the suspect, the cruiser's light bar glowing red and blue behind them during a WANTED response at night](docs/media/screenshot-deployment.png) | ![A BUSTED overlay reading Fine $37 — heat cleared and Released at the safehouse — heat cleared, with the HUD showing DOWNTOWN · CALM, 0 / 100 HEAT, $213 cash, and the First Job objective Mission failed — You were arrested](docs/media/screenshot-arrest.png) |
 
 | Police uniforms |
 | --- |
@@ -322,7 +322,7 @@ for deadzones, sensitivity, and the full binding table.
 
 | Phone story act |
 | --- |
-| ![Phone open to the STORY tab with five tabs (CONTRACTS 30, JOBS 3, STORY 1, CONTACTS 8, MESSAGES 3), showing Act 1 The Clearing House, its tagline and summary, REWARD $2,500 · ON COMPLETION, chapter one First Mile COMPLETE at 5/5 beats, and chapter two The Rent Roll ACTIVE at 2/5 beats with the latest Narrator thread](docs/media/screenshot-story.png) |
+| ![Phone open to the STORY tab with five tabs (CONTRACTS 30, JOBS 3, STORY 1, CONTACTS 8, MESSAGES 3), scrolled across the act handoff to show Act 1's final chapter The Closing Book COMPLETE at 5/5 beats and its epilogue card, then ACT 2 · 0 / 3 CHAPTERS with The Collateral, its tagline and summary, REWARD $4,000 · ON COMPLETION, and CH 1 The Opening Position ACTIVE, while the HUD strip reads ACT 2 · THE COLLATERAL · CH 1/3 and the objective is Opening Bell](docs/media/screenshot-story.png) |
 
 | Car radio — SODIUM FM | Car radio — KILN FM |
 | --- | --- |
@@ -413,20 +413,25 @@ the issue tracker, pull requests, CI, and release assets.
 - Phone (`P`): a paused device with `CONTRACTS`, `JOBS`, `STORY`, `CONTACTS`, and `MESSAGES` tabs.
   Contracts list the thirty authored missions in order with status, giver, steps, and pay; an
   available contract starts from the phone. Jobs mirror the three side jobs with status, distance,
-  and pay; the story tab shows the act title, tagline, summary, reward state, chapter cards with
-  ACTIVE/COMPLETE/LOCKED status, beat progress, the latest narrator thread, and the epilogue once
-  complete; contacts show each trust bar, tier, next threshold, lifetime counts, and last reason;
-  messages list the notification feed newest first. A city-map shortcut closes the phone into the
-  full map, and the pause menu exposes the phone for controller users
-- Story act 1 — *The Clearing House*: a data-driven narrative layer over the thirty-contract
-  catalog. Three chapters — First Mile (Lowline, closes on Last Light), The Rent Roll (Ash Row,
-  closes on Clock Out), and The Closing Book (Kilnworks, closes on Closing Book) — carry fifteen
-  authored narration beats plus an epilogue, each with a logical VO cue hook and a silent-subtitle
-  fallback. Story lines queue behind contract dialogue so a contract's start or closing line is
-  never overwritten; chapter opens and act completion post story-category toasts and feed entries,
-  the HUD carries an act/chapter strip, and finishing Closing Book pays a $2,500 reward once.
-  Progress saves in a `story` block, while older saves derive chapter state from completed
-  contracts without replaying narration or paying an old reward again
+  and pay; the story tab shows one card per act with title, tagline, summary, reward state, and
+  ACTIVE/COMPLETE/LOCKED state, followed by that act's chapter cards with status, beat progress,
+  closing contract, latest narrator thread, and the epilogue once complete; contacts show each
+  trust bar, tier, next threshold, lifetime counts, and last reason; messages list the
+  notification feed newest first. A city-map shortcut closes the phone into the full map, and the
+  pause menu exposes the phone for controller users
+- Story acts 1–2 — *The Clearing House* and *The Collateral*: a data-driven narrative layer over
+  the thirty-contract catalog. Act 1 has three chapters — First Mile (Lowline, closes on Last
+  Light), The Rent Roll (Ash Row, closes on Clock Out), and The Closing Book (Kilnworks, closes on
+  Closing Book) — with fifteen narration beats, an epilogue, and a $2,500 reward. Act 2, *The
+  Collateral*, opens when Act 1 closes: The Opening Position (closes on Quiet Tape), The Short Side
+  (closes on After Hours), and The Last Guest (closes on Last Guest) carry sixteen more beats, an
+  epilogue, and a $4,000 reward. Every beat and epilogue has a logical VO cue hook and a
+  silent-subtitle fallback. Story lines queue behind contract dialogue so a contract's start or
+  closing line is never overwritten; the outgoing act closes and pays before the next act's opening
+  beat, chapter opens and act completion post story-category toasts and feed entries, the HUD
+  carries an act/chapter strip, and the phone lists each act's chapters. Progress saves in a
+  `story` block, while older saves derive chapter state from completed contracts without replaying
+  narration or paying an old reward again
 - Car radio: two original stations across eight generated WAVs. SODIUM FM 88.4 plays night-drive
   synthwave (*Lowline Nights*, *Meridian Glass*, *Ash Row Rain*); KILN FM 101.9 plays furnace-shift
   industrial (*Slag & Steam*, *Gatehouse Static*, *Stack Light*). Each station plays its ident
@@ -440,10 +445,15 @@ the issue tracker, pull requests, CI, and release assets.
   bodycam, duty belt, holster, and readable `POLICE` tabs; crossing patrol alert, wanted, or
   lockdown sends up to six officers to search the scene before returning home. Wanted adds a
   black-and-white pursuit cruiser that ignores signals and takes turns toward the player; lockdown
-  adds a second cruiser and parks one across the approach lane with its light bar running. The HUD
-  shows the current district's tier and heat, and the safehouse or a respawn clears the response.
-  Arrests and PIT manoeuvres are not
-  part of this pass
+  adds a second cruiser and parks one across the approach lane with its light bar running. A
+  wanted or lockdown cruiser that closes from behind with a speed advantage can PIT a suspect car
+  on its rear quarter, yawing it out of line with a 6 s cooldown. A suspect on foot who is wanted,
+  unarmed, nearly stationary, and within 2.6 m of an active officer for 1.5 s is arrested: the
+  district's heat clears, a 15% (capped at $750) cash fine is charged, the BUSTED overlay appears,
+  the player is returned to the safehouse sidewalk, and the active contract or side job fails.
+  The HUD shows the current district's tier and heat, the safehouse or a respawn clears the
+  response, and saves carry a `police` block so a wanted district reloads with its heat, tier,
+  crime and arrest counters, and a fresh response dispatch
 - Procedurally generated 31 × 31-block city (~1.66 km) with an authored irregular street plan:
   block widths run 34–47 m and roads 9.5–21.5 m, with a surveyed district table for five
   districts, tiered buildings, lit window grids, ground-floor storefronts, rooftop props, neon,
@@ -553,8 +563,8 @@ the issue tracker, pull requests, CI, and release assets.
 
 ### What is intentionally not here yet
 
-Production art, authored furniture kits, arrests, vehicle breakdowns, recorded mission and story
-VO, story acts 2–3, an ending, and everything else a full game needs. Enterable ground-floor shops,
+Production art, authored furniture kits, vehicle breakdowns, recorded mission and story
+VO, story act 3, an ending, and everything else a full game needs. Enterable ground-floor shops,
 offices, and lobbies, real stairs, and furnished apartment/workroom upper floors are in; the
 city still uses procedural geometry and props rather than authored kits. See
 [`docs/05-production/roadmap.md`](docs/05-production/roadmap.md).

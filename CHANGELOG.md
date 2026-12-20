@@ -10,6 +10,30 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Story act 2 and pursuit pass (E6-6): `game/data/story/act2.json` adds *The Collateral*, a
+  three-chapter act over Meridian's ten contracts — The Opening Position (closes on Quiet Tape),
+  The Short Side (closes on After Hours), and The Last Guest (closes on Last Guest) — with sixteen
+  narrated beats, an epilogue, seventeen logical VO cue hooks with silent-subtitle fallback, and a
+  $4,000 completion reward. `StoryDirector` now loads both acts in order (`ACT_PATHS`), flattens
+  their chapters with per-act ownership, closes and pays the outgoing act (epilogue, reward, and
+  `act_completed`) before opening the next act's first chapter, emits `story_completed` only after
+  the final act, and saves and restores per-act state (`act_index`, `story_complete`, `acts`);
+  saves written before act 2 reconcile silently so a completed act 1 opens act 2 at chapter one
+  with no replay or second payout. The phone `STORY` tab renders one card per act with active,
+  complete, or locked state and each act's own chapters. The pursuit pass adds `PoliceCruiser.try_pit()`
+  and a director PIT tick: a wanted or lockdown cruiser behind the suspect car with a 2 m/s speed
+  advantage and a rear-quarter offset between 2 and 9 m yaws the suspect car with crash feedback,
+  on a 6 s per-cruiser cooldown. `PoliceDirector` also takes compliant suspects in: wanted on foot,
+  unarmed, nearly stationary, and within 2.6 m of an active officer for a continuous 1.5 s triggers
+  an arrest that clears heat, charges 15% of cash on hand capped at $750, emits `player_arrested`,
+  and increments the arrest counter. The new `ArrestPenalty` node returns the player to the
+  safehouse sidewalk with health and inventory intact, flashes the `BUSTED` overlay with its own
+  release line, posts the fine toast, and autosaves; `MissionManager` and the courier, theft, and
+  shakedown jobs fail or cancel on arrest. Saves gain a `police` block (five-district heat,
+  district, crimes, arrests, PITs) that restores heat on load after clearing any live chase and
+  reopens the response; older saves load calm. The police suite grows from 256 to 313 checks, story
+  from 249 to 347, and the `arrest` capture joins the media set beside a refreshed `story` capture
+  showing the act 1 epilogue handing off to act 2.
 - Meridian fourth district and ten missions (E6-5): the north-east belt now displays `MERIDIAN`
   on the HUD, map, and police panel. Its forced plaza at block `(20, 12)` replaces the fountain
   with the 168 m **Meridian Spire** — three stepped glass tiers, horizontal floor bands, corner

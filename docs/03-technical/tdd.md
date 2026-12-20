@@ -3,7 +3,7 @@
 **Status:** Active
 **Version:** 0.1
 **Engine:** Godot 4.7.2 (standard, GDScript)
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-20
 
 This document describes how the game is built. Gameplay intent lives in the
 [GDD](../02-game-design/gdd.md). Decisions with long-term consequences are recorded as
@@ -68,7 +68,7 @@ game/
 │   ├── player/player.tscn     # CharacterBody3D + camera rig + visual
 │   └── vehicles/car.tscn      # Drivable raycast-chassis sedan
 ├── data/missions/            # JSON definitions and the thirty-contract catalog
-├── data/story/               # Data-driven story act definitions (act1.json)
+├── data/story/               # Data-driven story act definitions (act1.json, act2.json)
 ├── scripts/
 │   ├── autoload/
 │   │   ├── input_setup.gd     # Keyboard + gamepad action registration
@@ -100,6 +100,7 @@ game/
 │   │   └── cover_drill.gd        # Safehouse training bay
 │   ├── core/
 │   │   ├── death_penalty.gd   # Medical bill, knockout overlay, respawn autosave
+│   │   ├── arrest_penalty.gd  # Arrest fine, BUSTED overlay, safehouse return, autosave
 │   │   ├── drivetrain.gd      # Pure torque curve, five-speed automatic, reverse
 │   │   ├── vehicle_damage.gd  # Pure directional zone mapping and damage curve
 │   │   ├── vehicle_impact.gd  # Pure car-to-car closing speed, push, stun, and spin
@@ -124,7 +125,7 @@ game/
 │   │   ├── mission_catalog.gd    # Ordered contracts, unlocks, completion state
 │   │   └── mission_manager.gd    # Data-driven objective runner
 │   ├── story/
-│   │   └── story_director.gd     # Act schema/progress, narrations, VO hooks, reward, save block
+│   │   └── story_director.gd     # Multi-act schema/progress, narrations, VO hooks, per-act rewards, save block
 │   └── ui/
 │       ├── hud.gd             # HUD constructed in code
 │       ├── ui_style.gd        # Shared 9-slice panel skins and vector glyphs
@@ -142,7 +143,7 @@ game/
 │   ├── cover_test.gd          # Cover query, agent, and drill acceptance
 │   ├── economy_test.gd        # Shops, repairs, rest, car purchase, persistence
 │   ├── radio_test.gd          # Two-station radio acceptance
-│   ├── story_test.gd          # Story act 1 acceptance
+│   ├── story_test.gd          # Two-act story acceptance
 │   ├── vehicle_class_test.gd  # Five vehicle classes, bodies, rigs, garage, lot, traffic, payouts
 │   ├── streaming_test.gd      # 60 s cell-boundary acceptance sweep
 │   └── traffic_soak.gd        # Traffic and pedestrian soak
@@ -306,8 +307,12 @@ Gameplay reads actions only. See [controls.md](../02-game-design/controls.md).
   mission fails via the `died` signal, and `DeathPenalty` fades in a knockout overlay. `respawn()`
   wakes the player at `RESPAWN_POSITION` on the safehouse sidewalk with full health, a 2 s grace
   period, and a `respawned` signal. `DeathPenalty` charges a medical bill of 10% of cash on hand
-  capped at $500, hides the overlay, toasts the amount, and autosaves. `get_save_data()` stores the
-  safehouse respawn and full health while the hold is active.
+  capped at $500, hides the overlay, toasts the amount, and autosaves. `arrest()` is the non-lethal
+  counterpart: it leaves any seat or vehicle, cancels a ride transition, returns the player to the
+  same safehouse sidewalk with health and inventory intact, cancels melee/firearm actions, grants
+  the 2 s grace, refreshes the HUD, and emits `arrested`; the mission runner and side jobs listen
+  to that signal. `get_save_data()` stores the safehouse respawn and full health while the hold is
+  active.
 
 ### 8.3 Camera
 
@@ -556,8 +561,10 @@ definition → step → active approach → next step → … → done
   car. The final step pays `reward`.
 - Each completed objective becomes a checkpoint (active step plus resume position); mission start
   also records the player's position.
-- Death (`PlayerController.died`), leaving a `vehicle_required` step after entering a vehicle, or a
-  `time_limit` step reaching zero fails the run.
+- Death (`PlayerController.died`), arrest (`PlayerController.arrested`), leaving a
+  `vehicle_required` step after entering a vehicle, or a `time_limit` step reaching zero fails the
+  run. An arrest reports `You were arrested` and also cancels an active courier, theft, or
+  shakedown run.
 - A step `heat` value calls `PoliceDirector.report_crime()` at the completed position before the
   next beat starts. The response is real district pressure, not a scripted chase.
 - Authored `dialogue` lines fire on `start`, a step id, and `complete`. The runner shows the
@@ -570,17 +577,22 @@ definition → step → active approach → next step → … → done
 - Save state is `mission_id`, title, active step id, checkpoint, timer, failure state, and reward
   flag, plus a `missions` block with completed ids and the active contract. Legacy saves without
   either block load normally; the catalog reconciles a finished runner state into the completed set.
-- `StoryDirector` (`scripts/story/story_director.gd`) layers act 1 over the catalog without owning
-  contracts. It validates `data/story/act1.json`, opens each chapter on the previous chapter's
-  `completes_on` contract completion, fires each beat once on `mission_started`/`mission_completed`,
-  posts `GameState.record` / `GameState.notify` entries under the `STORY` category, and pays the
-  $2,500 reward once when Closing Book completes. Narrator lines queue behind any visible HUD
-  dialogue (8.0 s hold, 0.6 s gap, processed only while `dialogue_panel` is hidden) and play a
-  matching `assets/audio/vo/<cue>.wav|ogg` through the director's shared `Voice` player on the SFX
-  bus when the file exists. The act saves in a `story` block. After a restore, queued lines and the
-  dialogue band are cleared, and legacy saves reconcile silently from the catalog (chapter opens,
-  starts, and completions inferred from completed/active contracts; no narration, epilogue, or
-  reward replays).
+- `StoryDirector` (`scripts/story/story_director.gd`) layers acts 1 and 2 over the catalog without
+  owning contracts. It validates `data/story/act1.json` and `data/story/act2.json` (in order via
+  `ACT_PATHS`), flattens their chapters with per-act ownership, opens each chapter on the previous
+  chapter's `completes_on` contract completion, fires each beat once on
+  `mission_started`/`mission_completed`, posts `GameState.record` / `GameState.notify` entries
+  under the `STORY` category, and pays each act's reward once when its closing contract completes
+  ($2,500 for act 1 on Closing Book, $4,000 for act 2 on Last Guest). Crossing an act boundary
+  closes the outgoing act first — its epilogue queues and its reward pays — before the next act's
+  first chapter opens; `story_completed` fires only after the final act. Narrator lines queue
+  behind any visible HUD dialogue (8.0 s hold, 0.6 s gap, processed only while `dialogue_panel` is
+  hidden) and play a matching `assets/audio/vo/<cue>.wav|ogg` through the director's shared `Voice`
+  player on the SFX bus when the file exists. Per-act progress saves in a `story` block
+  (`act_index`, `story_complete`, `acts[]`, plus the shared chapter/beat lists). After a restore,
+  queued lines and the dialogue band are cleared, and legacy saves reconcile silently from the
+  catalog (chapter opens, starts, and completions inferred from completed/active contracts; a
+  completed act 1 lands in act 2 chapter one; no narration, epilogue, or reward replays).
 - Mission start and completion request an autosave; load, retry, and failure do not.
 - Invalid definitions log every schema error and never start. The catalog rejects duplicate ids,
   missing paths, and an id that disagrees with its definition.
@@ -844,19 +856,26 @@ See [economy.md](../02-game-design/economy.md) for the prices and open design qu
 
 - `game/data/story/act1.json` holds *The Clearing House*: id `act1`, number 1, tagline, summary,
   `reward` 2500, an `epilogue` line, and three chapters (`lowline` First Mile, `ash_row` The Rent
-  Roll, `kilnworks` The Closing Book). Each chapter has `number`, `title`, `district`, `summary`,
-  `completes_on`, and a `beats` array; `StoryDirector.validate_act()` rejects malformed acts and a
-  bad file fails closed. See [mission-design.md](../02-game-design/mission-design.md#story-act-1--the-clearing-house-e6-4).
+  Roll, `kilnworks` The Closing Book) with fifteen beats and sixteen cues. `act2.json` holds *The
+  Collateral*: id `act2`, number 2, `reward` 4000, an epilogue, and three Meridian chapters
+  (`meridian_exchange` The Opening Position, `meridian_margin` The Short Side,
+  `meridian_last_guest` The Last Guest) with sixteen beats and seventeen cues. Each chapter has
+  `number`, `title`, `district`, `summary`, `completes_on`, and a `beats` array;
+  `StoryDirector.validate_act()` rejects malformed acts and a bad file fails closed. See
+  [mission-design.md](../02-game-design/mission-design.md#story-act-1--the-clearing-house-e6-4).
 - `StoryDirector` is created by `main.gd` after `mission_catalog` and before `job_log`, joins the
   `story_director` group, and is passed to `phone.setup()`. `setup(mission, catalog, hud, path)`
-  loads the act, connects `mission_started` and `mission_completed`, and opens chapter 1 on a
-  fresh catalog. Because `MissionManager.setup()` already shows First Job's start line before the
-  director exists, the chapter-open narration queues behind it instead of replacing the visible
-  line.
+  loads every act in `ACT_PATHS` when given the default `STORY_PATH` (a single act file loads just
+  that file for content probes), validates that act ids are unique and act numbers count up from
+  1, connects `mission_started` and `mission_completed`, and opens chapter 1 on a fresh catalog.
+  Because `MissionManager.setup()` already shows First Job's start line before the director exists,
+  the chapter-open narration queues behind it instead of replacing the visible line.
 - Beat kinds are `chapter_open`, `start`, and `complete`. A beat fires at most once; finishing a
-  chapter's `completes_on` contract closes the chapter, opens the next chapter (queuing its
-  chapter-open line and posting a `STORY` notification), and closing the last chapter delivers the
-  epilogue and pays the reward once through `GameState.add_money()`.
+  chapter's `completes_on` contract closes the chapter and opens the next chapter (queuing its
+  chapter-open line and posting a `STORY` notification). Crossing into the next act closes the
+  outgoing act first: its epilogue queues, its reward pays once through `GameState.add_money()`,
+  and `act_completed` fires before the new act's first chapter opens. After the final act's
+  chapters complete and its reward and epilogue land, `story_completed` fires.
 - Presentation: `_process` only runs while the HUD dialogue panel is hidden. Pending lines advance
   with an 8.0 s hold (`STORY_DIALOGUE_SECONDS`) and a 0.6 s gap (`PRESENT_GAP_SECONDS`); tests can
   call `present_next_line()` / `flush_presentation()`. Presenting shows the subtitle through
@@ -864,19 +883,22 @@ See [economy.md](../02-game-design/economy.md) for the prices and open design qu
   `last_voice_cue`, and plays `res://assets/audio/vo/<cue>.wav|ogg` on the shared `Voice` player
   (SFX bus) if present. `has_voice(cue)` reports whether a cue has a file.
 - Signals: `chapter_opened`, `chapter_completed`, `beat_delivered`, `act_completed`,
-  `line_presented`, and `story_changed`. `act_snapshot()`, `chapter_entries()`, `fired_beat_ids()`,
-  `has_fired()`, `pending_line_count()`, `reward_paid()`, and `is_act_complete()` feed the phone
-  `STORY` tab, HUD strip, and tests.
+  `story_completed`, `line_presented`, and `story_changed`. `act_snapshot()`, `act_entries()`,
+  `chapter_entries()` (current act), `fired_beat_ids()`, `has_fired()`, `pending_line_count()`,
+  `reward_paid()`, `is_act_complete()`, `is_story_complete()`, `act_count()`, and
+  `total_chapter_count()` feed the phone `STORY` tab, HUD strip, and tests.
 - `GameState.CATEGORY_STORY := "STORY"` colours the HUD, contract desk, and phone (`#E8C56B`);
   `infer_category()` classifies `story`, `act 1`, and `chapter ` wording as story. Narration beats
   post a feed record; chapter opens and act completion post a notification.
 - Save/restore follows the `story` block rules in [save-system.md](save-system.md): `SaveManager`
   brackets the restore with `begin_restore()`/`end_restore()` and calls `load_save_data()` or
-  `reconcile_from_catalog()` after the catalog and runner settle.
-- The phone `STORY` tab shows the act title, tagline, summary, reward state, three chapter cards
-  with `ACTIVE`/`COMPLETE`/`LOCKED`, beat counts, closing contract, latest thread line, and the
-  epilogue card when complete. The HUD story strip sits at `(24, 210)` (`ACT 1 · THE CLEARING
-  HOUSE · CH n/3`).
+  `reconcile_from_catalog()` after the catalog and runner settle. `get_save_data()` writes the
+  active act id/index, `story_complete`, the shared chapter/beat lists, active-act convenience
+  flags, and per-act `acts[]` entries.
+- The phone `STORY` tab renders one card per act with active, complete, or locked state, then each
+  act's chapter cards with `ACTIVE`/`COMPLETE`/`LOCKED`, beat counts, closing contract, latest
+  thread line, and the epilogue card when complete. The HUD story strip sits at `(24, 210)`
+  (`ACT 2 · THE COLLATERAL · CH n/3`, or the active act's title and chapter count).
 
 ## 9. Collision layers
 
@@ -925,9 +947,11 @@ buildings and vehicles, and walk through pedestrians.
 - **GameState → HUD:** signals (`money_changed`, `toast`) for global events.
 - **Combat/police → director:** `main.gd` forwards `shot_fired`, pedestrian `hit_landed`, and
   officer `hit_landed` into `PoliceDirector`; the director emits `heat_changed` /
-  `district_changed` to the HUD and `officer_dispatched` / `officer_down` to tests. Officer
-  `downed` also adds down heat and dispatches reinforcements. `respawned` and
-  `Safehouse.player_entered` clear heat.
+  `district_changed` to the HUD and `officer_dispatched` / `officer_down` /
+  `pit_attempted` / `player_arrested` to tests. Officer `downed` also adds down heat and dispatches
+  reinforcements. `respawned` and `Safehouse.player_entered` clear heat. `ArrestPenalty` listens to
+  the director's `player_arrested`, calls `player.arrest()`, and owns the fine, BUSTED overlay, and
+  autosave; `player.arrested` reaches the mission runner and the three side jobs.
 - **SaveManager → systems:** group lookup once per save/load, then public `get_save_data` /
   `load_save_data` methods.
 - **AudioManager → AudioServer:** one-way application of persisted volumes and mute.
@@ -949,10 +973,10 @@ frame and 7 ms p95 of main-thread work, with a one-frame ceiling; planning runs 
 | Firearm | `tests/firearm_test.tscn` | Bindings, equip/aim, fire rate, damage, headshots, reload, reactions, walls, vehicle lockout |
 | Death | `tests/death_test.tscn` | Lethal/non-lethal damage, death hold, bill cap/floor, safehouse respawn, invulnerability, mission retry, save snapshot |
 | Cover | `tests/cover_test.tscn` | Low/high classification, sight lines, scoring, agent states, drill wiring |
-| Police | `tests/police_test.tscn` | Per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, officer health/down/revive, HUD, main wiring |
+| Police | `tests/police_test.tscn` | Per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, officer health/down/revive, pursuit cruisers, crew deployment, PITs, compliance arrests, wanted persistence, HUD, main wiring |
 | Ambient | `tests/ambient_test.tscn` | Deterministic scheduling, race/mugging/breakdown staging, interrupt and reward, cleanup |
 | Radio | `tests/radio_test.tscn` | Two-station registry (SODIUM FM 88.4, KILN FM 101.9), generated audio, Radio bus/send, enter/exit and resume, power persistence, station cycling and per-station memory, sequencing, HUD/hint, pause, slider, save exclusion, death cleanup |
-| Story | `tests/story_test.tscn` | Act schema validation, chapter/beat sequencing over the thirty contracts, narration queueing behind contract dialogue, VO cues and silent fallback, HUD strip, story notifications, phone STORY tab, $2,500 one-time reward and epilogue, save round-trip, idempotency, legacy reconciliation |
+| Story | `tests/story_test.tscn` | Two-act schema validation, chapter/beat sequencing over the thirty contracts, narration queueing behind contract dialogue, VO cues and silent fallback, HUD strip, story notifications, phone STORY tab with per-act cards, $2,500 and $4,000 one-time rewards and epilogues, act handoff, save round-trip, idempotency, legacy reconciliation |
 | Damage | `tests/damage_test.tscn` | Wear curves and floors, steering pull, live smoke, stall/cooldown/restart, HUD states, stall/restart audio, directional repair, car-to-car closing speed/push/spin, live two-car shunt, wreck recovery, save round-trip |
 | Economy | `tests/economy_test.tscn` | Ammo packs, multi-box quantities and cap, shop panel rows/refusals, repair quotes, garage drive-in and transactions, car/wall crash condition, car purchase and persistence, safehouse rest, prompt precedence, contact trust changes and save/load, ammo persistence |
 | World | `tests/world_test.tscn` | Clock/weather, layered ambience and street events, schedules, animation state, foot grounding/IK, view modes, injury, furniture, interiors, scale contract, contract catalog/progression, dialogue, phone tabs, save round-trip |
@@ -1038,7 +1062,7 @@ frame and 7 ms p95 of main-thread work, with a one-frame ceiling; planning runs 
   protection, result cap, score ordering, dedupe, floor and body clearance, direction changes,
   the 2.5 m threat buffer, the 4 ms query budget, agent alert/movement/crouch/arrival/signals,
   pinned fallback with no cover, return home, and main-scene drill/barrier/trainee/shot wiring.
-- The dedicated police acceptance scene adds 256 checks: tier math and names, world-to-block
+- The dedicated police acceptance scene adds 313 checks: tier math and names, world-to-block
   clamping, six patrol spawns and shared graph, the shared walker body, the three liveries and full
   duty kit, heat accumulation/cap/cross-district routing, quiet delay and decay, dispatch counts
   and signals, patrol/investigate/search/return states, chase movement, two-handed aim with the
@@ -1048,9 +1072,11 @@ frame and 7 ms p95 of main-thread work, with a one-frame ceiling; planning runs 
   wanted and lockdown cruiser dispatch, pursuit closing distance, close-range holding and facing,
   crew deployment and the twelve-officer roster cap, shunted-cruiser spin cap, lane spawning,
   signal bypass, light bar, siren start/stop and carjack silencing, hard-stop tyre cue, roadblock
-  parking and cross-lane yaw, fleet retirement, clear/recall, HUD district filtering, and
-  main-scene gunshot, pedestrian-assault, officer-assault, officer-down, player-damage, safehouse,
-  and HUD wiring.
+  parking and cross-lane yaw, fleet retirement, clear/recall, rear-quarter PIT gating, yaw,
+  cooldown, and counters, compliance-arrest gating, hold timing, fine rate and cap, heat clear,
+  arrest signal, wanted-state save/load with calm fallback, HUD district filtering, and main-scene
+  gunshot, pedestrian-assault, officer-assault, officer-down, player-damage, safehouse, arrest
+  penalty, BUSTED overlay, mission-failure, save round-trip, and HUD wiring.
 - The dedicated economy acceptance scene adds 684 checks: walk-up range and prompt precedence,
   source-keyed override ownership, the shop panel opening/closing and pause state, per-service
   rows and disabled reasons, multi-box ammo totals and caps, whole-pack ammo pricing and reserve
@@ -1076,12 +1102,15 @@ frame and 7 ms p95 of main-thread work, with a one-frame ceiling; planning runs 
   inert cycling/toggling outside a car or with the stereo off, track/ident sequencing and wrap,
   the HUD readout and driving hint, tree pause, the pause-menu Radio slider and station row,
   session-only save exclusion, and death cleanup.
-- The dedicated story acceptance scene adds 249 checks: act schema validation and malformed-content
-  rejection, the three-chapter/15-beat/16-cue act shape, chapter opens and beat firing across all
-  thirty contracts, narration queueing behind contract dialogue so contract lines are never
-  overwritten, VO cue hooks and silent-subtitle fallback, the HUD story strip, story-category
-  notifications and feed entries, the phone `STORY` tab, the $2,500 one-time reward and epilogue,
-  duplicate-completion idempotency, save/load round-trip, and legacy-save reconciliation.
+- The dedicated story acceptance scene adds 347 checks: two-act schema validation and
+  malformed-content rejection, both acts' 6-chapter/31-beat/33-cue shape, chapter opens and beat
+  firing across all thirty contracts, narration queueing behind contract dialogue so contract lines
+  are never overwritten, VO cue hooks and silent-subtitle fallback, the HUD story strip,
+  story-category notifications and feed entries, the phone `STORY` tab with one card per act and
+  locked/active/complete states, the $2,500 and $4,000 one-time rewards and epilogues, the
+  act-to-act handoff ordering, `story_completed` only after the final act, duplicate-completion
+  idempotency, save/load round-trip across both acts, and legacy-save reconciliation (including a
+  completed act 1 landing in act 2 chapter one).
 - The dedicated damage acceptance scene adds 196 checks: damage-curve and zone contracts, power,
   top-speed and brake curves with their floors, monotonic wear, steering pull and clamp, smoke
   levels and the heavy band, stall thresholds and cooldown, the performance dictionary, pure

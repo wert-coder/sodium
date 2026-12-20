@@ -3,7 +3,7 @@
 **Status:** Active (living document)
 **Version:** 0.1
 **Owner:** Design
-**Last updated:** 2026-12-15
+**Last updated:** 2026-12-20
 
 This is the master design reference. It describes the intended game, not only the current build.
 Where the slice differs, it is called out explicitly. Technical implementation lives in the
@@ -264,14 +264,33 @@ block; older saves derive chapter state from completed contracts without replayi
 reward. Chapters, beats, reward, and save rules are specified in
 [mission-design.md](mission-design.md#story-act-1--the-clearing-house-e6-4).
 
+### 8.3.2 Story act 2 — *The Collateral*
+
+Act 2 (`game/data/story/act2.json`) opens when Closing Book closes act 1, so the outgoing act's
+epilogue and $2,500 reward land before the new act's first chapter announces itself. Three Meridian
+chapters follow the exchange: **The Opening Position** (closes on Quiet Tape), **The Short Side**
+(closes on After Hours), and **The Last Guest** (closes on Last Guest). Sixteen narrator beats and
+an epilogue use the same logical `story_act2_*` cue hooks and silent fallback, and The Last Guest
+pays a $4,000 reward once before the story marks complete. `StoryDirector` loads both acts in order,
+tracks per-act reward and epilogue flags in the `story` block, and the phone `STORY` tab renders
+one card per act with each act's chapters. A legacy save whose catalog has act 1 complete opens
+act 2 at The Opening Position silently, with no replay or second payout. See
+[mission-design.md](mission-design.md#story-act-2--the-collateral-e6-6).
+
 ### 8.4 Wanted / police
 
 - Heat is a per-district meter, not a universal star count.
-- Police escalate from patrol → pursuit → roadblocks → tactical.
-- Escape by breaking line of sight, changing vehicle, or reaching a safehouse.
-- The 0.3 slice implements the heat meter, six foot patrols, an investigate/search response,
-  wanted-level pursuit cruisers, a lockdown roadblock, and safehouse/death clears. Arrests, PIT
-  manoeuvres, tactical squads, and wanted-level persistence remain future work. See
+- Police escalate from patrol → pursuit → roadblocks → PITs → arrests.
+- A wanted or lockdown cruiser behind the suspect car can PIT its rear quarter, yawing it out of
+  the chase line on a 6 s cooldown.
+- A wanted suspect on foot who stays unarmed and nearly still within 2.6 m of an officer for 1.5 s
+  is arrested: heat clears, a 15% (capped at $750) cash fine is charged, the BUSTED overlay
+  appears, the player returns to the safehouse sidewalk, and the active contract or side job fails.
+- Escape by breaking line of sight, changing vehicle, reaching a safehouse, or letting heat decay;
+  wanted district heat and counters save in a `police` block and reload with a fresh response.
+- The slice implements the heat meter, six foot patrols, an investigate/search response, wanted
+  and lockdown pursuit cruisers, a lockdown roadblock, rear-quarter PITs, compliance arrests, and
+  safehouse/death/arrest clears. Squad formations and tactical squads remain future work. See
   [police-heat.md](../03-technical/police-heat.md).
 
 ## 9. Progression and economy
@@ -380,7 +399,7 @@ subtitles, and motion toggles are not yet present. See [controls.md](controls.md
 | Missions | 1 delivery | 20+ authored + systemic jobs |
 | Vehicles | 3 drivable + ambient traffic | 25+ models, 7 classes |
 | Combat | Melee + pistol + cover drill + police patrols | Full weapon set, player cover, pursuit |
-| Police | District heat, foot patrols, investigate/search, pursuit cruisers, roadblock | Heat, PIT, arrests, tactical squads |
+| Police | District heat, foot patrols, investigate/search, pursuit cruisers, roadblock, PITs, arrests, wanted persistence | Heat, PIT, arrests, tactical squads |
 | Characters | None | 12+ speaking roles |
 | Audio | None | Full SFX, radio, score |
 | Art | Primitives | Stylised realistic, custom assets |

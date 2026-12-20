@@ -9,6 +9,7 @@ extends TrafficCar
 
 signal pursuit_started
 signal roadblock_deployed
+signal pit_attempted(target: Vehicle)
 
 const BODY_COLOR := Color("#11151c")
 const DOOR_COLOR := Color("#e8e5dc")
@@ -24,6 +25,16 @@ const DEPLOY_MAX_SPEED := 1.5
 ## A shunted police chassis is heavy and resists the spin a civilian compact
 ## takes. Without the cap a cruiser wedged between two cars can pirouette.
 const POLICE_MAX_SPIN := 0.45
+## A PIT needs a cruiser closing from the rear quarter with real speed on it.
+## The hit lands on the suspect's rear corner, so the car yaws out of line
+## instead of taking a straight push.
+const PIT_MIN_SPEED := 6.0
+const PIT_SPEED_ADVANTAGE := 2.0
+const PIT_RANGE_MIN := 2.0
+const PIT_RANGE_MAX := 9.0
+const PIT_COOLDOWN := 6.0
+const PIT_CLOSING_MIN := 3.0
+const PIT_CLOSING_MAX := 12.0
 const SIREN_PERIOD := 0.45
 const SIREN_RED := Color(1.0, 0.08, 0.06)
 const SIREN_BLUE := Color(0.08, 0.28, 1.0)
@@ -42,6 +53,10 @@ var officers_deployed := false
 ## back into the lane, switches the light bar off, and drives away as ordinary
 ## traffic, freeing itself only once it is well out of sight.
 var retiring := false
+## Rear-quarter contact attempts. The director reads this to report a chase
+## event; the cooldown keeps one cruiser from hammering the suspect every frame.
+var pit_attempts := 0
+var pit_cooldown := 0.0
 
 var _light_red: StandardMaterial3D = null
 var _light_blue: StandardMaterial3D = null
@@ -123,6 +138,66 @@ func deploy_roadblock(yaw: float) -> void:
 func set_pursuit_target(target_ref: Node3D) -> void:
 	pursuit_target = target_ref
 	pursuing = target_ref != null
+
+
+## Attempts a PIT manoeuvre on the suspect's car. The cruiser must be closing
+## from behind with a speed advantage; the hit lands on the rear quarter on the
+## side the cruiser is offset toward, which yaws the car out of the chase line.
+## Returns true when the contact landed.
+func try_pit(target_vehicle: Vehicle) -> bool:
+	if destroyed or roadblock_mode or retiring or not pursuing:
+		return false
+	if target_vehicle == null or not is_instance_valid(target_vehicle):
+		return false
+	if target_vehicle.destroyed or pit_cooldown > 0.0:
+		return false
+	if absf(speed) < PIT_MIN_SPEED:
+		return false
+	if absf(speed) - absf(target_vehicle.speed) < PIT_SPEED_ADVANTAGE:
+		return false
+	var offset := global_position - target_vehicle.global_position
+	offset.y = 0.0
+	var distance := offset.length()
+	if distance < PIT_RANGE_MIN or distance > PIT_RANGE_MAX:
+		return false
+	var forward := -target_vehicle.global_transform.basis.z
+	forward.y = 0.0
+	if forward.length_squared() < 0.001:
+		return false
+	forward = forward.normalized()
+	# Only a cruiser behind the suspect can spin it; a car alongside or ahead
+	# would just trade paint. The offset points backward from the suspect, so
+	# its dot with the suspect's forward vector must be clearly negative.
+	if offset.dot(forward) > -1.0:
+		return false
+	var right := target_vehicle.global_transform.basis.x
+	right.y = 0.0
+	if right.length_squared() < 0.001:
+		return false
+	right = right.normalized()
+	var side := signf(offset.dot(right))
+	if is_zero_approx(side):
+		side = 1.0
+	var contact := (
+		target_vehicle.global_position
+		- forward * 1.6
+		+ right * side * 0.85
+		+ Vector3.UP * 0.55
+	)
+	var push := target_vehicle.global_position - global_position
+	push.y = 0.0
+	if push.length_squared() < 0.001:
+		push = right * side
+	push = push.normalized()
+	var closing := clampf(
+		absf(speed) - absf(target_vehicle.speed), PIT_CLOSING_MIN, PIT_CLOSING_MAX
+	)
+	target_vehicle.receive_car_crash(closing, contact, push)
+	pit_cooldown = PIT_COOLDOWN
+	pit_attempts += 1
+	Sfx.play_at("tyre_screech", global_position, -8.0, 1.05, 50.0)
+	pit_attempted.emit(target_vehicle)
+	return true
 
 
 ## Releases a cruiser from police duty without deleting it mid-street. The
@@ -348,6 +423,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	pit_cooldown = maxf(0.0, pit_cooldown - delta)
 	if destroyed:
 		return
 	if retiring:

@@ -66,10 +66,11 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    lane/curb/sidewalk heights, sedan GLB bounds, and shared material tile sizes), and the terrain
    and building contracts (R1-8, R1-9, R2-11–R2-15, R3-2–R3-7, R4-4, R4-5, R4-10, R4-12,
    R4-13, R4-14, R7-7, R9-2, R9-3).
-9. Runs `res://tests/police_test.tscn` headlessly; 256 acceptance checks cover E3-5 through E3-7
-   and E6-5, including the three officer liveries, duty kit, aim wind-up, accuracy model, pursuit
-   cruisers, siren lifecycle, roadblock, and the Ash Row, Kilnworks, and Meridian district
-   readouts and five-district heat tables.
+9. Runs `res://tests/police_test.tscn` headlessly; 313 acceptance checks cover E3-5 through E3-7,
+   E6-5, and E6-6, including the three officer liveries, duty kit, aim wind-up, accuracy model,
+   pursuit cruisers, rear-quarter PIT manoeuvres, compliance arrests and the BUSTED overlay,
+   wanted-state save/load, siren lifecycle, roadblock, and the Ash Row, Kilnworks, and Meridian
+   district readouts and five-district heat tables.
 10. Runs `res://tests/ambient_test.tscn` headlessly; 54 acceptance checks cover E4-6, including
     deterministic scheduling, road and sidewalk placement, scripted race and breakdown motion, the
     mugging interrupt and reward, single-event gating, and actor cleanup.
@@ -79,12 +80,14 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
     station cycling and per-station memory, track/ident sequencing and wrap, the HUD readout,
     driving-hint and pause-menu station rows, tree pause, the pause-menu slider, session-only save
     state, active/inert controls outside a car, and death cleanup.
-12. Runs `res://tests/story_test.tscn` headlessly; 249 acceptance checks cover E6-4 story act 1,
-    including act schema validation and malformed-content rejection, chapter and beat sequencing
-    across all thirty contracts, narration queueing behind the HUD contract dialogue band, VO cue
-    hooks with silent-subtitle fallback, the HUD story strip, story-category notifications, the
-    phone `STORY` tab, one-time $2,500 reward and epilogue delivery, duplicate-completion
-    idempotency, save/load round-trip, and legacy-save reconciliation from the catalog.
+12. Runs `res://tests/story_test.tscn` headlessly; 347 acceptance checks cover E6-4 story act 1
+    and E6-6 story act 2, including two-act schema validation and malformed-content rejection,
+    chapter and beat sequencing across all thirty contracts, narration queueing behind the HUD
+    contract dialogue band, VO cue hooks with silent-subtitle fallback, the HUD story strip,
+    story-category notifications, the phone `STORY` tab with one card per act, the one-time $2,500
+    and $4,000 rewards and epilogues, act-to-act handoff ordering, duplicate-completion
+    idempotency, save/load round-trip across both acts, and legacy-save reconciliation from the
+    catalog.
 13. Runs `res://tests/damage_test.tscn` headlessly; 196 acceptance checks cover E4-8 and E4-9,
     including the wear curves and floors, steering pull, live smoke, stall/cooldown/restart, HUD
     engine states, generated stall/restart audio, directional repair, car-to-car closing-speed
@@ -269,11 +272,11 @@ Run from the editor with F5.
 | RA13 | Open the pause menu while driving | The control card lists Radio and Station rows; the Radio slider sits on the Radio bus |
 | RA14 | Launch `--screenshot=radio_kiln` | The readout above the body strip reads `101.9 KILN FM · Slag & Steam` and the driving hint reads `T radio · Y station` |
 
-### Story act 1 (E6-4)
+### Story acts 1–2 (E6-4, E6-6)
 
 | ID | Steps | Expected |
 | --- | --- | --- |
-| ST1 | Launch a new run, then check the lower-left HUD and the phone `STORY` tab | The strip reads `ACT 1 · THE CLEARING HOUSE · CH 1/3`; the story tab shows the act title, tagline, summary, three chapters with First Mile `ACTIVE` at 1/5 beats and later chapters `LOCKED`, and `REWARD $2,500 · ON COMPLETION` |
+| ST1 | Launch a new run, then check the lower-left HUD and the phone `STORY` tab | The strip reads `ACT 1 · THE CLEARING HOUSE · CH 1/3`; the story tab shows the act 1 card (title, tagline, summary, `REWARD $2,500 · ON COMPLETION`) with First Mile `ACTIVE` at 1/5 beats, later chapters `LOCKED`, and the act 2 card *The Collateral* `LOCKED` |
 | ST2 | Let First Job's opening line play out | Rosa's line stays in the band until it fades; the narrator's opening line then presents in the band instead of overwriting it, and the story feed lists the chapter-open notification and opening line under `STORY` |
 | ST3 | Complete First Job | The narrator beat queues behind Rosa's closing line; the closing line stays visible, the beat presents once the band frees, and cash is unchanged until the act closes |
 | ST4 | Complete The Short Straw, Heavy Weather, The Quiet Part, and Rain Check | Each matching contract fires its beat once; re-emitting a completion or finishing an unrelated contract posts no duplicate beat |
@@ -282,12 +285,16 @@ Run from the editor with F5.
 | ST7 | Complete Thin Walls, Second Bell, Cold Wash, Paper Trail, then Clock Out | The Closing Book opens in Kilnworks with a chapter-open notification, the HUD strip reads `CH 3/3`, and the story tab shows two complete chapters and one active at 2/5 beats |
 | ST8 | Save mid-act, relaunch, and load | The `story` block restores completed chapters, active chapter, fired beats, and unpaid reward; the catalog matches, no narration is queued, no subtitle or contract line is stale, and loading pays nothing |
 | ST9 | Load a legacy save with no `story` block | Completed chapters derive from the catalog, the active chapter opens silently, completed beats count as fired, and no narration or reward replays |
-| ST10 | Start and complete Closing Book | The closing beat and epilogue deliver, the act reads `COMPLETE`, the HUD strip marks complete, the phone shows `REWARD $2,500 · CLAIMED` and the epilogue card, and $2,500 is paid exactly once |
-| ST11 | Re-emit completion after the act is complete | No second reward, beat, notification, or act-completion event is produced |
-| ST12 | Load a completed save and a legacy completed save | Both restore all three chapters, 15 fired beats, reward-paid and epilogue flags, with no queued narration and no extra payout |
+| ST10 | Start and complete Closing Book | The closing beat and epilogue deliver, act 1 reads `COMPLETE` on the phone with `REWARD $2,500 · CLAIMED` and its epilogue card, $2,500 is paid exactly once, and — after the epilogue and payout — Act 2 *The Collateral* opens `ACTIVE` with The Opening Position at its chapter-open beat, the HUD strip reading `ACT 2 · THE COLLATERAL · CH 1/3`, and a story notification for Act 2 Chapter 1 |
+| ST11 | Re-emit completion after act 1 is complete | No second reward, beat, notification, or duplicate act-completion event is produced |
+| ST12 | Load a completed act 1 save and a legacy completed act 1 save | The act 1 save restores three chapters, 15 fired beats, and act-1 reward/epilogue flags; the legacy save (no `story` block, all act 1 contracts complete) restores act 1 complete and paid and opens act 2 at The Opening Position with its chapter-open beat fired, with no narration, epilogue, or reward replay |
 | ST13 | Validate malformed act data (empty chapters, negative reward, missing epilogue, unknown beat kind, malformed cue, duplicate beat id, missing open/close beat, non-catalog contract) | `StoryDirector.validate_act` rejects every case and a bad file fails closed |
 | ST14 | Drop a matching WAV in `game/assets/audio/vo/` for a story cue, then trigger that beat; remove it and repeat | The cue plays through the director's shared Voice player; without the file the subtitle still presents silently with no error |
-| ST15 | Launch `--screenshot=story` | The phone opens on the `STORY` tab with five tabs, the act card, First Mile `COMPLETE`, The Rent Roll `ACTIVE` with its narrator thread, and the pending $2,500 reward |
+| ST15 | Launch `--screenshot=story` | The phone opens on the `STORY` tab with five tabs, scrolled across the act handoff: Act 1's final chapter The Closing Book `COMPLETE` at 5/5 beats with its epilogue card, then `ACT 2 · 0 / 3 CHAPTERS`, *The Collateral* with its tagline, summary, and `REWARD $4,000 · ON COMPLETION`, and CH 1 The Opening Position `ACTIVE`; the HUD strip reads `ACT 2 · THE COLLATERAL · CH 1/3` |
+| ST16 | Complete Opening Bell, Margin Call, and Quiet Tape in Meridian | Each beat fires once; completing Quiet Tape closes The Opening Position and opens The Short Side with a chapter-open notification and the HUD strip advancing to `CH 2/3`; the act 2 reward stays unpaid |
+| ST17 | Complete Short Position, Closing Bell, Spare Key, Service Lift, and After Hours | Each beat fires once; completing After Hours opens The Last Guest at `CH 3/3` with its chapter-open notification |
+| ST18 | Complete Lost Property, then start and complete Last Guest | The Last Guest's start beat queues behind the contract start line; completing it delivers act 2's epilogue and pays $4,000 once, emits `act_completed`, sets `story_complete`, and emits `story_completed`; the phone shows both acts `COMPLETE` with `CLAIMED` rewards, and act 1 is not paid again |
+| ST19 | Save mid-act-2, relaunch, and load; then finish Last Guest, save, and reload | The `story` block restores the active act-2 chapter, act 1's paid/epilogue flags, and act-2 fired beats with no queued narration; after completion all six chapters restore complete with both rewards paid once and `story_complete` true, and the phone shows both acts `COMPLETE` |
 
 ### Vehicle damage, repair, and crash reactions
 
@@ -554,12 +561,13 @@ with the player or bullets.
 | CO7 | Trigger melee against the trainee | Nothing happens; it is not in the melee target mask and has no target contract |
 | CO8 | Run `cover_test.tscn` | 48 checks pass; skip frame errors; query averages well under the 4 ms gate |
 
-### Police heat and response (E3-5/E3-6)
+### Police heat and response (E3-5/E3-6, E6-6)
 
 Six officers patrol the sidewalks around the centre. The HUD panel under the cash readout names
 the current district and tier. Foot pursuit, baton and pistol attacks, officer health, down/revive,
-wanted-level pursuit cruisers, and a lockdown roadblock are part of this pass; arrests, PIT
-manoeuvres, tactical squads, and wanted persistence are not.
+wanted-level pursuit cruisers, a lockdown roadblock, rear-quarter PIT manoeuvres, compliance
+arrests with the BUSTED overlay, and wanted-state persistence are part of this pass; tactical
+squads and squad formations remain future work.
 
 | ID | Steps | Expected |
 | --- | --- | --- |
@@ -575,13 +583,19 @@ manoeuvres, tactical squads, and wanted persistence are not.
 | PL9 | Stop committing crimes and wait in the district | Heat holds for 8 s, then falls at about 3/s until the panel returns to `CALM` and officers recall |
 | PL10 | Build heat, then step into the safehouse | Heat clears immediately, the HUD returns to `CALM`, and the matching safehouse summary toast appears |
 | PL11 | Build heat, then die | Respawning at the safehouse clears heat before the next crime |
-| PL12 | Run `police_test.tscn` | 256 checks pass; tier math, decay, dispatch, patrol/investigate/search/chase, the shared walker body, the three liveries and duty kit, two-handed aim with the pistol on the sight line, aim wind-up, accuracy falloff, forced misses/hits, cover blocking, baton/pistol damage, officer health/down/revive with an authored directional fall, loot drops, cruiser composition, lane spawning, signal bypass, siren lifecycle, roadblock physics and yaw, fleet retirement, HUD filtering including Ash Row, and main wiring are covered |
+| PL12 | Run `police_test.tscn` | 313 checks pass; tier math, district mapping and clamping, decay, dispatch, patrol/investigate/search/chase, the shared walker body, the three liveries and duty kit, two-handed aim with the pistol on the sight line, aim wind-up, accuracy falloff, forced misses/hits, cover blocking, baton/pistol damage, officer health/down/revive with an authored directional fall, loot drops, cruiser composition, crew deployment and roster cap, lane spawning, signal bypass, siren lifecycle, roadblock physics and yaw, fleet retirement, PIT gating/yaw/cooldown, compliance-arrest gating/hold/fine/cap and heat clear, wanted-state save/load with calm fallback, HUD filtering including Ash Row, Kilnworks, and Meridian, and main-scene arrest penalty, BUSTED overlay, mission-failure, and save round-trip wiring are covered |
 | PL13 | Stand still at close range under police fire, then sprint at long range | Close, slow targets are hit most of the time; a sprinting target at range sees more misses, and every miss traces visibly past the player |
 | PL14 | Break line of sight for a second while an officer is winding up | The officer's aim decays and the shot is lost; staying behind cover prevents damage even when the officer had a clear chest-level check before the player moved |
 | PL15 | Commit crimes until heat reaches 50, then look down the street | A black-and-white cruiser with a flashing roof bar enters the lane within a few seconds and closes on the player instead of stopping at red lights |
 | PL16 | Drive away from the cruiser at speed | The cruiser follows the lane graph, takes turns toward the player, and a replacement enters from a nearby lane if the first is left more than 260 m behind |
 | PL17 | Raise heat to 80, ideally while driving or facing a clear avenue | A second cruiser joins the chase and one cruiser parks across the lane ahead with its light bar still flashing; it does not move when bumped |
 | PL18 | Clear heat at the safehouse or by dying | Every cruiser leaves the scene immediately and no police car remains parked on the road |
+| PL19 | Raise heat to 50 while driving, let a cruiser close behind, and slow slightly | The cruiser pulls onto the player's rear quarter between 2 and 9 m with a speed advantage, the suspect car yaws out of line with crash feedback and a tyre screech, and the same cruiser does not PIT again for 6 s |
+| PL20 | With wanted heat, step out, holster the pistol, stand still within about 2 m of an approaching officer, and do not move for 1.5 s | The suspect is arrested: heat clears to `CALM`, officers and cruisers retire, a `BUSTED` overlay shows `Fine $N — heat cleared` (15% of cash, capped at $750) and `Released at the safehouse — heat cleared`, the fine is charged once with a toast, and the player reappears on the safehouse sidewalk with health and inventory intact |
+| PL21 | Repeat PL20 but run, stay in the car, or keep the pistol drawn | No arrest triggers while the suspect moves faster than 0.9 m/s, is in a vehicle, or is armed; the compliance timer resets |
+| PL22 | Trigger an arrest during an active contract or an active courier, theft, or shakedown run | The contract fails with `You were arrested` and the side job cancels with its dropped message; no payout is made |
+| PL23 | Raise heat, save in a manual slot, reload, then load an older save without a `police` block | The `police` block restores the per-district heat, tier, and crime/arrest/PIT counters, the HUD shows the restored tier, and a fresh response reopens from the hottest district; the older save loads `CALM` with no live chase resumed |
+| PL24 | Launch `--screenshot=arrest` | The BUSTED overlay reads `Fine $37 — heat cleared` and `Released at the safehouse — heat cleared`, the HUD shows `DOWNTOWN · CALM`, `0 / 100 HEAT`, $213 cash, and the First Job objective `Mission failed — You were arrested` |
 
 ### Economy and services (E4-1, E4-2, E4-3, E4-4, E4-5, E5-4)
 
@@ -788,9 +802,11 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 
 ### Save/load
 
-See [save-system.md](../03-technical/save-system.md) tests S1–S35. All must pass. The v1 migration
-fixture is `game/tests/fixtures/saves/v1_savegame.json`. S34–S35 cover the E6-4 `story` block,
-legacy saves without it, and restore guard ordering against `MissionCatalog.prepare_load`.
+See [save-system.md](../03-technical/save-system.md) tests S1–S38. All must pass. The v1 migration
+fixture is `game/tests/fixtures/saves/v1_savegame.json`. S34–S37 cover the `story` block, legacy
+saves without it, the act 2 handoff, and restore guard ordering against
+`MissionCatalog.prepare_load`; S38 covers the `police` wanted-state block and the calm fallback
+for saves without it.
 
 ### Performance
 

@@ -1,7 +1,7 @@
 # Save System
 
-**Status:** Active (v2 implemented; firearm ammo, owned vehicle and its panel damage/wreck state, active courier/theft/shakedown runs, the authored-contract catalog, and story act progress)
-**Last updated:** 2026-12-18
+**Status:** Active (v2 implemented; firearm ammo, owned vehicle and its panel damage/wreck state, active courier/theft/shakedown runs, the authored-contract catalog, multi-act story progress, and wanted district heat)
+**Last updated:** 2026-12-20
 
 ## Goals
 
@@ -64,12 +64,25 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
   },
   "story": {
     "act_id": "act1",
+    "act_index": 0,
+    "story_complete": false,
     "active_chapter": "lowline",
     "completed_chapters": [],
     "fired_beats": ["act1_ch1_open"],
     "epilogue_played": false,
     "reward_paid": false,
-    "act_complete": false
+    "act_complete": false,
+    "acts": [
+      {"id": "act1", "complete": false, "reward_paid": false, "epilogue_played": false},
+      {"id": "act2", "complete": false, "reward_paid": false, "epilogue_played": false}
+    ]
+  },
+  "police": {
+    "heat": [0.0, 0.0, 0.0, 0.0, 0.0],
+    "district": 0,
+    "crimes_reported": 0,
+    "arrests": 0,
+    "pits": 0
   },
   "player": {
     "position": [12.5, 0.2, 18.0],
@@ -140,12 +153,21 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
 | `missions.active` | string | Catalog id the runner is on, or empty when the contract is finished. A stale id is cleared. |
 | `story` | object | Optional; a missing block reconciles silently from the restored catalog, so saves written before E6-4 still load and gain story progress without replaying narration. |
 | `story.act_id` | string | Act id the block was written for; a mismatch reconciles from the catalog instead of applying stale progress. |
-| `story.active_chapter` | string | Chapter id at the front of the act; empty once complete. Only the leading contiguous run of `completed_chapters` counts. |
-| `story.completed_chapters` | string[] | Chapter ids closed so far; unknown ids are ignored and a gap stops the run, so stale later ids cannot skip a chapter. |
+| `story.act_index` | int | Zero-based index of the active act (0 = act 1, 1 = act 2). Informational; the chapter list and `acts` flags are authoritative. |
+| `story.story_complete` | bool | Derived flag; true when every chapter in every act is complete. `story_completed` fires only at this point. |
+| `story.active_chapter` | string | Chapter id at the front of the act; empty once the final act is complete. Only the leading contiguous run of `completed_chapters` counts. |
+| `story.completed_chapters` | string[] | Chapter ids closed so far across all acts; unknown ids are ignored and a gap stops the run, so stale later ids cannot skip a chapter or an act. |
 | `story.fired_beats` | string[] | Beat ids already delivered in the active chapter; completed chapters count all their beats as fired. Unknown ids are ignored. |
-| `story.epilogue_played` | bool | True once the epilogue has delivered (always true for a completed act). |
-| `story.reward_paid` | bool | True once the $2,500 act reward has paid; loading never adds money. A completed act restores as already paid. |
-| `story.act_complete` | bool | Derived/restored completion flag; true when every chapter is complete. |
+| `story.epilogue_played` | bool | True once the active act's epilogue has delivered (always true for a completed act). |
+| `story.reward_paid` | bool | True once the active act's reward has paid; loading never adds money. A completed act restores as already paid. |
+| `story.act_complete` | bool | Derived/restored completion flag for the active act; true when every chapter in that act is complete. |
+| `story.acts` | object[] | Per-act `{id, complete, reward_paid, epilogue_played}` flags. Each act pays its own reward (act 1 $2,500, act 2 $4,000) once; completed acts always restore as paid and with their epilogue played. Missing entries fall back to the derived completion state. |
+| `police` | object | Optional; a missing, malformed, or empty block loads calm instead of inheriting a live chase. |
+| `police.heat` | float[] | Five per-district heat values (downtown, Lowline, Ash Row, Kilnworks, Meridian), each clamped to 0–100 on load; missing entries restore as 0. |
+| `police.district` | int | Last current district index; informational, since load re-resolves the district from the restored player position. |
+| `police.crimes_reported` | int | Lifetime crime reports counted by the director. |
+| `police.arrests` | int | Lifetime completed compliance arrests. |
+| `police.pits` | int | Lifetime landed PIT manoeuvres. |
 | `player.position` | [x, y, z] | Floats; clamped to world bounds; y ≥ 0. |
 | `player.rotation_y` | float | Radians. |
 | `player.health` | float | 0–100. |
@@ -185,7 +207,7 @@ or migrating a save never resets either. See [audio.md](audio.md) and [settings.
 | `intimidation.completed` | int | ≥ 0; lifetime paid shakedowns. |
 | `intimidation.failed` | int | ≥ 0; lifetime runs lost to a shot, violence, expiry, or a lost debtor. |
 | `contacts` | object | Optional; a missing block restores all eight contacts at their authored starting trust, so older saves still load. |
-| `contacts.<id>` | object | Keyed by `rosa`, `kade`, `mara`, `nell`, `hollis`, and `wren`; unknown keys are ignored. |
+| `contacts.<id>` | object | Keyed by `rosa`, `kade`, `mara`, `nell`, `hollis`, `wren`, `sable`, and `ivo`; unknown keys are ignored. |
 | `contacts.<id>.trust` | int | 0–100; clamped on load. |
 | `contacts.<id>.completed` | int | ≥ 0; lifetime jobs that helped the contact. |
 | `contacts.<id>.failed` | int | ≥ 0; lifetime jobs that cost the contact. |
@@ -288,9 +310,26 @@ and the HUD dialogue band, so no stale subtitle survives a load.
 A legacy save without a `story` block derives everything from the catalog: chapters whose
 `completes_on` contract is already complete stay complete, the first unfinished chapter opens with
 its chapter-open beat marked fired, `start` beats count as fired when their contract is complete
-or is the active contract, `complete` beats count as fired when their contract is complete, and a
-completed act restores as complete with the epilogue and reward already paid. The reconciliation
-writes no money and plays no narration.
+or is the active contract, `complete` beats count as fired when their contract is complete, and
+each act restores as complete with its epilogue and reward already paid once every chapter in it
+is complete. Because both acts' chapters are flattened in play order, a legacy save whose catalog
+has all act 1 contracts complete lands in act 2 chapter 1 with its chapter-open beat fired and
+act 1 already paid — no narration, epilogue, or reward replays. The reconciliation writes no money
+and plays no narration.
+
+### Wanted state and restore ordering
+
+The `police` block is written from `PoliceDirector.get_save_data()` (five-district heat, current
+district, crime count, arrests, and PITs). `SaveManager.load_game()` restores it after the player
+position, mission, catalog, story, and side jobs settle, so the response is dispatched against the
+place the player actually reappears. `load_save_data()` always clears the live chase first —
+recalling officers, retiring cruisers, clearing pending radio calls, and zeroing the arrest hold —
+then clamps the restored heat, restarts the 8 s decay timer for any hot district, restores the
+counters, re-resolves the current district, emits `district_changed`/`heat_changed` for the HUD,
+and reopens the radio call at the hottest district when its tier is at least 1. A chase in progress
+is never resumed car-for-car; the restored heat starts a fresh response. A save without a `police`
+block (or with a non-dictionary/empty block) loads calm. Police state is not part of slot metadata,
+and autosaves on mission start, completion, and arrest capture the current heat.
 
 ### Active shakedown runs
 
@@ -378,7 +417,8 @@ shows the mission id until the game saves that slot again.
 | Mission state (definition id, title, step, checkpoint, timer, reward flag) | Owned car street position (returns to its lot) |
 | Playtime and save timestamp | Camera orbit |
 | Owned vehicle id, paint, condition, panel damage, and wreck flag | Current pause state |
-| Story act progress (chapters, fired beats, epilogue and reward flags) | Radio power, station, track, and position (session-only) |
+| Story act progress (per-act completion, chapters, fired beats, epilogue and reward flags) | Radio power, station, track, and position (session-only) |
+| Police wanted state (per-district heat, crime/arrest/PIT counters) | Live officers, cruisers, roadblocks, and pending radio calls (a load reopens the response from heat) |
 | (Future) inventory, world flags | UI state, mouse capture |
 | Audio mix in `settings.json` (separate file) | Selected slot between sessions |
 | Camera sensitivity, invert Y, FOV in `camera_settings.json` (separate file) | Save thumbnails in headless runs |
@@ -443,3 +483,6 @@ state dictionary, not scene paths. See [world-streaming.md](world-streaming.md).
 | S33 | Load a save without a `missions` block, with a finished mission | The catalog derives the completion from the runner, leaves the finished contract complete, and unlocks the next |
 | S34 | Save mid-act, relaunch, and load; then finish the act, save, and reload | The `story` block restores the active chapter, completed chapters, and fired beats with no queued narration or stale subtitle; a completed act restores all chapters, epilogue, and reward-paid flags without paying again |
 | S35 | Load a save without a `story` block (or with another `act_id`) at several catalog points, including all contracts complete | Chapters derive from the restored catalog, the first unfinished chapter opens silently with its matching beats fired, no narration or epilogue plays, and no reward is paid on load |
+| S36 | Save mid-act-2, relaunch, and load; then finish The Last Guest, save, and load | The `story` block restores the active act-2 chapter, act 1's paid/epilogue flags, and act-2 fired beats with no queued narration; after completion all six chapters restore complete with both rewards paid once and `story_complete` true, and the phone shows both acts `COMPLETE` |
+| S37 | Load a legacy save with all act 1 contracts complete and no `story` block | Act 1 restores complete and paid, act 2 opens at The Opening Position with its chapter-open beat fired and no narration, epilogue, or reward replay |
+| S38 | Raise district heat, save, reload, then load an older save without a `police` block | The `police` block restores the district heat, tier, and crime/arrest/PIT counters, the HUD shows the restored tier, and a fresh response dispatches from the hottest district; the missing-block save loads `CALM` with no officers or cruisers dispatched |

@@ -225,6 +225,15 @@ mast beacon; the exchange reception, open trading floor, and transit concourse a
 enterable with desk/kerb anchors. Sable the broker (6 trust) and Ivo the concierge (8 trust) join
 at eight contacts, and ten contracts (`Opening Bell` through `Last Guest`) extend the catalog to
 thirty. The city now generates 3,289 buildings, 577 enterable frontages, and 12 upper floors;
-world holds 1,109 checks, police 256, story 249, and smoke 551. Next: **E6-6** story act 2 and the
-pursuit pass, then **E6-7** boats and waterfront.
+world holds 1,109 checks, police 256, story 249, and smoke 551. **E6-6 is complete** on
+0.8.0-dev: story act 2 *The Collateral* adds three Meridian chapters, sixteen narrated beats, an
+epilogue, seventeen VO cue hooks with silent-subtitle fallback, and a $4,000 one-time reward;
+`StoryDirector` plays act 1 then act 2 in order, closes and pays the outgoing act before opening
+the next, and saves per-act state while legacy saves reconcile silently. The pursuit pass adds
+rear-quarter PIT manoeuvres on a 6 s cruiser cooldown, compliance arrests that clear heat, charge
+a 15% (capped $750) fine, return the player to the safehouse, fail the active contract or side
+job, and flash a BUSTED overlay, and a `police` save block that reloads per-district heat and
+reopens the response; the police suite grows to 313 checks, story to 347, and the media set gains
+an `arrest` capture beside a refreshed `story` capture. Next: **E6-7** boats and waterfront, then
+**E6-8** story act 3 and endings.
 Recorded mission and story VO, signing/notarisation, platform launch checks, and the public release remain.

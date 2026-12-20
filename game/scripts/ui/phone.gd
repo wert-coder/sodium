@@ -203,6 +203,10 @@ func story_act() -> Dictionary:
 	return story.act_snapshot() if story != null else {}
 
 
+func story_acts() -> Array[Dictionary]:
+	return story.act_entries() if story != null else []
+
+
 func story_chapters() -> Array[Dictionary]:
 	return story.chapter_entries() if story != null else []
 
@@ -421,25 +425,35 @@ func _job_meta(entry: Dictionary) -> String:
 
 
 func _build_story() -> void:
-	var info := story_act()
-	var loaded := bool(info.get("loaded", false))
+	var acts := story_acts()
+	var loaded := story != null and story.is_loaded() and not acts.is_empty()
 	_add_heading(
 		"STORY",
-		("ACT %d" % int(info.get("number", 1))) if loaded else "NO STORY"
+		("ACTS %d" % acts.size()) if loaded else "NO STORY"
 	)
 	if not loaded:
 		_add_empty("No story act is loaded.")
 		return
 
+	var current := story.current_act_index()
+	for info in acts:
+		_add_story_act(info, int(info.get("index", 0)) == current and not story.is_story_complete())
+
+
+func _add_story_act(info: Dictionary, active: bool) -> void:
 	var complete := bool(info.get("act_complete", false))
-	var state_text := "COMPLETE" if complete else "%d / %d CHAPTERS" % [
-		int(info.get("chapters_completed", 0)), int(info.get("chapter_count", 0))
-	]
-	var head := _add_card(Color("#E8C56B"))
+	var state_text := "COMPLETE" if complete else (
+		"%d / %d CHAPTERS" % [
+			int(info.get("chapters_completed", 0)), int(info.get("chapter_count", 0))
+		] if active else "LOCKED"
+	)
+	var accent := Color("#E8C56B") if active or complete else Color("#52606D")
+	var head := _add_card(accent)
+	head.name = "StoryAct%d" % int(info.get("number", 1))
 	var eyebrow := Label.new()
 	eyebrow.text = "ACT %d · %s" % [int(info.get("number", 1)), state_text]
 	eyebrow.add_theme_font_size_override("font_size", 9)
-	eyebrow.add_theme_color_override("font_color", Color("#E8C56B"))
+	eyebrow.add_theme_color_override("font_color", accent)
 	head.add_child(eyebrow)
 	var title := Label.new()
 	title.text = str(info.get("title", "Story"))
@@ -461,14 +475,17 @@ func _build_story() -> void:
 	var reward := Label.new()
 	reward.text = "REWARD %s · %s" % [
 		StoryDirector.format_money(int(info.get("reward", 0))),
-		"CLAIMED" if bool(info.get("reward_paid", false)) else "ON COMPLETION",
+		"CLAIMED" if bool(info.get("reward_paid", false)) else (
+			"ON COMPLETION" if active else "LOCKED"
+		),
 	]
 	reward.add_theme_font_size_override("font_size", 9)
 	reward.add_theme_color_override("font_color", Color("#F5C451"))
 	head.add_child(reward)
 
-	var chapters := story_chapters()
-	for chapter in chapters:
+	var chapters_value: Variant = info.get("chapters", [])
+	for raw in chapters_value as Array:
+		var chapter := raw as Dictionary
 		var status := str(chapter.get("status", "LOCKED"))
 		var color := _status_color(status)
 		var box := _add_card(color)

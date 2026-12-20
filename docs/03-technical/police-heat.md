@@ -1,10 +1,11 @@
 # Police Heat and Response
 
-**Status:** Implemented (E3-5 and E3-6, 0.3; pursuit and map pass 2026-12-04; shakedown heat 2026-12-05; cruiser crew deployment 2026-12-16; five-district Meridian pass 2026-12-20)
+**Status:** Implemented (E3-5 and E3-6, 0.3; pursuit and map pass 2026-12-04; shakedown heat 2026-12-05; cruiser crew deployment 2026-12-16; five-district Meridian pass 2026-12-20; PIT, arrests, and wanted persistence 2026-12-20)
 **Scope:** per-district heat, six visible foot patrols, investigate/search, foot pursuit, baton and
 pistol attacks with aim wind-up and distance/speed accuracy, officer health and down/revive, one
-loot drop per down, wanted-level pursuit cruisers, a lockdown roadblock, and the HUD readout.
-Arrests, PIT manoeuvres, squad formations, and wanted-level persistence are out of scope.
+loot drop per down, wanted-level pursuit cruisers, a lockdown roadblock, rear-quarter PIT
+manoeuvres, compliance arrests with fine and BUSTED overlay, wanted-state save/load, and the HUD
+readout. Squad formations and tactical squads are out of scope.
 
 ## Heat model
 
@@ -72,11 +73,15 @@ Public API:
 - `clear_heat()` resets every district, recalls every officer, retires every cruiser, and emits
   `heat_cleared`.
 - `get_heat(district)`, `total_heat()`, `tier_for(district)`, `active_investigations()`,
-  `engaged_officers()`.
+  `engaged_officers()`, `arrest_fine()`, and `advance_arrest(seconds)` (a probe seam that steps the
+  compliance timer without waiting in real time).
+- `get_save_data()` / `load_save_data(data)` own the `police` save block; counters `pit_count` and
+  `arrests` record landed PITs and completed arrests.
 - Signals: `heat_changed(district, value, tier)`, `district_changed(district)`,
   `officer_dispatched(district, officer)`, `officer_engaged(district, officer)`,
   `officer_down(district, officer)`, `cruiser_dispatched(district, cruiser)`,
-  `roadblock_deployed(district, cruiser)`, `heat_cleared`.
+  `roadblock_deployed(district, cruiser)`, `pit_attempted(district, cruiser, target)`,
+  `player_arrested(district, fine)`, `heat_cleared`.
 
 Dispatch prefers officers whose home district matches the crime district, then falls back to the
 whole pool. Responders are sorted by distance to the scene. Tier 1 sends two officers to
@@ -233,6 +238,59 @@ Cruisers cost one lane-following body each, no pathfinding threads, and no new d
 the shared car meshes and light bar. The light bar toggles two emissive materials and one
 `OmniLight3D`; it has no shadow.
 
+### PIT manoeuvres
+
+`PoliceCruiser.try_pit(target_vehicle)` lets a pursuit cruiser spin a suspect car. The cruiser
+must be actively pursuing (not a roadblock, retiring, or wrecked), travelling at least 6 m/s with
+a 2 m/s speed advantage over the target, and between 2 and 9 m from it with its offset behind the
+suspect's centreline (`offset.dot(forward) <= -1.0`), so an alongside or ahead car only trades
+paint. A landed PIT applies `receive_car_crash()` to the suspect's rear quarter on the cruiser's
+side with a closing speed clamped to 3–12 m/s — enough yaw to break the chase line — plays a
+positional tyre screech, increments `pit_attempts`, emits `pit_attempted(target)`, and starts a
+6 s per-cruiser cooldown. The director's `_tick_pit()` only runs while the current district is at
+tier 2 or 3 (`PIT_MIN_TIER`), the player is in a live vehicle, and a pursuing cruiser is within
+18 m; a landed hit increments `pit_count` and re-emits `pit_attempted(district, cruiser, target)`.
+Tier-1 investigations never PIT.
+
+### Arrests
+
+A suspect can be taken in without a fight. `PoliceDirector._can_arrest()` requires positive heat
+at tier 1 or higher in the current district, a living player on foot, no weapon in hand, a planar
+speed at or below 0.9 m/s, and at least one active (not downed) officer within 2.6 m. The
+compliance timer runs only while every condition holds and resets the moment the suspect runs,
+drives, or draws; 1.5 continuous seconds triggers the arrest.
+
+| Constant | Value |
+| --- | --- |
+| `ARREST_RANGE` | 2.6 m |
+| `ARREST_HOLD` | 1.5 s |
+| `ARREST_MAX_SPEED` | 0.9 m/s |
+| `ARREST_FINE_RATE` | 0.15 of cash on hand |
+| `ARREST_FINE_CAP` | $750 |
+
+On trigger the director increments `arrests`, clears heat (which recalls officers and retires the
+cruiser fleet), and emits `player_arrested(district, fine)` where `arrest_fine()` is
+`min(750, floor(cash * 0.15))`. `ArrestPenalty` (created by `main.gd`, like `DeathPenalty`) owns
+the consequences: it calls `PlayerController.arrest()`, which leaves any seat or vehicle, cancels
+a ride transition, returns the player to `RESPAWN_POSITION` on the safehouse sidewalk with health
+and inventory intact, cancels combat actions, grants the 2 s respawn grace, and emits `arrested`.
+It then charges the fine once, shows the `BUSTED` overlay (`Fine $N — heat cleared` and
+`Released at the safehouse — heat cleared`), toasts the fine, and calls
+`SaveManager.autosave("arrest")`. Arrests never charge the medical bill. `MissionManager` fails
+the active contract with `You were arrested`, and the courier, theft, and shakedown jobs cancel
+their active runs with the same reason.
+
+### Wanted persistence
+
+`get_save_data()` writes the `police` block: `heat` (five district floats), `district`,
+`crimes_reported`, `arrests`, and `pits`. `SaveManager.load_game()` restores it after the player
+is placed. `load_save_data()` first clears any live chase (recalling officers, retiring cruisers,
+resetting radio timers and pending calls), then clamps each restored heat value to 0–100, restarts
+the 8 s decay timer for any hot district, restores the counters, emits `district_changed` and
+`heat_changed` for the HUD, and — if any district is at tier 1 or higher — reopens the radio call
+at the hottest district against the restored player position. The live chase itself is never
+resumed. A missing, malformed, or empty block (older saves or `{}`) loads calm.
+
 ## Player damage
 
 `PlayerController.take_firearm_hit(damage, impulse, hit_point)` accepts police fire. It applies a
@@ -257,6 +315,11 @@ treated as hard cover in this pass.
 - `PoliceOfficer.downed` is reported by the director itself, so a killing blow cannot be counted
   as both an assault and a down.
 - `PlayerController.respawned` clears heat, so death ends the response.
+- `PlayerController.arrested` fails the active contract (`You were arrested`) and cancels an active
+  courier, theft, or shakedown run; `ArrestPenalty` on `player_arrested` handles the fine, overlay,
+  safehouse return, and autosave.
+- `PoliceCruiser.pit_attempted` and the director's `pit_attempted` announce a landed PIT; the
+  cruiser's own `receive_car_crash()` call already applied the yaw.
 - `Safehouse.player_entered` clears heat, restores health, and shows the matching summary toast.
   With no health lost it reports `Heat cleared — safehouse`; a wounded rest reports
   `Safehouse — rested, heat cleared` after the autosave toast.
@@ -275,11 +338,14 @@ The HUD adds a compact police panel under the cash readout:
 `set_police_district()` changes the displayed district. `set_police_heat()` ignores updates for
 other districts, because heat is local to where the player is standing. `main.gd` re-sends the
 current district's values when the player crosses a boundary. The damage overlay sits under the
-rest of the HUD so it tints the scene without hiding labels.
+rest of the HUD so it tints the scene without hiding labels. The shared full-screen overlay also
+carries an arrest: `show_death(title, detail, hint)` takes an optional third line so the BUSTED
+screen reads `Released at the safehouse — heat cleared` while a knockout keeps `You wake up at the
+safehouse`.
 
 ## Tests
 
-- `game/tests/police_test.tscn` adds 256 checks: tier math, district mapping and clamping, six
+- `game/tests/police_test.tscn` adds 313 checks: tier math, district mapping and clamping, six
   patrol spawns, the three liveries and full duty kit, heat accumulation/cap/cross-district routing,
   decay timing, dispatch counts, patrol/investigate/search/return states, chase movement, aim
   wind-up, distance/speed accuracy falloff, forced hit/miss branches, muzzle-cover blocking,
@@ -288,9 +354,11 @@ rest of the HUD so it tints the scene without hiding labels.
   closing distance, close-range holding and facing, crew deployment and the twelve-officer roster
   cap, shunted-cruiser spin cap, lane spawning, signal bypass, light bar, siren start/stop and
   carjack silencing, hard-stop tyre cue, roadblock parking and cross-lane yaw, fleet retirement,
-  clear/recall, HUD district filtering (including the Ash Row, Kilnworks, and Meridian readouts),
-  the five-district heat tables, and main-scene gunshot, officer-assault, officer-down,
-  player-damage, safehouse, and HUD wiring.
+  clear/recall, rear-quarter PIT gating, yaw, cooldown and counters, compliance-arrest gating,
+  hold timing, fine rate and cap, heat clear, arrest signal, wanted-state save/load and calm
+  fallback, HUD district filtering (including the Ash Row, Kilnworks, and Meridian readouts), the
+  five-district heat tables, and main-scene gunshot, officer-assault, officer-down, player-damage,
+  safehouse, arrest-penalty, BUSTED overlay, mission-failure, save round-trip, and HUD wiring.
 - The smoke suite now runs 551 checks with police director, patrol, graph, combat health, melee
   contract, police collision layer, HUD hitmarker, positional combat audio, siren lifecycle,
   minimap/full-map police blips, gunshot-heat, shakedown-heat, clear-heat, and firearm first-person
@@ -299,8 +367,8 @@ rest of the HUD so it tints the scene without hiding labels.
   officer downs, camera recoil, ejected casings, police loot, aimed-pistol panic, positional
   impacts, the HUD hitmarker, and the first-person viewmodel.
 - The full local gate is verify + smoke 551 + melee 143 + firearm 195 + death 76 + cover 48 +
-  economy 684 + streaming 16 + police 256 + world 1,109 + damage 196 + ambient 54 + radio 131 +
-  story 249 + vehicle_class 374 + the 60 s traffic soak.
+  economy 684 + streaming 16 + police 313 + world 1,109 + damage 196 + ambient 54 + radio 131 +
+  story 347 + vehicle_class 374 + the 60 s traffic soak.
 - `--screenshot=officers` captures the patrol, traffic, and sergeant liveries side by side with the
   full duty kit and readable `POLICE` tabs.
 - `--screenshot=police` captures a wanted standoff with two officers, drawn pistols, a wounded
@@ -309,6 +377,9 @@ rest of the HUD so it tints the scene without hiding labels.
   closing, their minimap blips, and the HUD at 100 heat.
 - `--screenshot=deployment` captures a holding cruiser with its light bar on and its crew of two
   officers stepping out with pistols drawn while the HUD shows WANTED heat.
+- `--screenshot=arrest` captures the BUSTED overlay with the cash fine, the release line, the
+  cleared `DOWNTOWN · CALM` panel, and the active contract's `Mission failed — You were arrested`
+  objective after the player is returned to the safehouse sidewalk.
 
 ## Tuning notes
 
@@ -325,6 +396,9 @@ rest of the HUD so it tints the scene without hiding labels.
   silent.
 - E3-6 builds the road response on this heat and officer API rather than adding a second crime
   tracker or a parallel combat health system. E3-7 adds the cruiser siren loop and hard-stop tyre
-  cue on the same dispatch lifecycle, with the loop stopping on carjack or retirement. The
-  remaining combat-audio work is a manual headphone pass for panning and distance falloff, plus
-  clearer roadblock readability at 1080p.
+  cue on the same dispatch lifecycle, with the loop stopping on carjack or retirement. E6-6 adds
+  PITs, arrests, and wanted persistence without a parallel wanted tracker: the same heat array and
+  save-owned counters are the source of truth, and an arrest ends the chase through `clear_heat()`.
+  The remaining combat-audio work is a manual headphone pass for panning and distance falloff, plus
+  clearer roadblock readability at 1080p; a manual pass also covers PIT impact feel and whether the
+  1.5 s arrest hold is readable while officers close in.

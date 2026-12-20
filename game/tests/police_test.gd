@@ -1,9 +1,11 @@
 extends Node3D
-## Police heat, patrol, and pursuit acceptance probe for E3-5/E3-6.
+## Police heat, patrol, pursuit, PIT, arrests, and persistence acceptance probe
+## for E3-5/E3-6/E6-6.
 ##
 ## Builds the real city and sidewalk graph, checks the per-district heat math,
 ## spawns and drives the six foot patrols, dispatches pursuit cruisers and a
-## lockdown roadblock, then boots the main scene to verify crime wiring, the
+## lockdown roadblock, exercises PITs, compliance arrests and save/load, then
+## boots the main scene to verify crime wiring, the arrest penalty, the
 ## safehouse clear, and the HUD readout. Run:
 ##   Godot --headless --path game res://tests/police_test.tscn
 ## Exits non-zero on failure so CI can gate on it.
@@ -25,14 +27,18 @@ var engaged_events := 0
 var downed_events := 0
 var cruiser_events := 0
 var roadblock_events := 0
+var pit_events := 0
+var arrest_events := 0
+var last_arrest_district := -1
+var last_arrest_fine := -1
 
 
 func _ready() -> void:
 	SaveManager.use_test_storage()
 	SaveManager.autosave_enabled = false
-	_check_tier_math()
 	_build_world()
 	await _wait_physics(3)
+	_check_tier_math()
 	_check_world_mapping()
 	_check_officers()
 	await _check_heat_reporting()
@@ -41,6 +47,9 @@ func _ready() -> void:
 	await _check_response_gating()
 	await _check_cruisers()
 	await _check_cruiser_damage()
+	await _check_pit()
+	await _check_arrest()
+	await _check_persistence()
 	await _check_officer_states()
 	await _check_grab_guards()
 	await _check_combat()
@@ -75,6 +84,8 @@ func _build_world() -> void:
 	director.officer_down.connect(_on_officer_down)
 	director.cruiser_dispatched.connect(_on_cruiser_dispatched)
 	director.roadblock_deployed.connect(_on_roadblock_deployed)
+	director.pit_attempted.connect(_on_pit_attempted)
+	director.player_arrested.connect(_on_player_arrested)
 	for officer in director.officers:
 		officer.investigation_started.connect(_on_investigation_started)
 		officer.investigation_finished.connect(_on_investigation_finished)
@@ -651,6 +662,183 @@ func _near_road(world_position: Vector3) -> bool:
 		if absf(world_position.z - road) <= 4.5:
 			return true
 	return false
+
+
+func _check_pit() -> void:
+	director.set_process(false)
+	director.clear_heat()
+	director.player = actor
+	await _wait_physics(1)
+	var car := Vehicle.new()
+	car.name = "PitTarget"
+	add_child(car)
+	car.set_physics_process(false)
+	car.global_position = PlayerController.SPAWN_POSITION
+	car.rotation.y = 0.0
+	car.speed = 2.0
+	var cruiser := PoliceCruiser.new()
+	cruiser.name = "PitCruiser"
+	add_child(cruiser)
+	cruiser.set_physics_process(false)
+	cruiser.set_process(false)
+	cruiser.pursuing = true
+	cruiser.speed = 14.0
+	cruiser.global_position = car.global_position + Vector3(0.9, 0.0, 4.0)
+	await _wait_physics(1)
+
+	var condition_before := car.condition
+	_check(cruiser.try_pit(car), "a cruiser closing from behind lands a PIT")
+	_check(absf(car.crash_yaw_rate) > 0.05, "a PIT yaws the suspect car out of line")
+	_check(car.condition < condition_before, "a PIT transfers impact damage")
+	_check(cruiser.pit_attempts == 1, "a landed PIT is counted on the cruiser")
+	_check(not cruiser.try_pit(car), "the PIT cooldown blocks an immediate second hit")
+
+	cruiser.pit_cooldown = 0.0
+	cruiser.global_position = car.global_position + Vector3(0.0, 0.0, -4.0)
+	_check(not cruiser.try_pit(car), "a cruiser ahead of the suspect cannot PIT")
+	cruiser.global_position = car.global_position + Vector3(0.9, 0.0, 4.0)
+	cruiser.speed = 3.0
+	_check(not cruiser.try_pit(car), "a slow cruiser cannot PIT")
+	cruiser.speed = 11.0
+	car.speed = 10.0
+	_check(not cruiser.try_pit(car), "a cruiser without a speed advantage cannot PIT")
+	cruiser.speed = 14.0
+	car.speed = 2.0
+
+	# The director only issues PITs on wanted or lockdown response tiers.
+	var driver := DriverStub.new()
+	driver.name = "PitDriver"
+	add_child(driver)
+	driver.global_position = car.global_position
+	driver.current_car = car
+	director.player = driver
+	director.current_district = city.district_at_world(driver.global_position)
+	director.cruisers = [cruiser]
+	cruiser.pit_cooldown = 0.0
+	director._tick_pit()
+	_check(director.pit_count == 0, "a calm director does not call for a PIT")
+	director.heat[director.current_district] = PoliceDirector.WANTED_THRESHOLD
+	pit_events = 0
+	director._tick_pit()
+	_check(director.pit_count == 1, "a wanted director counts a landed PIT")
+	_check(pit_events == 1, "a landed PIT emits the chase signal")
+
+	director.player = actor
+	director.cruisers.clear()
+	director.clear_heat()
+	cruiser.queue_free()
+	car.queue_free()
+	driver.queue_free()
+	await _wait_physics(2)
+	director.set_process(true)
+
+
+func _check_arrest() -> void:
+	director.set_process(false)
+	director.clear_heat()
+	await _wait_physics(1)
+	var suspect := CharacterBody3D.new()
+	suspect.name = "ArrestSuspect"
+	add_child(suspect)
+	suspect.global_position = PlayerController.SPAWN_POSITION
+	director.player = suspect
+	var officer := director.officers[0]
+	officer.set_physics_process(false)
+	officer.recall()
+	for other in director.officers:
+		other.set_physics_process(false)
+		other.recall()
+		other.global_position = suspect.global_position + Vector3(60.0, 0.0, 60.0)
+	officer.global_position = suspect.global_position + Vector3(1.2, 0.0, 0.0)
+	director.advance_arrest(3.0)
+	_check(director.arrests == 0, "calm officers do not arrest a suspect")
+
+	director.report_crime(suspect.global_position, PoliceDirector.WANTED_THRESHOLD)
+	arrest_events = 0
+	last_arrest_fine = -1
+	last_arrest_district = -1
+	# Run away: the compliance hold resets.
+	suspect.velocity = Vector3(3.0, 0.0, 0.0)
+	director.advance_arrest(2.5)
+	_check(director.arrests == 0, "a running suspect is not arrested")
+	suspect.velocity = Vector3.ZERO
+	# An officer out of reach cannot take the suspect in either.
+	officer.global_position = suspect.global_position + Vector3(6.0, 0.0, 0.0)
+	director.advance_arrest(2.5)
+	_check(director.arrests == 0, "a distant officer cannot arrest")
+	officer.global_position = suspect.global_position + Vector3(1.2, 0.0, 0.0)
+	director.advance_arrest(1.0)
+	_check(director.arrests == 0, "an arrest requires the full compliance hold")
+	director.advance_arrest(0.7)
+	_check(director.arrests == 1, "a compliant suspect near an officer is arrested")
+	_check(director.total_heat() == 0.0, "an arrest clears the district heat")
+	_check(arrest_events == 1, "an arrest emits player_arrested once")
+	_check(
+		last_arrest_district == city.district_at_world(suspect.global_position),
+		"the arrest reports the district where it happened"
+	)
+	var expected_fine := mini(
+		PoliceDirector.ARREST_FINE_CAP,
+		int(floor(float(GameState.money) * PoliceDirector.ARREST_FINE_RATE))
+	)
+	_check(last_arrest_fine == expected_fine, "the arrest fine is 15% of cash on hand")
+	_check(director.arrest_fine() == expected_fine, "the director previews the arrest fine")
+	director.advance_arrest(3.0)
+	_check(director.arrests == 1, "one arrest cannot repeat after heat clears")
+
+	director.player = actor
+	director.clear_heat()
+	suspect.queue_free()
+	for other in director.officers:
+		other.set_physics_process(true)
+	await _wait_physics(2)
+	director.set_process(true)
+
+
+func _check_persistence() -> void:
+	director.set_process(false)
+	director.clear_heat()
+	await _wait_physics(1)
+	var district := director.current_district
+	director.heat[district] = 60.0
+	director.pit_count = 2
+	director.arrests = 3
+	var saved := director.get_save_data()
+	_check((saved.get("heat", []) as Array).size() == 5, "the police save carries five districts of heat")
+	_check(int(saved.get("arrests", 0)) == 3, "the police save records arrests")
+	_check(int(saved.get("pits", 0)) == 2, "the police save records PITs")
+	director.clear_heat()
+	_check(director.total_heat() == 0.0, "the probe clears heat before restoring")
+	director.load_save_data(saved)
+	_check(
+		is_equal_approx(director.get_heat(district), 60.0),
+		"loading restores per-district heat"
+	)
+	_check(director.tier_for(district) == 2, "restored wanted heat raises the response tier")
+	_check(director.arrests == 3 and director.pit_count == 2, "loading restores chase counters")
+	_check(
+		director.pending_response_count() >= 1 or director.cruisers.size() >= 1,
+		"loading a wanted save reopens the police response"
+	)
+
+	var clamped := saved.duplicate(true)
+	clamped["heat"] = [-5.0, 999.0, "bad", null, 20.0]
+	director.load_save_data(clamped)
+	_check(director.get_heat(0) == 0.0 and director.get_heat(1) == PoliceDirector.MAX_HEAT,
+		"loaded heat clamps into range")
+	_check(director.get_heat(2) == 0.0 and director.get_heat(4) == 20.0,
+		"malformed loaded heat falls back to zero")
+	director.load_save_data({})
+	_check(director.total_heat() == 0.0, "a missing police block loads calm")
+	director.clear_heat()
+	director.set_process(true)
+	await _wait_physics(1)
+
+
+class DriverStub:
+	extends Node3D
+	var in_vehicle := true
+	var current_car: Vehicle = null
 
 
 func _check_officer_states() -> void:
@@ -1301,6 +1489,92 @@ func _check_main_wiring() -> void:
 	)
 	main_player.restore_health()
 
+	# Arrest: a compliant suspect is taken in, fined, returned to the safehouse,
+	# and the active contract fails.
+	main_player.firearm.set_armed(false)
+	var main_mission := get_tree().get_first_node_in_group("mission") as MissionManager
+	var arrest_penalty := main.get_node_or_null("ArrestPenalty") as ArrestPenalty
+	_check(main_mission != null, "main scene owns its mission runner")
+	_check(arrest_penalty != null, "main scene creates the arrest penalty")
+	if main_mission != null:
+		main_mission.start_mission(MissionManager.DEFAULT_MISSION_PATH, true)
+		main_player.firearm.set_armed(false)
+	var arrest_pos := PlayerController.SPAWN_POSITION + Vector3(0.0, 0.0, 4.0)
+	main_player.global_position = arrest_pos
+	main_player.velocity = Vector3.ZERO
+	main_police.current_district = main_police.city.district_at_world(arrest_pos)
+	var arresting := main_police.officers[2]
+	arresting.set_physics_process(false)
+	arresting.recall()
+	arresting.global_position = arrest_pos + Vector3(1.1, 0.0, 0.0)
+	main_police.clear_heat()
+	main_police.report_gunshot(arrest_pos)
+	var cash_before_arrest := GameState.money
+	var fine_expected := main_police.arrest_fine()
+	main_police.advance_arrest(1.0)
+	_check(main_police.arrests == 0, "the arrest hold does not fire early")
+	main_police.advance_arrest(1.0)
+	_check(main_police.arrests == 1, "the wanted director takes a compliant suspect in")
+	_check(GameState.money == cash_before_arrest - fine_expected, "an arrest deducts the fine")
+	_check(
+		arrest_penalty != null and arrest_penalty.last_fine == fine_expected,
+		"the arrest penalty records the fine it charged"
+	)
+	_check(
+		main_player.global_position.distance_to(PlayerController.RESPAWN_POSITION) < 0.05,
+		"an arrest returns the player to the safehouse"
+	)
+	_check(
+		main_hud.death_overlay.visible and main_hud.death_title_label.text == "BUSTED",
+		"an arrest flashes the BUSTED overlay"
+	)
+	_check(
+		main_hud.death_hint_label.text.contains("safehouse")
+		and not main_hud.death_hint_label.text.contains("wake up"),
+		"the arrest overlay says the player is released, not knocked out"
+	)
+	_check(main_police.total_heat() == 0.0, "an arrest clears the district heat")
+	_check(
+		main_mission != null and main_mission.is_failed()
+		and main_mission.failure_reason == "You were arrested",
+		"an arrest fails the active contract"
+	)
+	if arrest_penalty != null:
+		arrest_penalty.dismiss_overlay()
+	arresting.set_physics_process(true)
+
+	# Wanted state persists through a full SaveManager slot round-trip.
+	main_police.clear_heat()
+	var save_district := main_police.city.district_at_world(main_player.global_position)
+	main_police.report_crime(main_player.global_position, 55.0)
+	var crimes_saved := main_police.crimes_reported
+	_check(SaveManager.save_game(3, true), "a wanted-state save writes slot 3")
+	var saved_text := FileAccess.get_file_as_string(SaveManager.get_slot_path(3))
+	var saved_parsed: Variant = JSON.parse_string(saved_text)
+	if typeof(saved_parsed) == TYPE_DICTIONARY:
+		var police_value: Variant = (saved_parsed as Dictionary).get("police", {})
+		_check(typeof(police_value) == TYPE_DICTIONARY, "the save carries a police block")
+		if typeof(police_value) == TYPE_DICTIONARY:
+			var police_save := police_value as Dictionary
+			_check(
+				(police_save.get("heat", []) as Array).size() == 5,
+				"the saved police block covers all five districts"
+			)
+			_check(
+				int(police_save.get("arrests", -1)) == main_police.arrests,
+				"the saved police block records arrests"
+			)
+	main_police.clear_heat()
+	_check(main_police.total_heat() == 0.0, "the probe clears heat before loading")
+	_check(SaveManager.load_game(3), "the wanted-state save loads")
+	_check(
+		is_equal_approx(main_police.get_heat(save_district), 55.0),
+		"loading restores the wanted district heat"
+	)
+	_check(main_police.tier_for(save_district) == 2, "loading restores the wanted tier")
+	_check(main_police.crimes_reported == crimes_saved, "loading restores the crime count")
+	main_police.clear_heat()
+
 	main.queue_free()
 	await _wait_physics(6)
 
@@ -1331,6 +1605,16 @@ func _on_cruiser_dispatched(_district: int, _cruiser: PoliceCruiser) -> void:
 
 func _on_roadblock_deployed(_district: int, _cruiser: PoliceCruiser) -> void:
 	roadblock_events += 1
+
+
+func _on_pit_attempted(_district: int, _cruiser: PoliceCruiser, _target: Vehicle) -> void:
+	pit_events += 1
+
+
+func _on_player_arrested(district: int, fine: int) -> void:
+	arrest_events += 1
+	last_arrest_district = district
+	last_arrest_fine = fine
 
 
 func _on_district_changed(_district: int) -> void:

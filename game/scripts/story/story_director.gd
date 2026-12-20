@@ -2,13 +2,13 @@ class_name StoryDirector
 extends Node
 ## Data-driven story layer over the authored contract catalog.
 ##
-## Act 1 is a JSON file, not code. The director listens to the mission runner,
-## tracks which chapter and beat the player has reached, narrates the act over
-## the HUD, and pays the act reward once. It never starts, fails, or completes a
-## contract itself: the catalog and runner still own every run.
+## Story is a JSON file, not code. The director listens to the mission runner,
+## tracks which act, chapter, and beat the player has reached, narrates the
+## story over the HUD, and pays each act reward once. It never starts, fails, or
+## completes a contract itself: the catalog and runner still own every run.
 ##
-## Older saves have no `story` block. Loading one derives the act state from the
-## catalog's completed contracts instead of replaying narration or paying an
+## Older saves have no `story` block. Loading one derives the story state from
+## the catalog's completed contracts instead of replaying narration or paying an
 ## old reward a second time.
 
 signal story_changed
@@ -17,8 +17,15 @@ signal chapter_completed(chapter: Dictionary)
 signal beat_delivered(beat: Dictionary)
 signal line_presented(speaker: String, text: String, voice: String)
 signal act_completed(act: Dictionary)
+signal story_completed()
 
 const STORY_PATH := "res://data/story/act1.json"
+## Act files play in order. Passing STORY_PATH to setup() loads the whole
+## sequence; passing any other path loads just that one file (content probes).
+const ACT_PATHS: Array[String] = [
+	"res://data/story/act1.json",
+	"res://data/story/act2.json",
+]
 const VOICE_DIR := "res://assets/audio/vo/"
 const STORY_DIALOGUE_SECONDS := 8.0
 ## Story lines never overwrite a contract line that is still on screen. Once the
@@ -37,17 +44,19 @@ var last_presented_beat: Dictionary = {}
 ## Voice cue for the last presented line. A missing file stays silent.
 var last_voice_cue := ""
 
-var _act: Dictionary = {}
+var _acts: Array[Dictionary] = []
 var _chapters: Array[Dictionary] = []
+## Act index for each flattened chapter.
+var _chapter_act: Array[int] = []
 var _beat_chapter: Dictionary = {}
 var _loaded := false
 
 var _completed_chapters: Dictionary = {}
 var _fired_beats: Dictionary = {}
 var _current_chapter_index := 0
-var _act_complete := false
-var _epilogue_played := false
-var _reward_paid := false
+var _story_complete := false
+var _act_reward_paid: Array[bool] = []
+var _act_epilogue_played: Array[bool] = []
 
 var _restoring := false
 var _pending_lines: Array[Dictionary] = []
@@ -72,7 +81,7 @@ func setup(
 	_ensure_voice_player()
 	_disconnect_runner()
 
-	if not _load_act(path):
+	if not _load_story(path):
 		if hud != null:
 			hud.set_story_line("")
 		return false
@@ -116,16 +125,52 @@ func _process(delta: float) -> void:
 
 # --- Content loading ---------------------------------------------------------
 
-func _load_act(path: String) -> bool:
-	_act = {}
+func _load_story(path: String) -> bool:
+	_acts.clear()
 	_chapters.clear()
+	_chapter_act.clear()
 	_beat_chapter.clear()
 	_loaded = false
 
+	var paths: Array[String] = []
+	if path == STORY_PATH:
+		paths.assign(ACT_PATHS)
+	else:
+		paths.append(path)
+	var known := _catalog_contract_ids()
+	var seen_ids := {}
+	var expected_number := 1
+	for act_path in paths:
+		var act := _parse_act(act_path, known)
+		if act.is_empty():
+			_acts.clear()
+			return false
+		var act_id := str(act.get("id", ""))
+		if seen_ids.has(act_id):
+			push_error("[Story] %s: duplicate act id '%s'" % [act_path, act_id])
+			_acts.clear()
+			return false
+		if int(act.get("number", 0)) != expected_number:
+			push_error(
+				"[Story] %s: act number %d does not follow %d"
+				% [act_path, int(act.get("number", 0)), expected_number - 1]
+			)
+			_acts.clear()
+			return false
+		seen_ids[act_id] = true
+		expected_number += 1
+		_acts.append(act)
+
+	_rebuild_index()
+	_loaded = not _chapters.is_empty()
+	return _loaded
+
+
+func _parse_act(path: String, known: Array[String]) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		push_error("[Story] Could not open %s" % path)
-		return false
+		return {}
 	var text := file.get_as_text()
 	file.close()
 
@@ -135,29 +180,28 @@ func _load_act(path: String) -> bool:
 			"[Story] %s:%d — %s"
 			% [path, json.get_error_line(), json.get_error_message()]
 		)
-		return false
-	var error := validate_act(json.data, _catalog_contract_ids())
+		return {}
+	var error := validate_act(json.data, known)
 	if not error.is_empty():
 		push_error("[Story] %s: %s" % [path, error])
-		return false
-
-	_act = (json.data as Dictionary).duplicate(true)
-	_rebuild_index()
-	_loaded = true
-	return true
+		return {}
+	return (json.data as Dictionary).duplicate(true)
 
 
 func _rebuild_index() -> void:
 	_chapters.clear()
+	_chapter_act.clear()
 	_beat_chapter.clear()
-	var chapters_value: Variant = _act.get("chapters", [])
-	for raw in chapters_value as Array:
-		var chapter := raw as Dictionary
-		_chapters.append(chapter)
-		var beats_value: Variant = chapter.get("beats", [])
-		for beat_value in beats_value as Array:
-			var beat := beat_value as Dictionary
-			_beat_chapter[str(beat.get("id", ""))] = _chapters.size() - 1
+	for act_index in _acts.size():
+		var chapters_value: Variant = _acts[act_index].get("chapters", [])
+		for raw in chapters_value as Array:
+			var chapter := raw as Dictionary
+			_chapters.append(chapter)
+			_chapter_act.append(act_index)
+			var beats_value: Variant = chapter.get("beats", [])
+			for beat_value in beats_value as Array:
+				var beat := beat_value as Dictionary
+				_beat_chapter[str(beat.get("id", ""))] = _chapters.size() - 1
 
 
 func _catalog_contract_ids() -> Array[String]:
@@ -322,9 +366,12 @@ func _reset_progress() -> void:
 	_completed_chapters.clear()
 	_fired_beats.clear()
 	_current_chapter_index = 0
-	_act_complete = false
-	_epilogue_played = false
-	_reward_paid = false
+	_story_complete = false
+	_act_reward_paid.clear()
+	_act_epilogue_played.clear()
+	for _index in _acts.size():
+		_act_reward_paid.append(false)
+		_act_epilogue_played.append(false)
 	_restoring = false
 	_pending_lines.clear()
 	_present_cooldown = 0.0
@@ -338,11 +385,12 @@ func _open_chapter(index: int, announce: bool) -> void:
 		return
 	_current_chapter_index = index
 	var chapter := _chapters[index]
+	var act := _act_for_chapter(index)
 	if announce:
 		GameState.notify(
 			GameState.CATEGORY_STORY,
 			"Act %d · Chapter %d: %s" % [
-				int(_act.get("number", 1)),
+				int(act.get("number", 1)),
 				int(chapter.get("number", index + 1)),
 				str(chapter.get("title", "Chapter")),
 			]
@@ -358,7 +406,7 @@ func _open_chapter(index: int, announce: bool) -> void:
 
 
 func _on_mission_started(definition: MissionDefinition) -> void:
-	if _restoring or not _loaded or definition == null or _act_complete:
+	if _restoring or not _loaded or definition == null or _story_complete:
 		return
 	if _current_chapter_index < 0 or _current_chapter_index >= _chapters.size():
 		return
@@ -374,7 +422,7 @@ func _on_mission_started(definition: MissionDefinition) -> void:
 
 
 func _on_mission_completed(definition: MissionDefinition) -> void:
-	if _restoring or not _loaded or definition == null or _act_complete:
+	if _restoring or not _loaded or definition == null or _story_complete:
 		return
 	if _current_chapter_index < 0 or _current_chapter_index >= _chapters.size():
 		return
@@ -394,44 +442,58 @@ func _on_mission_completed(definition: MissionDefinition) -> void:
 
 	_completed_chapters[str(chapter.get("id", ""))] = true
 	chapter_completed.emit(_chapter_snapshot(chapter_index))
-	if chapter_index + 1 < _chapters.size():
-		_open_chapter(chapter_index + 1, true)
+	var next_index := chapter_index + 1
+	if next_index < _chapters.size():
+		# Crossing into the next act closes the outgoing one first: its
+		# epilogue and reward land before the new act's opening beat.
+		if _chapter_act[next_index] != _chapter_act[chapter_index]:
+			_close_act(_chapter_act[chapter_index])
+		_open_chapter(next_index, true)
 	else:
-		_complete_act()
+		_close_act(_chapter_act[chapter_index])
 
 
-func _complete_act() -> void:
-	_act_complete = true
-	_current_chapter_index = _chapters.size()
-	_update_strip()
-
-	if not _epilogue_played:
-		_epilogue_played = true
-		var entry := _epilogue_entry()
+func _close_act(act_index: int) -> void:
+	if act_index < 0 or act_index >= _acts.size():
+		return
+	var act := _acts[act_index]
+	var complete := _act_is_complete(act_index)
+	if complete and not _act_epilogue_played[act_index]:
+		_act_epilogue_played[act_index] = true
+		var entry := _epilogue_entry(act_index)
 		if not str(entry.get("text", "")).is_empty():
 			last_beat = entry.duplicate(true)
 			_queue_line(entry)
 			GameState.record(GameState.CATEGORY_STORY, str(entry.get("text", "")))
 			beat_delivered.emit(entry.duplicate(true))
 
-	if not _reward_paid:
-		_reward_paid = true
-		var reward := int(_act.get("reward", 0))
+	if complete and not _act_reward_paid[act_index]:
+		_act_reward_paid[act_index] = true
+		var reward := int(act.get("reward", 0))
 		if reward > 0:
 			GameState.add_money(reward)
 			GameState.notify(
 				GameState.CATEGORY_STORY,
 				"%s complete — %s reward" % [
-					str(_act.get("title", "Story")), format_money(reward)
+					str(act.get("title", "Story")), format_money(reward)
 				]
 			)
 		else:
 			GameState.notify(
 				GameState.CATEGORY_STORY,
-				"%s complete" % str(_act.get("title", "Story"))
+				"%s complete" % str(act.get("title", "Story"))
 			)
 
-	act_completed.emit(act_snapshot())
+	act_completed.emit(act_snapshot(act_index))
+
+	var final_act := act_index == _acts.size() - 1
+	if final_act and complete:
+		_story_complete = true
+		_current_chapter_index = _chapters.size()
+		_update_strip()
+		story_completed.emit()
+	else:
+		_update_strip()
 	story_changed.emit()
 
 
@@ -464,8 +526,8 @@ func _beat_entry(beat: Dictionary, chapter_index: int) -> Dictionary:
 	}
 
 
-func _epilogue_entry() -> Dictionary:
-	var epilogue := _epilogue_data()
+func _epilogue_entry(act_index := -1) -> Dictionary:
+	var epilogue := _epilogue_data(act_index)
 	return {
 		"id": "epilogue",
 		"at": "epilogue",
@@ -475,6 +537,41 @@ func _epilogue_entry() -> Dictionary:
 		"text": str(epilogue.get("text", "")),
 		"voice": str(epilogue.get("voice", "")),
 	}
+
+
+func _act_for_chapter(chapter_index: int) -> Dictionary:
+	if chapter_index < 0 or chapter_index >= _chapter_act.size():
+		return {}
+	var act_index := _chapter_act[chapter_index]
+	if act_index < 0 or act_index >= _acts.size():
+		return {}
+	return _acts[act_index]
+
+
+func _act_is_complete(act_index: int) -> bool:
+	if act_index < 0 or act_index >= _acts.size():
+		return false
+	var chapters_value: Variant = _acts[act_index].get("chapters", [])
+	var chapters := chapters_value as Array
+	if chapters.is_empty():
+		return false
+	for raw in chapters:
+		var chapter := raw as Dictionary
+		if not _completed_chapters.has(str(chapter.get("id", ""))):
+			return false
+	return true
+
+
+## Act index owning the current chapter. Once the story is complete, the last
+## act stays selected so the strip and card read its completion.
+func _current_act_index() -> int:
+	if _chapters.is_empty() or _acts.is_empty():
+		return 0
+	if _story_complete:
+		return _acts.size() - 1
+	if _current_chapter_index >= 0 and _current_chapter_index < _chapter_act.size():
+		return _chapter_act[_current_chapter_index]
+	return 0
 
 
 # --- Presentation ------------------------------------------------------------
@@ -593,23 +690,45 @@ func is_loaded() -> bool:
 
 
 func is_act_complete() -> bool:
-	return _act_complete
+	return _act_is_complete(_current_act_index())
+
+
+func is_story_complete() -> bool:
+	return _story_complete
 
 
 func reward_paid() -> bool:
-	return _reward_paid
+	var act_index := _current_act_index()
+	return act_index >= 0 and act_index < _act_reward_paid.size() and _act_reward_paid[act_index]
 
 
 func epilogue_played() -> bool:
-	return _epilogue_played
+	var act_index := _current_act_index()
+	return (
+		act_index >= 0
+		and act_index < _act_epilogue_played.size()
+		and _act_epilogue_played[act_index]
+	)
 
 
 func chapter_count() -> int:
+	return _chapter_entries_for_act(_current_act_index()).size()
+
+
+func total_chapter_count() -> int:
 	return _chapters.size()
 
 
+func act_count() -> int:
+	return _acts.size()
+
+
+func current_act_index() -> int:
+	return _current_act_index()
+
+
 func active_chapter_index() -> int:
-	if _act_complete or _current_chapter_index >= _chapters.size():
+	if _story_complete or _current_chapter_index >= _chapters.size():
 		return -1
 	return _current_chapter_index
 
@@ -620,9 +739,14 @@ func active_chapter() -> Dictionary:
 
 
 func chapter_entries() -> Array[Dictionary]:
+	return _chapter_entries_for_act(_current_act_index())
+
+
+func _chapter_entries_for_act(act_index: int) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for index in _chapters.size():
-		result.append(_chapter_snapshot(index))
+		if _chapter_act[index] == act_index:
+			result.append(_chapter_snapshot(index))
 	return result
 
 
@@ -634,7 +758,7 @@ func _chapter_snapshot(index: int) -> Dictionary:
 	var status := "LOCKED"
 	if _completed_chapters.has(chapter_id):
 		status = "COMPLETE"
-	elif index == _current_chapter_index and not _act_complete:
+	elif index == _current_chapter_index and not _story_complete:
 		status = "ACTIVE"
 	var beats_value: Variant = chapter.get("beats", [])
 	var beats := beats_value as Array
@@ -648,6 +772,8 @@ func _chapter_snapshot(index: int) -> Dictionary:
 		var title := catalog.title_for(completes_on)
 		if not title.is_empty():
 			completes_on_title = title
+	var act_index := _chapter_act[index]
+	var act := _acts[act_index]
 	return {
 		"id": chapter_id,
 		"number": int(chapter.get("number", index + 1)),
@@ -659,30 +785,91 @@ func _chapter_snapshot(index: int) -> Dictionary:
 		"status": status,
 		"beats_total": beats.size(),
 		"beats_fired": fired,
+		"act_index": act_index,
+		"act_number": int(act.get("number", act_index + 1)),
+		"act_title": str(act.get("title", "")),
 	}
 
 
-func act_snapshot() -> Dictionary:
+func act_snapshot(act_index := -1) -> Dictionary:
+	if act_index < 0:
+		act_index = _current_act_index()
+	if act_index < 0 or act_index >= _acts.size():
+		return {
+			"loaded": false,
+			"id": "",
+			"number": 1,
+			"title": "",
+			"tagline": "",
+			"summary": "",
+			"reward": 0,
+			"act_complete": false,
+			"reward_paid": false,
+			"epilogue_played": false,
+			"current_chapter": 0,
+			"chapters_completed": 0,
+			"chapter_count": 0,
+			"epilogue": {},
+			"index": act_index,
+			"story_complete": _story_complete,
+		}
+	var act := _acts[act_index]
+	var chapters := _chapter_entries_for_act(act_index)
+	var completed := 0
+	var current_chapter := 0
+	for position in chapters.size():
+		var status := str(chapters[position].get("status", "LOCKED"))
+		if status == "COMPLETE":
+			completed += 1
+		elif status == "ACTIVE":
+			current_chapter = position
+	var complete := _act_is_complete(act_index)
 	return {
 		"loaded": _loaded,
-		"id": str(_act.get("id", "")),
-		"number": int(_act.get("number", 1)),
-		"title": str(_act.get("title", "")),
-		"tagline": str(_act.get("tagline", "")),
-		"summary": str(_act.get("summary", "")),
-		"reward": int(_act.get("reward", 0)),
-		"act_complete": _act_complete,
-		"reward_paid": _reward_paid,
-		"epilogue_played": _epilogue_played,
-		"current_chapter": _current_chapter_index,
-		"chapters_completed": _completed_chapters.size(),
-		"chapter_count": _chapters.size(),
-		"epilogue": _epilogue_data(),
+		"id": str(act.get("id", "")),
+		"number": int(act.get("number", act_index + 1)),
+		"title": str(act.get("title", "")),
+		"tagline": str(act.get("tagline", "")),
+		"summary": str(act.get("summary", "")),
+		"reward": int(act.get("reward", 0)),
+		"act_complete": complete,
+		"reward_paid": _act_reward_paid[act_index],
+		"epilogue_played": _act_epilogue_played[act_index],
+		"current_chapter": current_chapter,
+		"chapters_completed": completed,
+		"chapter_count": chapters.size(),
+		"epilogue": _epilogue_data(act_index),
+		"index": act_index,
+		"story_complete": _story_complete,
+		"chapters": chapters,
 	}
 
 
-func _epilogue_data() -> Dictionary:
-	var epilogue_value: Variant = _act.get("epilogue", {})
+func act_entries() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for act_index in _acts.size():
+		result.append(act_snapshot(act_index))
+	return result
+
+
+func story_snapshot() -> Dictionary:
+	return {
+		"loaded": _loaded,
+		"story_complete": _story_complete,
+		"act_count": _acts.size(),
+		"chapter_count": _chapters.size(),
+		"chapters_completed": _completed_chapters.size(),
+		"current_act": _current_act_index(),
+		"acts": act_entries(),
+	}
+
+
+func _epilogue_data(act_index := -1) -> Dictionary:
+	if act_index < 0:
+		act_index = _current_act_index()
+	if act_index < 0 or act_index >= _acts.size():
+		return {}
+	var epilogue_value: Variant = _acts[act_index].get("epilogue", {})
 	if typeof(epilogue_value) != TYPE_DICTIONARY:
 		return {}
 	return (epilogue_value as Dictionary).duplicate(true)
@@ -715,21 +902,23 @@ func _update_strip() -> void:
 	if not _loaded or _chapters.is_empty():
 		hud.set_story_line("")
 		return
-	if _act_complete:
+	var act_index := _current_act_index()
+	var act := _acts[act_index]
+	if _story_complete:
 		hud.set_story_line(
 			"ACT %d · %s · COMPLETE" % [
-				int(_act.get("number", 1)),
-				str(_act.get("title", "STORY")).to_upper(),
+				int(act.get("number", 1)),
+				str(act.get("title", "STORY")).to_upper(),
 			]
 		)
 		return
 	var chapter := _chapters[_current_chapter_index]
 	hud.set_story_line(
 		"ACT %d · %s · CH %d/%d" % [
-			int(_act.get("number", 1)),
-			str(_act.get("title", "STORY")).to_upper(),
-			int(chapter.get("number", _current_chapter_index + 1)),
-			_chapters.size(),
+			int(act.get("number", 1)),
+			str(act.get("title", "STORY")).to_upper(),
+			int(chapter.get("number", 1)),
+			_chapter_entries_for_act(act_index).size(),
 		]
 	)
 
@@ -743,18 +932,30 @@ func get_save_data() -> Dictionary:
 		if _completed_chapters.has(chapter_id):
 			completed.append(chapter_id)
 	var fired := fired_beat_ids()
+	var act_index := _current_act_index()
 	var active_id := ""
 	var index := active_chapter_index()
 	if index >= 0:
 		active_id = str(_chapters[index].get("id", ""))
+	var acts_state: Array[Dictionary] = []
+	for state_index in _acts.size():
+		acts_state.append({
+			"id": str(_acts[state_index].get("id", "")),
+			"complete": _act_is_complete(state_index),
+			"reward_paid": _act_reward_paid[state_index],
+			"epilogue_played": _act_epilogue_played[state_index],
+		})
 	return {
-		"act_id": str(_act.get("id", "")),
+		"act_id": str(_acts[act_index].get("id", "")),
+		"act_index": act_index,
+		"story_complete": _story_complete,
 		"active_chapter": active_id,
 		"completed_chapters": completed,
 		"fired_beats": fired,
-		"epilogue_played": _epilogue_played,
-		"reward_paid": _reward_paid,
-		"act_complete": _act_complete,
+		"epilogue_played": _act_epilogue_played[act_index],
+		"reward_paid": _act_reward_paid[act_index],
+		"act_complete": _act_is_complete(act_index),
+		"acts": acts_state,
 	}
 
 
@@ -782,7 +983,8 @@ func load_save_data(data: Dictionary) -> void:
 		reconcile_from_catalog()
 		return
 	var saved_act := str(data.get("act_id", "")).strip_edges()
-	if not saved_act.is_empty() and saved_act != str(_act.get("id", "")):
+	var saved_act_index := _act_index_by_id(saved_act)
+	if not saved_act.is_empty() and saved_act_index < 0:
 		reconcile_from_catalog()
 		return
 
@@ -799,7 +1001,7 @@ func load_save_data(data: Dictionary) -> void:
 			break
 		_completed_chapters[chapter_id] = true
 		leading += 1
-	_act_complete = leading == _chapters.size() and not _chapters.is_empty()
+	_story_complete = leading == _chapters.size() and not _chapters.is_empty()
 	_current_chapter_index = leading
 
 	var saved_fired := {}
@@ -816,10 +1018,31 @@ func load_save_data(data: Dictionary) -> void:
 			if chapter_complete or (index == leading and saved_fired.has(beat_id)):
 				_fired_beats[beat_id] = true
 
-	_epilogue_played = _act_complete
-	# A completed act has already paid. A mid-act save keeps its own flag, and
-	# loading never adds money.
-	_reward_paid = bool(data.get("reward_paid", false)) or _act_complete
+	# A completed act has already paid and played its epilogue. A mid-act save
+	# keeps its own flags, and loading never adds money.
+	var saved_acts := {}
+	var acts_value: Variant = data.get("acts", [])
+	if typeof(acts_value) == TYPE_ARRAY:
+		for raw in acts_value as Array:
+			if typeof(raw) != TYPE_DICTIONARY:
+				continue
+			var entry := raw as Dictionary
+			saved_acts[str(entry.get("id", ""))] = entry
+	for act_index in _acts.size():
+		var act_id := str(_acts[act_index].get("id", ""))
+		var complete := _act_is_complete(act_index)
+		var paid := complete
+		var epilogue := complete
+		var entry: Dictionary = saved_acts.get(act_id, {})
+		if not entry.is_empty():
+			paid = bool(entry.get("reward_paid", paid)) or complete
+			epilogue = bool(entry.get("epilogue_played", epilogue)) or complete
+		elif act_id == saved_act:
+			paid = bool(data.get("reward_paid", paid)) or complete
+			epilogue = bool(data.get("epilogue_played", epilogue)) or complete
+		_act_reward_paid[act_index] = paid
+		_act_epilogue_played[act_index] = epilogue
+
 	last_beat = _latest_fired_beat()
 	last_presented_beat = {}
 	last_voice_cue = ""
@@ -829,6 +1052,15 @@ func load_save_data(data: Dictionary) -> void:
 		hud.clear_dialogue()
 	_update_strip()
 	story_changed.emit()
+
+
+func _act_index_by_id(act_id: String) -> int:
+	if act_id.is_empty():
+		return -1
+	for index in _acts.size():
+		if str(_acts[index].get("id", "")) == act_id:
+			return index
+	return -1
 
 
 ## Older saves have no story block. The catalog's completed contracts are the
@@ -850,7 +1082,7 @@ func reconcile_from_catalog() -> void:
 			break
 		_completed_chapters[str(chapter.get("id", ""))] = true
 		leading += 1
-	_act_complete = leading == _chapters.size() and not _chapters.is_empty()
+	_story_complete = leading == _chapters.size() and not _chapters.is_empty()
 	_current_chapter_index = leading
 
 	var active_contract := str(catalog.active_id)
@@ -871,7 +1103,7 @@ func reconcile_from_catalog() -> void:
 			var at := str(beat.get("at", ""))
 			var contract := str(beat.get("contract", ""))
 			var fired := chapter_complete
-			if not fired and index == leading and not _act_complete:
+			if not fired and index == leading and not _story_complete:
 				if at == "chapter_open":
 					fired = true
 				elif at == "complete" and catalog.completed.has(contract):
@@ -881,8 +1113,10 @@ func reconcile_from_catalog() -> void:
 			if fired:
 				_fired_beats[str(beat.get("id", ""))] = true
 
-	_epilogue_played = _act_complete
-	_reward_paid = _act_complete
+	for act_index in _acts.size():
+		var complete := _act_is_complete(act_index)
+		_act_reward_paid[act_index] = complete
+		_act_epilogue_played[act_index] = complete
 	last_beat = _latest_fired_beat()
 	last_presented_beat = {}
 	last_voice_cue = ""
@@ -903,8 +1137,8 @@ func _latest_fired_beat() -> Dictionary:
 			var beat := raw as Dictionary
 			if _fired_beats.has(str(beat.get("id", ""))):
 				latest = _beat_entry(beat, index)
-	if _epilogue_played:
-		var epilogue := _epilogue_entry()
+	if _story_complete and not _acts.is_empty():
+		var epilogue := _epilogue_entry(_acts.size() - 1)
 		if not str(epilogue.get("text", "")).is_empty():
 			latest = epilogue
 	return latest
