@@ -1,0 +1,145 @@
+{
+  "id": "quiet_tape",
+  "title": "Quiet Tape",
+  "giver": "Sable",
+  "reward": 1700,
+  "complete_objective": "Contract closed\nThe tape leaves the building.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Sable",
+      "text": "There's a recording from the concourse that certain people would rather delete. Get it to the exchange before someone thinks to wipe it.",
+      "voice": "sable_quiet_tape_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Sable",
+      "text": "Concourse, by the information desk. Ivo will pretend not to see you.",
+      "voice": "sable_quiet_tape_meet"
+    },
+    {
+      "at": "take",
+      "speaker": "Sable",
+      "text": "Take the concourse recording — keep it clean and keep moving.",
+      "voice": "sable_quiet_tape_take"
+    },
+    {
+      "at": "drop",
+      "speaker": "Sable",
+      "text": "Deliver the recording to the exchange — I'll be waiting.",
+      "voice": "sable_quiet_tape_drop"
+    },
+    {
+      "at": "leave",
+      "speaker": "Sable",
+      "text": "That's the run. Get back to the safehouse.",
+      "voice": "sable_quiet_tape_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Sable",
+      "text": "Clean copy, clean hands. I'll take it from here.",
+      "voice": "sable_quiet_tape_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Sable at the Meridian concourse",
+      "prompt": "{interact} — Talk to Sable",
+      "toast": "Sable: the recording is behind the concierge desk",
+      "sound": "ui_confirm",
+      "position": [
+        267.62,
+        0.2,
+        -114.35
+      ],
+      "anchor": "meridian_concourse",
+      "radius": 3.5,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "take",
+      "objective": "Take the concourse recording",
+      "prompt": "{interact} — Take recording",
+      "toast": "Recording secured",
+      "sound": "ui_confirm",
+      "position": [
+        267.62,
+        0.2,
+        -114.35
+      ],
+      "anchor": "meridian_concourse",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 140.0,
+      "heat": 5.0,
+      "approaches": [
+        {
+          "id": "tape_desk",
+          "objective": "Take the recording from the concierge desk",
+          "prompt": "{interact} — Take recording",
+          "toast": "Recording secured",
+          "position": [
+            267.62,
+            0.2,
+            -114.35
+          ],
+          "anchor": "meridian_concourse",
+          "radius": 3.0,
+          "time_limit": 140.0,
+          "heat": 5.0
+        },
+        {
+          "id": "tape_kerb",
+          "objective": "Take the recording from the concourse kerb",
+          "prompt": "{interact} — Lift recording",
+          "toast": "Recording lifted from the kerb",
+          "position": [
+            267.62,
+            0.14,
+            -123.0
+          ],
+          "anchor": "meridian_concourse_kerb",
+          "radius": 3.0,
+          "time_limit": 115.0,
+          "heat": 3.0
+        }
+      ]
+    },
+    {
+      "id": "drop",
+      "objective": "Deliver the recording to the exchange",
+      "prompt": "{interact} — Hand over recording",
+      "toast": "Recording at the exchange",
+      "sound": "ui_confirm",
+      "position": [
+        226.35,
+        0.2,
+        -162.0
+      ],
+      "anchor": "meridian_exchange",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 140.0,
+      "heat": 5.0
+    },
+    {
+      "id": "leave",
+      "objective": "Get back to the safehouse",
+      "prompt": "{interact} — Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [
+        0.0,
+        0.2,
+        34.5
+      ],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

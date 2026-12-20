@@ -1,0 +1,145 @@
+{
+  "id": "closing_bell",
+  "title": "Closing Bell",
+  "giver": "Sable",
+  "reward": 1900,
+  "complete_objective": "Contract closed\nThe exchange closes balanced.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Sable",
+      "text": "Last bell of the day, and the closing book is still on the exchange desk. Walk it to the Spire gate and don't let anyone add a page.",
+      "voice": "sable_closing_bell_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Sable",
+      "text": "Exchange reception. The book is either on the desk or waiting at the kerb.",
+      "voice": "sable_closing_bell_meet"
+    },
+    {
+      "at": "take",
+      "speaker": "Sable",
+      "text": "Take the closing book from the exchange — keep it clean and keep moving.",
+      "voice": "sable_closing_bell_take"
+    },
+    {
+      "at": "drop",
+      "speaker": "Sable",
+      "text": "Deliver the closing book to the Spire gate — I'll be waiting.",
+      "voice": "sable_closing_bell_drop"
+    },
+    {
+      "at": "leave",
+      "speaker": "Sable",
+      "text": "That's the run. Get back to the safehouse.",
+      "voice": "sable_closing_bell_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Sable",
+      "text": "The bell rang and the book was already gone. That's how I like it.",
+      "voice": "sable_closing_bell_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Sable at the exchange",
+      "prompt": "{interact} — Talk to Sable",
+      "toast": "Sable: the closing book is on the desk",
+      "sound": "ui_confirm",
+      "position": [
+        226.35,
+        0.2,
+        -162.0
+      ],
+      "anchor": "meridian_exchange",
+      "radius": 3.5,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "take",
+      "objective": "Take the closing book from the exchange",
+      "prompt": "{interact} — Take closing book",
+      "toast": "Closing book secured",
+      "sound": "ui_confirm",
+      "position": [
+        226.35,
+        0.2,
+        -162.0
+      ],
+      "anchor": "meridian_exchange",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 150.0,
+      "heat": 6.0,
+      "approaches": [
+        {
+          "id": "bell_desk",
+          "objective": "Take the closing book from the reception desk",
+          "prompt": "{interact} — Take closing book",
+          "toast": "Closing book secured",
+          "position": [
+            226.35,
+            0.2,
+            -162.0
+          ],
+          "anchor": "meridian_exchange",
+          "radius": 3.0,
+          "time_limit": 150.0,
+          "heat": 6.0
+        },
+        {
+          "id": "bell_kerb",
+          "objective": "Take the closing book from the exchange kerb",
+          "prompt": "{interact} — Lift closing book",
+          "toast": "Book lifted from the kerb",
+          "position": [
+            235.0,
+            0.14,
+            -162.0
+          ],
+          "anchor": "meridian_exchange_kerb",
+          "radius": 3.0,
+          "time_limit": 120.0,
+          "heat": 4.0
+        }
+      ]
+    },
+    {
+      "id": "drop",
+      "objective": "Deliver the closing book to the Spire gate",
+      "prompt": "{interact} — Hand over closing book",
+      "toast": "Closing book at the gate",
+      "sound": "ui_confirm",
+      "position": [
+        267.62,
+        0.14,
+        -152.0
+      ],
+      "anchor": "meridian_gate",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 145.0,
+      "heat": 5.0
+    },
+    {
+      "id": "leave",
+      "objective": "Get back to the safehouse",
+      "prompt": "{interact} — Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [
+        0.0,
+        0.2,
+        34.5
+      ],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

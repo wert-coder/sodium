@@ -41,12 +41,15 @@ const STREET_LABEL := Color(0.610, 0.690, 0.750, 0.82)
 const DISTRICT_LABEL := Color(0.850, 0.900, 0.930, 0.10)
 const OUTLINE := Color(0.010, 0.015, 0.025, 0.85)
 
-const DISTRICT_NAMES := ["DOWNTOWN", "LOWLINE", "ASH ROW", "KILNWORKS"]
+const DISTRICT_NAMES := [
+	"DOWNTOWN", "LOWLINE", "ASH ROW", "KILNWORKS", "MERIDIAN",
+]
 const DISTRICT_TINTS := [
 	Color(0.075, 0.120, 0.165),
 	Color(0.145, 0.115, 0.085),
 	Color(0.090, 0.135, 0.100),
 	Color(0.130, 0.105, 0.085),
+	Color(0.060, 0.140, 0.160),
 ]
 ## Thirty roads cross the grid in each direction. Index 0 is the north/west
 ## road, matching the surveyed road centres from west/north to east/south.
@@ -175,7 +178,9 @@ static func draw_buildings(
 		var screen := _world_rect_to_screen(rect, center, origin, pixels_per_meter)
 		if view_rect.size.x > 0.0 and not view_rect.intersects(screen):
 			continue
-		var district := clampi(int(entry.get("district", 0)), 0, 3)
+		var district := clampi(
+			int(entry.get("district", 0)), 0, DISTRICT_NAMES.size() - 1
+		)
 		var color := BUILDING_FILL.lerp(DISTRICT_TINTS[district], 0.62)
 		if bool(entry.get("landmark", false)):
 			color = BUILDING_LANDMARK
@@ -374,7 +379,9 @@ static func draw_district_labels(
 			if view_rect.size.x > 0.0 and not view_rect.has_point(screen):
 				continue
 			var district := city.district_at(i, j)
-			var text: String = DISTRICT_NAMES[clampi(district, 0, 3)]
+			var text: String = DISTRICT_NAMES[
+				clampi(district, 0, DISTRICT_NAMES.size() - 1)
+			]
 			canvas.draw_string(
 				font,
 				screen - Vector2(text.length() * 3.0, 0.0),

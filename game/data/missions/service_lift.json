@@ -1,0 +1,145 @@
+{
+  "id": "service_lift",
+  "title": "Service Lift",
+  "giver": "Ivo",
+  "reward": 1550,
+  "complete_objective": "Contract closed\nThe parcel reaches the concourse.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Ivo",
+      "text": "The service lift is down and a parcel is sitting on the trading floor. Bring it to the concourse and I'll sign for it myself.",
+      "voice": "ivo_service_lift_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Ivo",
+      "text": "North of the Spire, by the service entrance. Keep it quiet.",
+      "voice": "ivo_service_lift_meet"
+    },
+    {
+      "at": "parcel",
+      "speaker": "Ivo",
+      "text": "Collect the service parcel from the trading floor — keep it clean and keep moving.",
+      "voice": "ivo_service_lift_parcel"
+    },
+    {
+      "at": "deliver",
+      "speaker": "Ivo",
+      "text": "Deliver the service parcel to the concourse — I'll be waiting.",
+      "voice": "ivo_service_lift_deliver"
+    },
+    {
+      "at": "leave",
+      "speaker": "Ivo",
+      "text": "That's the run. Get back to the safehouse.",
+      "voice": "ivo_service_lift_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Ivo",
+      "text": "Logged, signed, and out of my hair. The lift can stay broken.",
+      "voice": "ivo_service_lift_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Ivo north of the Spire",
+      "prompt": "{interact} — Talk to Ivo",
+      "toast": "Ivo: the parcel is on the trading floor",
+      "sound": "ui_confirm",
+      "position": [
+        267.62,
+        0.14,
+        -172.0
+      ],
+      "anchor": "meridian_north",
+      "radius": 3.5,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "parcel",
+      "objective": "Collect the service parcel from the trading floor",
+      "prompt": "{interact} — Take service parcel",
+      "toast": "Service parcel collected",
+      "sound": "ui_confirm",
+      "position": [
+        311.15,
+        0.2,
+        -162.0
+      ],
+      "anchor": "meridian_floor",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 150.0,
+      "heat": 5.0,
+      "approaches": [
+        {
+          "id": "lift_floor",
+          "objective": "Collect the parcel from the trading floor",
+          "prompt": "{interact} — Take service parcel",
+          "toast": "Service parcel collected",
+          "position": [
+            311.15,
+            0.2,
+            -162.0
+          ],
+          "anchor": "meridian_floor",
+          "radius": 3.0,
+          "time_limit": 150.0,
+          "heat": 5.0
+        },
+        {
+          "id": "lift_kerb",
+          "objective": "Collect the parcel from the floor kerb",
+          "prompt": "{interact} — Lift service parcel",
+          "toast": "Parcel lifted from the kerb",
+          "position": [
+            302.4,
+            0.14,
+            -162.0
+          ],
+          "anchor": "meridian_floor_kerb",
+          "radius": 3.0,
+          "time_limit": 120.0,
+          "heat": 3.0
+        }
+      ]
+    },
+    {
+      "id": "deliver",
+      "objective": "Deliver the service parcel to the concourse",
+      "prompt": "{interact} — Hand over service parcel",
+      "toast": "Service parcel at the concourse",
+      "sound": "ui_confirm",
+      "position": [
+        267.62,
+        0.2,
+        -114.35
+      ],
+      "anchor": "meridian_concourse",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 140.0,
+      "heat": 4.0
+    },
+    {
+      "id": "leave",
+      "objective": "Get back to the safehouse",
+      "prompt": "{interact} — Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [
+        0.0,
+        0.2,
+        34.5
+      ],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

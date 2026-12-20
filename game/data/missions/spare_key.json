@@ -1,0 +1,145 @@
+{
+  "id": "spare_key",
+  "title": "Spare Key",
+  "giver": "Ivo",
+  "reward": 1450,
+  "complete_objective": "Contract closed\nThe spare key returns.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Ivo",
+      "text": "A spare service key has walked off my concourse. Find it before someone tries a door they shouldn't, and bring it back to the gate.",
+      "voice": "ivo_spare_key_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Ivo",
+      "text": "The concourse, by the directory totem. I'll keep the desk covered.",
+      "voice": "ivo_spare_key_meet"
+    },
+    {
+      "at": "key",
+      "speaker": "Ivo",
+      "text": "Find the spare key in the concourse — keep it clean and keep moving.",
+      "voice": "ivo_spare_key_key"
+    },
+    {
+      "at": "deliver",
+      "speaker": "Ivo",
+      "text": "Deliver the spare key to the Spire gate — I'll be waiting.",
+      "voice": "ivo_spare_key_deliver"
+    },
+    {
+      "at": "leave",
+      "speaker": "Ivo",
+      "text": "That's the run. Get back to the safehouse.",
+      "voice": "ivo_spare_key_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Ivo",
+      "text": "Every door accounted for. I'll sleep better, which is saying something.",
+      "voice": "ivo_spare_key_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Ivo at the concourse",
+      "prompt": "{interact} — Talk to Ivo",
+      "toast": "Ivo: the spare key is behind the desk",
+      "sound": "ui_confirm",
+      "position": [
+        267.62,
+        0.2,
+        -114.35
+      ],
+      "anchor": "meridian_concourse",
+      "radius": 3.5,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "key",
+      "objective": "Find the spare key in the concourse",
+      "prompt": "{interact} — Take spare key",
+      "toast": "Spare key found",
+      "sound": "ui_confirm",
+      "position": [
+        267.62,
+        0.2,
+        -114.35
+      ],
+      "anchor": "meridian_concourse",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 140.0,
+      "heat": 4.0,
+      "approaches": [
+        {
+          "id": "key_desk",
+          "objective": "Find the key behind the concierge desk",
+          "prompt": "{interact} — Take spare key",
+          "toast": "Spare key found",
+          "position": [
+            267.62,
+            0.2,
+            -114.35
+          ],
+          "anchor": "meridian_concourse",
+          "radius": 3.0,
+          "time_limit": 140.0,
+          "heat": 4.0
+        },
+        {
+          "id": "key_kerb",
+          "objective": "Find the key at the concourse kerb",
+          "prompt": "{interact} — Lift spare key",
+          "toast": "Key lifted from the kerb",
+          "position": [
+            267.62,
+            0.14,
+            -123.0
+          ],
+          "anchor": "meridian_concourse_kerb",
+          "radius": 3.0,
+          "time_limit": 115.0,
+          "heat": 2.0
+        }
+      ]
+    },
+    {
+      "id": "deliver",
+      "objective": "Deliver the spare key to the Spire gate",
+      "prompt": "{interact} — Hand over spare key",
+      "toast": "Spare key returned",
+      "sound": "ui_confirm",
+      "position": [
+        267.62,
+        0.14,
+        -152.0
+      ],
+      "anchor": "meridian_gate",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 130.0,
+      "heat": 3.0
+    },
+    {
+      "id": "leave",
+      "objective": "Get back to the safehouse",
+      "prompt": "{interact} — Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [
+        0.0,
+        0.2,
+        34.5
+      ],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

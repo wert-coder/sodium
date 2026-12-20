@@ -1,0 +1,145 @@
+{
+  "id": "after_hours",
+  "title": "After Hours",
+  "giver": "Ivo",
+  "reward": 1650,
+  "complete_objective": "Contract closed\nThe keycard goes dark.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Ivo",
+      "text": "Someone left a keycard active on the exchange floor. Bring it to the concourse and I'll make sure it never opens another door.",
+      "voice": "ivo_after_hours_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Ivo",
+      "text": "Spire gate, south paving. I'll be the one not looking at the tower.",
+      "voice": "ivo_after_hours_meet"
+    },
+    {
+      "at": "card",
+      "speaker": "Ivo",
+      "text": "Take the active keycard from the exchange — keep it clean and keep moving.",
+      "voice": "ivo_after_hours_card"
+    },
+    {
+      "at": "deliver",
+      "speaker": "Ivo",
+      "text": "Deliver the keycard to the concourse — I'll be waiting.",
+      "voice": "ivo_after_hours_deliver"
+    },
+    {
+      "at": "leave",
+      "speaker": "Ivo",
+      "text": "That's the run. Get back to the safehouse.",
+      "voice": "ivo_after_hours_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Ivo",
+      "text": "Dead card, quiet night. You're better than the last one.",
+      "voice": "ivo_after_hours_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Ivo at the Spire gate",
+      "prompt": "{interact} — Talk to Ivo",
+      "toast": "Ivo: the keycard is on the exchange floor",
+      "sound": "ui_confirm",
+      "position": [
+        267.62,
+        0.14,
+        -152.0
+      ],
+      "anchor": "meridian_gate",
+      "radius": 3.5,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "card",
+      "objective": "Take the active keycard from the exchange",
+      "prompt": "{interact} — Take keycard",
+      "toast": "Keycard secured",
+      "sound": "ui_confirm",
+      "position": [
+        226.35,
+        0.2,
+        -162.0
+      ],
+      "anchor": "meridian_exchange",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 145.0,
+      "heat": 5.0,
+      "approaches": [
+        {
+          "id": "card_desk",
+          "objective": "Take the keycard from the exchange desk",
+          "prompt": "{interact} — Take keycard",
+          "toast": "Keycard secured",
+          "position": [
+            226.35,
+            0.2,
+            -162.0
+          ],
+          "anchor": "meridian_exchange",
+          "radius": 3.0,
+          "time_limit": 145.0,
+          "heat": 5.0
+        },
+        {
+          "id": "card_kerb",
+          "objective": "Take the keycard from the exchange kerb",
+          "prompt": "{interact} — Lift keycard",
+          "toast": "Keycard lifted from the kerb",
+          "position": [
+            235.0,
+            0.14,
+            -162.0
+          ],
+          "anchor": "meridian_exchange_kerb",
+          "radius": 3.0,
+          "time_limit": 115.0,
+          "heat": 3.0
+        }
+      ]
+    },
+    {
+      "id": "deliver",
+      "objective": "Deliver the keycard to the concourse",
+      "prompt": "{interact} — Hand over keycard",
+      "toast": "Keycard at the concourse",
+      "sound": "ui_confirm",
+      "position": [
+        267.62,
+        0.2,
+        -114.35
+      ],
+      "anchor": "meridian_concourse",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 135.0,
+      "heat": 4.0
+    },
+    {
+      "id": "leave",
+      "objective": "Get back to the safehouse",
+      "prompt": "{interact} — Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [
+        0.0,
+        0.2,
+        34.5
+      ],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

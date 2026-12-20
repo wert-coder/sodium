@@ -43,6 +43,7 @@ extends Node
 ##   Godot --path game -- --screenshot=downtown
 ##   Godot --path game -- --screenshot=ash_clock
 ##   Godot --path game -- --screenshot=kilnworks
+##   Godot --path game -- --screenshot=meridian
 ##   Godot --path game -- --screenshot=skyline
 ##   Godot --path game -- --screenshot=park
 ##   Godot --path game -- --screenshot=industrial
@@ -52,7 +53,7 @@ extends Node
 ##   Godot --path game -- --screenshot=dawn|day|dusk|rain|storm
 ##   Godot --path game -- --screenshot=interior|storefront
 ##   Godot --path game -- --screenshot=interior_boutique|interior_cafe|interior_home|interior_office|interior_pickup|interior_service
-##   Godot --path game -- --screenshot=interior_upper|interior_upper_room|interior_apartment
+##   Godot --path game -- --screenshot=interior_upper|interior_upper_room|interior_apartment|interior_concourse
 ##   Godot --path game -- --screenshot=phone
 ##   Godot --path game -- --screenshot=story
 ##   Godot --path game -- --screenshot=dialogue
@@ -296,7 +297,7 @@ func _run() -> void:
 				posed_officer._pistol.visible = true
 				posed_officer._aim_weight = 1.0
 			posed_officer._animate_visual(0.0)
-	if _scenario == "police":
+	if _scenario == "police" or _scenario == "meridian":
 		var capture_hud := scene.get_node_or_null("HUD") as HUD
 		if capture_hud != null and capture_hud.prompt_label != null:
 			capture_hud.prompt_label.visible = false
@@ -1023,6 +1024,35 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 					-(kw_target.x - kw_spot.x), -(kw_target.z - kw_spot.z)
 				)
 				camera_rig.set_look_pitch(0.62)
+		"meridian":
+			# Meridian's identity reads as a district: a raised view frames
+			# the slender Spire and its lit crown above the surrounding
+			# towers. The player waits at the gate so the cell ring loads
+			# around the landmark and the HUD keeps a live Meridian objective.
+			var md_clock := player.get_parent().get_node_or_null("WorldClock") as WorldClock
+			if md_clock != null:
+				md_clock.set_hour(16.2, true)
+				md_clock.set_weather("clear", true)
+				md_clock.time_scale = 0.0
+			var md_mission := get_tree().get_first_node_in_group("mission") as MissionManager
+			if md_mission != null:
+				md_mission.start_mission("res://data/missions/opening_bell.json", true)
+			var md_city := player.get_parent().get_node_or_null("City") as CityGenerator
+			var md_center := Vector3(267.62, 0.0, -162.0)
+			if md_city != null:
+				md_center = md_city.meridian_tower_center()
+				player.global_position = md_city.meridian_position() + Vector3(0.0, 0.2, 0.0)
+			var md_controller := player as PlayerController
+			if md_controller != null:
+				md_controller.firearm.set_armed(false)
+				md_controller.camera_rig.set_explicit_view(true)
+			var md_camera := Camera3D.new()
+			md_camera.name = "MeridianCaptureCamera"
+			player.get_parent().add_child(md_camera)
+			md_camera.global_position = md_center + Vector3(20.0, 118.0, 115.0)
+			md_camera.look_at(md_center + Vector3(0.0, 138.0, 0.0), Vector3.UP)
+			md_camera.fov = 50.0
+			md_camera.current = true
 		"landmark":
 			# The Lowline landmark sign reads from the street south of the
 			# tower: stand in first person on the road and look straight up at
@@ -1317,7 +1347,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				# the left wall so the desk, stair, and marker share the frame.
 				camera_rig.rotation.y = atan2(outward.x, outward.z) + 0.32
 				camera_rig.set_look_pitch(-0.03)
-		"interior", "interior_boutique", "interior_cafe", "interior_home", "interior_office", "interior_club", "interior_hotel", "storefront":
+		"interior", "interior_boutique", "interior_cafe", "interior_home", "interior_office", "interior_club", "interior_hotel", "interior_concourse", "storefront":
 			var main := player.get_parent()
 			var clock := main.get_node_or_null("WorldClock") as WorldClock
 			var interior_hour := 18.45
@@ -1331,6 +1361,8 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				interior_hour = 21.6
 			elif scenario == "interior_hotel":
 				interior_hour = 17.2
+			elif scenario == "interior_concourse":
+				interior_hour = 18.6
 			if clock != null:
 				clock.set_hour(interior_hour, true)
 				clock.set_weather("clear", true)
@@ -1353,6 +1385,9 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				layout = "club"
 			elif scenario == "interior_hotel":
 				layout = "hotel"
+			elif scenario == "interior_concourse":
+				archetype = "lobby"
+				layout = "concourse"
 			var pick := _nearest_enterable(
 				city, player.global_position, archetype, layout
 			)
@@ -1375,7 +1410,7 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 					camera_rig.rotation.y = atan2(outward.x, outward.z)
 			elif scenario in [
 				"interior_boutique", "interior_home", "interior_office",
-				"interior_club", "interior_hotel"
+				"interior_club", "interior_hotel", "interior_concourse"
 			]:
 				# Stand just inside the threshold and look across the room, so
 				# the furniture and side walls read in depth.

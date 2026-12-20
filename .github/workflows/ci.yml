@@ -177,7 +177,9 @@ jobs:
           test -f game/data/story/act1.json
           for mission in first_job the_short_straw heavy_weather the_quiet_part rain_check last_light \
             rent_day thin_walls second_bell cold_wash paper_trail clock_out \
-            night_shift hot_lot stack_watch last_load waybill paper_cut freight_line closing_book; do
+            night_shift hot_lot stack_watch last_load waybill paper_cut freight_line closing_book \
+            opening_bell margin_call quiet_tape short_position closing_bell \
+            spare_key service_lift after_hours lost_property last_guest; do
             test -f "game/data/missions/$mission.json"
           done
           test -f game/assets/audio/vo/README.md

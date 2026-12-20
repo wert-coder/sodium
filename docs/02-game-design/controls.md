@@ -150,11 +150,11 @@ player arrow with `N` at the top. Ambient traffic is deliberately not shown.
 ## Phone
 
 `P` or the pause menu's **PHONE** button opens the phone and pauses the simulation. `CONTRACTS`
-lists the twenty authored contracts with their giver, step count, pay, brief, and status; an
+lists the thirty authored contracts with their giver, step count, pay, brief, and status; an
 `AVAILABLE` contract has a **START CONTRACT** button, while active, failed, locked, and completed
 contracts explain why they cannot start. Starting one switches the mission runner and closes the
 phone. `JOBS` lists the three repeatable side jobs with live status, distance, and pay; `CONTACTS`
-shows Rosa, Kade, Mara, Nell, Hollis, and Wren with their tier, trust bar, next threshold, lifetime counts, and last reason;
+shows Rosa, Kade, Mara, Nell, Hollis, Wren, Sable, and Ivo with their tier, trust bar, next threshold, lifetime counts, and last reason;
 `MESSAGES` lists the notification feed newest first. The footer's **CITY MAP** button closes the
 phone and opens the full map, and `M` does the same. `P`, `Esc`, or `B`/Circle closes the phone
 and resumes. The phone never accepts a side job, pays money, or changes a run without the explicit

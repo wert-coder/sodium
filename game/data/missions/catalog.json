@@ -119,6 +119,66 @@
       "path": "res://data/missions/closing_book.json",
       "giver": "Wren",
       "brief": "The closing ledger is in the warehouse. Get it to the gate before the auditor prints the final sheet."
+    },
+    {
+      "id": "opening_bell",
+      "path": "res://data/missions/opening_bell.json",
+      "giver": "Sable",
+      "brief": "Sable opens the Meridian exchange with a sealed position sheet that has to move before the bell."
+    },
+    {
+      "id": "margin_call",
+      "path": "res://data/missions/margin_call.json",
+      "giver": "Sable",
+      "brief": "A margin envelope is short at the Meridian trading floor. Sable needs it back at the exchange before the call."
+    },
+    {
+      "id": "quiet_tape",
+      "path": "res://data/missions/quiet_tape.json",
+      "giver": "Sable",
+      "brief": "A concourse recording is making the exchange nervous. Sable wants the tape moved quietly."
+    },
+    {
+      "id": "short_position",
+      "path": "res://data/missions/short_position.json",
+      "giver": "Sable",
+      "brief": "A short position is about to be covered with the wrong ledger. Sable wants the book off the floor."
+    },
+    {
+      "id": "closing_bell",
+      "path": "res://data/missions/closing_bell.json",
+      "giver": "Sable",
+      "brief": "The Meridian closing book is the last trade of the day. Sable needs it at the Spire gate before the bell."
+    },
+    {
+      "id": "spare_key",
+      "path": "res://data/missions/spare_key.json",
+      "giver": "Ivo",
+      "brief": "Ivo keeps a spare key for the Spire service doors. It has gone missing from the concourse."
+    },
+    {
+      "id": "service_lift",
+      "path": "res://data/missions/service_lift.json",
+      "giver": "Ivo",
+      "brief": "A service parcel is stuck on the trading floor. Ivo needs it moved to the concourse after hours."
+    },
+    {
+      "id": "after_hours",
+      "path": "res://data/missions/after_hours.json",
+      "giver": "Ivo",
+      "brief": "A keycard is still active after hours. Ivo wants it off the exchange floor before the night manager notices."
+    },
+    {
+      "id": "lost_property",
+      "path": "res://data/missions/lost_property.json",
+      "giver": "Ivo",
+      "brief": "A guest's case is missing between the trading floor and the concourse. Ivo wants it back without a report."
+    },
+    {
+      "id": "last_guest",
+      "path": "res://data/missions/last_guest.json",
+      "giver": "Ivo",
+      "brief": "The last guest ledger of the night is still on the exchange desk. Ivo needs it in the concourse before lock-up."
     }
   ]
 }

@@ -647,7 +647,10 @@ func _refresh_header() -> void:
 	if city != null and player != null and is_instance_valid(player):
 		var block := city.block_at_world(player.global_position)
 		district = CityMap.DISTRICT_NAMES[
-			clampi(city.district_at(block.x, block.y), 0, 3)
+			clampi(
+				city.district_at(block.x, block.y), 0,
+				CityMap.DISTRICT_NAMES.size() - 1
+			)
 		]
 	var clock := get_tree().get_first_node_in_group("world_clock")
 	if clock != null and clock.has_method("time_text"):

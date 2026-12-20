@@ -46,19 +46,19 @@ const PERCEPTION_INTERVAL := 0.2
 const OFFICER_SEED := 20261202
 const PATROL_RADIUS := 110.0
 const MAX_PATROL_NODES := 10
-const DISTRICT_NAMES := ["DOWNTOWN", "LOWLINE", "ASH ROW", "KILNWORKS"]
+const DISTRICT_NAMES := ["DOWNTOWN", "LOWLINE", "ASH ROW", "KILNWORKS", "MERIDIAN"]
 const STATE_NAMES := ["CALM", "INVESTIGATING", "WANTED", "LOCKDOWN"]
 ## Four patrol officers plus one traffic and one sergeant guarantee all three
 ## uniforms are visible in the opening foot patrol.
 const OFFICER_LIVERIES := [0, 0, 0, 0, 1, 2]
-const RESPONDER_COUNTS := [0, 2, 3, 6]
+const RESPONDER_COUNTS := [0, 2, 3, 6, 7]
 ## Six patrol officers plus a handful of cruiser crews. The cap keeps a long
 ## siege from growing the roster without bound; a cruiser with no slot left
 ## still holds the scene with its light bar.
 const MAX_OFFICERS := 12
 ## No pursuit cars at alert; one at wanted; two pursuits plus one roadblock at
 ## lockdown.
-const CRUISER_COUNTS := [0, 0, 1, 3]
+const CRUISER_COUNTS := [0, 0, 1, 3, 4]
 const CRUISER_LANE_OFFSET := 3.0
 ## Spawn far enough away that the siren arrives before the car does. The old
 ## 64-86 m entry put a cruiser on the player in about four seconds and read as
@@ -84,18 +84,18 @@ var city: CityGenerator = null
 var player: Node3D = null
 var officers: Array[PoliceOfficer] = []
 var cruisers: Array[PoliceCruiser] = []
-var heat: Array[float] = [0.0, 0.0, 0.0, 0.0]
+var heat: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
 var current_district := 0
 var crimes_reported := 0
 var dispatched_count := 0
 
-var _cooldown: Array[float] = [0.0, 0.0, 0.0, 0.0]
-var _response_cooldown: Array[float] = [0.0, 0.0, 0.0, 0.0]
-var _last_dispatched_tier: Array[int] = [0, 0, 0, 0]
+var _cooldown: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
+var _response_cooldown: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
+var _last_dispatched_tier: Array[int] = [0, 0, 0, 0, 0]
 ## Where the last response was sent. Re-reporting the same firefight does not
 ## open a new radio call; a crime in another part of the district can.
 var _last_dispatch_position: Array[Vector3] = [
-	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO
+	Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO
 ]
 var _district_timer := 0.0
 var _perception_timer := 0.0

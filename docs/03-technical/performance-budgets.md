@@ -164,7 +164,7 @@ shared-runner allowance for streaming p95.
 
 R4-13 re-ran the sweep with the door glide and doorway scan active. The transition itself is
 event-driven: one quadratic path evaluation per frame only while entering or exiting, and a 5 Hz
-doorway check over the 528 enterable records of that build (576 today) within 2 m. Two runs on the same battery/Low Power
+doorway check over the 528 enterable records of that build (577 today) within 2 m. Two runs on the same battery/Low Power
 host reported streaming p95/max 7.63/9.54 ms and 7.46/7.67 ms, build p95 up to 8.38 ms, planning
 max 32.99 ms, 10,823 peak nodes, and 465.8 MB peak static memory, with zero visible misses and all
 node/memory/ceiling checks green. Only the strict 7 ms local p95 overran, matching the R4-6
@@ -317,6 +317,16 @@ recorded cell build p95/max 9.80/10.24 ms, planning max 24.86 ms, main-thread st
 smoke 551, world 990, police 254, economy 684, vehicle_class 374, streaming, and the melee,
 firearm, death, cover, ambient, radio, and damage suites all pass; the 30 s traffic soak records 0
 stalled windows, 66 turns, 152 signal stops, 160 pedestrians, and 29 crossings.
+
+The Meridian build adds the Spire, the corporate street kit, and three interiors on top of that
+baseline (3,289 buildings, 577 enterable frontages). A 60 s sweep on the development host recorded
+cell build p95/max 13.33/13.82 ms, planning max 42.24 ms, main-thread streaming p95/max 12.20/14.09
+ms, zero visible misses, node count 9,061 → 9,335 (peak 9,738), and static memory 538.0 → 542.8 MB
+(peak 545.6 MB). The run passes CI's 17 ms shared-runner allowance but exceeded the strict 7 ms
+local p95 gate; a second run measured 14.41 ms with a 413.7 ms wall frame, so the host was loaded.
+Re-measure on a quiet host before treating the absolute figures as a regression. Full sequential
+gate green: smoke 551, world 1,109, police 256, story 249, economy 684, vehicle_class 374, and the
+melee, firearm, death, cover, ambient, radio, damage, and streaming suites all pass.
 
 ## Future considerations
 

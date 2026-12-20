@@ -10,6 +10,26 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Meridian fourth district and ten missions (E6-5): the north-east belt now displays `MERIDIAN`
+  on the HUD, map, and police panel. Its forced plaza at block `(20, 12)` replaces the fountain
+  with the 168 m **Meridian Spire** — three stepped glass tiers, horizontal floor bands, corner
+  fins, a lit entrance canopy, a neon crown, and a mast with a beacon — with one coarse collision
+  box. Meridian has its own cool glass/steel/teal palette, curtain-wall tower and annex/twin
+  massing, denser window grid, and corporate neon. The street kit adds 46 clipped planter boxes,
+  23 illuminated directory totems, and 69 steel bollards in 23 clusters, all at least 0.65 m off
+  the walking line. Blocks `(19, 12)`, `(21, 12)`, and `(20, 13)` are forced to the exchange
+  reception, open trading floor, and transit concourse, each with an authored interior layout;
+  the concourse adds an information desk and a `concierge` work service. The forced-interior path
+  replaces the industrial-only override with an archetype/layout dictionary while keeping legacy
+  districts on their historical style and RNG draw order, so earlier districts are unchanged.
+  Sable the broker (6 trust) and Ivo the concierge (8 trust) join the contact book at eight
+  contacts. Ten contracts — Opening Bell, Margin Call, Quiet Tape, Short Position, and Closing
+  Bell from Sable, then Spare Key, Service Lift, After Hours, Lost Property, and Last Guest from
+  Ivo — extend the catalog to thirty, each with a desk/kerb branch, six dialogue lines with
+  lowercase VO cues, and a safehouse close. The city now generates 3,289 buildings, 577 enterable
+  frontages, and 12 upper floors; the world suite grew from 990 to 1,109 checks and police from
+  254 to 256, story stays at 249, and smoke at 551. A `meridian` capture joins the media set and
+  the `phone` capture is refreshed for thirty contracts and eight contacts.
 - Story act 1 and second radio station (E6-4): `game/data/story/act1.json` adds *The Clearing
   House*, a three-chapter act over the twenty-contract catalog — First Mile (Lowline, closes on
   Last Light), The Rent Roll (Ash Row, closes on Clock Out), and The Closing Book (Kilnworks,

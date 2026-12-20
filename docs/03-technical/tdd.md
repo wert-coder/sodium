@@ -67,7 +67,7 @@ game/
 │   ├── main.tscn              # Entry scene; builds world and wires systems
 │   ├── player/player.tscn     # CharacterBody3D + camera rig + visual
 │   └── vehicles/car.tscn      # Drivable raycast-chassis sedan
-├── data/missions/            # JSON definitions and the twenty-contract catalog
+├── data/missions/            # JSON definitions and the thirty-contract catalog
 ├── data/story/               # Data-driven story act definitions (act1.json)
 ├── scripts/
 │   ├── autoload/
@@ -533,7 +533,7 @@ definition → step → active approach → next step → … → done
 ```
 
 - Definitions live in `game/data/missions/*.json`; `MissionDefinition` parses and validates them.
-- `data/missions/catalog.json` orders the twenty authored contracts. `MissionCatalog` owns the
+- `data/missions/catalog.json` orders the thirty authored contracts. `MissionCatalog` owns the
   unlocked/completed set and the active catalog id; it listens to the runner's started/completed
   signals and never pays or runs a step itself.
 - Every definition names a `giver`. On completion, `ContactBook` maps that name to a relationship
@@ -592,9 +592,10 @@ key beats, and close, and branching approaches with foot/car and counter/kerb va
 E6-1 Ash Row contracts add clock-plaza and terrace beats, a `giver` field, residential anchors,
 and their own foot/car, inside/kerb, bench/kerb, and doorstep branches. The eight E6-3 Kilnworks
 contracts add stack-plaza, warehouse, workshop, and loading-bay beats with inside/kerb and
-dock-line branches. All twenty resolve named
-interior or district anchors through `CityGenerator.interior_anchor()`, including `_kerb` anchors
-that resolve the pavement outside a frontage. Dialogue voice cues are logical names that resolve
+dock-line branches. The ten E6-5 Meridian contracts add Spire-plaza, exchange, trading-floor, and
+concourse beats with desk/kerb branches. All thirty resolve named interior or district anchors
+through `CityGenerator.interior_anchor()`, including `_kerb` anchors that resolve the pavement
+outside a frontage. Dialogue voice cues are logical names that resolve
 to `assets/audio/vo/<cue>.wav` or `.ogg`; a missing recording is a silent placeholder.
 
 ### 8.8 HUD and maps
@@ -951,7 +952,7 @@ frame and 7 ms p95 of main-thread work, with a one-frame ceiling; planning runs 
 | Police | `tests/police_test.tscn` | Per-district heat, thresholds, decay, dispatch, patrol/investigate/search/chase, baton/pistol combat, officer health/down/revive, HUD, main wiring |
 | Ambient | `tests/ambient_test.tscn` | Deterministic scheduling, race/mugging/breakdown staging, interrupt and reward, cleanup |
 | Radio | `tests/radio_test.tscn` | Two-station registry (SODIUM FM 88.4, KILN FM 101.9), generated audio, Radio bus/send, enter/exit and resume, power persistence, station cycling and per-station memory, sequencing, HUD/hint, pause, slider, save exclusion, death cleanup |
-| Story | `tests/story_test.tscn` | Act schema validation, chapter/beat sequencing over the twenty contracts, narration queueing behind contract dialogue, VO cues and silent fallback, HUD strip, story notifications, phone STORY tab, $2,500 one-time reward and epilogue, save round-trip, idempotency, legacy reconciliation |
+| Story | `tests/story_test.tscn` | Act schema validation, chapter/beat sequencing over the thirty contracts, narration queueing behind contract dialogue, VO cues and silent fallback, HUD strip, story notifications, phone STORY tab, $2,500 one-time reward and epilogue, save round-trip, idempotency, legacy reconciliation |
 | Damage | `tests/damage_test.tscn` | Wear curves and floors, steering pull, live smoke, stall/cooldown/restart, HUD states, stall/restart audio, directional repair, car-to-car closing speed/push/spin, live two-car shunt, wreck recovery, save round-trip |
 | Economy | `tests/economy_test.tscn` | Ammo packs, multi-box quantities and cap, shop panel rows/refusals, repair quotes, garage drive-in and transactions, car/wall crash condition, car purchase and persistence, safehouse rest, prompt precedence, contact trust changes and save/load, ammo persistence |
 | World | `tests/world_test.tscn` | Clock/weather, layered ambience and street events, schedules, animation state, foot grounding/IK, view modes, injury, furniture, interiors, scale contract, contract catalog/progression, dialogue, phone tabs, save round-trip |
@@ -987,7 +988,7 @@ frame and 7 ms p95 of main-thread work, with a one-frame ceiling; planning runs 
   contracts, traffic carjacking/ejection, delayed death respawn, police director/patrol/combat/HUD
   wiring, ammo-shop/garage/used-car/courier/chop-shop/shakedown wiring, and three data-driven
   mission fixtures, plus a simulated gamepad-only First Job run (551 checks).
-- The dedicated world acceptance scene adds 990 checks: clock/weather state, day/night/rain/site
+- The dedicated world acceptance scene adds 1,109 checks: clock/weather state, day/night/rain/site
   bed mixing, street-event selection and pacing, deterministic puddle
   and wet-grip behaviour, `CitySchedule` crowd/traffic rules, the shared animation state on the
   player/crowd/police, toe-based player stance planting with slope tilt, crowd and police curb
@@ -1005,14 +1006,15 @@ frame and 7 ms p95 of main-thread work, with a one-frame ceiling; planning runs 
   camera tuck, NPC secondary activities (deterministic look/talk/phone/smoke/lean/sit selection,
   rain priority, street-bench and doorway queries, seated offset/blend, foreground phone prop, and
   shelter routing), view-mode and crouch switching, running pace, bleeding/bandaging,
-  street-furniture interaction, Lowline, Ash Row, and Kilnworks street-prop planning, clustering,
-  and collision, the Ash Clock tower plan and collision, the Kilnworks stack plan and collision,
-  enterable warehouse and workshop rooms, enterable ground-floor and upper-floor rooms, interior
-  services and mission anchors, the contract desk's four job cards and contacts tab, the
-  twenty-contract catalog with sequential unlock, phone contract start, arrival and heat
-  steps, dialogue beats and voice cues, save/load progression, the phone's contracts, jobs,
-  contacts, messages, modal, and map-shortcut checks, relationship tier math and giver-to-contact
-  wiring, the scale/texel contract, and the save round-trip.
+  street-furniture interaction, Lowline, Ash Row, Kilnworks, and Meridian street-prop planning,
+  clustering, and collision, the Ash Clock tower plan and collision, the Kilnworks stack plan and
+  collision, the Meridian Spire plan and collision, enterable warehouse, workshop, exchange,
+  trading-floor, concourse, ground-floor, and upper-floor rooms, interior services and mission
+  anchors, the contract desk's four job cards and contacts tab, the thirty-contract catalog with
+  sequential unlock, phone contract start, arrival and heat steps, dialogue beats and voice cues,
+  save/load progression, the phone's contracts, jobs, contacts, messages, modal, and map-shortcut
+  checks, relationship tier math and giver-to-contact wiring for eight contacts, the scale/texel
+  contract, and the save round-trip.
 - The dedicated melee acceptance scene adds 143 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   unlimited guard absorption and chip damage, grab/hold/throw/landing damage, dummy defeat and reset, input
@@ -1036,7 +1038,7 @@ frame and 7 ms p95 of main-thread work, with a one-frame ceiling; planning runs 
   protection, result cap, score ordering, dedupe, floor and body clearance, direction changes,
   the 2.5 m threat buffer, the 4 ms query budget, agent alert/movement/crouch/arrival/signals,
   pinned fallback with no cover, return home, and main-scene drill/barrier/trainee/shot wiring.
-- The dedicated police acceptance scene adds 254 checks: tier math and names, world-to-block
+- The dedicated police acceptance scene adds 256 checks: tier math and names, world-to-block
   clamping, six patrol spawns and shared graph, the shared walker body, the three liveries and full
   duty kit, heat accumulation/cap/cross-district routing, quiet delay and decay, dispatch counts
   and signals, patrol/investigate/search/return states, chase movement, two-handed aim with the
@@ -1076,7 +1078,7 @@ frame and 7 ms p95 of main-thread work, with a one-frame ceiling; planning runs 
   session-only save exclusion, and death cleanup.
 - The dedicated story acceptance scene adds 249 checks: act schema validation and malformed-content
   rejection, the three-chapter/15-beat/16-cue act shape, chapter opens and beat firing across all
-  twenty contracts, narration queueing behind contract dialogue so contract lines are never
+  thirty contracts, narration queueing behind contract dialogue so contract lines are never
   overwritten, VO cue hooks and silent-subtitle fallback, the HUD story strip, story-category
   notifications and feed entries, the phone `STORY` tab, the $2,500 one-time reward and epilogue,
   duplicate-completion idempotency, save/load round-trip, and legacy-save reconciliation.

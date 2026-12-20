@@ -30,17 +30,20 @@ triangular blocks and memorable intersections.
 | **The Cut** | Elevated rail, market, pawn shops | Fencing, courier work | Rail viaduct | Verticality, trains |
 | **Sable Point** | Old money, mansions, cliffs | Heists, blackmail | Sable House | Gated, isolated, lethal response |
 
-The playable slice spans **Lowline**, **Ash Row**, and **Kilnworks**: mixed mid-rise buildings,
-neon signage, and through-traffic. It is a test bed, not canon geography. In game the commercial
-district carries the Lowline name on the HUD, map, and police panel, plus the street kit: a neon
-band over the shopfronts, projecting blade signs, denser awnings, and rain-slick streets. Its
-enterable frontages include a nightclub and hotel lobbies, and the fixed landmark tower carries
-oversized lit boards and a neon crown. The west and north residential terraces carry the Ash Row
-name and a second landmark, the 43.5 m **Ash Clock** tower on its central plaza, with terrace
-streets dressed by wheelie bins, notice boards, post boxes, bike racks, and utility cabinets. The
-east and south rail belt carries the **Kilnworks** name and a third landmark, a 68 m brick stack
-on the industrial plaza at block `(25, 16)`, with oil drums, pallet stacks, and tyre stacks on
-the kerbs and a warehouse and workshop that the player can enter.
+The playable slice spans **Lowline**, **Ash Row**, **Kilnworks**, and **Meridian**: mixed mid-rise
+buildings, neon signage, and through-traffic. It is a test bed, not canon geography. In game the
+commercial district carries the Lowline name on the HUD, map, and police panel, plus the street
+kit: a neon band over the shopfronts, projecting blade signs, denser awnings, and rain-slick
+streets. Its enterable frontages include a nightclub and hotel lobbies, and the fixed landmark
+tower carries oversized lit boards and a neon crown. The west and north residential terraces carry
+the Ash Row name and a second landmark, the 43.5 m **Ash Clock** tower on its central plaza, with
+terrace streets dressed by wheelie bins, notice boards, post boxes, bike racks, and utility
+cabinets. The east and south rail belt carries the **Kilnworks** name and a third landmark, a 68 m
+brick stack on the industrial plaza at block `(25, 16)`, with oil drums, pallet stacks, and tyre
+stacks on the kerbs and a warehouse and workshop that the player can enter. The north-east belt
+carries the **Meridian** name and the district's 168 m **Meridian Spire** on block `(20, 12)`,
+ringed by curtain-wall towers, clipped planters, directory totems, bollard clusters, and an
+enterable exchange reception, open trading floor, and transit concourse.
 
 ### Map size target
 
@@ -78,36 +81,42 @@ keeps its 14 m roads and pinned block centres.
 - **Road:** 9.5–21.5 m carriageways (core roads 14 m) with one wide marked travel lane per
   direction, double-solid centre line, edge lines, zebra crossings, and fixed-time signals at every
   intersection. The traffic lane offset scales with the carriageway width.
-- **Districts:** an authored spatial table, not radius rings — 153 downtown blocks around the old
+- **Districts:** an authored spatial table, not radius rings — 130 downtown blocks around the old
   crossing, 199 commercial blocks along the south seam, 374 residential blocks across the west and
-  north, and 235 industrial blocks on the east and south rail belt. Each district has its own
-  palette, height range, window density, and neon chance.
-- **Block kinds:** 888 building blocks (with two sidewalk benches on a hashed edge), 36 parks
-  (grass, paths, trees, benches), 37 plazas (paving, fountain, benches), one fixed landmark tower,
+  north, 235 industrial blocks on the east and south rail belt, and 23 corporate blocks on the
+  north-east belt for Meridian. Each district has its own palette, height range, window
+  density, and neon chance.
+- **Block kinds:** 887 building blocks (with two sidewalk benches on a hashed edge), 36 parks
+  (grass, paths, trees, benches), 38 plazas (paving, fountain, benches), one fixed landmark tower,
   one fixed Ash Clock plaza (paving, clock tower, trees, benches, planters), one fixed Kilnworks
-  plaza (paving, brick stack, trees, benches, planters), and one fixed spawn plaza. The four
-  blocks facing the Ash Clock are forced to buildings so the home terraces exist, and the two
-  blocks beside the Kilnworks stack are forced to buildings so the warehouse and workshop
-  frontages exist.
-- **Buildings:** 3,280 total, 8–150 m tall, massed by typology — downtown towers with rear annexes,
-  commercial perimeter walls around service courts, residential rowhouse terraces, and industrial
-  sheds with working yards. Tiered setbacks above 32 m and 80 m, articulated podiums, cornices,
-  balconies, rooftop boxes, antennas, water tanks, warm/cool/dark window grids, ground-floor
-  storefronts, and neon bands.
-- **Interiors:** 576 enterable ground-floor frontages across four archetypes and eleven floor
+  plaza (paving, brick stack, trees, benches, planters), one fixed Meridian plaza (paving, Spire,
+  directory totems, planters), and one fixed spawn plaza. The four blocks facing the Ash Clock are
+  forced to buildings so the home terraces exist, the two blocks beside the Kilnworks stack are
+  forced to buildings so the warehouse and workshop frontages exist, and three Meridian blocks
+  around the Spire are forced to buildings so the exchange, trading floor, and concourse exist.
+- **Buildings:** 3,289 total, 8–150 m tall, massed by typology — downtown towers with rear annexes,
+  commercial perimeter walls around service courts, residential rowhouse terraces, industrial
+  sheds with working yards, and Meridian curtain-wall towers with low annexes or mirrored twin
+  towers. Tiered setbacks above 32 m and 80 m, articulated podiums, cornices, balconies, rooftop
+  boxes, antennas, water tanks, warm/cool/dark window grids, ground-floor storefronts, and neon
+  bands; Meridian facades use cool glass bands, vertical fins, and a denser window grid.
+- **Interiors:** 577 enterable ground-floor frontages across four archetypes and twelve floor
   plans, with a real doorway, interior collision, batched furniture, and practical lighting.
-  Eleven frontages also carry a real stair and upper room: seven apartments above shops
-  (mixed-use) and four office workrooms. The two authored Kilnworks frontages add a warehouse
+  Twelve frontages also carry a real stair and upper room: seven apartments above shops
+  (mixed-use) and five office workrooms. The two authored Kilnworks frontages add a warehouse
   with steel racking and a roller door and a workshop with a bench, lockers, and parts shelves.
+  The three authored Meridian frontages add an exchange reception, an open trading floor, and a
+  transit concourse with a working concierge desk.
 - **Street furniture:** four streetlight poles per block (two carrying practical lights) plus
   hydrants, bins, benches, bollards, bus stops, planters, lane dashes, double-yellow centre lines,
   white edge lines, zebra crosswalks, and raised curbs. Lowline adds a wider street prop kit — 199
   poster columns, 398 newspaper boxes, 199 bike racks with parked bikes, 199 utility cabinets, and
   53 chalk-lined sandwich boards — clustered on each block's curb hub. Ash Row adds 374 news boxes,
   374 bike racks, 374 utility cabinets, 748 wheelie bins, 374 notice boards, and 374 post boxes.
-  Kilnworks adds 705 oil drums, 470 pallet stacks, and 235 tyre stacks. Street benches sit on every
-  building block and are crafted into the same batched seat/back/leg geometry as park benches; only
-  park benches spawn the slim path lamps.
+  Kilnworks adds 705 oil drums, 470 pallet stacks, and 235 tyre stacks. Meridian adds 46 clipped
+  planter boxes, 23 illuminated directory totems, and 69 steel bollards in 23 clusters. Street
+  benches sit on every building block and are crafted into the same batched seat/back/leg geometry
+  as park benches; only park benches spawn the slim path lamps.
 - **Lighting and weather:** a full day-night cycle drives sun/moon, sky, exposure, window glow, and
   practicals; five weather states add rain, fog, wet streets, deterministic gutter puddles,
   lightning, and thunder. Wet asphalt cuts grip, acceleration, steering response, and braking;
@@ -120,8 +129,9 @@ keeps its 14 m roads and pinned block centres.
   doorway in heavy rain.
 - **Landmarks:** the 150 m Lowline tower on block `(16, 15)`, the 43.5 m Ash Clock on residential
   block `(6, 16)` at `(-486, 0, 54)`, the 68 m Kilnworks brick stack on industrial block
-  `(25, 16)` at `(533.88, 0, 54)` with its two flues and boiler house, and the safehouse plaza on
-  `(15, 16)`.
+  `(25, 16)` at `(533.88, 0, 54)` with its two flues and boiler house, the 168 m Meridian Spire on
+  block `(20, 12)` at `(267.62, 0, -162)` with three glass tiers, fins, a neon crown, and a
+  mast beacon, and the safehouse plaza on `(15, 16)`.
 
 ### Spawn and mission geography
 
@@ -165,6 +175,22 @@ industrial loading bay on each compass side. Dock and front-room coordinates bel
 | `kilnworks_dock_south` | (582.14, 0.12, 121.83) | Nearest loading bay south of the stack |
 | `kilnworks_dock_east` | (602.55, 0.12, 40.35) | Nearest loading bay east of the stack |
 | `kilnworks_dock_west` | (487.28, 0.12, 97.01) | Nearest loading bay west of the stack |
+
+Meridian's contracts resolve the Spire forecourt, its north side, and the three authored
+frontages. Coordinates below are for seed `20261114`; the anchors are resolved from the generated
+city rather than pinned:
+
+| Anchor | Coordinates (x, y, z) | Purpose |
+| --- | --- | --- |
+| `meridian_spire` / `meridian_gate` | (267.62, 0.14, -152) | Plaza paving south of the Spire |
+| `meridian_north` | (267.62, 0.14, -172) | Paving north of the Spire |
+| `meridian_kerb` | (267.62, 0.14, -147.5) | Kerb drop at the gate |
+| `meridian_exchange` | (228.85, 0.12, -161.17) | Exchange reception desk |
+| `meridian_exchange_kerb` | (235.05, 0.12, -161.17) | Exchange kerb |
+| `meridian_floor` | (308.65, 0.12, -161.22) | Open trading floor |
+| `meridian_floor_kerb` | (302.45, 0.12, -161.22) | Trading floor kerb |
+| `meridian_concourse` | (267.12, 0.12, -120.85) | Concourse information desk |
+| `meridian_concourse_kerb` | (267.12, 0.12, -127.05) | Concourse kerb |
 
 ## Streets and movement rules
 

@@ -1,7 +1,7 @@
 # Roadmap
 
 **Status:** Active
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-20
 **Planning assumption:** one developer working 10–15 hours/week with AI assistance. Calendar
 estimates are ranges, not promises. Content scope may shrink; quality gates may not.
 
@@ -14,7 +14,7 @@ timeline
     Phase 1 : Vertical slice 0.1 : greybox city, drive, mission, save
     Phase 2 : Core sandbox 0.2–0.4 : streaming, combat, police, shops, audio
     Phase 3 : Production district 0.5 : art pass, 6 missions, characters
-    Phase 4 : Content build 0.6–0.9 : 4 districts, 20+ missions, story, radio
+    Phase 4 : Content build 0.6–0.9 : 5 districts, 30 missions, story, radio
     Phase 5 : Polish and release 1.0 : performance, accessibility, certification
 ```
 
@@ -24,7 +24,7 @@ timeline
 | 1 — Vertical slice | 0.1 | 1–2 weeks | Walk → drive → mission → save, 60 FPS |
 | 2 — Core sandbox | 0.2–0.4 | 6–10 weeks | Combat, police, shops, streaming prototype, audio, 3 mission types |
 | 3 — Production district | 0.5 | 8–12 weeks | One art-passed district, 6 authored missions, 2 contacts |
-| 4 — Content build | 0.6–0.9 | 4–8 months | 4 districts, 20+ missions, story campaign, radio |
+| 4 — Content build | 0.6–0.9 | 4–8 months | 5 districts, 30 missions, story campaign, radio |
 | 5 — Polish & release | 1.0 | 2–3 months | 60 FPS, accessibility pass, QA, store build |
 
 **Total to 1.0:** realistically **9–15 months** part-time. A smaller "1.0" (one district, 8
@@ -218,5 +218,13 @@ catalog, saved in a `story` block with silent legacy reconciliation; the car rad
 101.9 ("Furnace shift") beside SODIUM FM 88.4, with `Y`/D-pad Left station cycling and per-station
 resume. The radio suite grew from 72 to 131 checks, a new 249-check `story_test` suite joined CI,
 and the media set gains `story`, `radio`, and `radio_kiln` captures plus a refreshed `phone`
-capture. Next: **E6-5** fourth district and ten missions.
+capture. **E6-5 is complete** on 0.8.0-dev: Meridian is the fourth named district on the
+north-east belt, 23 corporate blocks around the 168 m Meridian Spire on block `(20, 12)`. The
+forced plaza replaces its fountain with a three-tier glass tower with fins, a neon crown, and a
+mast beacon; the exchange reception, open trading floor, and transit concourse are forced
+enterable with desk/kerb anchors. Sable the broker (6 trust) and Ivo the concierge (8 trust) join
+at eight contacts, and ten contracts (`Opening Bell` through `Last Guest`) extend the catalog to
+thirty. The city now generates 3,289 buildings, 577 enterable frontages, and 12 upper floors;
+world holds 1,109 checks, police 256, story 249, and smoke 551. Next: **E6-6** story act 2 and the
+pursuit pass, then **E6-7** boats and waterfront.
 Recorded mission and story VO, signing/notarisation, platform launch checks, and the public release remain.
