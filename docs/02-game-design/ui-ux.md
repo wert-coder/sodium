@@ -192,15 +192,15 @@ and quantity step.
 
 ## Phone (E5-6, contracts E5-2, story E6-4)
 
-`P` opens a paused device with five tabs. `CONTRACTS` lists the twenty authored contracts in
+`P` opens a paused device with five tabs. `CONTRACTS` lists the thirty authored contracts in
 order with giver, step count, pay, brief, and derived status; only an `AVAILABLE` contract shows
 the `START CONTRACT` action, and starting it closes the phone and hands the definition to the
 mission runner. `JOBS` is the three repeatable side jobs only, with live status, distance, and
 pay. `STORY` shows the active act: title, tagline, summary, reward state
 (`REWARD $2,500 · ON COMPLETION` or `CLAIMED`), one card per chapter with `ACTIVE`, `COMPLETE`,
 or `LOCKED` status, beat count, closing contract, and the latest narrator thread line, plus an
-epilogue card once the act closes. `CONTACTS` shows Rosa, Kade, Mara, Nell, Hollis, and Wren's
-tier, trust bar, next threshold, lifetime counts, and last reason.
+epilogue card once the act closes. `CONTACTS` shows Rosa, Kade, Mara, Nell, Hollis, Wren, Sable,
+and Ivo's tier, trust bar, next threshold, lifetime counts, and last reason.
 `MESSAGES` lists the notification feed newest first with category colour and time. A city-map
 shortcut closes the phone into the full map. The phone never starts a side job, moves money, or
 changes the active contract except through the explicit start action, and it refuses to stack on

@@ -13,7 +13,7 @@ extends Node3D
 ##
 ## Gameplay is wired by main.gd.
 
-enum District { DOWNTOWN, COMMERCIAL, RESIDENTIAL, INDUSTRIAL }
+enum District { DOWNTOWN, COMMERCIAL, RESIDENTIAL, INDUSTRIAL, MERIDIAN }
 
 const GRID_SIZE := 31
 ## Compatibility aliases for probes and older tools. The real city is not a
@@ -108,11 +108,11 @@ const DISTRICT_ROWS := [
 	"RRRRRRRRRRRRRRDDDDDDDDDIIIIIIII",
 	"RRRRRRRRRRRRRDDDDDDDDDDIIIIIIII",
 	"RRRRRRRRRRRRRDDDDDDDDDDIIIIIIII",
-	"RRRRRRRRRRRRRDDDDDDDDDDDIIIIIII",
-	"RRRRRRRRRRRRRRDDDDDDDDDDDIIIIII",
-	"RRRRRRRRRRRRRRDDDDDDDDDDDIIIIII",
-	"RRRRRRRRRRRRDDDDDDDDDDDIIIIIIII",
-	"RRRRRRRRRRDDDDDDDDDDDIIIIIIIIII",
+	"RRRRRRRRRRRRRDDDDDMMMMMDIIIIIII",
+	"RRRRRRRRRRRRRRDDDDMMMMMDDIIIIII",
+	"RRRRRRRRRRRRRRDDDDMMMMMDDIIIIII",
+	"RRRRRRRRRRRRDDDDDDMMMMMIIIIIIII",
+	"RRRRRRRRRRDDDDDDDDMMMIIIIIIIIII",
 	"RRRRRRRRRRDDDDDDDDDDIIIIIIIIIII",
 	"RRRRRRRRRRDDDDDDDDDDIIIIIIIIIII",
 	"RRRRRRRRRRRRCCDDCDDDDIIIIIIIIII",
@@ -164,6 +164,19 @@ const KILNWORKS_ANCHOR_OFFSET := Vector3(0.0, 0.14, 9.0)
 ## and a workshop within a short walk of the gate.
 const KILNWORKS_WAREHOUSE_BLOCK := Vector2i(24, 16)
 const KILNWORKS_WORKSHOP_BLOCK := Vector2i(25, 17)
+## Meridian's landmark: a glass-and-steel spire on the plaza at block (20, 12),
+## the commercial counterpoint between Lowline and the industrial east belt.
+## The plaza is carved into the old downtown edge so the Spire owns a real
+## public forecourt instead of standing on a leftover lot.
+const MERIDIAN_BLOCK := Vector2i(20, 12)
+const MERIDIAN_SPIRE_HEIGHT := 168.0
+## Mission and capture anchor on the paving south of the Spire.
+const MERIDIAN_ANCHOR_OFFSET := Vector3(0.0, 0.14, 10.0)
+## Three authored frontages around the Spire guarantee an exchange, a trading
+## floor, and a concourse within the same public address.
+const MERIDIAN_EXCHANGE_BLOCK := Vector2i(19, 12)
+const MERIDIAN_FLOOR_BLOCK := Vector2i(21, 12)
+const MERIDIAN_CONCOURSE_BLOCK := Vector2i(20, 13)
 const TRAFFIC_COUNT := 48
 ## Ambient traffic is recycled like the crowd: a small working set stays around
 ## the player instead of spreading 48 cars over a 900 m grid where the street
@@ -294,6 +307,14 @@ const DISTRICT_STREET_STYLE := {
 		"blade_chance": 0.0,
 		"neon_colors": [Color("#FFB25E"), Color("#7C9CFF")],
 	},
+	District.MERIDIAN: {
+		"awning_colors": [Color("#3F6B7A"), Color("#24404D")],
+		"sign_colors": [Color("#8FD3FF"), Color("#E8F4F8"), Color("#E8B04A")],
+		"awning_chance": 0.30,
+		"sign_chance": 0.58,
+		"blade_chance": 0.0,
+		"neon_colors": [Color("#8FD3FF"), Color("#E8F4F8"), Color("#E8B04A")],
+	},
 }
 
 ## District street prop kits. Counts and palettes are data so a district can
@@ -351,6 +372,20 @@ const DISTRICT_PROP_STYLE := {
 		"pallet_colors": [Color("#6B5238"), Color("#7C6040"), Color("#8A6A45")],
 		"tyre_colors": [Color("#24282B"), Color("#2E3336"), Color("#353B3E")],
 	},
+	District.MERIDIAN: {
+		"planter_boxes": 2,
+		"directory_totems": 1,
+		"bollard_clusters": 1,
+		"planter_colors": [
+			Color("#3F6B7A"), Color("#2C4E5C"), Color("#5C8797"), Color("#24404D"),
+		],
+		"totem_colors": [
+			Color("#24404D"), Color("#2C4E5C"), Color("#3F6B7A"),
+		],
+		"bollard_colors": [
+			Color("#3A5F6E"), Color("#2C4E5C"), Color("#5C8797"),
+		],
+	},
 }
 
 const BUILDING_COLORS := [
@@ -391,6 +426,14 @@ const INDUSTRIAL_COLORS := [
 	Color("#606A70"),
 	Color("#94886F"),
 	Color("#5E6462"),
+]
+const MERIDIAN_COLORS := [
+	Color("#3F6B7A"),
+	Color("#2C4E5C"),
+	Color("#5C8797"),
+	Color("#24404D"),
+	Color("#7FA6B2"),
+	Color("#3A5F6E"),
 ]
 const TRAFFIC_COLORS := [
 	Color(0.55, 0.55, 0.58),
@@ -510,6 +553,12 @@ func interior_anchor(anchor: String) -> Vector3:
 		return kilnworks_position() + Vector3(0.0, 0.0, 4.5)
 	if anchor.begins_with("kilnworks_dock_"):
 		return kilnworks_dock(anchor.trim_prefix("kilnworks_dock_"))
+	if anchor == "meridian_spire" or anchor == "meridian_gate":
+		return meridian_position()
+	if anchor == "meridian_north":
+		return meridian_tower_center() + Vector3(0.0, 0.14, -10.0)
+	if anchor == "meridian_kerb":
+		return meridian_position() + Vector3(0.0, 0.0, 4.5)
 	# A `_kerb` anchor is the pavement outside the same frontage, so a mission
 	# can offer an indoor counter and a kerbside hand-off as two approaches.
 	if anchor.ends_with("_kerb"):
@@ -580,6 +629,18 @@ func _anchor_building(anchor: String) -> Dictionary:
 		"kilnworks_workshop":
 			archetype = "industrial"
 			layout = "workshop"
+		"meridian_exchange":
+			archetype = "office"
+			layout = "reception"
+			side = "west"
+		"meridian_floor":
+			archetype = "office"
+			layout = "open"
+			side = "east"
+		"meridian_concourse":
+			archetype = "lobby"
+			layout = "concourse"
+			side = "south"
 		_:
 			return {}
 	var origin := Vector3(0.0, 0.0, 36.0)
@@ -596,6 +657,12 @@ func _anchor_building(anchor: String) -> Dictionary:
 		# frontages, so distance is measured from the gate rather than spawn.
 		origin = kilnworks_tower_center()
 		district_filter = District.INDUSTRIAL
+	var meridian_anchor := anchor.begins_with("meridian_")
+	if meridian_anchor:
+		# Meridian contracts stage around the Spire and its three authored
+		# frontages, so distance is measured from the tower rather than spawn.
+		origin = meridian_tower_center()
+		district_filter = District.MERIDIAN
 	var best := {}
 	var best_distance := INF
 	for raw in enterable_buildings:
@@ -610,9 +677,9 @@ func _anchor_building(anchor: String) -> Dictionary:
 		):
 			continue
 		var center: Vector3 = entry["center"]
-		if ash_row_anchor:
-			# Split the ring into four quadrants around the clock so the four
-			# home anchors always name four different terraces.
+		if ash_row_anchor or meridian_anchor:
+			# Split the ring into four quadrants around the landmark so each
+			# named anchor lands on its authored side of the centre.
 			var dx := center.x - origin.x
 			var dz := center.z - origin.z
 			if side == "north" and not (dz < 0.0 and absf(dz) >= absf(dx)):
@@ -1062,6 +1129,8 @@ func _district_for(i: int, j: int) -> int:
 			return District.DOWNTOWN
 		73: # I
 			return District.INDUSTRIAL
+		77: # M
+			return District.MERIDIAN
 		_:
 			return District.COMMERCIAL
 
@@ -1080,6 +1149,8 @@ func _district_colors(district: int) -> Array:
 			return COMMERCIAL_COLORS
 		District.RESIDENTIAL:
 			return RESIDENTIAL_COLORS
+		District.MERIDIAN:
+			return MERIDIAN_COLORS
 		_:
 			return INDUSTRIAL_COLORS
 
@@ -1092,6 +1163,8 @@ func _district_height_range(district: int) -> Vector2:
 			return Vector2(18.0, 55.0)
 		District.RESIDENTIAL:
 			return Vector2(9.0, 28.0)
+		District.MERIDIAN:
+			return Vector2(58.0, 140.0)
 		_:
 			return Vector2(8.0, 18.0)
 
@@ -1104,6 +1177,8 @@ func _district_window_density(district: int) -> float:
 			return 0.60
 		District.RESIDENTIAL:
 			return 0.55
+		District.MERIDIAN:
+			return 0.78
 		_:
 			return 0.15
 
@@ -1116,6 +1191,8 @@ func _district_neon_chance(district: int) -> float:
 			return 0.55
 		District.RESIDENTIAL:
 			return 0.12
+		District.MERIDIAN:
+			return 0.30
 		_:
 			return 0.05
 
@@ -1427,6 +1504,7 @@ func _plan_block(i: int, j: int) -> Dictionary:
 	var fountains: Array[Dictionary] = []
 	var clock_tower := {}
 	var kiln_stack := {}
+	var meridian_spire := {}
 	var commerce := {}
 
 	if kind == "buildings":
@@ -1468,6 +1546,14 @@ func _plan_block(i: int, j: int) -> Dictionary:
 				"center": Vector3(center.x, 0.14, center.z),
 				"height": KILN_STACK_HEIGHT,
 			}
+		if i == MERIDIAN_BLOCK.x and j == MERIDIAN_BLOCK.y:
+			# The Spire replaces the fountain on Meridian's public forecourt;
+			# the crossed paths, trees, and benches stay put.
+			fountains.clear()
+			meridian_spire = {
+				"center": Vector3(center.x, 0.14, center.z),
+				"height": MERIDIAN_SPIRE_HEIGHT,
+			}
 
 	# Keep the existing draw order for the shared block RNG. The wider prop
 	# kit runs after the shared hardware and uses its own seed, so adding it
@@ -1498,6 +1584,7 @@ func _plan_block(i: int, j: int) -> Dictionary:
 		"fountains": fountains,
 		"clock_tower": clock_tower,
 		"kiln_stack": kiln_stack,
+		"meridian_spire": meridian_spire,
 		"commerce": commerce,
 		"furniture": furniture,
 		"props": props,
@@ -1968,6 +2055,80 @@ func _plan_street_props(
 				"color": board_colors[seed_value % board_colors.size()],
 				"accent": chalk_colors[(seed_value >> 3) % chalk_colors.size()],
 			})
+
+	# Meridian's civic kit: clipped planter boxes, a glowing directory totem,
+	# and a short run of bollards. The blocks sit after the shared kit and are
+	# gated by their own counts, so other districts keep the exact same draws.
+	var planter_count := int(style.get("planter_boxes", 0))
+	if planter_count > 0:
+		var planter_colors: Array = style.get(
+			"planter_colors", [Color("#3F6B7A")]
+		)
+		var slot := _prop_curb_slot(
+			prop_rng, center, half_x, half_z, blocked, 1.05, planter_count, 2.6,
+			kiosk_edge
+		)
+		if not slot.is_empty():
+			var points: Array = slot["points"]
+			var yaw: float = float(slot["yaw"])
+			var color_offset := prop_rng.randi_range(0, planter_colors.size() - 1)
+			for index in points.size():
+				var point: Vector3 = points[index]
+				blocked.append(point)
+				props.append({
+					"kind": "planter_box",
+					"transform": Transform3D(Basis(Vector3.UP, yaw), point),
+					"color": planter_colors[
+						(color_offset + index) % planter_colors.size()
+					],
+					"accent": Color("#6FA36B"),
+				})
+
+	for index in int(style.get("directory_totems", 0)):
+		var slot := _prop_curb_slot(
+			prop_rng, center, half_x, half_z, blocked, 0.85, 1, 0.0, kiosk_edge
+		)
+		if slot.is_empty():
+			continue
+		var points: Array = slot["points"]
+		var point: Vector3 = points[0]
+		blocked.append(point)
+		var totem_colors: Array = style.get("totem_colors", [Color("#24404D")])
+		props.append({
+			"kind": "directory_totem",
+			"transform": Transform3D(
+				Basis(Vector3.UP, float(slot["yaw"])), point
+			),
+			"color": totem_colors[
+				prop_rng.randi_range(0, totem_colors.size() - 1)
+			],
+			"accent": Color("#8FD3FF"),
+		})
+
+	var bollard_count := int(style.get("bollard_clusters", 0))
+	if bollard_count > 0:
+		var bollard_colors: Array = style.get(
+			"bollard_colors", [Color("#3A5F6E")]
+		)
+		var slot := _prop_curb_slot(
+			prop_rng, center, half_x, half_z, blocked, 0.55, 3, 0.9,
+			kiosk_edge
+		)
+		if not slot.is_empty():
+			var points: Array = slot["points"]
+			var yaw: float = float(slot["yaw"])
+			var color_offset := prop_rng.randi_range(0, bollard_colors.size() - 1)
+			for index in points.size():
+				var point: Vector3 = points[index]
+				blocked.append(point)
+				props.append({
+					"kind": "bollard_cluster",
+					"transform": Transform3D(Basis(Vector3.UP, yaw), point),
+					"color": bollard_colors[
+						(color_offset + index) % bollard_colors.size()
+					],
+					"accent": Color("#8FD3FF"),
+				})
 	return props
 
 
@@ -2084,6 +2245,16 @@ func kilnworks_tower_center() -> Vector3:
 	return _block_center(KILNWORKS_BLOCK.x, KILNWORKS_BLOCK.y)
 
 
+## World position of the Meridian Spire paving where missions stage.
+func meridian_position() -> Vector3:
+	return _block_center(MERIDIAN_BLOCK.x, MERIDIAN_BLOCK.y) + MERIDIAN_ANCHOR_OFFSET
+
+
+## World position of the Meridian Spire's centre.
+func meridian_tower_center() -> Vector3:
+	return _block_center(MERIDIAN_BLOCK.x, MERIDIAN_BLOCK.y)
+
+
 ## Nearest industrial loading bay on one compass side of the stack. The bay
 ## position is the shed's own authored door, so mission beats stay outside the
 ## building and under the canopy no matter which block the hash picked.
@@ -2151,6 +2322,14 @@ func _choose_block_kind(
 		or (i == KILNWORKS_WORKSHOP_BLOCK.x and j == KILNWORKS_WORKSHOP_BLOCK.y)
 	):
 		return "buildings"
+	if i == MERIDIAN_BLOCK.x and j == MERIDIAN_BLOCK.y:
+		return "plaza"
+	if (
+		(i == MERIDIAN_EXCHANGE_BLOCK.x and j == MERIDIAN_EXCHANGE_BLOCK.y)
+		or (i == MERIDIAN_FLOOR_BLOCK.x and j == MERIDIAN_FLOOR_BLOCK.y)
+		or (i == MERIDIAN_CONCOURSE_BLOCK.x and j == MERIDIAN_CONCOURSE_BLOCK.y)
+	):
+		return "buildings"
 
 	var park_chance := 0.03
 	var plaza_chance := 0.02
@@ -2200,6 +2379,13 @@ func _plan_buildings(
 		industrial_layout = "warehouse"
 	elif i == KILNWORKS_WORKSHOP_BLOCK.x and j == KILNWORKS_WORKSHOP_BLOCK.y:
 		industrial_layout = "workshop"
+	var meridian_forced := {}
+	if i == MERIDIAN_EXCHANGE_BLOCK.x and j == MERIDIAN_EXCHANGE_BLOCK.y:
+		meridian_forced = {"archetype": "office", "layout": "reception"}
+	elif i == MERIDIAN_FLOOR_BLOCK.x and j == MERIDIAN_FLOOR_BLOCK.y:
+		meridian_forced = {"archetype": "office", "layout": "open"}
+	elif i == MERIDIAN_CONCOURSE_BLOCK.x and j == MERIDIAN_CONCOURSE_BLOCK.y:
+		meridian_forced = {"archetype": "lobby", "layout": "concourse"}
 	match district:
 		District.DOWNTOWN:
 			_plan_downtown_buildings(result, rect, block_rng, force_focus)
@@ -2207,6 +2393,10 @@ func _plan_buildings(
 			_plan_commercial_buildings(result, rect, block_rng)
 		District.RESIDENTIAL:
 			_plan_residential_buildings(result, rect, block_rng, home_edge)
+		District.MERIDIAN:
+			_plan_meridian_buildings(
+				result, rect, block_rng, meridian_forced
+			)
 		_:
 			_plan_industrial_buildings(
 				result, rect, block_rng, industrial_layout
@@ -2432,6 +2622,146 @@ func _plan_residential_buildings(
 					)
 
 
+## Meridian's massing: cool glass towers with a low annex, or twin towers that
+## leave a public forecourt between them. The three authored frontage blocks
+## put their enterable hall on the Spire-facing edge so the door, the marker,
+## and the kerb all read from the same approach.
+func _plan_meridian_buildings(
+	result: Array[Dictionary],
+	rect: Rect2,
+	rng: RandomNumberGenerator,
+	forced_interior := {}
+) -> void:
+	var center := rect.get_center()
+	var mx := rect.size.x * 0.5 - 3.4
+	var mz := rect.size.y * 0.5 - 3.4
+	var colors := MERIDIAN_COLORS
+	var spire := meridian_tower_center()
+	var toward := spire - Vector3(center.x, 0.0, center.y)
+	var outward := Vector3.ZERO
+	if absf(toward.x) >= absf(toward.z):
+		outward = Vector3(signf(toward.x), 0.0, 0.0)
+	else:
+		outward = Vector3(0.0, 0.0, signf(toward.z))
+	if outward == Vector3.ZERO:
+		outward = Vector3(0.0, 0.0, 1.0)
+
+	if not forced_interior.is_empty():
+		# Frontage hall on the Spire-facing edge, then a taller rear tower.
+		var front_depth := clampf(rng.randf_range(11.0, 14.0), 10.0, mz * 0.92)
+		var front_span := clampf(2.0 * mx * rng.randf_range(0.66, 0.76), 16.0, 2.0 * mx)
+		var front_height := rng.randf_range(64.0, 96.0)
+		var front_color: Color = colors[rng.randi_range(0, colors.size() - 1)]
+		if absf(outward.x) > 0.5:
+			_place_building(
+				result, rect,
+				center.x + outward.x * (mx - front_depth * 0.5),
+				center.y + rng.randf_range(-1.2, 1.2),
+				front_depth, front_span, front_height, front_color,
+				outward, rng, 0.0, false, false, false, false, forced_interior
+			)
+		else:
+			_place_building(
+				result, rect,
+				center.x + rng.randf_range(-1.2, 1.2),
+				center.y + outward.z * (mz - front_depth * 0.5),
+				front_span, front_depth, front_height, front_color,
+				outward, rng, 0.0, false, false, false, false, forced_interior
+			)
+		var rear_depth := clampf(rng.randf_range(9.5, 12.5), 8.5, mz * 0.88)
+		var rear_span := clampf(front_span * rng.randf_range(0.70, 0.84), 12.0, 2.0 * mx)
+		var rear_height := rng.randf_range(92.0, 140.0)
+		var rear_color: Color = colors[rng.randi_range(0, colors.size() - 1)]
+		if absf(outward.x) > 0.5:
+			_place_building(
+				result, rect,
+				center.x - outward.x * (mx - rear_depth * 0.5),
+				center.y + rng.randf_range(-1.5, 1.5),
+				rear_depth, rear_span, rear_height, rear_color,
+				-outward, rng, 0.0
+			)
+		else:
+			_place_building(
+				result, rect,
+				center.x + rng.randf_range(-1.5, 1.5),
+				center.y - outward.z * (mz - rear_depth * 0.5),
+				rear_span, rear_depth, rear_height, rear_color,
+				-outward, rng, 0.0
+			)
+		return
+
+	var twin := rng.randf() < 0.44 and minf(mx, mz) >= 13.0
+	if twin:
+		var gap := 5.0
+		if mx >= mz:
+			var width := clampf((2.0 * mx - gap) * 0.44, 11.0, 20.0)
+			var depth := clampf(2.0 * mz * 0.70, 14.0, 26.0)
+			for side in [-1.0, 1.0]:
+				_place_building(
+					result, rect,
+					center.x + side * (width * 0.5 + gap * 0.5),
+					center.y + rng.randf_range(-1.2, 1.2),
+					width, depth, rng.randf_range(58.0, 140.0),
+					colors[rng.randi_range(0, colors.size() - 1)],
+					Vector3(side, 0.0, 0.0), rng, 0.28
+				)
+		else:
+			var width := clampf(2.0 * mx * 0.70, 16.0, 24.0)
+			var depth := clampf((2.0 * mz - gap) * 0.44, 11.0, 20.0)
+			for side in [-1.0, 1.0]:
+				_place_building(
+					result, rect,
+					center.x + rng.randf_range(-1.2, 1.2),
+					center.y + side * (depth * 0.5 + gap * 0.5),
+					width, depth, rng.randf_range(58.0, 140.0),
+					colors[rng.randi_range(0, colors.size() - 1)],
+					Vector3(0.0, 0.0, side), rng, 0.28
+				)
+		return
+
+	# A single tower on one edge with a low annex across a service court.
+	var annex_depth := clampf(rng.randf_range(7.5, 10.5), 7.0, mz * 0.88)
+	var annex_span := clampf(2.0 * mx * rng.randf_range(0.32, 0.42), 11.0, 2.0 * mx)
+	var tower_depth := clampf(rng.randf_range(11.0, 14.0), 10.0, mz * 0.92)
+	var tower_span := clampf(
+		2.0 * mx * rng.randf_range(0.52, 0.64), 14.0,
+		2.0 * mx - annex_span - 3.0
+	)
+	var tower_height := rng.randf_range(58.0, 140.0)
+	var tower_color: Color = colors[rng.randi_range(0, colors.size() - 1)]
+	var annex_color: Color = colors[rng.randi_range(0, colors.size() - 1)]
+	if absf(outward.x) > 0.5:
+		_place_building(
+			result, rect,
+			center.x + outward.x * (mx - tower_depth * 0.5),
+			center.y + rng.randf_range(-1.5, 1.5),
+			tower_depth, tower_span, tower_height, tower_color,
+			outward, rng, 0.32
+		)
+		_place_building(
+			result, rect,
+			center.x - outward.x * (mx - annex_span * 0.5),
+			center.y + rng.randf_range(-1.5, 1.5),
+			annex_span, annex_depth, rng.randf_range(14.0, 26.0),
+			annex_color, -outward, rng, 0.0
+		)
+	else:
+		_place_building(
+			result, rect,
+			center.x + rng.randf_range(-1.5, 1.5),
+			center.y + outward.z * (mz - tower_depth * 0.5),
+			tower_span, tower_depth, tower_height, tower_color,
+			outward, rng, 0.32
+		)
+		_place_building(
+			result, rect,
+			center.x + rng.randf_range(-1.5, 1.5),
+			center.y - outward.z * (mz - annex_depth * 0.5),
+			annex_span, annex_depth, rng.randf_range(14.0, 26.0),
+			annex_color, -outward, rng, 0.0
+		)
+
+
 func _plan_industrial_buildings(
 	result: Array[Dictionary],
 	rect: Rect2,
@@ -2449,11 +2779,15 @@ func _plan_industrial_buildings(
 		var outward := _cardinal_outward(rng.randi_range(0, 3))
 		var ox := rng.randf_range(-1.5, 1.5)
 		var oz := rng.randf_range(-1.5, 1.5)
+		var forced := (
+			{"archetype": "industrial", "layout": forced_layout}
+			if not forced_layout.is_empty() else {}
+		)
 		_place_building(
 			result, rect, center.x + ox, center.y + oz, width, depth,
 			rng.randf_range(8.0, 18.0),
 			colors[rng.randi_range(0, colors.size() - 1)],
-			outward, rng, 0.12, false, false, false, true, forced_layout
+			outward, rng, 0.12, false, false, false, true, forced
 		)
 		return
 
@@ -2468,7 +2802,10 @@ func _plan_industrial_buildings(
 				rng.randf_range(7.5, 15.0),
 				colors[rng.randi_range(0, colors.size() - 1)],
 				Vector3(0.0, 0.0, 1.0), rng, 0.06, false, false, false, false,
-				forced_layout if side < 0.0 else ""
+				(
+					{"archetype": "industrial", "layout": forced_layout}
+					if side < 0.0 and not forced_layout.is_empty() else {}
+				)
 			)
 	else:
 		var width := clampf(2.0 * mx * 0.70, 12.0, 22.0)
@@ -2480,7 +2817,10 @@ func _plan_industrial_buildings(
 				rng.randf_range(7.5, 15.0),
 				colors[rng.randi_range(0, colors.size() - 1)],
 				Vector3(1.0, 0.0, 0.0), rng, 0.06, false, false, false, false,
-				forced_layout if side < 0.0 else ""
+				(
+					{"archetype": "industrial", "layout": forced_layout}
+					if side < 0.0 and not forced_layout.is_empty() else {}
+				)
 			)
 
 
@@ -2515,7 +2855,7 @@ func _place_building(
 	force_home := false,
 	force_storefront := false,
 	single_lot := false,
-	force_industrial_layout := ""
+	forced_interior := {}
 ) -> Dictionary:
 	var width_clamped := clampf(width, 2.0, rect.size.x - 1.0)
 	var depth_clamped := clampf(depth, 2.0, rect.size.y - 1.0)
@@ -2529,16 +2869,21 @@ func _place_building(
 	)
 	if footprint.intersects(SAFEHOUSE_LOT):
 		return {}
-	var building := _make_building(
-		Vector3(x, 0.12, z), width_clamped, depth_clamped, height,
-		color, _district_for(0, 0), rng, false
-	)
-	# `_make_building` only needs a district for its palette and window style;
-	# use the block's district rather than the placeholder above.
-	building["district"] = _district_for(
+	var district := _district_for(
 		nearest_axis_index(BLOCK_CENTERS_X, rect.get_center().x),
 		nearest_axis_index(BLOCK_CENTERS_Z, rect.get_center().y)
 	)
+	# Legacy districts keep their historical Residential style argument so
+	# their RNG stream and facades do not change. Meridian is new content and
+	# needs the real district so its curtain-wall styling applies.
+	var model_district := (
+		district if district == District.MERIDIAN else _district_for(0, 0)
+	)
+	var building := _make_building(
+		Vector3(x, 0.12, z), width_clamped, depth_clamped, height,
+		color, model_district, rng, false
+	)
+	building["district"] = district
 	building["outward"] = outward
 	if force_storefront or force_focus or force_home:
 		if (building["storefront"] as Dictionary).is_empty():
@@ -2547,24 +2892,24 @@ func _place_building(
 				"color": color.darkened(rng.randf_range(0.28, 0.48)),
 				"seed": rng.randi(),
 			}
-	var district := int(building["district"])
 	if district == District.INDUSTRIAL:
 		_plan_industrial_kit(building, outward, rect, single_lot)
 	# Keep the old draw order for every lot so the rest of the block's RNG
 	# sequence stays put. Industry only enters through the two authored
 	# Kilnworks frontages, never through the generic enterable roll.
 	var want_enterable := force_focus or force_home
+	var forced := not forced_interior.is_empty()
 	if not want_enterable:
 		var enterable_roll := rng.randf()
 		want_enterable = (
-			not force_industrial_layout.is_empty()
+			forced
 			or (
 				district != District.INDUSTRIAL
 				and enterable_roll < enterable_chance
 			)
 		)
 	var storefront := building["storefront"] as Dictionary
-	if want_enterable and district == District.INDUSTRIAL and storefront.is_empty():
+	if want_enterable and (district == District.INDUSTRIAL or forced) and storefront.is_empty():
 		storefront = {
 			"height": rng.randf_range(3.0, 3.9),
 			"color": color.darkened(rng.randf_range(0.28, 0.48)),
@@ -2587,7 +2932,7 @@ func _place_building(
 			building["industrial"] = kept
 		enterable_buildings.append(_attach_interior(
 			building, outward, district, rng, force_focus, force_home,
-			force_industrial_layout
+			forced_interior
 		))
 	result.append(building)
 	return building
@@ -2816,7 +3161,7 @@ func _attach_interior(
 	rng: RandomNumberGenerator,
 	is_focus: bool,
 	force_home := false,
-	force_industrial_layout := ""
+	forced_interior := {}
 ) -> Dictionary:
 	var size: Vector3 = building["size"]
 	var base: Vector3 = building["center"]
@@ -2835,10 +3180,13 @@ func _attach_interior(
 	var archetype := "shop"
 	if district == District.RESIDENTIAL:
 		archetype = "lobby"
-	elif district == District.DOWNTOWN:
+	elif district == District.DOWNTOWN or district == District.MERIDIAN:
 		archetype = "office"
 	elif district == District.INDUSTRIAL:
 		archetype = "industrial"
+	var forced_archetype := String(forced_interior.get("archetype", ""))
+	if not forced_archetype.is_empty():
+		archetype = forced_archetype
 	# Shops get a proper recessed entry alcove; offices, lobbies, and yard
 	# rooms a shallower one. The cell builds the reveals and soffit from this.
 	var door_recess := 0.55
@@ -2854,7 +3202,7 @@ func _attach_interior(
 	elif archetype == "office":
 		layout = "reception" if is_focus else ["reception", "open"][interior_seed % 2]
 	elif archetype == "industrial":
-		layout = force_industrial_layout
+		layout = String(forced_interior.get("layout", ""))
 		if layout.is_empty():
 			layout = ["warehouse", "workshop"][interior_seed % 2]
 	elif force_home:
@@ -2873,6 +3221,9 @@ func _attach_interior(
 			layout = "club"
 		elif lowline_roll == 1:
 			layout = "hotel"
+	var forced_layout := String(forced_interior.get("layout", ""))
+	if not forced_layout.is_empty():
+		layout = forced_layout
 	# A subset of wide frontages gets a real upper floor. The first tier must
 	# carry a stair rise plus a room and its top slab; home halls are skipped
 	# because their rear furniture already occupies the stair strip.
@@ -2882,6 +3233,7 @@ func _attach_interior(
 	var upper := {}
 	if (
 		layout != "home"
+		and layout != "concourse"
 		and archetype != "industrial"
 		and room_width >= 6.0
 		and room_depth >= 6.5
@@ -3066,6 +3418,17 @@ func _make_building(
 	)
 	var warm_chance := 0.34
 	var cool_chance := 0.28
+	if district == District.MERIDIAN:
+		# Meridian reads as a glass-and-steel business quarter: tight curtain
+		# wall bays, a cool interior light mix, and no residential balconies.
+		window_style = 2
+		window_width = 1.45
+		window_height = 1.95
+		spacing = 1.8
+		floor_height = 3.3
+		density = minf(0.92, density + 0.06)
+		warm_chance = 0.20
+		cool_chance = 0.52
 	if district == District.DOWNTOWN or district == District.COMMERCIAL:
 		var style_roll := block_rng.randf()
 		if style_roll < 0.30:
@@ -3099,6 +3462,8 @@ func _make_building(
 			balcony_chance = 0.10
 		District.DOWNTOWN:
 			balcony_chance = 0.02
+		District.MERIDIAN:
+			balcony_chance = 0.0
 
 	var windows := {
 		"seed": block_rng.randi(),
@@ -3564,7 +3929,11 @@ func _plan_neon(
 		"color": color,
 	}]
 
-	if district == District.DOWNTOWN or district == District.COMMERCIAL:
+	if (
+		district == District.DOWNTOWN
+		or district == District.COMMERCIAL
+		or district == District.MERIDIAN
+	):
 		var strips := block_rng.randi_range(1, 2)
 		for strip in strips:
 			var side := -1.0 if strip % 2 == 0 else 1.0
@@ -3623,7 +3992,10 @@ func _create_materials() -> void:
 	_materials["water"] = water
 
 	# Pre-create every district colour so cells only ever share materials.
-	for colors in [DOWNTOWN_COLORS, COMMERCIAL_COLORS, RESIDENTIAL_COLORS, INDUSTRIAL_COLORS]:
+	for colors in [
+		DOWNTOWN_COLORS, COMMERCIAL_COLORS, RESIDENTIAL_COLORS,
+		INDUSTRIAL_COLORS, MERIDIAN_COLORS,
+	]:
 		for color in colors:
 			_building_material(color)
 
@@ -3830,6 +4202,11 @@ func plan_cell(coord: Vector2i) -> CityCellPlan:
 			var stack_center: Vector3 = kiln_stack["center"]
 			if plan.rect.has_point(Vector2(stack_center.x, stack_center.z)):
 				plan.kiln_stack = kiln_stack
+		var meridian_spire: Dictionary = block.get("meridian_spire", {})
+		if not meridian_spire.is_empty():
+			var spire_center: Vector3 = meridian_spire["center"]
+			if plan.rect.has_point(Vector2(spire_center.x, spire_center.z)):
+				plan.meridian_spire = meridian_spire
 
 		var furniture: Dictionary = block["furniture"]
 		_clip_furniture(plan.hydrants, furniture["hydrants"], plan.rect)

@@ -88,6 +88,30 @@ const CONTACTS := [
 			+ "missed hand-offs and lost paperwork do not."
 		),
 	},
+	{
+		"id": "sable",
+		"name": "Sable",
+		"role": "Broker",
+		"start_trust": 6,
+		"summary": "Meridian trades and the exchange floor.",
+		"detail": (
+			"Sable works the Meridian exchange and pays for positions closed "
+			+ "quietly. Delivered ledgers and clean floor hand-offs build trust; "
+			+ "missed windows and blown timers do not."
+		),
+	},
+	{
+		"id": "ivo",
+		"name": "Ivo",
+		"role": "Concierge",
+		"start_trust": 8,
+		"summary": "Meridian concourse keys and tower errands.",
+		"detail": (
+			"Ivo keeps the Meridian concourse running and knows every service "
+			+ "door in the Spire. Returned keys and quiet errands build trust; "
+			+ "blown hand-offs and lost parcels do not."
+		),
+	},
 ]
 
 const TIERS := [

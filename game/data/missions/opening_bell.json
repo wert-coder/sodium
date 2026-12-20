@@ -1,0 +1,145 @@
+{
+  "id": "opening_bell",
+  "title": "Opening Bell",
+  "giver": "Sable",
+  "reward": 1500,
+  "complete_objective": "Contract closed\nThe exchange opens clean.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Sable",
+      "text": "The Meridian exchange opens at nine, and a position sheet is sitting on the wrong desk. Walk it to the Spire gate before the bell, and don't read the numbers.",
+      "voice": "sable_opening_bell_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Sable",
+      "text": "Gate paving, south of the Spire. You'll see the directory totem and the planter run.",
+      "voice": "sable_opening_bell_meet"
+    },
+    {
+      "at": "sheet",
+      "speaker": "Sable",
+      "text": "Lift the position sheet from the exchange — keep it clean and keep moving.",
+      "voice": "sable_opening_bell_sheet"
+    },
+    {
+      "at": "drop",
+      "speaker": "Sable",
+      "text": "Deliver the position sheet to the Spire gate — I'll be waiting.",
+      "voice": "sable_opening_bell_drop"
+    },
+    {
+      "at": "leave",
+      "speaker": "Sable",
+      "text": "That's the run. Get back to the safehouse.",
+      "voice": "sable_opening_bell_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Sable",
+      "text": "Sheet's at the gate and the bell's still mine. Good.",
+      "voice": "sable_opening_bell_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Sable at the Spire gate",
+      "prompt": "{interact} — Talk to Sable",
+      "toast": "Sable: the position sheet is at the exchange",
+      "sound": "ui_confirm",
+      "position": [
+        267.62,
+        0.14,
+        -152.0
+      ],
+      "anchor": "meridian_gate",
+      "radius": 3.5,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "sheet",
+      "objective": "Lift the position sheet from the exchange",
+      "prompt": "{interact} — Take position sheet",
+      "toast": "Position sheet secured",
+      "sound": "ui_confirm",
+      "position": [
+        226.35,
+        0.2,
+        -162.0
+      ],
+      "anchor": "meridian_exchange",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 150.0,
+      "heat": 5.0,
+      "approaches": [
+        {
+          "id": "sheet_desk",
+          "objective": "Lift the sheet from the exchange desk",
+          "prompt": "{interact} — Take position sheet",
+          "toast": "Position sheet secured",
+          "position": [
+            226.35,
+            0.2,
+            -162.0
+          ],
+          "anchor": "meridian_exchange",
+          "radius": 3.0,
+          "time_limit": 150.0,
+          "heat": 5.0
+        },
+        {
+          "id": "sheet_kerb",
+          "objective": "Lift the sheet from the exchange kerb",
+          "prompt": "{interact} — Lift position sheet",
+          "toast": "Sheet lifted from the kerb",
+          "position": [
+            235.0,
+            0.14,
+            -162.0
+          ],
+          "anchor": "meridian_exchange_kerb",
+          "radius": 3.0,
+          "time_limit": 120.0,
+          "heat": 3.0
+        }
+      ]
+    },
+    {
+      "id": "drop",
+      "objective": "Deliver the position sheet to the Spire gate",
+      "prompt": "{interact} — Hand over position sheet",
+      "toast": "Position sheet at the gate",
+      "sound": "ui_confirm",
+      "position": [
+        267.62,
+        0.14,
+        -152.0
+      ],
+      "anchor": "meridian_gate",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 140.0,
+      "heat": 4.0
+    },
+    {
+      "id": "leave",
+      "objective": "Get back to the safehouse",
+      "prompt": "{interact} — Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [
+        0.0,
+        0.2,
+        34.5
+      ],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

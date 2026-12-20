@@ -93,7 +93,15 @@ func _check_tier_math() -> void:
 	_check(PoliceDirector.district_name(0) == "DOWNTOWN", "downtown district name resolves")
 	_check(PoliceDirector.district_name(2) == "ASH ROW", "Ash Row district name resolves")
 	_check(PoliceDirector.district_name(3) == "KILNWORKS", "Kilnworks district name resolves")
+	_check(PoliceDirector.district_name(4) == "MERIDIAN", "Meridian district name resolves")
 	_check(PoliceDirector.district_name(9) == "UNKNOWN", "invalid district name is rejected")
+	_check(
+		PoliceDirector.DISTRICT_NAMES.size() == 5
+		and PoliceDirector.RESPONDER_COUNTS.size() == 5
+		and PoliceDirector.CRUISER_COUNTS.size() == 5,
+		"every district table carries a Meridian entry"
+	)
+	_check(director.heat.size() == 5, "the director tracks heat in all five districts")
 	_check(PoliceDirector.state_name(0) == "CALM", "calm state name resolves")
 	_check(PoliceDirector.state_name(1) == "INVESTIGATING", "alert state name resolves")
 	_check(PoliceDirector.state_name(3) == "LOCKDOWN", "lockdown state name resolves")
@@ -128,7 +136,10 @@ func _check_officers() -> void:
 	var rigged := true
 	for officer in director.officers:
 		_check(officer.graph == city.sidewalk_graph, "%s shares the sidewalk graph" % officer.name)
-		if officer.home_district < 0 or officer.home_district > 3:
+		if (
+			officer.home_district < 0
+			or officer.home_district > CityGenerator.District.MERIDIAN
+		):
 			all_on_graph = false
 		if officer.patrol_nodes.is_empty():
 			all_on_graph = false
@@ -255,6 +266,22 @@ func _check_heat_reporting() -> void:
 	_check(
 		director.get_heat(CityGenerator.District.INDUSTRIAL) == PoliceDirector.GUNSHOT_HEAT,
 		"heat lands in the district where the crime happened"
+	)
+	var meridian := city.block_center(20, 12)
+	_check(
+		city.district_at_world(meridian) == CityGenerator.District.MERIDIAN,
+		"the Spire block resolves to Meridian"
+	)
+	director.clear_heat()
+	director.report_gunshot(meridian)
+	_check(
+		director.get_heat(CityGenerator.District.MERIDIAN)
+		== PoliceDirector.GUNSHOT_HEAT,
+		"heat lands in Meridian when the crime happens there"
+	)
+	_check(
+		director.tier_for(CityGenerator.District.MERIDIAN) == 1,
+		"a Meridian gunshot enters patrol alert"
 	)
 	director.clear_heat()
 	await _wait_physics(1)

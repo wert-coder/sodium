@@ -2,7 +2,7 @@ extends Node
 ## Story act 1 acceptance probe for E6-4.
 ##
 ## Exercises act schema validation, the story director's chapter and beat
-## sequencing over the twenty-contract catalog, narration queueing behind
+## sequencing over the thirty-contract catalog, narration queueing behind
 ## contract dialogue, VO cue hooks, HUD strip and phone STORY tab, one-time
 ## reward, save/load round-trip, legacy-save reconciliation, and invalid content
 ## rejection. Run:

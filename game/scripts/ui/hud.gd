@@ -899,7 +899,7 @@ class VitalsIcon extends Control:
 
 ## Switches the police readout to the district the player is standing in.
 func set_police_district(district: int) -> void:
-	_police_district = clampi(district, 0, 3)
+	_police_district = clampi(district, 0, PoliceDirector.DISTRICT_NAMES.size() - 1)
 	_refresh_police()
 
 

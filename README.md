@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.6 — Content build (in progress); twenty authored contracts with dialogue, story act 1 *The Clearing House* with a three-chapter arc and a one-time $2,500 payout, a two-station car radio, district-scale city with PBR materials, Ash Row's second district and clock tower, Kilnworks' third district and brick stack, five drivable vehicle classes including a motorbike, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and six contacts with saved trust playable
+**Status:** Milestone 0.8 — Content build (in progress); thirty authored contracts with dialogue, story act 1 *The Clearing House* with a three-chapter arc and a one-time $2,500 payout, a two-station car radio, district-scale city with PBR materials, Ash Row's clock tower, Kilnworks' brick stack, Meridian's glass Spire, five drivable vehicle classes including a motorbike, layered ambience, melee, world reactions, first-person firearms, cover, police response, wanted-level pursuit cruisers, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and eight contacts with saved trust playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/sodium/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
@@ -12,9 +12,9 @@
 Sodium is an independent open-world game set in Nightfall City, inspired by the *structure* of
 classic crime sandboxes: a dense city, drivable vehicles, pedestrian life, missions, and the
 freedom to ignore all of it. The current build is a **district-scale city** — 31 × 31 blocks across
-about 1.66 km, with downtown, commercial (Lowline), residential (Ash Row), and industrial
-neighbourhoods, PBR streets and facades, streamed interiors, a living crowd, and layered city
-audio.
+about 1.66 km, with downtown, commercial (Lowline), residential (Ash Row), industrial
+(Kilnworks), and corporate (Meridian) neighbourhoods, PBR streets and facades, streamed interiors,
+a living crowd, and layered city audio.
 
 ---
 
@@ -62,7 +62,7 @@ notarisation remain release-time work. See [demo-build.md](docs/05-production/de
 # Headless integration test (551 checks: missions, checkpoints, save slots, autosave, minimap/map, shop map glyphs, signals, economy, vehicles, directional damage and skid audio, courier/theft/shakedown runs, traffic detours and pedestrian safety, pedestrian LOD, curbs, streaming, melee/firearm/police wiring, shop/garage/used-car/courier/chop-shop/shakedown wiring, carjacking, pedestrian targets, positional combat audio, cruiser sirens and map blips, hitmarker, audio, radio, settings, controller input and glyphs)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/smoke_test.tscn
 
-# World acceptance (990 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors including Lowline club and hotel lobbies, landmark signage, the Ash Row clock tower and anchors, Kilnworks' stack and dock anchors, industrial yard rooms, street furniture, Lowline poster columns/newspaper boxes/bike racks/utility cabinets/sandwich boards, Ash Row wheelie bins/notice boards/post boxes, Kilnworks oil drums/pallet stacks/tyre stacks, contract desk, six contacts, twenty-contract catalog/progression, mission dialogue, branching approaches, phone, and the save round-trip)
+# World acceptance (1,109 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors including Lowline club and hotel lobbies, landmark signage, the Ash Row clock tower and anchors, Kilnworks' stack and dock anchors, industrial yard rooms, the Meridian Spire, exchange, trading floor, and concourse anchors, street furniture, Lowline poster columns/newspaper boxes/bike racks/utility cabinets/sandwich boards, Ash Row wheelie bins/notice boards/post boxes, Kilnworks oil drums/pallet stacks/tyre stacks, Meridian planter boxes/directory totems/bollard clusters, contract desk, eight contacts, thirty-contract catalog/progression, mission dialogue, branching approaches, phone, and the save round-trip)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
 
 # Economy acceptance (684 checks: shop panel rows/refusals, multi-box ammo quantities and reserve cap, repair/repaint/recovery rows, garage transactions, vehicle condition, real driveway approach, curb/wall crash damage, used-car purchase, owned-condition save/load, missing-garage fallback, courier board/timer/payout/persistence, theft job/alarm/lock-up/persistence, shakedown pressure/payout/persistence, contact trust changes/save/load, safehouse rest, prompt precedence, ammo save/load)
@@ -80,7 +80,7 @@ notarisation remain release-time work. See [demo-build.md](docs/05-production/de
 # Cover acceptance (48 checks: low/high classification, sight lines, scoring, agent states, drill wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/cover_test.tscn
 
-# Police acceptance (254 checks: per-district heat, thresholds, decay, delayed radio dispatch, patrol/investigate/search/chase, three liveries and duty kit, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, crew deployment and the twelve-officer roster cap, shunted-cruiser spin cap, siren lifecycle, lockdown roadblock, persistent cruiser wrecks, capped knockback, HUD including the Ash Row and Kilnworks district names, main wiring)
+# Police acceptance (256 checks: per-district heat, thresholds, decay, delayed radio dispatch, patrol/investigate/search/chase, three liveries and duty kit, baton/pistol combat, aim wind-up, accuracy falloff, misses, cover, officer health/down/revive, loot drops, pursuit cruisers that close and hold, crew deployment and the twelve-officer roster cap, shunted-cruiser spin cap, siren lifecycle, lockdown roadblock, persistent cruiser wrecks, capped knockback, HUD including the Ash Row, Kilnworks, and Meridian district names and the five-district heat tables, main wiring)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/police_test.tscn
 
 # Ambient events acceptance (54 checks: deterministic scheduling, road/sidewalk staging, scripted race and breakdown motion, mugging interrupt and reward, single-event gating, actor cleanup)
@@ -89,7 +89,7 @@ notarisation remain release-time work. See [demo-build.md](docs/05-production/de
 # Radio acceptance (131 checks: two-station registry, generated idents and six tracks, Radio bus/send, enter/exit and cross-car resume, power persistence, station cycling and per-station memory, track/ident sequencing and wrap, HUD readout, tree pause, slider, pause-menu station row, save exclusion, death cleanup)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/radio_test.tscn
 
-# Story act 1 acceptance (249 checks: act schema validation and malformed-content rejection, chapter and beat sequencing across all twenty contracts, narration queueing behind contract dialogue, VO cue hooks with silent fallback, HUD story strip and story notifications, phone STORY tab, $2,500 one-time reward and epilogue, save/load round-trip, duplicate-completion idempotency, and legacy-save reconciliation)
+# Story act 1 acceptance (249 checks: act schema validation and malformed-content rejection, chapter and beat sequencing across all thirty contracts, narration queueing behind contract dialogue, VO cue hooks with silent fallback, HUD story strip and story notifications, phone STORY tab, $2,500 one-time reward and epilogue, save/load round-trip, duplicate-completion idempotency, and legacy-save reconciliation)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/story_test.tscn
 
 # Vehicle damage acceptance (196 checks: wear curves, power/top-speed/brake loss, steering pull, smoke levels, stall/restart, HUD engine states, generated stall/restart audio, directional repair, car-to-car closing speed/push/spin, a live two-car shunt, traffic-subclass response, driverless crash recovery, owned-car wreck recovery, and damage persistence)
@@ -232,9 +232,13 @@ for deadzones, sensitivity, and the full binding table.
 | --- |
 | ![A tall brick stack with two shorter flues rising above a brick boiler house on the Kilnworks plaza at dusk, with the HUD labelled KILNWORKS · CALM and the Night Shift objective](docs/media/screenshot-kilnworks.png) |
 
+| Meridian Spire | Meridian concourse |
+| --- | --- |
+| ![The slender 168 m Meridian Spire rising above the surrounding towers in daylight, with the HUD labelled MERIDIAN · CALM and the Opening Bell objective](docs/media/screenshot-meridian.png) | ![Inside the Meridian transit concourse, a wide information desk sits before the elevator while a plant stands to the right, with the HUD labelled MERIDIAN · CALM and the Ask about work prompt](docs/media/screenshot-interior-concourse.png) |
+
 | Park | Full city map |
 | --- | --- |
-| ![Park with grass, crossed paths, trees, benches, and planters surrounded by buildings](docs/media/screenshot-park.png) | ![Full city map with the street plan, district labels for Ash Row, Lowline, Downtown, and Kilnworks, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
+| ![Park with grass, crossed paths, trees, benches, and planters surrounded by buildings](docs/media/screenshot-park.png) | ![Full city map with the street plan, district labels for Ash Row, Lowline, Meridian, Downtown, and Kilnworks, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
 
 | Shopfront | Inside the shop |
 | --- | --- |
@@ -314,11 +318,11 @@ for deadzones, sensitivity, and the full binding table.
 
 | Phone contracts |
 | --- |
-| ![Phone open to the CONTRACTS tab with a header reading 20 CONTRACTS · 6 CONTACTS · 3 MESSAGES and five tabs (CONTRACTS 20, JOBS 3, STORY 1, CONTACTS 6, MESSAGES 3), showing First Job complete, The Short Straw available to start, and the next contracts locked, above the city-map and close actions](docs/media/screenshot-phone.png) |
+| ![Phone open to the CONTRACTS tab with a header reading 30 CONTRACTS · 8 CONTACTS · 3 MESSAGES and five tabs (CONTRACTS 30, JOBS 3, STORY 1, CONTACTS 8, MESSAGES 3), showing First Job complete, The Short Straw available to start, and the next contracts locked, above the city-map and close actions](docs/media/screenshot-phone.png) |
 
 | Phone story act |
 | --- |
-| ![Phone open to the STORY tab with five tabs (CONTRACTS 20, JOBS 3, STORY 1, CONTACTS 6, MESSAGES 3), showing Act 1 The Clearing House, its tagline and summary, REWARD $2,500 · ON COMPLETION, chapter one First Mile COMPLETE at 5/5 beats, and chapter two The Rent Roll ACTIVE at 2/5 beats with the latest Narrator thread](docs/media/screenshot-story.png) |
+| ![Phone open to the STORY tab with five tabs (CONTRACTS 30, JOBS 3, STORY 1, CONTACTS 8, MESSAGES 3), showing Act 1 The Clearing House, its tagline and summary, REWARD $2,500 · ON COMPLETION, chapter one First Mile COMPLETE at 5/5 beats, and chapter two The Rent Roll ACTIVE at 2/5 beats with the latest Narrator thread](docs/media/screenshot-story.png) |
 
 | Car radio — SODIUM FM | Car radio — KILN FM |
 | --- | --- |
@@ -338,7 +342,7 @@ for deadzones, sensitivity, and the full binding table.
 
 | Controller glyphs | Full city map |
 | --- | --- |
-| ![Gamepad HUD showing stick, trigger, and face-button prompts](docs/media/screenshot-gamepad.png) | ![Full city map with the street plan, district labels for Ash Row, Lowline, Downtown, and Kilnworks, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
+| ![Gamepad HUD showing stick, trigger, and face-button prompts](docs/media/screenshot-gamepad.png) | ![Full city map with the street plan, district labels for Ash Row, Lowline, Meridian, Downtown, and Kilnworks, player, objective, cars, safehouse, and legend](docs/media/screenshot-map.png) |
 
 Captured from the current build with the in-project screenshot harness.
 
@@ -396,25 +400,25 @@ the issue tracker, pull requests, CI, and release assets.
   and condition are saved; legacy saves resolve to the sedan. The safehouse itself restores
   health, clears heat, and autosaves; ammo is saved with the player, and loading returns the owned
   car to its lot
-- Six contacts with relationship state: Rosa the fixer, Kade the fence, Mara the landlady,
-  Nell the bookkeeper, Hollis the Kilnworks foreman, and Wren the rail clerk start at 12, 8, 10,
-  6, 9, and 7 trust. Delivering parcels and finishing missions build Rosa; handing over cars and
+- Eight contacts with relationship state: Rosa the fixer, Kade the fence, Mara the landlady,
+  Nell the bookkeeper, Hollis the Kilnworks foreman, Wren the rail clerk, Sable the Meridian
+  broker, and Ivo the Spire concierge start at 12, 8, 10, 6, 9, 7, 6, and 8 trust. Delivering parcels and finishing missions build Rosa; handing over cars and
   collecting debts build Kade, while expiries and blown runs cost 2. Ash Row contracts credit Mara
-  or Nell through each mission's authored `giver`, and Kilnworks contracts credit Hollis or Wren,
-  so a payout cannot be counted twice. Trust clamps to 100 and reads as `STRANGER`, `KNOWN`,
+  or Nell through each mission's authored `giver`, Kilnworks contracts credit Hollis or Wren, and
+  Meridian contracts credit Sable or Ivo, so a payout cannot be counted twice. Trust clamps to 100 and reads as `STRANGER`, `KNOWN`,
   `TRUSTED`, or `INNER CIRCLE`, and saves with the game. The contract desk's `CONTACTS` tab shows
   every score, the next threshold, lifetime completed/failed counts, and the last reason; a tier
   reached during a job is recorded in the notification log without replacing the job's own payout
   or failure toast
 - Phone (`P`): a paused device with `CONTRACTS`, `JOBS`, `STORY`, `CONTACTS`, and `MESSAGES` tabs.
-  Contracts list the twenty authored missions in order with status, giver, steps, and pay; an
+  Contracts list the thirty authored missions in order with status, giver, steps, and pay; an
   available contract starts from the phone. Jobs mirror the three side jobs with status, distance,
   and pay; the story tab shows the act title, tagline, summary, reward state, chapter cards with
   ACTIVE/COMPLETE/LOCKED status, beat progress, the latest narrator thread, and the epilogue once
   complete; contacts show each trust bar, tier, next threshold, lifetime counts, and last reason;
   messages list the notification feed newest first. A city-map shortcut closes the phone into the
   full map, and the pause menu exposes the phone for controller users
-- Story act 1 — *The Clearing House*: a data-driven narrative layer over the twenty-contract
+- Story act 1 — *The Clearing House*: a data-driven narrative layer over the thirty-contract
   catalog. Three chapters — First Mile (Lowline, closes on Last Light), The Rent Roll (Ash Row,
   closes on Clock Out), and The Closing Book (Kilnworks, closes on Closing Book) — carry fifteen
   authored narration beats plus an epilogue, each with a logical VO cue hook and a silent-subtitle
@@ -441,14 +445,16 @@ the issue tracker, pull requests, CI, and release assets.
   Arrests and PIT manoeuvres are not
   part of this pass
 - Procedurally generated 31 × 31-block city (~1.66 km) with an authored irregular street plan:
-  block widths run 34–47 m and roads 9.5–21.5 m, with a surveyed district table for four
+  block widths run 34–47 m and roads 9.5–21.5 m, with a surveyed district table for five
   districts, tiered buildings, lit window grids, ground-floor storefronts, rooftop props, neon,
   parks, plazas, roads, sidewalks, a full day-night cycle, five weather states, wet-grip handling,
   and rain puddles. The west and north residential terraces are Ash Row: working rowhouses around
   the 43.5 m Ash Clock tower, with wheelie bins, notice boards, post boxes, bike racks, and
   utility cabinets on its kerbs. The east and south rail belt is Kilnworks: working sheds around
   a 68 m brick stack, with oil drums, pallet stacks, and tyre stacks on its kerbs, plus a
-  warehouse and workshop you can walk into
+  warehouse and workshop you can walk into. The north-east belt is Meridian: glass towers around
+  a 168 m Spire, with clipped planters, directory totems, and bollard clusters on its paving,
+  plus an exchange reception, trading floor, and transit concourse you can enter
 - Time-and-weather schedules: rush-hour commuters hurry, nightlife lingers, rain sends the crowd
   indoors and shrinks the visible ring, and traffic flow follows the clock and road wetness
 - Layered city ambience: day and night traffic beds crossfade through dawn and dusk, rain and
@@ -458,10 +464,11 @@ the issue tracker, pull requests, CI, and release assets.
 - Shared humanoid animation state machine: idle, walk, run, aim, hit, and death resolve from real
   speed and combat state with hysteresis; the player and crowd scale their walk cycles and lean
   into a run while guards, flinches, knockdowns, and respawns blend cleanly
-- 576 enterable ground-floor frontages across four archetypes and eleven floor plans (including a
-  Lowline club, hotel lobbies, and Kilnworks' warehouse and workshop), with real carved doorways,
-  batched furniture, practical lighting, and eleven climbable upper floors dressed
-  as apartments or workrooms; seven shops carry a mixed-use dwelling above them
+- 577 enterable ground-floor frontages across four archetypes and twelve floor plans (including a
+  Lowline club, hotel lobbies, Kilnworks' warehouse and workshop, and Meridian's exchange
+  reception, open trading floor, and concourse), with real carved doorways, batched furniture,
+  practical lighting, and twelve climbable upper floors dressed as apartments or workrooms; seven
+  shops carry a mixed-use dwelling above them
 - Static city content streamed in 196 128 m cells with asynchronous planning, hysteresis, and a
   7 ms p95 frame budget; batched building masses and streetlight fixtures keep resident cells at
   149–201 nodes and 12–15 practicals, while cars, pedestrians, signals, and mission markers persist

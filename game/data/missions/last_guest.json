@@ -1,0 +1,145 @@
+{
+  "id": "last_guest",
+  "title": "Last Guest",
+  "giver": "Ivo",
+  "reward": 1850,
+  "complete_objective": "Contract closed\nThe last guest checks in.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Ivo",
+      "text": "Last guest ledger of the night is on the exchange desk. Bring it to the concourse before I lock the doors and you'll have done me a real favour.",
+      "voice": "ivo_last_guest_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Ivo",
+      "text": "Spire gate, then the concourse. The tower lights will be down by the time you're done.",
+      "voice": "ivo_last_guest_meet"
+    },
+    {
+      "at": "ledger",
+      "speaker": "Ivo",
+      "text": "Take the guest ledger from the exchange — keep it clean and keep moving.",
+      "voice": "ivo_last_guest_ledger"
+    },
+    {
+      "at": "deliver",
+      "speaker": "Ivo",
+      "text": "Deliver the guest ledger to the concourse — I'll be waiting.",
+      "voice": "ivo_last_guest_deliver"
+    },
+    {
+      "at": "leave",
+      "speaker": "Ivo",
+      "text": "That's the run. Get back to the safehouse.",
+      "voice": "ivo_last_guest_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Ivo",
+      "text": "Ledger's in, doors are locked, and the Spire can go dark. Good night.",
+      "voice": "ivo_last_guest_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Ivo at the Spire gate",
+      "prompt": "{interact} — Talk to Ivo",
+      "toast": "Ivo: the guest ledger is at the exchange",
+      "sound": "ui_confirm",
+      "position": [
+        267.62,
+        0.14,
+        -152.0
+      ],
+      "anchor": "meridian_gate",
+      "radius": 3.5,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "ledger",
+      "objective": "Take the guest ledger from the exchange",
+      "prompt": "{interact} — Take guest ledger",
+      "toast": "Guest ledger secured",
+      "sound": "ui_confirm",
+      "position": [
+        226.35,
+        0.2,
+        -162.0
+      ],
+      "anchor": "meridian_exchange",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 150.0,
+      "heat": 6.0,
+      "approaches": [
+        {
+          "id": "guest_desk",
+          "objective": "Take the ledger from the exchange desk",
+          "prompt": "{interact} — Take guest ledger",
+          "toast": "Guest ledger secured",
+          "position": [
+            226.35,
+            0.2,
+            -162.0
+          ],
+          "anchor": "meridian_exchange",
+          "radius": 3.0,
+          "time_limit": 150.0,
+          "heat": 6.0
+        },
+        {
+          "id": "guest_kerb",
+          "objective": "Take the ledger from the exchange kerb",
+          "prompt": "{interact} — Lift guest ledger",
+          "toast": "Ledger lifted from the kerb",
+          "position": [
+            235.0,
+            0.14,
+            -162.0
+          ],
+          "anchor": "meridian_exchange_kerb",
+          "radius": 3.0,
+          "time_limit": 120.0,
+          "heat": 4.0
+        }
+      ]
+    },
+    {
+      "id": "deliver",
+      "objective": "Deliver the guest ledger to the concourse",
+      "prompt": "{interact} — Hand over guest ledger",
+      "toast": "Guest ledger at the concourse",
+      "sound": "ui_confirm",
+      "position": [
+        267.62,
+        0.2,
+        -114.35
+      ],
+      "anchor": "meridian_concourse",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 140.0,
+      "heat": 5.0
+    },
+    {
+      "id": "leave",
+      "objective": "Get back to the safehouse",
+      "prompt": "{interact} — Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [
+        0.0,
+        0.2,
+        34.5
+      ],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

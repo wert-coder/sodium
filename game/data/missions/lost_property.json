@@ -1,0 +1,145 @@
+{
+  "id": "lost_property",
+  "title": "Lost Property",
+  "giver": "Ivo",
+  "reward": 1750,
+  "complete_objective": "Contract closed\nThe case comes home.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Ivo",
+      "text": "A guest's case never made it from the trading floor. Find it and bring it to the concourse. No report, no forms, no questions.",
+      "voice": "ivo_lost_property_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Ivo",
+      "text": "Concourse information desk. The housekeeping cart is already waiting.",
+      "voice": "ivo_lost_property_meet"
+    },
+    {
+      "at": "case",
+      "speaker": "Ivo",
+      "text": "Recover the lost case from the trading floor — keep it clean and keep moving.",
+      "voice": "ivo_lost_property_case"
+    },
+    {
+      "at": "return",
+      "speaker": "Ivo",
+      "text": "Return the lost case to the concourse — I'll be waiting.",
+      "voice": "ivo_lost_property_return"
+    },
+    {
+      "at": "leave",
+      "speaker": "Ivo",
+      "text": "That's the run. Get back to the safehouse.",
+      "voice": "ivo_lost_property_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Ivo",
+      "text": "The guest has their case and I have my evening. Well done.",
+      "voice": "ivo_lost_property_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Ivo at the concourse",
+      "prompt": "{interact} — Talk to Ivo",
+      "toast": "Ivo: the case is still on the trading floor",
+      "sound": "ui_confirm",
+      "position": [
+        267.62,
+        0.2,
+        -114.35
+      ],
+      "anchor": "meridian_concourse",
+      "radius": 3.5,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "case",
+      "objective": "Recover the lost case from the trading floor",
+      "prompt": "{interact} — Take lost case",
+      "toast": "Lost case recovered",
+      "sound": "ui_confirm",
+      "position": [
+        311.15,
+        0.2,
+        -162.0
+      ],
+      "anchor": "meridian_floor",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 150.0,
+      "heat": 6.0,
+      "approaches": [
+        {
+          "id": "case_floor",
+          "objective": "Recover the case from the trading floor",
+          "prompt": "{interact} — Take lost case",
+          "toast": "Lost case recovered",
+          "position": [
+            311.15,
+            0.2,
+            -162.0
+          ],
+          "anchor": "meridian_floor",
+          "radius": 3.0,
+          "time_limit": 150.0,
+          "heat": 6.0
+        },
+        {
+          "id": "case_kerb",
+          "objective": "Recover the case from the floor kerb",
+          "prompt": "{interact} — Lift lost case",
+          "toast": "Case lifted from the kerb",
+          "position": [
+            302.4,
+            0.14,
+            -162.0
+          ],
+          "anchor": "meridian_floor_kerb",
+          "radius": 3.0,
+          "time_limit": 120.0,
+          "heat": 4.0
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "objective": "Return the lost case to the concourse",
+      "prompt": "{interact} — Hand over lost case",
+      "toast": "Lost case returned",
+      "sound": "ui_confirm",
+      "position": [
+        267.62,
+        0.2,
+        -114.35
+      ],
+      "anchor": "meridian_concourse",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 135.0,
+      "heat": 4.0
+    },
+    {
+      "id": "leave",
+      "objective": "Get back to the safehouse",
+      "prompt": "{interact} — Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [
+        0.0,
+        0.2,
+        34.5
+      ],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

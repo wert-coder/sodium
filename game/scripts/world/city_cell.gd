@@ -157,6 +157,7 @@ func build(plan: CityCellPlan) -> void:
 		_create_building(building, building_body)
 	_create_clock_tower(plan.clock_tower, building_body)
 	_create_kiln_stack(plan.kiln_stack, building_body)
+	_create_meridian_spire(plan.meridian_spire, building_body)
 	_flush_building_boxes(_building_boxes, "BuildingMasses", _batch_material())
 	_flush_building_boxes(_brick_boxes, "BrickMasses", _brick_batch_material())
 	_create_interiors()
@@ -770,6 +771,126 @@ func _create_kiln_stack(spec: Dictionary, body: StaticBody3D) -> void:
 	body.add_child(boiler_collision)
 
 
+## Meridian's landmark: a 168 m glass-and-steel spire with a lit crown and a
+## mast. Three setback tiers keep it reading as a designed tower rather than a
+## single extruded prism, and the floor bands and fins give the curtain wall a
+## real scale from the plaza.
+func _create_meridian_spire(spec: Dictionary, body: StaticBody3D) -> void:
+	if spec.is_empty():
+		return
+	var center: Vector3 = spec["center"]
+	var height := float(spec.get("height", 168.0))
+	var landmark := Node3D.new()
+	landmark.name = "MeridianSpire"
+	add_child(landmark)
+
+	var glass := _building_material(Color("#3F6B7A"))
+	var glass_deep := _building_material(Color("#2C4E5C"))
+	var steel := _materials["metal"] as StandardMaterial3D
+	var stone := _building_material(Color("#5A6670"))
+	var crown_glow := _neon_material(Color("#8FD3FF"), 1.35)
+	var beacon_glow := _neon_material(Color("#E8F4F8"), 1.6)
+
+	# Podium, then three glass tiers with real setbacks. The 8.8 m plinth
+	# leaves the plaza benches and the south capture anchor clear.
+	_batch_box(
+		_building_boxes, stone,
+		center + Vector3(0.0, 2.25, 0.0), Vector3(8.8, 4.5, 8.8)
+	)
+	var tier_bottom := 4.5
+	var tier_specs := [
+		{"width": 9.6, "height": 64.0},
+		{"width": 8.4, "height": 52.0},
+		{"width": 7.2, "height": 47.5},
+	]
+	for index in tier_specs.size():
+		var tier: Dictionary = tier_specs[index]
+		var tier_width := float(tier["width"])
+		var tier_height := float(tier["height"])
+		var material := glass if index % 2 == 0 else glass_deep
+		_batch_box(
+			_building_boxes, material,
+			center + Vector3(0.0, tier_bottom + tier_height * 0.5, 0.0),
+			Vector3(tier_width, tier_height, tier_width)
+		)
+		# A steel floor band every six metres reads as the slab edge through
+		# the curtain wall.
+		var band := tier_bottom + 6.0
+		while band < tier_bottom + tier_height - 1.0:
+			_batch_box(
+				_building_boxes, steel,
+				center + Vector3(0.0, band, 0.0),
+				Vector3(tier_width + 0.28, 0.16, tier_width + 0.28)
+			)
+			band += 6.0
+		# Three vertical fins per face break up the glass and catch the light.
+		for face in 4:
+			var normal := [
+				Vector3(1.0, 0.0, 0.0), Vector3(-1.0, 0.0, 0.0),
+				Vector3(0.0, 0.0, 1.0), Vector3(0.0, 0.0, -1.0),
+			][face] as Vector3
+			var tangent := Vector3(normal.z, 0.0, -normal.x)
+			for fin in [-1.0, 0.0, 1.0]:
+				var fin_position: Vector3 = (
+					center
+					+ normal * (tier_width * 0.5 + 0.08)
+					+ tangent * (tier_width * 0.30 * fin)
+					+ Vector3.UP * (tier_bottom + tier_height * 0.5)
+				)
+				_batch_box(
+					_building_boxes, steel,
+					fin_position, Vector3(0.20, tier_height - 0.4, 0.20)
+				)
+		tier_bottom += tier_height
+
+	# Lit crown at the top tier, then a mast and a white beacon.
+	_batch_box(
+		_building_boxes, crown_glow,
+		center + Vector3(0.0, tier_bottom + 0.55, 0.0),
+		Vector3(7.9, 1.1, 7.9)
+	)
+	_batch_box(
+		_building_boxes, steel,
+		center + Vector3(0.0, tier_bottom + 1.35, 0.0),
+		Vector3(7.4, 0.5, 7.4)
+	)
+	var mast := MeshInstance3D.new()
+	var mast_mesh := CylinderMesh.new()
+	mast_mesh.top_radius = 0.22
+	mast_mesh.bottom_radius = 0.42
+	mast_mesh.height = 12.0
+	mast_mesh.radial_segments = 12
+	mast.mesh = mast_mesh
+	mast.material_override = steel
+	mast.position = center + Vector3(0.0, tier_bottom + 7.5, 0.0)
+	landmark.add_child(mast)
+	_batch_box(
+		_building_boxes, beacon_glow,
+		center + Vector3(0.0, tier_bottom + 13.6, 0.0),
+		Vector3(0.9, 0.9, 0.9)
+	)
+
+	# A steel entrance canopy on the plaza-facing south side ties the tower
+	# to the paving where missions stage.
+	_batch_box(
+		_building_boxes, steel,
+		center + Vector3(0.0, 4.3, 4.9), Vector3(6.4, 0.24, 2.2)
+	)
+	_batch_box(
+		_building_boxes, crown_glow,
+		center + Vector3(0.0, 4.12, 5.9), Vector3(5.6, 0.10, 0.22)
+	)
+
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(9.0, height, 9.0)
+	collision.shape = shape
+	collision.position = (
+		center + Vector3(0.0, height * 0.5, 0.0) - body.position
+	)
+	body.add_child(collision)
+
+
 ## Builds the three solid band masses that frame a recessed ground-floor room,
 ## then dresses the room. Carving a real void (rather than teleporting through
 ## a closed wall) means the player walks through the doorway under their own
@@ -1044,6 +1165,15 @@ func _add_interior_blockers(
 				_add_ground_blocker(
 					body, base, basis, room_w * 0.5 - 0.55,
 					front_v - room_d + 0.75, Vector3(0.55, 1.05, 1.70)
+				)
+			elif layout == "concourse":
+				_add_ground_blocker(
+					body, base, basis, -room_w * 0.5 + 0.18,
+					front_v - room_d * 0.36, Vector3(0.30, 1.60, 2.55)
+				)
+				_add_ground_blocker(
+					body, base, basis, 0.0,
+					front_v - room_d * 0.56, Vector3(2.45, 1.03, 0.78)
 				)
 			else:
 				_add_ground_blocker(
@@ -2172,6 +2302,22 @@ func _dress_lobby(
 	_dress_plant(
 		base, basis, room_w * 0.5 - 0.55, back_v + (2.0 if stair else 0.65)
 	)
+	if layout == "concourse":
+		# The transit-hall variant: the lobby bank stays, and a central
+		# information desk gives the concourse a working concierge counter.
+		var desk_u := 0.0
+		var desk_v := front_v - room_d * 0.56
+		_int_wood.append(_interior_box(
+			base, basis, desk_u, desk_v, 0.48,
+			Vector3(2.40, 0.96, 0.72)
+		))
+		_int_metal.append(_interior_box(
+			base, basis, desk_u, desk_v, 0.99,
+			Vector3(2.56, 0.07, 0.82)
+		))
+		_add_interior_service(
+			base, basis, desk_u, desk_v + 0.88, "work", 0, "concierge"
+		)
 
 
 ## A residential entry hall: brass mailboxes, a console with a lamp, a coat
@@ -4090,6 +4236,16 @@ func _create_street_props(props: Array[Dictionary]) -> void:
 	var pallet_boards: Array[Transform3D] = []
 	var pallet_board_colors: Array[Color] = []
 	var tyre_stacks: Array[Transform3D] = []
+	var planter_boxes: Array[Transform3D] = []
+	var planter_box_colors: Array[Color] = []
+	var planter_hedges: Array[Transform3D] = []
+	var totem_bases: Array[Transform3D] = []
+	var totem_bodies: Array[Transform3D] = []
+	var totem_body_colors: Array[Color] = []
+	var totem_screens: Array[Transform3D] = []
+	var bollard_posts: Array[Transform3D] = []
+	var bollard_post_colors: Array[Color] = []
+	var bollard_caps: Array[Transform3D] = []
 
 	for raw in props:
 		var prop := raw as Dictionary
@@ -4409,6 +4565,60 @@ func _create_street_props(props: Array[Dictionary]) -> void:
 					0.46,
 					0.70
 				)
+			"planter_box":
+				planter_boxes.append(transform * _scaled_offset(
+					Vector3(1.30, 0.52, 0.72), Vector3(0, 0.26, 0)
+				))
+				planter_box_colors.append(color)
+				# A clipped hedge rather than a tree: Meridian's planters sit
+				# under the tower line and should not read as park planting.
+				planter_hedges.append(transform * _scaled_offset(
+					Vector3(1.14, 0.46, 0.58), Vector3(0, 0.75, 0)
+				))
+				planter_hedges.append(transform * _scaled_offset(
+					Vector3(0.86, 0.24, 0.44), Vector3(0.10, 1.10, 0)
+				))
+				_add_prop_box(
+					transform * Transform3D(
+						Basis.IDENTITY, Vector3(0, 0.52, 0)
+					),
+					Vector3(1.34, 1.04, 0.76)
+				)
+			"directory_totem":
+				totem_bases.append(transform * _scaled_offset(
+					Vector3(0.88, 0.12, 0.54), Vector3(0, 0.06, 0)
+				))
+				totem_bodies.append(transform * _scaled_offset(
+					Vector3(0.62, 2.18, 0.34), Vector3(0, 1.21, 0)
+				))
+				totem_body_colors.append(color)
+				metal.append(transform * _scaled_offset(
+					Vector3(0.70, 0.10, 0.42), Vector3(0, 2.35, 0)
+				))
+				totem_screens.append(transform * _scaled_offset(
+					Vector3(0.48, 1.46, 0.035), Vector3(0, 1.44, 0.18)
+				))
+				_add_prop_box(
+					transform * Transform3D(
+						Basis.IDENTITY, Vector3(0, 1.20, 0)
+					),
+					Vector3(0.72, 2.40, 0.44)
+				)
+			"bollard_cluster":
+				bollard_posts.append(transform * _scaled_offset(
+					Vector3(0.16, 0.90, 0.16), Vector3(0, 0.45, 0)
+				))
+				bollard_post_colors.append(color)
+				bollard_caps.append(transform * _scaled_offset(
+					Vector3(0.20, 0.06, 0.20), Vector3(0, 0.92, 0)
+				))
+				_add_prop_cylinder(
+					transform * Transform3D(
+						Basis.IDENTITY, Vector3(0, 0.47, 0)
+					),
+					0.11,
+					0.94
+				)
 
 	if not drum_bodies.is_empty():
 		var drum_mesh := CylinderMesh.new()
@@ -4437,6 +4647,34 @@ func _create_street_props(props: Array[Dictionary]) -> void:
 		tyre_mesh.height = 0.17
 		tyre_mesh.radial_segments = 14
 		_batch_prop(tyre_stacks, tyre_mesh, _materials["grate"])
+	if not planter_boxes.is_empty():
+		_batch_prop(
+			planter_boxes, BoxMesh.new(), _materials["planter"],
+			planter_box_colors
+		)
+	if not planter_hedges.is_empty():
+		_batch_prop(planter_hedges, BoxMesh.new(), _materials["foliage"])
+	if not totem_bases.is_empty():
+		_batch_prop(totem_bases, BoxMesh.new(), _materials["metal"])
+	if not totem_bodies.is_empty():
+		_batch_prop(
+			totem_bodies, BoxMesh.new(), _materials["metal"], totem_body_colors
+		)
+	if not totem_screens.is_empty():
+		_batch_prop(
+			totem_screens, BoxMesh.new(),
+			_neon_material(Color("#8FD3FF"), 0.85)
+		)
+	if not bollard_posts.is_empty():
+		_batch_prop(
+			bollard_posts, BoxMesh.new(), _materials["metal"],
+			bollard_post_colors
+		)
+	if not bollard_caps.is_empty():
+		_batch_prop(
+			bollard_caps, BoxMesh.new(),
+			_neon_material(Color("#8FD3FF"), 0.55)
+		)
 
 	if not kiosk_bases.is_empty():
 		var base_mesh := CylinderMesh.new()

@@ -1,7 +1,7 @@
 # World Generation
 
-**Status:** Implemented through E6-3; LOD impostors and production kits pending
-**Last updated:** 2026-12-18
+**Status:** Implemented through E6-5; LOD impostors and production kits pending
+**Last updated:** 2026-12-20
 
 ## Shape of the city
 
@@ -32,8 +32,8 @@ do not move.
 | Streaming cell | 128 m |
 | Streaming cells | 14 × 14 (196) |
 | Seed | `20261114` |
-| Buildings | 3,280 |
-| Block kinds | 888 buildings, 37 plazas, 36 parks |
+| Buildings | 3,289 |
+| Block kinds | 887 buildings, 38 plazas, 36 parks |
 | Sidewalk graph | 3,844 nodes, 7,444 edges, 3,600 crossings |
 | Ambient traffic | 48 cars (20-slot class mix: 13 sedan, 3 coupe, 1 muscle, 1 van, 1 bike) |
 | Pedestrians | 160 pooled |
@@ -52,10 +52,11 @@ longer read as circles; `(17, 15)` and `(17, 17)` are both downtown while `(30, 
 
 | District | Blocks | Buildings | Height range | Character |
 | --- | --- | --- | --- | --- |
-| Downtown | 153 | 218 | 45–110 m | Towers, deep street canyons, dense lit windows, frequent neon |
+| Downtown | 130 | 185 | 45–110 m | Towers, deep street canyons, dense lit windows, frequent neon |
 | Lowline (commercial) | 199 | 401 | 18–55 m | Mid-rise offices and shops, brightest storefronts, dense signage |
 | Residential | 374 | 2,391 | 9–28 m | Low rowhouse terraces, water tanks, more parks, sparse neon |
 | Industrial | 235 | 270 | 8–18 m | Wide sheds, few windows, plain facades, no storefronts |
+| Meridian | 23 | 42 | 14–140 m | Glass curtain-wall towers, low annexes, cool neon, dense windows |
 
 Each district owns a colour palette (`DOWNTOWN_COLORS`, `COMMERCIAL_COLORS`, and so on). Colours
 are pre-created as shared materials so cells never multiply material resources.
@@ -65,29 +66,33 @@ a bay gets one, and the neon colours. Lowline runs denser awnings and sign boxes
 violet, and amber neon, a continuous band above the shopfronts, and projecting blade lightboxes.
 The style changes colours and thresholds only, so the block RNG keeps the same draw count and the
 city layout stays stable. The band and blade gates are hashed from the building footprint instead
-of drawn from the block RNG.
+of drawn from the block RNG. Meridian uses the same table with a cool cyan, white, and pale-gold
+palette, sparse awnings, no blade signs, and strips added to the roof-edge pass.
 
 ## Block kinds
 
-Every block is planned once at startup from its own seed. 888 blocks build, 36 are parks, and 37
+Every block is planned once at startup from its own seed. 887 blocks build, 36 are parks, and 38
 are plazas:
 
 | Kind | Chance | Contents |
 | --- | --- | --- |
-| `buildings` | Most blocks (888) | 1–8 buildings depending on district, plus two sidewalk benches |
+| `buildings` | Most blocks (887) | 1–8 buildings depending on district, plus two sidewalk benches |
 | `park` | 2–8% by district (36) | Grass, crossed paths, trees, benches, planters |
-| `plaza` | 1–5% by district (37) | Paved square, fountain where planned, trees, benches |
+| `plaza` | 1–5% by district (38) | Paved square, fountain where planned, trees, benches |
 | Landmark | Fixed block `(16, 15)` | A single 30 × 30 m, 150 m tower |
 | Ash Clock plaza | Fixed block `(6, 16)` | Residential plaza with a 43.5 m clock tower in place of the fountain |
 | Kilnworks plaza | Fixed block `(25, 16)` | Industrial plaza with a 68 m brick stack in place of the fountain |
+| Meridian plaza | Fixed block `(20, 12)` | Corporate plaza with the 168 m Meridian Spire in place of the fountain |
 | Spawn plaza | Fixed block `(15, 16)` | The safehouse plaza, kept clear to the north |
 
-The landmark, Ash Clock plaza, Kilnworks plaza, and spawn plaza are fixed so the opening view,
-Ash Row's centre, Kilnworks' gate, and the safehouse approach stay readable. The four blocks facing
-the Ash Clock — `(5, 16)`, `(7, 16)`, `(6, 15)`, and `(6, 17)` — are forced to `buildings` so the
-authored home terraces and their mission anchors always exist. The warehouse `(24, 16)` and
-workshop `(25, 17)` blocks are forced to `buildings` and their first shed is forced enterable, so
-the Kilnworks frontages always exist.
+The landmark, Ash Clock plaza, Kilnworks plaza, Meridian plaza, and spawn plaza are fixed so the
+opening view, Ash Row's centre, Kilnworks' gate, Meridian's exchange, and the safehouse approach
+stay readable. The four blocks facing the Ash Clock — `(5, 16)`, `(7, 16)`, `(6, 15)`, and
+`(6, 17)` — are forced to `buildings` so the authored home terraces and their mission anchors always
+exist. The warehouse `(24, 16)` and workshop `(25, 17)` blocks are forced to `buildings` and their
+first shed is forced enterable, so the Kilnworks frontages always exist. The exchange `(19, 12)`,
+trading floor `(21, 12)`, and concourse `(20, 13)` blocks are forced to `buildings`, and each
+front hall is forced enterable with its authored layout, so the Meridian frontages always exist.
 Every other block is seeded, so two runs of the same build produce the same city. The landmark
 tower carries two oversized 14 m sign boards on its first tier — gold facing south toward the
 plaza, teal facing west — each with a neon underline, plus a four-band neon crown around the top
@@ -102,8 +107,9 @@ settings, and an optional storefront.
 - **Massing by typology.** Downtown parcels get one or two towers with a rear annex; commercial
   blocks build perimeter street walls around a service court; residential blocks build attached
   rowhouse terraces in runs of three or four; industrial blocks build one shed with a working yard,
-  or two sheds split along the long axis. The block silhouette differs by district before
-  materials, signage, or props are applied.
+  or two sheds split along the long axis; Meridian blocks build a single glass tower with a low
+  annex across a service court, or mirrored twin towers. The block silhouette differs by district
+  before materials, signage, or props are applied.
 - **Tiers.** Buildings over 32 m get two tiers and buildings over 80 m get three. Each tier steps
   in by 16%, producing a simple setback silhouette instead of a single extruded box. Podiums,
   parapets, cornices, floor belts, corner quoins, pilasters, balconies, and roof caps carry the
@@ -117,7 +123,8 @@ settings, and an optional storefront.
   city rather than a wall.
 - **Roofs.** Rooftop boxes appear on every building. Tall buildings may get an antenna; residential
   buildings may get a water tank.
-- **Neon.** Downtown and commercial blocks may get a roof-edge band and one or two vertical strips.
+- **Neon.** Downtown, commercial, and Meridian blocks may get a roof-edge band and one or two
+  vertical strips.
   Neon is emissive and unshaded, batched per cell by colour.
 - **Streetlights.** Four poles per block. Two diagonal corners carry the pooled `OmniLight3D`
   practicals, each independently working, flickering, broken, or manually switched off; the other
@@ -156,6 +163,13 @@ settings, and an optional storefront.
   per-instance colour, pallets weld into a board batch, and tyres ride a shared cylinder batch;
   each family contributes one coarse collision shape. The industrial style deliberately omits the
   residential and commercial props so the Ash Row and Lowline locality checks stay meaningful.
+- **Meridian street props.** The Meridian style adds three corporate-plaza families: two clipped
+  planter boxes with low hedges, one directory totem with a glowing cyan panel, and one cluster of
+  three steel bollards with lit caps. Across the 23 Meridian blocks that comes to 46 planter boxes,
+  23 directory totems, and 69 bollards (23 clusters). They reuse the shared box and metal batches,
+  keep 0.65 m clearance from the sidewalk walking line, and contribute coarse collision shapes to
+  the shared prop body. The blocks are appended after the existing district kits and gated by
+  district counts, so no legacy district's RNG stream or layout digest moves.
 - **Ash Clock.** Block `(6, 16)` is forced to a residential plaza at `(-486, 0, 54)`; its
   fountain is replaced by a 43.5 m freestanding clock tower. The cell builds a brick plinth and
   shaft, stone lower and upper cornices, four corner pinnacles, a clock stage with four emissive
@@ -171,6 +185,13 @@ settings, and an optional storefront.
   north, and kerb anchors (`kilnworks_gate`, `kilnworks_north`, `kilnworks_kerb`) resolve to the
   paving around it; four `kilnworks_dock_*` anchors resolve the nearest industrial loading bay on
   each compass side.
+- **Meridian Spire.** Block `(20, 12)` is forced to a plaza at `(267.62, 0, -162)`; its fountain is
+  replaced by a 168 m glass tower, taller than the 150 m Lowline tower. The cell builds three
+  stepped glass tiers with horizontal floor bands, vertical corner fins, a lit entrance canopy, a
+  neon crown, and a mast with a beacon, with one coarse collision box covering the base. The
+  directory totems, planters, paths, trees, and benches stay on the surrounding paving. The plaza
+  anchors (`meridian_spire`, `meridian_gate`, `meridian_north`, `meridian_kerb`) and the exchange,
+  trading floor, and concourse anchors with their `_kerb` variants resolve around it.
 
 ## Interiors
 
@@ -185,21 +206,25 @@ building; the owning cell carves the ground floor when it builds:
   enter through the generic roll; the two authored Kilnworks sheds are forced to a warehouse and a
   workshop. The frontage across from the spawn plaza is forced to a reception office facing +Z so
   the First Job always starts indoors. The four terraces facing the Ash Clock are forced to home
-  halls for the Ash Row anchors.
+  halls for the Ash Row anchors. Meridian's exchange, trading floor, and concourse frontages are
+  forced enterable with a reception, open office, and concourse layout respectively; heights and
+  facades use the real Meridian district while legacy districts keep their historical style path.
 - **Ground plans.** Shops use market, boutique, or café floor plans; offices use reception or
   open-plan; residential buildings use a lobby bank or a home entry hall; Kilnworks uses a
   **warehouse** (steel racking, pallet stacks, roller door, painted walk line) or a **workshop**
-  (bench, pegboard, lockers, parts shelves, drums). Lowline also turns a
+  (bench, pegboard, lockers, parts shelves, drums). Meridian adds a **concourse** variant of the
+  lobby with the bank, bench, elevator, and plant plus a central wood-and-metal information desk
+  and a `concierge` work service. Lowline also turns a
   small slice of its market frontages into a **club** (bar, back-bar bottles, dance floor, DJ booth
   and speakers, booth seating) or a **hotel lobby** (reception desk and bell, key cubbies, luggage
   cart, waiting bench, elevator). The roll reuses the stored interior seed, so the city layout is
   unchanged. Counters, desks, shelving, coolers, benches, mailboxes, plants, and elevators differ
   per plan, and solid fittings get coarse collision boxes on the building body.
-- **Upper rooms.** Eleven frontages currently qualify for a real upper floor: a straight stair with
-  ramp collision, handrail, guard, landing, floor slab, practical light, and a carved room inside
-  the first tier. Seven are apartments above shops, which makes them the city's mixed-use case;
-  four are office workrooms above offices. Home halls are skipped because their rear furniture
-  occupies the stair strip.
+- **Upper rooms.** Twelve frontages currently qualify for a real upper floor: a straight stair
+  with ramp collision, handrail, guard, landing, floor slab, practical light, and a carved room
+  inside the first tier. Seven are apartments above shops, which makes them the city's mixed-use
+  case; five are office workrooms above offices. Home halls and the concourse are skipped because
+  their rear furniture occupies the stair strip.
 - **Services.** Café, market, and club counters sell coffee and snacks, office front desks open
   the contract desk, and mailbox banks return flavour. The full map marks these interior services
   with amber dots; mission JSON can target a semantic anchor such as `focus_reception`.
@@ -210,16 +235,17 @@ building; the owning cell carves the ground floor when it builds:
   chosen by dominant axis around the clock, so the four always resolve to distinct residential
   homes. Kilnworks adds the gate, north, and kerb anchors around the stack, the warehouse and
   workshop front-room anchors, and four `kilnworks_dock_*` anchors that resolve the nearest
-  industrial loading bay on each compass side.
+  industrial loading bay on each compass side. Meridian adds the Spire plaza anchors and the
+  exchange, trading floor, and concourse room anchors with `_kerb` doorways.
 - **No seam.** There is no loading screen, trigger volume, or teleport. The doorway is a real hole
   in the collision shell, the floor is within 5 cm of the sidewalk, and the player walks in under
   the normal movement controller.
 
-Generated totals for seed `20261114`: **576 enterable frontages** — 454 residential (239 lobby
-banks, 215 home halls), 87 shops (34 cafés, 25 markets, 24 boutiques, 3 hotel lobbies, 1 club),
-33 offices (18 open-plan rooms, 15 receptions), and 2 industrial frontages (1 warehouse, 1
-workshop). Eleven have upper floors: seven apartments above shops (all mixed-use) and four office
-workrooms.
+Generated totals for seed `20261114`: **577 enterable frontages** — 455 residential (239 lobby
+banks, 215 home halls, 1 concourse), 87 shops (34 cafés, 25 markets, 24 boutiques, 3 hotel
+lobbies, 1 club), 33 offices (19 open-plan rooms, 14 receptions), and 2 industrial frontages
+(1 warehouse, 1 workshop). Twelve have upper floors: seven apartments above shops (all
+mixed-use) and five office workrooms.
 
 ## Determinism and threading
 

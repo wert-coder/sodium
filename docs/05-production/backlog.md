@@ -1,7 +1,7 @@
 # Backlog
 
 **Status:** Active
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-20
 
 The backlog is ordered by value, not by ease. Priority: **P0** blocks the current milestone,
 **P1** required for the next milestone, **P2** valuable but deferrable, **P3** idea parking lot.
@@ -39,7 +39,8 @@ milestone grooming. Later epics stay in this view rather than being opened early
 ## Epic E2 — Core sandbox foundations (0.2)
 
 **Status:** all E2 stories are shipped; E6-4 story act 1 and the second radio station are
-complete, and E6-5 (fourth district and ten missions) is the next active story. Epic E2
+complete, and E6-5 (Meridian and ten missions) is complete. E6-6 story act 2 and the pursuit pass
+is next. Epic E2
 through E5 are shipped: audio,
 pause/settings, data-driven missions, checkpoints, save v2, minimap/map, traffic and pedestrian
 navigation, controller support, streaming, the district-scale city, melee, firearms, death,
@@ -84,7 +85,7 @@ remains for visual pop review on minimum-spec hardware.
 sweep, and 194/144 combat checks. The 160-walker crowd is distance-tiered with a 48-active local
 target, and hidden walkers recycle across districts. Remaining work is visual rather than
 functional: industrial sawtooth roofs, silos, fences, loading bays, district-weighted
-traffic/pedestrian density, and a 1080p frame-time pass across all four districts (WT1–WT8 in the
+traffic/pedestrian density, and a 1080p frame-time pass across all five districts (WT1–WT8 in the
 test plan).
 
 ## Epic E3 — Combat and consequences (0.3)
@@ -487,6 +488,24 @@ narration hold in play, phone `STORY` legibility at 1080p, five-tab focus order,
 against SODIUM FM at speed, and whether station cycling while driving feels natural (RA1–RA14,
 ST1–ST15, PH1–PH14 in [the test plan](../07-qa-release/test-plan.md)).
 
+**E6-5:** Meridian is built as the fourth named district on the north-east belt, 23 corporate
+blocks around the 168 m Meridian Spire on forced plaza `(20, 12)` at `(267.62, 0, -162)`. The
+Spire replaces the fountain with three stepped glass tiers, horizontal floor bands, corner fins, a
+lit entrance canopy, a neon crown, and a mast beacon, with one coarse collision box. The corporate
+street kit adds 46 clipped planter boxes, 23 directory totems, and 69 steel bollards in 23
+clusters, all at least 0.65 m off the walking line. Blocks `(19, 12)`, `(21, 12)`, and `(20, 13)`
+are forced to the exchange reception, open trading floor, and transit concourse, each forced
+enterable with an authored layout; the concourse adds an information desk and a `concierge` work
+service. The Spire plaza anchors and the three room/kerb anchor pairs resolve from the generated
+city. Sable the broker (6 trust) and Ivo the concierge (8 trust) join at eight contacts, and ten
+contracts — Opening Bell, Margin Call, Quiet Tape, Short Position, and Closing Bell from Sable,
+then Spare Key, Service Lift, After Hours, Lost Property, and Last Guest from Ivo — extend the
+catalog to thirty, each with a desk/kerb branch, six dialogue lines with lowercase VO cues, and a
+safehouse close. The city now generates 3,289 buildings, 577 enterable frontages, and 12 upper
+floors. The world suite grew from 990 to 1,109 checks, police from 254 to 256, story stays 249,
+and smoke 551. A `meridian` capture joins the media set and the `phone` capture is refreshed for
+thirty contracts and eight contacts.
+
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
 | E5-1 | Art-pass Lowline district with kits (street kit landed) | P0 | XL | 0.5 |
@@ -506,7 +525,7 @@ ST1–ST15, PH1–PH14 in [the test plan](../07-qa-release/test-plan.md)).
 | E6-2 | Vehicle classes + bikes | P1 | XL | 0.6 ✅ |
 | E6-3 | Third district + 8 missions (Kilnworks, Hollis/Wren) | P0 | XL | 0.6 ✅ |
 | E6-4 | Story act 1 + radio stations | P0 | XL | 0.7 ✅ |
-| E6-5 | Fourth district + 10 missions | P0 | XL | 0.8 |
+| E6-5 | Fourth district + 10 missions (Meridian, Sable/Ivo) | P0 | XL | 0.8 ✅ |
 | E6-6 | Story act 2 + pursuit | P0 | XL | 0.8 |
 | E6-7 | Boats and waterfront | P1 | XL | 0.8 |
 | E6-8 | Story act 3, endings | P0 | XL | 0.9 |

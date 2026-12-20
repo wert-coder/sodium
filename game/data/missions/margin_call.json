@@ -1,0 +1,145 @@
+{
+  "id": "margin_call",
+  "title": "Margin Call",
+  "giver": "Sable",
+  "reward": 1600,
+  "complete_objective": "Contract closed\nThe margin balances.",
+  "start_step": 0,
+  "dialogue": [
+    {
+      "at": "start",
+      "speaker": "Sable",
+      "text": "One of my traders is short on margin and longer on excuses. The envelope is on the trading floor. Bring it to the exchange and let the floor sweat.",
+      "voice": "sable_margin_call_start"
+    },
+    {
+      "at": "meet",
+      "speaker": "Sable",
+      "text": "Kerb south of the Spire. I'll be by the bollards.",
+      "voice": "sable_margin_call_meet"
+    },
+    {
+      "at": "collect",
+      "speaker": "Sable",
+      "text": "Collect the margin envelope from the trading floor — keep it clean and keep moving.",
+      "voice": "sable_margin_call_collect"
+    },
+    {
+      "at": "deliver",
+      "speaker": "Sable",
+      "text": "Deliver the margin envelope to the exchange — I'll be waiting.",
+      "voice": "sable_margin_call_deliver"
+    },
+    {
+      "at": "leave",
+      "speaker": "Sable",
+      "text": "That's the run. Get back to the safehouse.",
+      "voice": "sable_margin_call_leave"
+    },
+    {
+      "at": "complete",
+      "speaker": "Sable",
+      "text": "The call's covered. The trader owes you a coffee, not that he'll buy one.",
+      "voice": "sable_margin_call_complete"
+    }
+  ],
+  "steps": [
+    {
+      "id": "meet",
+      "objective": "Meet Sable at the Spire kerb",
+      "prompt": "{interact} — Talk to Sable",
+      "toast": "Sable: the margin envelope is on the floor",
+      "sound": "ui_confirm",
+      "position": [
+        267.62,
+        0.14,
+        -147.5
+      ],
+      "anchor": "meridian_kerb",
+      "radius": 3.5,
+      "marker_color": "#8FD3FF"
+    },
+    {
+      "id": "collect",
+      "objective": "Collect the margin envelope from the trading floor",
+      "prompt": "{interact} — Take margin envelope",
+      "toast": "Margin envelope collected",
+      "sound": "ui_confirm",
+      "position": [
+        311.15,
+        0.2,
+        -162.0
+      ],
+      "anchor": "meridian_floor",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 150.0,
+      "heat": 6.0,
+      "approaches": [
+        {
+          "id": "margin_floor",
+          "objective": "Collect the envelope from the trading floor",
+          "prompt": "{interact} — Take margin envelope",
+          "toast": "Margin envelope collected",
+          "position": [
+            311.15,
+            0.2,
+            -162.0
+          ],
+          "anchor": "meridian_floor",
+          "radius": 3.0,
+          "time_limit": 150.0,
+          "heat": 6.0
+        },
+        {
+          "id": "margin_kerb",
+          "objective": "Collect the envelope from the floor kerb",
+          "prompt": "{interact} — Lift margin envelope",
+          "toast": "Envelope lifted from the kerb",
+          "position": [
+            302.4,
+            0.14,
+            -162.0
+          ],
+          "anchor": "meridian_floor_kerb",
+          "radius": 3.0,
+          "time_limit": 120.0,
+          "heat": 4.0
+        }
+      ]
+    },
+    {
+      "id": "deliver",
+      "objective": "Deliver the margin envelope to the exchange",
+      "prompt": "{interact} — Hand over margin envelope",
+      "toast": "Margin envelope at the exchange",
+      "sound": "ui_confirm",
+      "position": [
+        226.35,
+        0.2,
+        -162.0
+      ],
+      "anchor": "meridian_exchange",
+      "radius": 3.0,
+      "marker_color": "#F5C451",
+      "time_limit": 140.0,
+      "heat": 5.0
+    },
+    {
+      "id": "leave",
+      "objective": "Get back to the safehouse",
+      "prompt": "{interact} — Enter safehouse",
+      "toast": "Back on neutral ground",
+      "sound": "ui_confirm",
+      "position": [
+        0.0,
+        0.2,
+        34.5
+      ],
+      "radius": 3.0,
+      "time_limit": 75.0,
+      "arrive": true,
+      "marker_color": "#45E0D0"
+    }
+  ]
+}

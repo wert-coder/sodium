@@ -1,7 +1,7 @@
 # Mission Design
 
 **Status:** Active
-**Last updated:** 2026-12-16
+**Last updated:** 2026-12-20
 
 ## Philosophy
 
@@ -35,16 +35,16 @@ Every mission document uses this template:
 | Content needs | Art, audio, animation, VO, scripting |
 | Test plan | How QA proves it works |
 
-## Authored contract catalog — E5-2 / E6-1 / E6-3
+## Authored contract catalog — E5-2 / E6-1 / E6-3 / E6-5
 
-**Status:** Implemented (data-driven catalog, twenty contracts, branching approaches)
+**Status:** Implemented (data-driven catalog, thirty contracts, branching approaches)
 **Selection:** Phone → `CONTRACTS`
 **Progression:** Sequential; finishing a contract unlocks the next
 **Save:** `missions.completed` and `missions.active`; the `mission` block still owns the live run
 
 The first six contracts form the 0.5 Lowline arc. Six Ash Row contracts and eight Kilnworks
-contracts extend the same catalog in 0.6, so the phone carries twenty authored situations in one
-fixed order. They are not procedural jobs: every location resolves from the generated city through
+contracts extended the catalog in 0.6, and ten Meridian contracts extend it again in 0.8, so the
+phone carries thirty authored situations in one fixed order. They are not procedural jobs: every location resolves from the generated city through
 a named interior or district anchor, and the same seed produces the same rooms, doors, and
 counters.
 
@@ -70,6 +70,16 @@ counters.
 | 18 | **Paper Cut** | Wren | Catch a clerk altering freight tonnage and recover the page | 90 s catch, 8 heat, 90 s pickup, 75 s escape | $1,400 |
 | 19 | **Freight Line** | Wren | Follow a runner from the north dock to the east dock | 110 s follow, 6 heat, 100 s report, 75 s escape | $1,550 |
 | 20 | **Closing Book** | Wren | Move the closing ledger from the warehouse to the gate | 160 s pickup, 6 heat, 120 s drop, 75 s escape | $1,750 |
+| 21 | **Opening Bell** | Sable | Walk the exchange position sheet to the Spire gate before the bell | 150 s pickup, 5 heat, 140 s drop, 75 s escape | $1,500 |
+| 22 | **Margin Call** | Sable | Recover a short margin envelope from the trading floor | 150 s pickup, 6 heat, 140 s drop, 75 s escape | $1,600 |
+| 23 | **Quiet Tape** | Sable | Move a concourse recording to the exchange before it is wiped | 140 s pickup, 5 heat, 140 s drop, 75 s escape | $1,700 |
+| 24 | **Short Position** | Sable | Pull a short ledger off the trading floor before settlement | 150 s pickup, 6 heat, 140 s drop, 75 s escape | $1,800 |
+| 25 | **Closing Bell** | Sable | Move the closing book to the Spire gate before the last bell | 150 s pickup, 6 heat, 145 s drop, 75 s escape | $1,900 |
+| 26 | **Spare Key** | Ivo | Recover a missing service key from the concourse | 140 s pickup, 4 heat, 130 s return, 75 s escape | $1,450 |
+| 27 | **Service Lift** | Ivo | Carry a stuck service parcel from the trading floor to the concourse | 150 s pickup, 5 heat, 140 s drop, 75 s escape | $1,550 |
+| 28 | **After Hours** | Ivo | Take an active keycard off the exchange floor | 145 s pickup, 5 heat, 135 s drop, 75 s escape | $1,650 |
+| 29 | **Lost Property** | Ivo | Recover a guest's case between the trading floor and the concourse | 150 s pickup, 6 heat, 135 s return, 75 s escape | $1,750 |
+| 30 | **Last Guest** | Ivo | Move the last guest ledger to the concourse before lock-up | 150 s pickup, 6 heat, 140 s drop, 75 s escape | $1,850 |
 
 ### Contract beats
 
@@ -94,10 +104,21 @@ counters.
 | Paper Cut | Gate meet → north dock/kerb catch → kerb corrected page → safehouse |
 | Freight Line | North dock meet → east dock follow → gate report → safehouse |
 | Closing Book | Workshop meet → warehouse ledger (inside/kerb) → gate drop → safehouse |
+| Opening Bell | Spire gate meet → exchange sheet (desk/kerb) → gate drop → safehouse |
+| Margin Call | Spire kerb meet → trading floor envelope (floor/kerb) → exchange drop → safehouse |
+| Quiet Tape | Concourse meet → concourse recording (desk/kerb) → exchange drop → safehouse |
+| Short Position | Spire north meet → trading floor ledger (floor/kerb) → gate drop → safehouse |
+| Closing Bell | Exchange meet → exchange closing book (desk/kerb) → gate drop → safehouse |
+| Spare Key | Concourse meet → concourse key (desk/kerb) → gate return → safehouse |
+| Service Lift | Spire north meet → trading floor parcel (floor/kerb) → concourse drop → safehouse |
+| After Hours | Spire gate meet → exchange keycard (desk/kerb) → concourse drop → safehouse |
+| Lost Property | Concourse meet → trading floor case (floor/kerb) → concourse return → safehouse |
+| Last Guest | Spire gate meet → exchange ledger (desk/kerb) → concourse drop → safehouse |
 
 Every contract maps its giver name to a relationship id: Mara's three contracts credit
 Mara, Nell's three credit Nell, Hollis's four Kilnworks contracts credit Hollis, Wren's four
-credit Wren, and the Lowline contracts keep crediting Rosa or Kade. The mission JSON owns the
+credit Wren, Sable's five Meridian exchange contracts credit Sable, Ivo's five concourse contracts
+credit Ivo, and the Lowline contracts keep crediting Rosa or Kade. The mission JSON owns the
 `giver` field; `ContactBook` resolves it on completion instead of assuming Rosa.
 
 The catalog is ordered. Only the first contract starts active; each completion writes the finished
@@ -112,9 +133,10 @@ Starting from the phone changes the definition through the same `start_mission(p
 the runner already used, so there is no second mission system.
 
 Every contract carries contact dialogue at its opening, key beats, and close. Rosa, Kade, Mara,
-Nell, Hollis, and Wren speak through the same sub-title band, and each line names a logical VO cue
-(`rosa_short_straw_counter`, `kade_heavy_weather_deliver`, `mara_rent_day_start`,
-`nell_cold_wash_ledger`, `hollis_night_shift_start`, `wren_waybill_collect`) so recorded audio can
+Nell, Hollis, Wren, Sable, and Ivo speak through the same sub-title band, and each line names a
+logical VO cue (`rosa_short_straw_counter`, `kade_heavy_weather_deliver`,
+`mara_rent_day_start`, `nell_cold_wash_ledger`, `hollis_night_shift_start`,
+`wren_waybill_collect`, `sable_opening_bell_start`, `ivo_spare_key_meet`) so recorded audio can
 be dropped into `assets/audio/vo/` later without editing mission JSON. Recorded VO is still a
 production task; the subtitle is the source of truth, and a missing recording plays nothing.
 
@@ -132,7 +154,9 @@ Kilnworks uses the stack plaza, the warehouse and workshop front rooms, and four
 anchors: Night Shift, Last Load, Waybill, and Closing Book offer an indoor room or a kerbside
 hand-off, Hot Lot starts at the north dock or cuts through the west dock, Stack Watch and Paper Cut
 choose between the east dock and the Kilnworks kerb, and Freight Line follows the dock line or
-cuts through the yard.
+cuts through the yard. Meridian uses the Spire forecourt and its north side plus the exchange,
+trading floor, and concourse rooms: every exchange contract offers an indoor desk or a kerbside
+hand-off, and the concourse contracts offer the information desk or the concourse kerb.
 
 Approaches are data, not a scripted choice. A step can declare an `approaches` array; each entry
 has its own `id`, target (`position`, optionally an `anchor`), and may override the prompt,
@@ -166,6 +190,16 @@ The shipped branches:
 | Paper Cut | Catch the clerk at the north dock (90 s, 8 heat) | Cut him off at the Kilnworks kerb (80 s, 4 heat) | Both lead to the corrected page at the kerb |
 | Freight Line | Follow the runner along the dock line (110 s, 6 heat) | Cut through the yard to the east dock (95 s, 9 heat) | Both end at the east dock and report at the gate |
 | Closing Book | Take the ledger inside the warehouse (6 heat) | Lift it from the warehouse kerb (130 s, 3 heat) | Both carry the ledger to the gate drop |
+| Opening Bell | Lift the sheet from the exchange desk (150 s, 5 heat) | Take it from the exchange kerb (120 s, 3 heat) | Both carry it to the Spire gate |
+| Margin Call | Collect the envelope on the trading floor (150 s, 6 heat) | Lift it from the floor kerb (120 s, 4 heat) | Both deliver to the exchange |
+| Quiet Tape | Take the recording from the concierge desk (140 s, 5 heat) | Lift it from the concourse kerb (115 s, 3 heat) | Both deliver to the exchange |
+| Short Position | Pull the ledger from the trading floor (150 s, 6 heat) | Lift it from the floor kerb (120 s, 4 heat) | Both deliver to the Spire gate |
+| Closing Bell | Take the book from the exchange reception (150 s, 6 heat) | Lift it from the exchange kerb (120 s, 4 heat) | Both deliver to the gate |
+| Spare Key | Find the key behind the concierge desk (140 s, 4 heat) | Lift it from the concourse kerb (115 s, 2 heat) | Both return it to the gate |
+| Service Lift | Collect the parcel from the trading floor (150 s, 5 heat) | Lift it from the floor kerb (120 s, 3 heat) | Both deliver to the concourse |
+| After Hours | Take the keycard from the exchange desk (145 s, 5 heat) | Lift it from the exchange kerb (115 s, 3 heat) | Both deliver to the concourse |
+| Lost Property | Recover the case from the trading floor (150 s, 6 heat) | Lift it from the floor kerb (120 s, 4 heat) | Both return it to the concourse |
+| Last Guest | Take the ledger from the exchange desk (150 s, 6 heat) | Lift it from the exchange kerb (120 s, 4 heat) | Both deliver to the concourse |
 
 `heat` is a report to `PoliceDirector.report_crime()`, not a scripted chase. It raises the local
 meter and lets the existing patrol, wanted, and lockdown response react. A player can still finish
@@ -424,7 +458,7 @@ Missions are plain JSON so content can be edited without touching GDScript:
 `MissionDefinition.validate()` rejects malformed definitions and logs every error with the file
 path; the runner refuses to start an invalid mission instead of crashing. The validator also rejects
 an unknown `dialogue[].at`, two lines on the same beat, an empty speaker or text, an empty `giver`,
-and a voice cue that is not a lowercase identifier. `catalog.json` lists the twenty authored
+and a voice cue that is not a lowercase identifier. `catalog.json` lists the thirty authored
 contracts in order and validates that each id matches its definition. `test_run.json` is a
 one-step example used by the smoke test to prove a second mission runs through the same code;
 `checkpoint_run.json` adds a vehicle-required step, a timed step, and a reward for the
@@ -462,14 +496,14 @@ set and the same live contract.
 - [x] A `time_limit` step fails when its timer reaches zero.
 - [x] A mid-mission save restores the active step and checkpoint.
 - [x] Failing and retrying never duplicates markers or pays the reward twice.
-- [x] The catalog holds twenty contracts in a fixed unlock order.
+- [x] The catalog holds thirty contracts in a fixed unlock order.
 - [x] Completing a contract records it, unlocks the next, and offers it in the phone.
 - [x] Starting an available contract switches the runner to its definition and first beat.
 - [x] The phone refuses to start a locked, active, failed, or completed contract.
 - [x] Save/load restores the completed set and the active contract, including its step.
 - [x] A finished contract is not restored as active work.
 - [x] `arrive` steps advance on entry; `in_vehicle` steps wait for a car; `heat` reports once.
-- [x] All twenty contracts resolve their named interior or district anchors and pass the same validator.
+- [x] All thirty contracts resolve their named interior or district anchors and pass the same validator.
 - [x] Each contract's authored giver credits the matching `ContactBook` contact on completion.
 - [x] Each contract opens and closes with dialogue; every line names a speaker and a VO cue.
 - [x] Dialogue shows on the beat, clears on a line-less beat and on load, and never captures input.
