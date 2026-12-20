@@ -58,6 +58,8 @@ func setup(player_ref: PlayerController, hud_ref: HUD) -> void:
 	hud = hud_ref
 	if player != null and not player.died.is_connected(_on_player_died):
 		player.died.connect(_on_player_died)
+	if player != null and not player.arrested.is_connected(_on_player_arrested):
+		player.arrested.connect(_on_player_arrested)
 	_refresh_prompt(true)
 	_refresh_objective(true)
 
@@ -284,6 +286,16 @@ func _on_player_died() -> void:
 	_cancel_active(
 		"You were knocked out",
 		"Courier run dropped — you were knocked out",
+		false
+	)
+
+
+func _on_player_arrested() -> void:
+	if not active:
+		return
+	_cancel_active(
+		"You were arrested",
+		"Courier run dropped — you were arrested",
 		false
 	)
 

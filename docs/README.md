@@ -40,7 +40,7 @@ until proven otherwise — fix it in the same change.
 - [melee.md](03-technical/melee.md) — combo/block/grab/throw state machine, target contract, tests
 - [firearms.md](03-technical/firearms.md) — pistol aim/fire/reload, hitscan, headshots, reactions, tests
 - [cover.md](03-technical/cover.md) — cover sampling, low/high classification, cover-agent states, drill
-- [police-heat.md](03-technical/police-heat.md) — per-district heat, patrol response, search states, HUD
+- [police-heat.md](03-technical/police-heat.md) — per-district heat, patrol response, search states, PITs, arrests, wanted persistence, HUD
 - [world-generation.md](03-technical/world-generation.md) — districts, block kinds, buildings, storefronts, enterable interiors, upper floors, determinism
 - [scale-and-texel-audit.md](03-technical/scale-and-texel-audit.md) — recorded metre and texel-density contract for people, doors, streets, vehicles, and surfaces
 - [world-streaming.md](03-technical/world-streaming.md) — 196-cell streaming, hysteresis, budgets, and the production plan

@@ -14,6 +14,8 @@ signal officer_engaged(district: int, officer: PoliceOfficer)
 signal officer_down(district: int, officer: PoliceOfficer)
 signal cruiser_dispatched(district: int, cruiser: PoliceCruiser)
 signal roadblock_deployed(district: int, cruiser: PoliceCruiser)
+signal pit_attempted(district: int, cruiser: PoliceCruiser, target: Vehicle)
+signal player_arrested(district: int, fine: int)
 signal heat_cleared
 
 const PoliceOfficerScript := preload("res://scripts/ai/police_officer.gd")
@@ -70,6 +72,16 @@ const CRUISER_SPAWN_SEPARATION := 18.0
 const CRUISER_ENTRY_SPACING := 2.5
 const CRUISER_MAX_RANGE := 260.0
 const CRUISER_REFRESH := 0.5
+## A wanted suspect who stands still, keeps their hands off a weapon, and lets
+## an officer close the distance is taken in rather than shot. The fine is a
+## share of cash on hand, capped like the medical bill.
+const ARREST_RANGE := 2.6
+const ARREST_HOLD := 1.5
+const ARREST_MAX_SPEED := 0.9
+const ARREST_FINE_RATE := 0.15
+const ARREST_FINE_CAP := 750
+## A PIT only answers a wanted or lockdown chase, never a tier-one call.
+const PIT_MIN_TIER := 2
 ## Six officers cover the centre plus the east, west, and north approaches.
 const START_NODES := [
 	[CityGenerator.CENTER_INDEX, CityGenerator.CENTER_INDEX, 0],
@@ -88,6 +100,8 @@ var heat: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
 var current_district := 0
 var crimes_reported := 0
 var dispatched_count := 0
+var pit_count := 0
+var arrests := 0
 
 var _cooldown: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
 var _response_cooldown: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
@@ -103,6 +117,7 @@ var _cruiser_timer := 0.0
 var _cruiser_spawn_delay := 0.0
 var _last_crime_msec := 0
 var _cruiser_serial := 0
+var _arrest_timer := 0.0
 ## Officer id -> {officer, position, tier, delay}. A queued call is visible in
 ## heat immediately but only reaches the officer when the timer expires.
 var _pending_responses: Dictionary = {}
@@ -161,6 +176,9 @@ func _process(delta: float) -> void:
 		_perception_timer = PERCEPTION_INTERVAL
 		_update_perception()
 
+	_tick_arrest(delta)
+	_tick_pit()
+
 	_cruiser_timer = maxf(0.0, _cruiser_timer - delta)
 	_cruiser_spawn_delay = maxf(0.0, _cruiser_spawn_delay - delta)
 	if _cruiser_timer <= 0.0:
@@ -210,6 +228,149 @@ func get_heat(district: int) -> float:
 	if district < 0 or district >= heat.size():
 		return 0.0
 	return heat[district]
+
+
+## A suspect who stands still with an officer on top of them is arrested. The
+## timer only runs while the conditions hold, so running, driving, or drawing a
+## weapon cancels the arrest.
+func _tick_arrest(delta: float) -> void:
+	if not _can_arrest():
+		_arrest_timer = 0.0
+		return
+	_arrest_timer += delta
+	if _arrest_timer >= ARREST_HOLD:
+		_arrest_player()
+
+
+func _can_arrest() -> bool:
+	if city == null or player == null or not is_instance_valid(player):
+		return false
+	if current_district < 0 or current_district >= heat.size():
+		return false
+	if heat[current_district] <= 0.0 or tier_for(current_district) < 1:
+		return false
+	if player.get("dead") == true or player.get("in_vehicle") == true:
+		return false
+	if _player_is_armed():
+		return false
+	if player is CharacterBody3D:
+		if (player as CharacterBody3D).velocity.length() > ARREST_MAX_SPEED:
+			return false
+	for officer in officers:
+		if officer == null or not is_instance_valid(officer) or officer.is_down():
+			continue
+		if officer.global_position.distance_to(player.global_position) <= ARREST_RANGE:
+			return true
+	return false
+
+
+func arrest_fine() -> int:
+	return mini(ARREST_FINE_CAP, int(floor(float(GameState.money) * ARREST_FINE_RATE)))
+
+
+func _arrest_player() -> void:
+	if city == null or player == null:
+		return
+	var district := current_district
+	var fine := arrest_fine()
+	_arrest_timer = 0.0
+	arrests += 1
+	clear_heat()
+	player_arrested.emit(district, fine)
+
+
+## Advances the compliance timer while the director's own process is paused.
+## Acceptance probes use this instead of waiting out the hold in real time.
+func advance_arrest(seconds: float) -> void:
+	var remaining := maxf(seconds, 0.0)
+	while remaining > 0.0:
+		var step := minf(remaining, 0.1)
+		_tick_arrest(step)
+		remaining -= step
+
+
+## A wanted or lockdown cruiser behind the suspect's car tries a rear-quarter
+## PIT. The cruiser's own cooldown and geometry decide whether it lands.
+func _tick_pit() -> void:
+	if player == null or city == null:
+		return
+	if tier_for(current_district) < PIT_MIN_TIER:
+		return
+	if player.get("in_vehicle") != true:
+		return
+	var car_value: Variant = player.get("current_car")
+	if not (car_value is Vehicle):
+		return
+	var car := car_value as Vehicle
+	if car.destroyed:
+		return
+	for cruiser in cruisers:
+		if not is_instance_valid(cruiser) or not cruiser.pursuing:
+			continue
+		if cruiser.global_position.distance_to(player.global_position) > 18.0:
+			continue
+		if cruiser.try_pit(car):
+			pit_count += 1
+			pit_attempted.emit(current_district, cruiser, car)
+
+
+func get_save_data() -> Dictionary:
+	var heat_values: Array[float] = []
+	for value in heat:
+		heat_values.append(value)
+	return {
+		"heat": heat_values,
+		"district": current_district,
+		"crimes_reported": crimes_reported,
+		"arrests": arrests,
+		"pits": pit_count,
+	}
+
+
+## Restores per-district heat after the player is placed. A missing block (an
+## older save) clears the board instead of inheriting a live chase. A restored
+## wanted district reopens its radio call so officers answer the load.
+func load_save_data(data: Dictionary) -> void:
+	if city == null or player == null:
+		return
+	# Clear the live chase (recall officers, retire cruisers, reset radio
+	# timers) before applying the saved heat so a load never stacks two
+	# responses on the same street.
+	clear_heat()
+	var saved_heat: Array = []
+	var heat_value: Variant = data.get("heat", [])
+	if typeof(heat_value) == TYPE_ARRAY:
+		saved_heat = heat_value as Array
+	for district in heat.size():
+		var value := 0.0
+		if district < saved_heat.size():
+			var raw: Variant = saved_heat[district]
+			if typeof(raw) == TYPE_FLOAT or typeof(raw) == TYPE_INT:
+				value = clampf(float(raw), 0.0, MAX_HEAT)
+		heat[district] = value
+		_cooldown[district] = DECAY_DELAY if value > 0.0 else 0.0
+		_response_cooldown[district] = 0.0
+		_last_dispatched_tier[district] = 0
+		_last_dispatch_position[district] = Vector3.ZERO
+	crimes_reported = int(data.get("crimes_reported", 0))
+	arrests = int(data.get("arrests", 0))
+	pit_count = int(data.get("pits", 0))
+	_pending_responses.clear()
+	_arrest_timer = 0.0
+	_last_crime_msec = Time.get_ticks_msec() if total_heat() > 0.0 else 0
+	current_district = city.district_at_world(player.global_position)
+	district_changed.emit(current_district)
+	for district in heat.size():
+		heat_changed.emit(district, heat[district], tier_for(district))
+	var best_tier := 0
+	var best_district := current_district
+	for district in heat.size():
+		var tier := tier_for(district)
+		if tier > best_tier:
+			best_tier = tier
+			best_district = district
+	if best_tier >= 1:
+		_dispatch(best_district, player.global_position)
 
 
 func total_heat() -> float:

@@ -63,6 +63,8 @@ func setup(
 	city = city_ref
 	if player and not player.died.is_connected(_on_player_died):
 		player.died.connect(_on_player_died)
+	if player and not player.arrested.is_connected(_on_player_arrested):
+		player.arrested.connect(_on_player_arrested)
 	if not start_mission(DEFAULT_MISSION_PATH):
 		if hud:
 			hud.set_objective("Mission data failed to load")
@@ -335,6 +337,10 @@ func retry_mission() -> bool:
 
 func _on_player_died() -> void:
 	fail_mission("You were knocked out")
+
+
+func _on_player_arrested() -> void:
+	fail_mission("You were arrested")
 
 
 func _begin_step(index: int, checkpoint: Vector3) -> void:

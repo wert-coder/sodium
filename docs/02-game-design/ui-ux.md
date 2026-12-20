@@ -1,7 +1,7 @@
 # UI / UX
 
-**Status:** Active (HUD/UI art pass landed; story strip and phone STORY tab landed in E6-4)
-**Last updated:** 2026-12-18
+**Status:** Active (HUD/UI art pass landed; story strip and phone STORY tab landed in E6-4; multi-act story cards and BUSTED arrest overlay landed in E6-6)
+**Last updated:** 2026-12-20
 
 ## UX principles
 
@@ -38,7 +38,7 @@ band for three seconds after each landed hit.
 | --- | --- | --- |
 | Top-left | Title (small), cash (large, gold) | Top-left |
 | Top-left, below cash | Police district/tier line, 0–100 heat bar, numeric heat | Top-left |
-| Left, below the heat panel | Story strip: `ACT 1 · THE CLEARING HOUSE · CH 2/3` while an act is active, switching to its complete state at the end | Left, 24 px inset |
+| Left, below the heat panel | Story strip: `ACT 2 · THE COLLATERAL · CH 1/3` while an act is active, switching to its complete state at the end | Left, 24 px inset |
 | Top-right | Objective panel with title, instruction, distance | Top-right |
 | Bottom-left | Health bar with label | Bottom-left |
 | Bottom-left, above health | Minimap, 200 × 200 px | Bottom-left, 24 px inset |
@@ -48,7 +48,7 @@ band for three seconds after each landed hit.
 | Bottom-right | Vehicle speed (visible only while driving) | Bottom-right |
 | Bottom-right, above the body strip | Car radio readout: `frequency STATION · track` or `RADIO OFF` (visible only while driving) | Bottom-right |
 | Top-centre | Toast notifications (fade in/out) | Top-centre |
-| Full screen | Knockout shade, title, medical bill, and safehouse line; display-only | Full screen |
+| Full screen | Knockout or BUSTED shade, title, detail line, and outcome hint (`You wake up at the safehouse` or `Released at the safehouse — heat cleared`); display-only | Full screen |
 | Bottom edge | Controls hint, small and dim, below the health bar | Bottom-centre |
 
 The HUD is built in code so it can be iterated quickly; every panel, bar, and icon is generated at
@@ -95,7 +95,9 @@ geometry in `game/scripts/ui/ui_style.gd` and `game/scripts/ui/segmented_bar.gd`
   toasts and feed entries, coloured `#E8C56B` in the HUD, contract desk, and phone.
 - **Success:** toast + cash pulse + sound (audio planned).
 - **Failure:** error sound + cause text + immediate retry prompt; markers hide. A knockout
-  replaces the prompt with a full-screen shade for 2.2 s, then returns to the retry prompt.
+  replaces the prompt with a full-screen shade for 2.2 s, then returns to the retry prompt. An
+  arrest shows the same shade titled `BUSTED` with `Fine $N — heat cleared` and `Released at the
+  safehouse — heat cleared` while the active contract reads `Mission failed — You were arrested`.
 - **Save/load:** slot metadata is visible before loading; success names the slot in a toast, and
   a corrupt slot recovers from its backup with an explicit "recovered backup" note.
 - **Vehicle:** speed appears on entry, hides on exit; engine audio carries most feedback. The body
@@ -111,7 +113,8 @@ geometry in `game/scripts/ui/ui_style.gd` and `game/scripts/ui/segmented_bar.gd`
   shows its health for 3 s; a refused grab shows a short "Nothing to grab" toast.
 - **Police:** the top-left panel names the current district and tier and fills a heat bar; tier
   colour moves teal → amber → orange → red. A searching officer shows a world-space label. The
-  safehouse clear appears as a toast.
+  safehouse clear and arrest fine appear as toasts, and an arrest clears the heat panel back to
+  `CALM` as the BUSTED shade appears.
 - **Objectives:** distance updates continuously; the marker is visible through geometry in the
   slice (production will use occlusion-aware icons).
 
@@ -143,7 +146,7 @@ geometry in `game/scripts/ui/ui_style.gd` and `game/scripts/ui/segmented_bar.gd`
 | Settings | Audio, video, controls, accessibility | Partial: audio and camera (0.2) |
 | Map | City grid, player, objective, drivable cars, safehouse, shops, pan/zoom | Built (0.2, E2-7; shops E5-4) |
 | Shop | Ammo boxes with quantity, repair/repaint/recover, used-car purchase, cash | Built (E5-4) |
-| Phone | Authored contracts, side jobs, story act, contacts, messages, map shortcut | Built and art-passed (E5-6; contracts E5-2; story tab E6-4) |
+| Phone | Authored contracts, side jobs, story acts, contacts, messages, map shortcut | Built and art-passed (E5-6; contracts E5-2; story tab E6-4, multi-act E6-6) |
 | Garage | Vehicle list, repair, customise | Repair bay and shop panel built (E4-1, E5-4); list/customise pending |
 
 ## Map and minimap (E2-7)
@@ -190,16 +193,18 @@ another repaint) and closes it when the service has nothing left to sell. Repair
 recoveries, and car purchases are still instant transactions; the panel only adds the confirmation
 and quantity step.
 
-## Phone (E5-6, contracts E5-2, story E6-4)
+## Phone (E5-6, contracts E5-2, story E6-4, multi-act E6-6)
 
 `P` opens a paused device with five tabs. `CONTRACTS` lists the thirty authored contracts in
 order with giver, step count, pay, brief, and derived status; only an `AVAILABLE` contract shows
 the `START CONTRACT` action, and starting it closes the phone and hands the definition to the
 mission runner. `JOBS` is the three repeatable side jobs only, with live status, distance, and
-pay. `STORY` shows the active act: title, tagline, summary, reward state
-(`REWARD $2,500 · ON COMPLETION` or `CLAIMED`), one card per chapter with `ACTIVE`, `COMPLETE`,
-or `LOCKED` status, beat count, closing contract, and the latest narrator thread line, plus an
-epilogue card once the act closes. `CONTACTS` shows Rosa, Kade, Mara, Nell, Hollis, Wren, Sable,
+pay. `STORY` lists one card per act (heading `ACTS 2`): the active or completed act card carries
+its title, tagline, summary, and reward state (`REWARD $2,500 · ON COMPLETION`, `REWARD $4,000 ·
+ON COMPLETION`, or `CLAIMED`), followed by that act's chapter cards with `ACTIVE`, `COMPLETE`, or
+`LOCKED` status, beat count, closing contract, and the latest narrator thread line, plus an
+epilogue card once the act closes; a locked act shows its `LOCKED` state and grey trim. `CONTACTS`
+shows Rosa, Kade, Mara, Nell, Hollis, Wren, Sable,
 and Ivo's tier, trust bar, next threshold, lifetime counts, and last reason.
 `MESSAGES` lists the notification feed newest first with category colour and time. A city-map
 shortcut closes the phone into the full map. The phone never starts a side job, moves money, or

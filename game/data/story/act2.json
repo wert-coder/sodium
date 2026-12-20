@@ -1,0 +1,170 @@
+{
+  "id": "act2",
+  "number": 2,
+  "title": "The Collateral",
+  "tagline": "Every position has a counterparty.",
+  "summary": "The account number from Kilnworks clears through Meridian, where the exchange sells pieces of tomorrow and the concierge keeps the guest list. Sable's trades and Ivo's keys lead to a last guest who was never meant to leave the tower.",
+  "reward": 4000,
+  "epilogue": {
+    "speaker": "Narrator",
+    "text": "The Meridian position closes flat. The Clearing House was never a bank - it was an escrow, and the last guest just signed it over to a name that keeps no district.",
+    "voice": "story_act2_complete"
+  },
+  "chapters": [
+    {
+      "id": "meridian_exchange",
+      "number": 1,
+      "title": "The Opening Position",
+      "district": "MERIDIAN",
+      "summary": "The account number from Kilnworks clears through the Meridian exchange. Sable's position sheet is only the first trade on a very long book.",
+      "completes_on": "quiet_tape",
+      "beats": [
+        {
+          "id": "act2_ch1_open",
+          "at": "chapter_open",
+          "speaker": "Narrator",
+          "text": "The Kilnworks docket clears through Meridian. Out here, money does not hide in tills - it trades in the open and settles in the dark.",
+          "voice": "story_act2_ch1_open"
+        },
+        {
+          "id": "act2_ch1_opening_bell",
+          "contract": "opening_bell",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "The position sheet was never Sable's. It was written against a seat the exchange keeps empty.",
+          "voice": "story_act2_ch1_opening_bell"
+        },
+        {
+          "id": "act2_ch1_margin_call",
+          "contract": "margin_call",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "A trader short on margin and long on excuses. The envelope says the debt is older than the trading floor.",
+          "voice": "story_act2_ch1_margin_call"
+        },
+        {
+          "id": "act2_ch1_quiet_start",
+          "contract": "quiet_tape",
+          "at": "start",
+          "speaker": "Narrator",
+          "text": "There is a recording in the concourse. If it is on tape, it can be played; if it is played, the whole floor hears it.",
+          "voice": "story_act2_ch1_quiet_start"
+        },
+        {
+          "id": "act2_ch1_quiet_tape",
+          "contract": "quiet_tape",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "The tape is not a confession - it is an order. One voice, no name, clearing through the custodian account.",
+          "voice": "story_act2_ch1_quiet_tape"
+        }
+      ]
+    },
+    {
+      "id": "meridian_margin",
+      "number": 2,
+      "title": "The Short Side",
+      "district": "MERIDIAN",
+      "summary": "Sable's short and Ivo's keys cover the same position from both sides of the Spire. The trading floor holds a book that names the collateral.",
+      "completes_on": "after_hours",
+      "beats": [
+        {
+          "id": "act2_ch2_open",
+          "at": "chapter_open",
+          "speaker": "Narrator",
+          "text": "A short position needs something borrowed to sell. Find the book, and you find what was borrowed.",
+          "voice": "story_act2_ch2_open"
+        },
+        {
+          "id": "act2_ch2_short_position",
+          "contract": "short_position",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "The short ledger names the collateral: one guest, one case, one name kept off the register.",
+          "voice": "story_act2_ch2_short_position"
+        },
+        {
+          "id": "act2_ch2_closing_bell",
+          "contract": "closing_bell",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "The closing book balances to a single margin line - and the margin is a person.",
+          "voice": "story_act2_ch2_closing_bell"
+        },
+        {
+          "id": "act2_ch2_spare_key",
+          "contract": "spare_key",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "Ivo's spare key was cut for a door that is not on any floor plan.",
+          "voice": "story_act2_ch2_spare_key"
+        },
+        {
+          "id": "act2_ch2_service_lift",
+          "contract": "service_lift",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "The service lift carried something up once and never brought it down. The parcel is lighter than its manifest.",
+          "voice": "story_act2_ch2_service_lift"
+        },
+        {
+          "id": "act2_ch2_after_hours_start",
+          "contract": "after_hours",
+          "at": "start",
+          "speaker": "Narrator",
+          "text": "The trading floor will be empty after hours. The active keycard is the last one that still opens it.",
+          "voice": "story_act2_ch2_after_hours_start"
+        },
+        {
+          "id": "act2_ch2_after_hours",
+          "contract": "after_hours",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "The keycard does not open a door. It opens a guest account, and the account has been active for years.",
+          "voice": "story_act2_ch2_after_hours"
+        }
+      ]
+    },
+    {
+      "id": "meridian_last_guest",
+      "number": 3,
+      "title": "The Last Guest",
+      "district": "MERIDIAN",
+      "summary": "The case and the guest ledger lead back to the concourse before Ivo locks it. The last guest is the collateral, and the only way out is through the door.",
+      "completes_on": "last_guest",
+      "beats": [
+        {
+          "id": "act2_ch3_open",
+          "at": "chapter_open",
+          "speaker": "Narrator",
+          "text": "Meridian keeps its guests in the tower and its secrets in the ledger. The last guest is still checked in.",
+          "voice": "story_act2_ch3_open"
+        },
+        {
+          "id": "act2_ch3_lost_property",
+          "contract": "lost_property",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "The case was never lost. It was left where the guest could not reach it, with a name tag cut out.",
+          "voice": "story_act2_ch3_lost_property"
+        },
+        {
+          "id": "act2_ch3_last_guest_start",
+          "contract": "last_guest",
+          "at": "start",
+          "speaker": "Narrator",
+          "text": "The last guest ledger is on the exchange desk. Whatever the Clearing House holds, it holds against that name.",
+          "voice": "story_act2_ch3_last_guest_start"
+        },
+        {
+          "id": "act2_ch3_last_guest",
+          "contract": "last_guest",
+          "at": "complete",
+          "speaker": "Narrator",
+          "text": "The last guest signs the account over before lock-up. The ledger closes, the tower goes dark, and the name on the account is not the guest's.",
+          "voice": "story_act2_ch3_last_guest"
+        }
+      ]
+    }
+  ]
+}

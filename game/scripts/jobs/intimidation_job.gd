@@ -75,6 +75,8 @@ func setup(player_ref: PlayerController, hud_ref: HUD, police_ref: PoliceDirecto
 	police = police_ref
 	if player != null and not player.died.is_connected(_on_player_died):
 		player.died.connect(_on_player_died)
+	if player != null and not player.arrested.is_connected(_on_player_arrested):
+		player.arrested.connect(_on_player_arrested)
 	if (
 		player != null
 		and player.firearm != null
@@ -408,6 +410,18 @@ func _on_player_died() -> void:
 		false
 	)
 	run_failed.emit("You were knocked out")
+
+
+func _on_player_arrested() -> void:
+	if not active:
+		return
+	_cancel_active(
+		"You were arrested",
+		"Shakedown dropped — you were arrested",
+		false,
+		false
+	)
+	run_failed.emit("You were arrested")
 
 
 func _on_shot_fired(_hit: bool, _headshot: bool) -> void:

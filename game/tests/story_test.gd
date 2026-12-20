@@ -1,11 +1,11 @@
 extends Node
-## Story act 1 acceptance probe for E6-4.
+## Story acceptance probe for E6-4 and E6-6.
 ##
-## Exercises act schema validation, the story director's chapter and beat
+## Exercises act schema validation, the story director's act/chapter/beat
 ## sequencing over the thirty-contract catalog, narration queueing behind
-## contract dialogue, VO cue hooks, HUD strip and phone STORY tab, one-time
-## reward, save/load round-trip, legacy-save reconciliation, and invalid content
-## rejection. Run:
+## contract dialogue, VO cue hooks, HUD strip and phone STORY tab, per-act
+## rewards, act-to-act handoff, save/load round-trip, legacy-save
+## reconciliation, and invalid content rejection. Run:
 ##   Godot --headless --path game res://tests/story_test.tscn
 ## Exits non-zero on failure so CI can gate on it.
 
@@ -64,83 +64,159 @@ func _ready() -> void:
 # --- Schema ------------------------------------------------------------------
 
 func _check_schema() -> void:
-	var file := FileAccess.open(StoryDirector.STORY_PATH, FileAccess.READ)
-	_check(file != null, "the shipped act file exists")
-	if file == null:
-		return
-	var text := file.get_as_text()
-	file.close()
-	var parsed: Variant = JSON.parse_string(text)
-	_check(typeof(parsed) == TYPE_DICTIONARY, "act1.json parses as an object")
-	if typeof(parsed) != TYPE_DICTIONARY:
-		return
-	var act := parsed as Dictionary
+	_check(StoryDirector.ACT_PATHS.size() == 2, "the story ships two acts")
 	_check(
-		StoryDirector.validate_act(act).is_empty(),
-		"the shipped act passes schema validation"
+		StoryDirector.ACT_PATHS[0] == StoryDirector.STORY_PATH,
+		"the first act stays the default story path"
 	)
-	_check(str(act.get("id", "")) == "act1", "the act id is act1")
-	_check(int(act.get("number", 0)) == 1, "the act is numbered one")
-	_check(str(act.get("title", "")) == "The Clearing House", "the act keeps its title")
-	_check(int(act.get("reward", 0)) == 2500, "the act reward is $2,500")
-	_check(StoryDirector.format_money(2500) == "$2,500", "reward formatting groups thousands")
 
-	var chapters := act.get("chapters", []) as Array
-	_check(chapters.size() == 3, "act 1 has three chapters")
-	var expected_ids := ["lowline", "ash_row", "kilnworks"]
-	var expected_titles := ["First Mile", "The Rent Roll", "The Closing Book"]
-	var expected_completes := ["last_light", "clock_out", "closing_book"]
-	var expected_districts := ["LOWLINE", "ASH ROW", "KILNWORKS"]
-	var cues := {}
-	var cue_ok := true
-	var beat_count := 0
-	for index in mini(chapters.size(), 3):
-		var chapter := chapters[index] as Dictionary
+	var act1 := _read_act(StoryDirector.ACT_PATHS[0])
+	_check(not act1.is_empty(), "the shipped act 1 file exists")
+	if not act1.is_empty():
+		_check(StoryDirector.validate_act(act1).is_empty(), "act 1 passes schema validation")
+		_check(str(act1.get("id", "")) == "act1", "act 1 keeps its id")
+		_check(int(act1.get("number", 0)) == 1, "act 1 is numbered one")
+		_check(str(act1.get("title", "")) == "The Clearing House", "act 1 keeps its title")
+		_check(int(act1.get("reward", 0)) == 2500, "act 1 pays $2,500")
+		var chapters := act1.get("chapters", []) as Array
+		_check(chapters.size() == 3, "act 1 has three chapters")
+		var expected_ids := ["lowline", "ash_row", "kilnworks"]
+		var expected_titles := ["First Mile", "The Rent Roll", "The Closing Book"]
+		var expected_completes := ["last_light", "clock_out", "closing_book"]
+		var expected_districts := ["LOWLINE", "ASH ROW", "KILNWORKS"]
+		var cues := {}
+		var cue_ok := true
+		var beat_count := 0
+		for index in mini(chapters.size(), 3):
+			var chapter := chapters[index] as Dictionary
+			_check(
+				str(chapter.get("id", "")) == expected_ids[index],
+				"act 1 chapter %d keeps its id" % (index + 1)
+			)
+			_check(
+				str(chapter.get("title", "")) == expected_titles[index],
+				"act 1 chapter %d keeps its title" % (index + 1)
+			)
+			_check(
+				str(chapter.get("district", "")) == expected_districts[index],
+				"act 1 chapter %d names its district" % (index + 1)
+			)
+			_check(
+				str(chapter.get("completes_on", "")) == expected_completes[index],
+				"act 1 chapter %d closes on %s" % [index + 1, expected_completes[index]]
+			)
+			var beats := chapter.get("beats", []) as Array
+			beat_count += beats.size()
+			_check(beats.size() == 5, "act 1 chapter %d authors five beats" % (index + 1))
+			cue_ok = _collect_cues(beats, cues) and cue_ok
+		_check(beat_count == 15, "act 1 authors fifteen beats across its chapters")
+		_check(cue_ok, "every act 1 beat carries a lowercase VO cue hook")
+		var epilogue := act1.get("epilogue", {}) as Dictionary
+		var epilogue_cue := str(epilogue.get("voice", ""))
+		cues[epilogue_cue] = true
 		_check(
-			str(chapter.get("id", "")) == expected_ids[index],
-			"chapter %d keeps its id" % (index + 1)
+			not epilogue.is_empty() and str(epilogue.get("speaker", "")) == "Narrator",
+			"act 1 closes with a narrator epilogue"
 		)
 		_check(
-			str(chapter.get("title", "")) == expected_titles[index],
-			"chapter %d keeps its title" % (index + 1)
+			epilogue_cue == "story_act1_complete" and cues.size() == 16,
+			"every act 1 beat and the epilogue have distinct VO cue names"
+		)
+		_check_malformed_act(act1)
+
+	var act2 := _read_act(StoryDirector.ACT_PATHS[1])
+	_check(not act2.is_empty(), "the shipped act 2 file exists")
+	if act2.is_empty():
+		return
+	_check(StoryDirector.validate_act(act2).is_empty(), "act 2 passes schema validation")
+	_check(str(act2.get("id", "")) == "act2", "act 2 keeps its id")
+	_check(int(act2.get("number", 0)) == 2, "act 2 is numbered two")
+	_check(str(act2.get("title", "")) == "The Collateral", "act 2 keeps its title")
+	_check(int(act2.get("reward", 0)) == 4000, "act 2 pays $4,000")
+	var act2_chapters := act2.get("chapters", []) as Array
+	_check(act2_chapters.size() == 3, "act 2 has three chapters")
+	var act2_ids := ["meridian_exchange", "meridian_margin", "meridian_last_guest"]
+	var act2_titles := ["The Opening Position", "The Short Side", "The Last Guest"]
+	var act2_completes := ["quiet_tape", "after_hours", "last_guest"]
+	var act2_cues := {}
+	var act2_cue_ok := true
+	var act2_beats := 0
+	for index in mini(act2_chapters.size(), 3):
+		var chapter := act2_chapters[index] as Dictionary
+		_check(
+			str(chapter.get("id", "")) == act2_ids[index],
+			"act 2 chapter %d keeps its id" % (index + 1)
 		)
 		_check(
-			str(chapter.get("district", "")) == expected_districts[index],
-			"chapter %d names its district" % (index + 1)
+			str(chapter.get("title", "")) == act2_titles[index],
+			"act 2 chapter %d keeps its title" % (index + 1)
 		)
 		_check(
-			str(chapter.get("completes_on", "")) == expected_completes[index],
-			"chapter %d closes on %s" % [index + 1, expected_completes[index]]
+			str(chapter.get("district", "")) == "MERIDIAN",
+			"act 2 chapter %d stays in Meridian" % (index + 1)
+		)
+		_check(
+			str(chapter.get("completes_on", "")) == act2_completes[index],
+			"act 2 chapter %d closes on %s" % [index + 1, act2_completes[index]]
 		)
 		var beats := chapter.get("beats", []) as Array
-		beat_count += beats.size()
-		_check(beats.size() == 5, "chapter %d authors five beats" % (index + 1))
-		for raw in beats:
-			var beat := raw as Dictionary
-			var cue := str(beat.get("voice", ""))
-			if cue.is_empty() or cue != cue.to_lower() or not cue.is_valid_identifier():
-				cue_ok = false
-			cues[cue] = true
-			if StoryDirector.voice_path(cue) != "res://assets/audio/vo/%s.wav" % cue:
-				cue_ok = false
-	_check(beat_count == 15, "act 1 authors fifteen beats across its chapters")
-	_check(cue_ok, "every beat carries a lowercase VO cue hook")
-	var epilogue := act.get("epilogue", {}) as Dictionary
-	var epilogue_cue := str(epilogue.get("voice", ""))
-	cues[epilogue_cue] = true
+		act2_beats += beats.size()
+		act2_cue_ok = _collect_cues(beats, act2_cues) and act2_cue_ok
+	_check(act2_beats == 16, "act 2 authors sixteen beats across its chapters")
+	_check(act2_cue_ok, "every act 2 beat carries a lowercase VO cue hook")
+	var act2_epilogue := act2.get("epilogue", {}) as Dictionary
+	act2_cues[str(act2_epilogue.get("voice", ""))] = true
 	_check(
-		not epilogue.is_empty() and str(epilogue.get("speaker", "")) == "Narrator",
-		"the act closes with a narrator epilogue"
+		str(act2_epilogue.get("voice", "")) == "story_act2_complete"
+		and act2_cues.size() == 17,
+		"every act 2 beat and the epilogue have distinct VO cue names"
 	)
-	_check(
-		epilogue_cue == "story_act1_complete" and cues.size() == 16,
-		"every beat and the epilogue have distinct VO cue names"
-	)
+	var empty: Dictionary = act2.duplicate(true)
+	empty.erase("epilogue")
+	_check(not StoryDirector.validate_act(empty).is_empty(), "an act 2 without an epilogue is rejected")
+
+	_check(StoryDirector.format_money(4000) == "$4,000", "reward formatting groups four thousands")
 	_check(
 		StoryDirector.has_voice("story_probe_missing_cue") == false,
 		"an unrecorded VO cue reports no audio"
 	)
 
+	var broken := StoryDirector.new()
+	add_child(broken)
+	_check(
+		not broken.setup(null, null, null, "res://data/story/does_not_exist.json"),
+		"a missing act file fails safely"
+	)
+	_check(not broken.is_loaded(), "a failed load leaves no story loaded")
+	broken.queue_free()
+
+
+func _read_act(path: String) -> Dictionary:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return {}
+	var text := file.get_as_text()
+	file.close()
+	var parsed: Variant = JSON.parse_string(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {}
+	return parsed as Dictionary
+
+
+func _collect_cues(beats: Array, cues: Dictionary) -> bool:
+	var ok := true
+	for raw in beats:
+		var beat := raw as Dictionary
+		var cue := str(beat.get("voice", ""))
+		if cue.is_empty() or cue != cue.to_lower() or not cue.is_valid_identifier():
+			ok = false
+		cues[cue] = true
+		if StoryDirector.voice_path(cue) != "res://assets/audio/vo/%s.wav" % cue:
+			ok = false
+	return ok
+
+
+func _check_malformed_act(act: Dictionary) -> void:
 	# Malformed content must fail closed rather than half-loading an act.
 	var empty: Dictionary = act.duplicate(true)
 	empty["chapters"] = []
@@ -172,7 +248,7 @@ func _check_schema() -> void:
 	bad_chapters = empty["chapters"] as Array
 	first_chapter = bad_chapters[0] as Dictionary
 	first_beats = first_chapter["beats"] as Array
-	(bad_beats_first(first_beats))["id"] = str((first_beats[1] as Dictionary)["id"])
+	(first_beats[0] as Dictionary)["id"] = str((first_beats[1] as Dictionary)["id"])
 	_check(not StoryDirector.validate_act(empty).is_empty(), "a duplicate beat id is rejected")
 
 	empty = act.duplicate(true)
@@ -194,36 +270,34 @@ func _check_schema() -> void:
 		"a beat naming a non-catalog contract is rejected"
 	)
 
-	var broken := StoryDirector.new()
-	add_child(broken)
-	_check(
-		not broken.setup(null, null, null, "res://data/story/does_not_exist.json"),
-		"a missing act file fails safely"
-	)
-	_check(not broken.is_loaded(), "a failed load leaves no act loaded")
-	broken.queue_free()
-
-
-func bad_beats_first(beats: Array) -> Dictionary:
-	return beats[0] as Dictionary
-
 
 # --- Boot and presentation ---------------------------------------------------
 
 func _check_boot() -> void:
 	_check(story.is_in_group("story_director"), "the story director joins its group")
-	_check(story.is_loaded(), "the director loads act 1")
+	_check(story.is_loaded(), "the director loads the story")
+	_check(story.act_count() == 2, "the director loads both acts")
+	_check(story.total_chapter_count() == 6, "the story holds six chapters")
 	var info := story.act_snapshot()
 	_check(str(info.get("title", "")) == "The Clearing House", "the live act is The Clearing House")
 	_check(int(info.get("reward", 0)) == 2500, "the live act carries the $2,500 reward")
 	_check(int(info.get("chapter_count", 0)) == 3, "the live act has three chapters")
-	_check(not bool(info.get("act_complete", true)), "a new run starts before the act is complete")
+	_check(not bool(info.get("act_complete", true)), "a new run starts before act 1 is complete")
 	_check(not story.reward_paid(), "a new run has not paid the act reward")
+	var act2 := story.act_snapshot(1)
+	var act2_chapters := act2.get("chapters", []) as Array
+	_check(
+		str(act2.get("title", "")) == "The Collateral"
+		and act2_chapters.size() == 3
+		and str((act2_chapters[0] as Dictionary).get("status", "")) == "LOCKED",
+		"act 2 waits locked behind act 1"
+	)
 	var active := story.active_chapter()
 	_check(str(active.get("id", "")) == "lowline", "chapter one opens on Lowline")
 	_check(str(active.get("status", "")) == "ACTIVE", "chapter one starts active")
 	_check(str(active.get("completes_on", "")) == "last_light", "Lowline closes on Last Light")
 	_check(str(active.get("completes_on_title", "")) == "Last Light", "the chapter names its closing contract")
+	_check(int(active.get("act_number", 0)) == 1, "the active chapter belongs to act 1")
 	var chapters := story.chapter_entries()
 	_check(
 		chapters.size() == 3
@@ -233,6 +307,7 @@ func _check_boot() -> void:
 		"later chapters start locked"
 	)
 	_check(story.has_fired("act1_ch1_open"), "the opening beat fires at chapter one start")
+	_check(not story.has_fired("act2_ch1_open"), "act 2 narration waits for act 1 to close")
 	_check(story.pending_line_count() >= 1, "the opening narration waits behind the contract line")
 	_check(hud.story_panel.visible, "the HUD shows the story strip")
 	_check(
@@ -313,8 +388,15 @@ func _check_phone_story_tab() -> void:
 	_check(phone.tab() == Phone.TAB_STORY, "the phone switches to the story tab")
 	var info := phone.story_act()
 	_check(str(info.get("title", "")) == "The Clearing House", "the story tab reads the live act")
+	var acts := phone.story_acts()
+	_check(
+		acts.size() == 2
+		and str(acts[0].get("title", "")) == "The Clearing House"
+		and str(acts[1].get("title", "")) == "The Collateral",
+		"the story tab lists both acts in order"
+	)
 	var chapters := phone.story_chapters()
-	_check(chapters.size() == 3, "the story tab lists three chapters")
+	_check(chapters.size() == 3, "the story tab lists act 1's three chapters")
 	_check(
 		chapters.size() == 3
 		and str(chapters[0].get("status", "")) == "ACTIVE"
@@ -324,11 +406,13 @@ func _check_phone_story_tab() -> void:
 	)
 	var texts: Array[String] = []
 	_collect_texts(phone.get_node("Root"), texts)
-	_check(_texts_contain(texts, "The Clearing House"), "the story card names the act")
+	_check(_texts_contain(texts, "The Clearing House"), "the story card names act 1")
+	_check(_texts_contain(texts, "The Collateral"), "the story tab teases act 2")
 	_check(_texts_contain(texts, "First Mile"), "the story tab names chapter one")
 	_check(_texts_contain(texts, "The Rent Roll"), "the story tab lists chapter two")
 	_check(_texts_contain(texts, "The Closing Book"), "the story tab lists chapter three")
 	_check(_texts_contain(texts, "REWARD $2,500 · ON COMPLETION"), "the story tab shows the pending reward")
+	_check(_texts_contain(texts, "REWARD $4,000 · LOCKED"), "the story tab locks act 2's reward")
 	_check(_texts_contain(texts, "LOWLINE"), "the story tab names the chapter district")
 	_check(_texts_contain(texts, "Closes on Last Light"), "the story tab names the closing contract")
 	_check(
@@ -511,7 +595,10 @@ func _check_progression() -> void:
 		"act_complete": true,
 		"reward_paid": true,
 	})
-	_check(story.is_act_complete(), "the probe corrupts the live story state")
+	_check(
+		bool(story.act_snapshot(0).get("act_complete", false)),
+		"the probe pushes the live story to an act 1 completion"
+	)
 	_check(SaveManager.load_game(1), "the mid-act save loads")
 	_check(not story.is_act_complete(), "the load restores the open act")
 	_check(
@@ -583,43 +670,197 @@ func _check_progression() -> void:
 	_check(story.pending_line_count() >= 1, "the Closing Book start beat queues behind the contract line")
 	story.flush_presentation()
 	hud.clear_dialogue()
-	_check(_complete_contract("closing_book"), "Closing Book ends the act")
+	_check(_complete_contract("closing_book"), "Closing Book ends act 1")
 	_check(story.has_fired("act1_ch3_closing_book"), "Closing Book fires its completion beat")
-	_check(story.epilogue_played(), "the epilogue fires on act completion")
-	_check(story.is_act_complete(), "the act is complete")
-	_check(story.reward_paid(), "the act reward is paid")
+	var act1 := story.act_snapshot(0)
+	_check(bool(act1.get("act_complete", false)), "act 1 is complete")
+	_check(bool(act1.get("reward_paid", false)), "act 1's reward is paid")
+	_check(bool(act1.get("epilogue_played", false)), "act 1's epilogue fires")
+	_check(not story.is_story_complete(), "the story continues past act 1")
 	_check(
 		GameState.money == money_before + 2500,
-		"finishing the act pays $2,500 once"
+		"finishing act 1 pays $2,500 once"
 	)
 	_check(
-		completed_acts.size() == 1,
-		"the director emits one act completion"
+		completed_acts.size() == 1
+		and str(completed_acts[0].get("id", "")) == "act1",
+		"the director emits act 1 completion"
 	)
 	_check(
 		_story_messages().has("The Clearing House complete — $2,500 reward"),
-		"act completion posts the reward notification"
+		"act 1 completion posts the reward notification"
 	)
 	_check(
-		hud.story_label.text.contains("COMPLETE"),
-		"the HUD strip marks the act complete"
+		str(story.active_chapter().get("id", "")) == "meridian_exchange",
+		"act 2 opens on the Meridian exchange"
+	)
+	_check(story.has_fired("act2_ch1_open"), "act 2's opening beat fires")
+	_check(
+		_story_messages().has("Act 2 · Chapter 1: The Opening Position"),
+		"opening act 2 posts a story notification"
 	)
 	_check(
-		story.fired_beat_ids().size() == 15,
-		"all fifteen authored beats fired by act end"
+		hud.story_label.text.contains("ACT 2")
+		and hud.story_label.text.contains("THE COLLATERAL")
+		and hud.story_label.text.contains("CH 1/3"),
+		"the HUD strip hands over to act 2"
 	)
 	_check(
-		story.last_beat.get("id", "") == "epilogue",
-		"the epilogue is the final delivered beat"
+		story.fired_beat_ids().size() == 16,
+		"act 1's fifteen beats and act 2's opening fired"
 	)
-	_check(story.pending_line_count() >= 2, "the closing beat and epilogue queue together")
+	_check(story.pending_line_count() >= 2, "act 1's closing beat and epilogue queue before act 2")
+	var handoff := story.flush_presentation()
+	_check(
+		handoff.size() >= 3
+		and str(handoff[0].get("id", "")) == "act1_ch3_closing_book"
+		and str(handoff[1].get("id", "")) == "epilogue"
+		and str(handoff[2].get("id", "")) == "act2_ch1_open",
+		"act 1's closing beat, epilogue, and act 2 opening present in order"
+	)
+	_check(
+		handoff.size() >= 2
+		and str(handoff[1].get("text", "")).begins_with("The Clearing House book is whole"),
+		"act 1's epilogue presents before act 2's opening"
+	)
+	_check(
+		handoff.size() >= 2 and str(handoff[1].get("voice", "")) == "story_act1_complete",
+		"act 1's epilogue carries its VO cue"
+	)
+	hud.clear_dialogue()
+
+	# Act 2 chapter 1: Opening Bell through Quiet Tape.
+	_check(_complete_contract("opening_bell"), "Opening Bell closes for the story probe")
+	_check(story.has_fired("act2_ch1_opening_bell"), "Opening Bell fires its act 2 beat")
+	for mission_id in ["margin_call"]:
+		_check(_complete_contract(mission_id), "%s closes for the story probe" % mission_id)
+		story.flush_presentation()
+		hud.clear_dialogue()
+	_check(story.has_fired("act2_ch1_margin_call"), "Margin Call fires its act 2 beat")
+	_check(catalog.start("quiet_tape"), "the catalog starts Quiet Tape")
+	_check(story.has_fired("act2_ch1_quiet_start"), "Quiet Tape fires its start beat")
+	story.flush_presentation()
+	hud.clear_dialogue()
+	_check(_complete_contract("quiet_tape"), "Quiet Tape closes act 2's first chapter")
+	_check(story.has_fired("act2_ch1_quiet_tape"), "Quiet Tape fires its act 2 beat")
+	_check(story.has_fired("act2_ch2_open"), "closing Quiet Tape opens The Short Side")
+	_check(
+		str(story.active_chapter().get("id", "")) == "meridian_margin",
+		"act 2's second chapter is active"
+	)
+	_check(
+		hud.story_label.text.contains("CH 2/3"),
+		"the act 2 strip reaches chapter two"
+	)
+	_check(
+		_story_messages().has("Act 2 · Chapter 2: The Short Side"),
+		"opening act 2 chapter two posts a story notification"
+	)
+	_check(GameState.money == money_before + 2500, "act 2's reward waits for the last guest")
+	story.flush_presentation()
+	hud.clear_dialogue()
+
+	# Mid-act 2 save: chapter two active, after_hours not started.
+	_check(SaveManager.save_game(2, true), "a mid-act 2 save writes slot 2")
+	var act2_parsed: Variant = JSON.parse_string(
+		FileAccess.get_file_as_string(SaveManager.get_slot_path(2))
+	)
+	if typeof(act2_parsed) == TYPE_DICTIONARY:
+		var act2_save := (act2_parsed as Dictionary).get("story", {}) as Dictionary
+		_check(str(act2_save.get("act_id", "")) == "act2", "the mid-act 2 save names act 2")
+		_check(
+			str(act2_save.get("active_chapter", "")) == "meridian_margin",
+			"the mid-act 2 save records the short side"
+		)
+		var saved_acts: Array = act2_save.get("acts", []) as Array
+		_check(saved_acts.size() == 2, "the story save records both acts")
+		if saved_acts.size() == 2:
+			_check(
+				bool((saved_acts[0] as Dictionary).get("reward_paid", false))
+				and not bool((saved_acts[1] as Dictionary).get("reward_paid", true)),
+				"the story save keeps act 1 paid and act 2 unpaid"
+			)
+	_check(
+		(story.get("_completed_chapters") as Dictionary).size() == 4,
+		"four chapters are complete before act 2's third chapter"
+	)
+
+	for mission_id in ["short_position", "closing_bell", "spare_key", "service_lift"]:
+		_check(_complete_contract(mission_id), "%s closes for the story probe" % mission_id)
+		story.flush_presentation()
+		hud.clear_dialogue()
+	_check(story.has_fired("act2_ch2_short_position"), "Short Position fires its act 2 beat")
+	_check(story.has_fired("act2_ch2_closing_bell"), "Closing Bell fires its act 2 beat")
+	_check(story.has_fired("act2_ch2_spare_key"), "Spare Key fires its act 2 beat")
+	_check(story.has_fired("act2_ch2_service_lift"), "Service Lift fires its act 2 beat")
+	_check(catalog.start("after_hours"), "the catalog starts After Hours")
+	_check(story.has_fired("act2_ch2_after_hours_start"), "After Hours fires its start beat")
+	story.flush_presentation()
+	hud.clear_dialogue()
+	_check(_complete_contract("after_hours"), "After Hours closes act 2's second chapter")
+	_check(story.has_fired("act2_ch2_after_hours"), "After Hours fires its act 2 beat")
+	_check(story.has_fired("act2_ch3_open"), "closing After Hours opens The Last Guest")
+	_check(
+		str(story.active_chapter().get("id", "")) == "meridian_last_guest",
+		"act 2's third chapter is active"
+	)
+	_check(
+		hud.story_label.text.contains("CH 3/3"),
+		"the act 2 strip reaches chapter three"
+	)
+	_check(
+		_story_messages().has("Act 2 · Chapter 3: The Last Guest"),
+		"opening act 2 chapter three posts a story notification"
+	)
+	story.flush_presentation()
+	hud.clear_dialogue()
+
+	# Act 2 chapter 3: Lost Property and Last Guest.
+	_check(_complete_contract("lost_property"), "Lost Property closes for the story probe")
+	_check(story.has_fired("act2_ch3_lost_property"), "Lost Property fires its act 2 beat")
+	_check(catalog.start("last_guest"), "the catalog starts Last Guest")
+	_check(story.has_fired("act2_ch3_last_guest_start"), "Last Guest fires its start beat")
+	story.flush_presentation()
+	hud.clear_dialogue()
+	_check(_complete_contract("last_guest"), "Last Guest ends act 2")
+	_check(story.has_fired("act2_ch3_last_guest"), "Last Guest fires its completion beat")
+	var act2 := story.act_snapshot(1)
+	_check(bool(act2.get("act_complete", false)), "act 2 is complete")
+	_check(bool(act2.get("reward_paid", false)), "act 2's reward is paid")
+	_check(bool(act2.get("epilogue_played", false)), "act 2's epilogue fires")
+	_check(story.is_story_complete(), "the story is complete")
+	_check(story.reward_paid() and story.epilogue_played(), "the final act reports paid and epilogue played")
+	_check(
+		GameState.money == money_before + 2500 + 4000,
+		"finishing act 2 pays $4,000 on top of act 1"
+	)
+	_check(
+		completed_acts.size() == 2
+		and str(completed_acts[1].get("id", "")) == "act2",
+		"the director emits act 2 completion"
+	)
+	_check(
+		_story_messages().has("The Collateral complete — $4,000 reward"),
+		"act 2 completion posts the reward notification"
+	)
+	_check(
+		hud.story_label.text.contains("ACT 2")
+		and hud.story_label.text.contains("COMPLETE"),
+		"the HUD strip marks act 2 complete"
+	)
+	_check(story.fired_beat_ids().size() == 31, "all thirty-one authored beats fired by story end")
+	_check(
+		str(story.last_beat.get("id", "")) == "epilogue",
+		"act 2's epilogue is the final delivered beat"
+	)
+	_check(story.pending_line_count() >= 2, "act 2's closing beat and epilogue queue together")
 	story.flush_presentation()
 	_check(
 		hud.dialogue_speaker_label.text == "Narrator"
-		and hud.dialogue_text_label.text.begins_with("The Clearing House book is whole"),
-		"the epilogue presents in the HUD band"
+		and hud.dialogue_text_label.text.begins_with("The Meridian position closes flat"),
+		"act 2's epilogue presents in the HUD band"
 	)
-	_check(str(story.last_voice_cue) == "story_act1_complete", "the epilogue carries its VO cue")
+	_check(str(story.last_voice_cue) == "story_act2_complete", "act 2's epilogue carries its VO cue")
 	hud.clear_dialogue()
 
 	var chapters := story.chapter_entries()
@@ -628,15 +869,17 @@ func _check_progression() -> void:
 		and str(chapters[0].get("status", "")) == "COMPLETE"
 		and str(chapters[1].get("status", "")) == "COMPLETE"
 		and str(chapters[2].get("status", "")) == "COMPLETE",
-		"every chapter reads complete at act end"
+		"every act 2 chapter reads complete at story end"
 	)
 	phone.open()
 	phone.set_tab(Phone.TAB_STORY)
 	var final_texts: Array[String] = []
 	_collect_texts(phone.get_node("Root"), final_texts)
-	_check(_texts_contain(final_texts, "ACT 1 · COMPLETE"), "the phone story tab shows the completed act")
-	_check(_texts_contain(final_texts, "REWARD $2,500 · CLAIMED"), "the phone story tab shows the claimed reward")
-	_check(_texts_contain(final_texts, "EPILOGUE"), "the phone story tab shows the epilogue card")
+	_check(_texts_contain(final_texts, "ACT 1 · COMPLETE"), "the phone story tab shows act 1 complete")
+	_check(_texts_contain(final_texts, "ACT 2 · COMPLETE"), "the phone story tab shows act 2 complete")
+	_check(_texts_contain(final_texts, "REWARD $2,500 · CLAIMED"), "the phone story tab shows act 1's claimed reward")
+	_check(_texts_contain(final_texts, "REWARD $4,000 · CLAIMED"), "the phone story tab shows act 2's claimed reward")
+	_check(_texts_contain(final_texts, "EPILOGUE"), "the phone story tab shows the epilogue cards")
 	phone.close()
 
 	# A duplicate completion event must not pay or narrate again.
@@ -644,10 +887,10 @@ func _check_progression() -> void:
 	var story_feed_size := _story_messages().size()
 	var closing := mission.definition
 	mission.mission_completed.emit(closing)
-	_check(GameState.money == money_after, "a repeated completion cannot pay the act reward twice")
+	_check(GameState.money == money_after, "a repeated completion cannot pay a story reward twice")
 	_check(_story_messages().size() == story_feed_size, "a repeated completion posts no extra story entry")
-	_check(story.fired_beat_ids().size() == 15, "a repeated completion does not duplicate beats")
-	_check(completed_acts.size() == 1, "a repeated completion emits no second act completion")
+	_check(story.fired_beat_ids().size() == 31, "a repeated completion does not duplicate beats")
+	_check(completed_acts.size() == 2, "a repeated completion emits no extra act completion")
 
 
 # --- Save and legacy coverage ------------------------------------------------
@@ -655,58 +898,77 @@ func _check_progression() -> void:
 func _check_saves_and_legacy() -> void:
 	var money := GameState.money
 	var slot := 3
-	_check(SaveManager.save_game(slot, true), "a completed-act save writes slot 3")
+	_check(SaveManager.save_game(slot, true), "a completed-story save writes slot 3")
 	var parsed: Variant = JSON.parse_string(
 		FileAccess.get_file_as_string(SaveManager.get_slot_path(slot))
 	)
-	_check(typeof(parsed) == TYPE_DICTIONARY, "the completed-act save parses")
+	_check(typeof(parsed) == TYPE_DICTIONARY, "the completed-story save parses")
 	if typeof(parsed) == TYPE_DICTIONARY:
 		var story_value: Variant = (parsed as Dictionary).get("story", {})
-		_check(typeof(story_value) == TYPE_DICTIONARY, "the completed-act save carries the story block")
+		_check(typeof(story_value) == TYPE_DICTIONARY, "the completed-story save carries the story block")
 		if typeof(story_value) == TYPE_DICTIONARY:
 			var story_save := story_value as Dictionary
-			_check(bool(story_save.get("act_complete", false)), "the completed-act save records completion")
-			_check(bool(story_save.get("reward_paid", false)), "the completed-act save records the payout")
-			_check(bool(story_save.get("epilogue_played", false)), "the completed-act save records the epilogue")
+			_check(bool(story_save.get("story_complete", false)), "the completed-story save records story completion")
+			_check(bool(story_save.get("act_complete", false)), "the completed-story save records the final act")
+			_check(bool(story_save.get("reward_paid", false)), "the completed-story save records the payout")
+			_check(bool(story_save.get("epilogue_played", false)), "the completed-story save records the epilogue")
 			_check(
-				(story_save.get("completed_chapters", []) as Array) == ["lowline", "ash_row", "kilnworks"],
-				"the completed-act save lists all three chapters"
+				(story_save.get("completed_chapters", []) as Array).size() == 6,
+				"the completed-story save lists all six chapters"
 			)
+			var saved_acts: Array = story_save.get("acts", []) as Array
+			_check(saved_acts.size() == 2, "the completed-story save lists both acts")
+			if saved_acts.size() == 2:
+				_check(
+					bool((saved_acts[0] as Dictionary).get("reward_paid", false))
+					and bool((saved_acts[1] as Dictionary).get("reward_paid", false)),
+					"the completed-story save marks both rewards paid"
+				)
 
 	# Mutate, load the completed save, and confirm nothing is paid again.
 	story.load_save_data({
-		"act_id": "act1",
-		"completed_chapters": ["lowline"],
+		"act_id": "act2",
+		"completed_chapters": ["lowline", "ash_row", "kilnworks"],
 		"fired_beats": [],
 		"act_complete": false,
 		"reward_paid": false,
 	})
-	_check(not story.is_act_complete(), "the probe resets the live story before reloading")
-	_check(SaveManager.load_game(slot), "the completed-act save loads")
-	_check(story.is_act_complete(), "loading restores act completion")
+	_check(not story.is_story_complete(), "the probe resets the live story before reloading")
+	_check(SaveManager.load_game(slot), "the completed-story save loads")
+	_check(story.is_story_complete(), "loading restores story completion")
 	_check(story.reward_paid() and story.epilogue_played(), "loading restores reward and epilogue flags")
-	_check(GameState.money == money, "loading a completed act does not pay the reward again")
-	_check(story.pending_line_count() == 0, "loading a completed act queues no narration")
-	_check(not hud.dialogue_panel.visible, "loading a completed act clears the subtitle")
-	_check(story.fired_beat_ids().size() == 15, "loading a completed act restores every fired beat")
+	_check(GameState.money == money, "loading a completed story does not pay a reward again")
+	_check(story.pending_line_count() == 0, "loading a completed story queues no narration")
+	_check(not hud.dialogue_panel.visible, "loading a completed story clears the subtitle")
+	_check(story.fired_beat_ids().size() == 31, "loading a completed story restores every fired beat")
 	_check(
 		str(story.last_beat.get("id", "")) == "epilogue",
-		"loading a completed act restores the epilogue as the latest beat"
+		"loading a completed story restores the epilogue as the latest beat"
+	)
+	_check(
+		bool(story.act_snapshot(0).get("reward_paid", false))
+		and bool(story.act_snapshot(1).get("reward_paid", false)),
+		"loading restores both act rewards as settled"
 	)
 
 	# Legacy completed save: same slot without a story block.
 	_check(_write_legacy_copy(slot, 0), "a legacy completed copy is written to the autosave slot")
 	_check(SaveManager.load_game(0), "the legacy completed save loads")
-	_check(story.is_act_complete(), "the legacy completed load derives act completion from the catalog")
-	_check(story.reward_paid() and story.epilogue_played(), "the legacy completed load marks reward and epilogue settled")
+	_check(story.is_story_complete(), "the legacy completed load derives story completion from the catalog")
+	_check(story.reward_paid() and story.epilogue_played(), "the legacy completed load marks the final act settled")
 	_check(GameState.money == money, "the legacy completed load pays nothing on top of saved cash")
-	_check(story.fired_beat_ids().size() == 15, "the legacy completed load derives every beat as fired")
+	_check(story.fired_beat_ids().size() == 31, "the legacy completed load derives every beat as fired")
 	_check(story.pending_line_count() == 0, "the legacy completed load queues no narration")
 	_check(not hud.dialogue_panel.visible, "the legacy completed load clears the subtitle")
 	_check(hud.story_label.text.contains("COMPLETE"), "the legacy completed load marks the HUD strip complete")
 	_check(
-		story.get("_completed_chapters").size() == 3,
-		"the legacy completed load marks all three chapters complete"
+		(story.get("_completed_chapters") as Dictionary).size() == 6,
+		"the legacy completed load marks all six chapters complete"
+	)
+	_check(
+		bool(story.act_snapshot(0).get("act_complete", false))
+		and bool(story.act_snapshot(1).get("act_complete", false)),
+		"the legacy completed load marks both acts complete"
 	)
 
 

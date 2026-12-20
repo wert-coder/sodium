@@ -31,6 +31,7 @@ extends Node
 ##   Godot --path game -- --screenshot=punch
 ##   Godot --path game -- --screenshot=shoot
 ##   Godot --path game -- --screenshot=police
+##   Godot --path game -- --screenshot=arrest
 ##   Godot --path game -- --screenshot=pursuit
 ##   Godot --path game -- --screenshot=deployment
 ##   Godot --path game -- --screenshot=loot
@@ -277,6 +278,14 @@ func _run() -> void:
 				30.0
 			)
 
+	if _scenario == "story":
+		# Bring the act 2 card into view while the tail of act 1 stays on
+		# screen, so the capture shows the handoff between acts. Done after
+		# warm-up because the phone refreshes its list every half second.
+		var story_capture_phone := scene.get_node_or_null("Phone") as Phone
+		if story_capture_phone != null:
+			_frame_story_act(story_capture_phone, "StoryAct2", 230)
+
 	# Freeze the composed frame before reading it back. On macOS the window
 	# framebuffer can lag the simulation by a few frames, and a drifting
 	# gamepad would turn the chase camera after the scenario was framed. A
@@ -465,6 +474,25 @@ func _nearest_enterable(
 		if archetype != "":
 			return _nearest_enterable(city, from, "")
 	return pick
+
+
+## Scrolls the phone's story list so `node_name` sits `offset` pixels below the
+## top of the viewport. Called just before capture freezes the tree.
+func _frame_story_act(phone: Phone, node_name: String, offset: int) -> void:
+	var scroll: ScrollContainer = null
+	for child in phone.find_children("*", "ScrollContainer", true, false):
+		scroll = child as ScrollContainer
+		break
+	var matches := phone.find_children(node_name, "", true, false)
+	var target: Control = null
+	if not matches.is_empty():
+		target = matches[0] as Control
+	if scroll != null and target != null:
+		# The card is the panel wrapping the named VBox; its position is in
+		# content coordinates, which is what scroll_vertical counts.
+		var panel := target.get_parent() as Control
+		var top := panel.position.y if panel != null else target.position.y
+		scroll.scroll_vertical = maxi(0, int(top) - offset)
 
 
 func _apply_scenario(player: Node3D, scenario: String) -> void:
@@ -750,8 +778,8 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 		"story":
 			var story_phone := player.get_parent().get_node_or_null("Phone") as Phone
 			if story_phone != null:
-				# Stage the reachable mid-act moment: Lowline's six contracts
-				# are done, Ash Row is open, and Rent Day is the live contract.
+				# Stage the act-to-act handoff: every act 1 contract is done,
+				# act 1 has paid its $2,500, and act 2 is live on Opening Bell.
 				var story_mission := player.get_parent().get_node_or_null(
 					"Mission"
 				) as MissionManager
@@ -770,16 +798,32 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 						"the_quiet_part",
 						"rain_check",
 						"last_light",
+						"rent_day",
+						"thin_walls",
+						"second_bell",
+						"cold_wash",
+						"paper_trail",
+						"clock_out",
+						"night_shift",
+						"hot_lot",
+						"stack_watch",
+						"last_load",
+						"waybill",
+						"paper_cut",
+						"freight_line",
+						"closing_book",
 					]:
 						story_catalog.completed[mission_id] = true
 					story_catalog.active_id = ""
-					if story_catalog.can_start("rent_day"):
-						story_catalog.start("rent_day")
+					if story_catalog.can_start("opening_bell"):
+						story_catalog.start("opening_bell")
 				if story_director != null:
 					story_director.load_save_data({
-						"act_id": "act1",
-						"active_chapter": "ash_row",
-						"completed_chapters": ["lowline"],
+						"act_id": "act2",
+						"act_index": 1,
+						"story_complete": false,
+						"active_chapter": "meridian_exchange",
+						"completed_chapters": ["lowline", "ash_row", "kilnworks"],
 						"fired_beats": [
 							"act1_ch1_open",
 							"act1_ch1_first_job",
@@ -788,10 +832,33 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 							"act1_ch1_last_light",
 							"act1_ch2_open",
 							"act1_ch2_rent_start",
+							"act1_ch2_rent_day",
+							"act1_ch2_cold_wash",
+							"act1_ch2_clock_out",
+							"act1_ch3_open",
+							"act1_ch3_night_shift",
+							"act1_ch3_waybill",
+							"act1_ch3_closing_start",
+							"act1_ch3_closing_book",
+							"act2_ch1_open",
 						],
 						"epilogue_played": false,
 						"reward_paid": false,
 						"act_complete": false,
+						"acts": [
+							{
+								"id": "act1",
+								"complete": true,
+								"reward_paid": true,
+								"epilogue_played": true,
+							},
+							{
+								"id": "act2",
+								"complete": false,
+								"reward_paid": false,
+								"epilogue_played": false,
+							},
+						],
 					})
 				story_phone.open()
 				story_phone.set_tab(Phone.TAB_STORY)
@@ -2256,6 +2323,31 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 					officer.set_physics_process(false)
 			else:
 				push_warning("[Screenshot] Police director not found")
+		"arrest":
+			# A compliant suspect is taken in: the BUSTED overlay carries the
+			# cash fine, the player is back on the safehouse sidewalk, and the
+			# active contract shows its arrest failure. Hold the overlay so the
+			# capture is not taken after it fades.
+			var arrest_controller := player as PlayerController
+			if arrest_controller != null and arrest_controller.firearm != null:
+				arrest_controller.firearm.set_armed(false)
+			var arrest_police := player.get_parent().get_node_or_null(
+				"Police"
+			) as PoliceDirector
+			var arrest_penalty := player.get_parent().get_node_or_null(
+				"ArrestPenalty"
+			) as ArrestPenalty
+			if arrest_police != null and arrest_penalty != null:
+				arrest_police.clear_heat()
+				var arrest_district := arrest_police.city.district_at_world(
+					player.global_position
+				)
+				arrest_police.player_arrested.emit(
+					arrest_district, arrest_police.arrest_fine()
+				)
+				arrest_penalty._overlay_time = 600.0
+			else:
+				push_warning("[Screenshot] Arrest penalty not found")
 		"pursuit":
 			# Stand on the northbound lane facing a lockdown roadblock with two
 			# pursuit cars closing behind it, light bars running, HUD on

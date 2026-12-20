@@ -39,8 +39,8 @@ milestone grooming. Later epics stay in this view rather than being opened early
 ## Epic E2 — Core sandbox foundations (0.2)
 
 **Status:** all E2 stories are shipped; E6-4 story act 1 and the second radio station are
-complete, and E6-5 (Meridian and ten missions) is complete. E6-6 story act 2 and the pursuit pass
-is next. Epic E2
+complete, E6-5 (Meridian and ten missions) is complete, and E6-6 (story act 2 and the pursuit
+pass) is complete. E6-7 boats and waterfront is next. Epic E2
 through E5 are shipped: audio,
 pause/settings, data-driven missions, checkpoints, save v2, minimap/map, traffic and pedestrian
 navigation, controller support, streaming, the district-scale city, melee, firearms, death,
@@ -131,15 +131,17 @@ pass remains for tier readability at 1080p, patrol silhouettes at distance, whet
 searching feels long enough, whether the 30–85% accuracy curve and time-to-down feel fair at
 wanted/lockdown, health-strip legibility, and whether the safehouse clear is signposted clearly
 (PL1–PL14 in [the test plan](../07-qa-release/test-plan.md)). Vehicle pursuit and the lockdown
-roadblock are implemented in E3-6; arrests, PIT manoeuvres, and squad tactics remain future work.
+roadblock were implemented in E3-6; E6-6 later added PIT manoeuvres and compliance arrests, while
+squad tactics remain future work.
 
 **E3-6 QA follow-up:** wanted and lockdown pursuit cruisers and the roadblock are covered by 190
 headless police checks, including fleet composition, lane spawning, signal bypass, light-bar
 state, siren start/stop, parked physics, cross-lane yaw, and retirement. E3-7 completed the siren
 loop and the hard-stop tyre cue. Active cruisers now show on the minimap and full map as red/blue
-diamonds, with edge clamping on the minimap and a crossbar for a roadblock. Remaining work is feel
-and readability: officer disembark/arrest behaviour, and a manual 1080p pass on whether a roadblock
-is visible in time to avoid it (PL15–PL18 in [the test plan](../07-qa-release/test-plan.md)).
+diamonds, with edge clamping on the minimap and a crossbar for a roadblock. E6-6 added PIT
+manoeuvres and arrests; remaining work is feel and readability: PIT contact at speed, arrest
+timing, and a manual 1080p pass on whether a roadblock is visible in time to avoid it (PL15–PL25
+in [the test plan](../07-qa-release/test-plan.md)).
 
 **E3-7 QA follow-up:** combat audio and feedback are covered by 494 smoke checks, 194 firearm
 checks, and 190 police checks. Coverage includes source-attached 3D sirens with cleanup on
@@ -506,6 +508,29 @@ floors. The world suite grew from 990 to 1,109 checks, police from 254 to 256, s
 and smoke 551. A `meridian` capture joins the media set and the `phone` capture is refreshed for
 thirty contracts and eight contacts.
 
+**E6-6:** Story act 2 *The Collateral* adds `game/data/story/act2.json` over Meridian's ten
+contracts: The Opening Position (closes on Quiet Tape), The Short Side (closes on After Hours),
+and The Last Guest (closes on Last Guest), with sixteen narrator beats, an epilogue, seventeen
+lowercase VO cue hooks, and a $4,000 one-time reward. `StoryDirector` loads both acts in order,
+flattens chapters with per-act ownership, closes and pays the outgoing act before opening the next
+act's chapter, emits `story_completed` only after the final act, and saves per-act
+`reward_paid`/`epilogue_played` flags in a `story` block that also carries `act_index`,
+`story_complete`, and `acts`. A legacy save with act 1 complete reconciles into act 2 chapter one
+with no narration replay or second payout. The phone `STORY` tab shows one card per act (active,
+complete, or locked) with each act's chapters. The pursuit pass adds `PoliceCruiser.try_pit()` and
+a director PIT tick: wanted-tier cruisers behind the suspect car with a 2 m/s speed advantage and
+a rear-quarter offset within 2–9 m yaw the suspect car with crash feedback on a 6 s cooldown. A
+wanted suspect on foot, unarmed, nearly stationary, and within 2.6 m of an active officer for
+1.5 s is arrested; the director clears heat, computes a fine of 15% of cash on hand capped at
+$750, emits `player_arrested`, and counts the arrest. `ArrestPenalty` returns the player to the
+safehouse sidewalk with health and inventory intact, shows a BUSTED overlay with its own release
+line, charges the fine once, toasts it, and autosaves; the mission runner and the courier, theft,
+and shakedown jobs fail or cancel on arrest. Saves gain a `police` block (five-district heat,
+district, crimes, arrests, PITs); loading clears any live chase, restores heat, and reopens the
+response, while older saves load calm. Police grows from 256 to 313 checks, story from 249 to 347,
+and the media set gains an `arrest` capture beside a refreshed `story` capture showing the act 1
+epilogue handing off to act 2.
+
 | ID | Story | Priority | Est. | Milestone |
 | --- | --- | --- | --- | --- |
 | E5-1 | Art-pass Lowline district with kits (street kit landed) | P0 | XL | 0.5 |
@@ -526,7 +551,7 @@ thirty contracts and eight contacts.
 | E6-3 | Third district + 8 missions (Kilnworks, Hollis/Wren) | P0 | XL | 0.6 ✅ |
 | E6-4 | Story act 1 + radio stations | P0 | XL | 0.7 ✅ |
 | E6-5 | Fourth district + 10 missions (Meridian, Sable/Ivo) | P0 | XL | 0.8 ✅ |
-| E6-6 | Story act 2 + pursuit | P0 | XL | 0.8 |
+| E6-6 | Story act 2 + pursuit | P0 | XL | 0.8 ✅ |
 | E6-7 | Boats and waterfront | P1 | XL | 0.8 |
 | E6-8 | Story act 3, endings | P0 | XL | 0.9 |
 | E6-9 | Collectibles, activities, 20+ missions | P1 | XL | 0.9 |

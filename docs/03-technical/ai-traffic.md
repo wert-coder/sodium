@@ -307,7 +307,12 @@ Police are a separate director, not ambient traffic. The 0.3 slice implements th
   turns toward the player. Lockdown adds a second pursuit car and one parked roadblock across the
   approach lane. Officers still fight on foot; cars provide pursuit pressure and a physical block.
 - Escape: heat decays after 8 s of quiet, and the safehouse or a respawn clears it.
-- Not implemented yet: arrests, PIT manoeuvres, tactical squads, and wanted-level persistence.
+- Arrest and PIT pressure: a wanted or lockdown cruiser behind the suspect car can PIT it on the
+  rear quarter (6 s cooldown), and a wanted suspect on foot who stays unarmed and nearly stationary
+  near an officer is arrested (fine, safehouse return, BUSTED overlay). See
+  [police-heat.md](police-heat.md#pit-manoeuvres).
+- Persistence: district heat and the crime, arrest, and PIT counters save in the `police` block and
+  reload as a fresh response from the hottest district. Tactical squads remain future work.
 
 See [police-heat.md](police-heat.md) for the implemented model and the GDD for the full wanted
 system.

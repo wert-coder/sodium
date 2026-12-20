@@ -114,6 +114,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 	var contacts := get_tree().get_first_node_in_group("contact_book")
 	var mission_catalog := get_tree().get_first_node_in_group("mission_catalog")
 	var story := get_tree().get_first_node_in_group("story_director")
+	var police := get_tree().get_first_node_in_group("police_director")
 	var world_clock := get_tree().get_first_node_in_group("world_clock")
 	var data := {
 		"version": SAVE_VERSION,
@@ -130,6 +131,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 		"theft": theft.get_save_data() if theft else {},
 		"intimidation": intimidation.get_save_data() if intimidation else {},
 		"contacts": contacts.get_save_data() if contacts else {},
+		"police": police.get_save_data() if police else {},
 		"world": world_clock.get_save_data() if world_clock else {},
 	}
 	var thumbnail := _capture_thumbnail(target)
@@ -236,6 +238,17 @@ func load_game(slot: int = -1) -> bool:
 		var player_data: Variant = data.get("player", {})
 		if typeof(player_data) == TYPE_DICTIONARY:
 			player.load_save_data(player_data as Dictionary)
+
+	# Wanted state restores after the player is placed so the response is
+	# dispatched against the saved position. Older saves have no police block
+	# and load calm instead of inheriting a live chase.
+	var police := get_tree().get_first_node_in_group("police_director")
+	if police:
+		var police_data: Variant = data.get("police", {})
+		if typeof(police_data) == TYPE_DICTIONARY:
+			police.load_save_data(police_data as Dictionary)
+		else:
+			police.clear_heat()
 
 	# Street incidents are transient. A slot written while a mugging or race
 	# was live must not resume that scene on top of the restored player.

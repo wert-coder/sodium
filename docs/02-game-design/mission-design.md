@@ -208,11 +208,10 @@ completion by itself.
 
 ## Story act 1 — The Clearing House (E6-4)
 
-**Status:** Implemented (data-driven act, three chapters, fifteen beats, epilogue, $2,500 reward)
-**Data:** `game/data/story/act1.json`, owned by `StoryDirector`
+**Status:** Implemented (data-driven first act, three chapters, fifteen beats, epilogue, $2,500 reward; plays before act 2 in the multi-act `StoryDirector`)
+**Data:** `game/data/story/act1.json`, loaded first by `StoryDirector` (`ACT_PATHS`)
 **Selection:** Phone → `STORY` (read-only; narration follows contract start/completion signals)
-**Save:** `story` block (`act_id`, `active_chapter`, `completed_chapters`, `fired_beats`,
-`epilogue_played`, `reward_paid`, `act_complete`)
+**Save:** the `story` block; act 1's multi-act fields are `act_id`, `act_index`, `story_complete`, and `acts[0]`, sharing `active_chapter`, `completed_chapters`, `fired_beats`, `epilogue_played`, `reward_paid`, and `act_complete`
 
 The act layers over the contract catalog without adding or replacing contracts. Each chapter opens
 when the previous chapter's `completes_on` contract is finished, plays its `chapter_open` beat, and
@@ -256,7 +255,8 @@ Act definition schema:
 ```
 
 - `at` is `chapter_open`, `start`, or `complete`; every non-open beat names a catalog contract.
-- `voice` is a logical cue (`story_*`); sixteen distinct cues are referenced in total.
+- `voice` is a logical cue (`story_*`); sixteen distinct act 1 cues are referenced (thirty-three
+  across both acts).
 - `StoryDirector.validate_act()` rejects malformed content — non-object data, missing
   id/title/tagline/summary/number or epilogue, a negative reward, an empty chapter list, missing
   or duplicated chapter ids, non-positive chapter numbers, missing chapter fields, a
@@ -270,7 +270,38 @@ Act definition schema:
   chapter-open beat marked fired, its `start` beats count as fired when their contract is complete
   or is the active catalog contract, its `complete` beats count as fired when their contract is
   complete, and no narration, epilogue, or reward replays (a completed act restores as already
-  paid). The HUD strip and phone STORY tab carry that state forward.
+  paid); because both acts' chapters flatten in play order, a legacy save with all act 1 contracts
+  complete lands in act 2 chapter 1. The HUD strip and phone STORY tab carry that state forward.
+
+## Story act 2 — The Collateral (E6-6)
+
+**Status:** Implemented (data-driven second act, three Meridian chapters, sixteen beats, epilogue, $4,000 reward)
+**Data:** `game/data/story/act2.json`, loaded by `StoryDirector` after `act1.json` (`ACT_PATHS`)
+**Selection:** Phone → `STORY` (one act card per act; narration follows contract start/completion signals)
+**Save:** the `story` block's per-act fields (`act_id`, `act_index`, `story_complete`, `acts[]`)
+plus the shared `completed_chapters`, `fired_beats`, and active-act flags described in
+[save-system.md](../03-technical/save-system.md)
+
+The second act layers over Meridian's ten contracts and opens automatically when Closing Book
+finishes the first act. The outgoing act closes first — its closing beat, epilogue, and $2,500
+reward land before act 2's opening beat is queued — and the phone marks act 1 `COMPLETE` while act
+2 becomes `ACTIVE`. Act 2 uses the same beat rules, narration queue, silent-subtitle VO cue hooks,
+and schema validation as act 1.
+
+| Chapter | District | Opens | Beats | Closes on |
+| --- | --- | --- | --- | --- |
+| 1 — The Opening Position | Meridian | After Closing Book (act handoff) | Chapter open; complete `opening_bell`, `margin_call`; start and complete `quiet_tape` | `quiet_tape` |
+| 2 — The Short Side | Meridian | After Quiet Tape | Chapter open; complete `short_position`, `closing_bell`, `spare_key`, `service_lift`; start and complete `after_hours` | `after_hours` |
+| 3 — The Last Guest | Meridian | After After Hours | Chapter open; complete `lost_property`; start and complete `last_guest` | `last_guest` |
+
+- 16 beats, an epilogue, and 17 lowercase `story_act2_*` VO cues (33 cues across both acts).
+- Completing The Last Guest delivers act 2's epilogue and pays $4,000 once, emits `act_completed`
+  for act 2, and then sets `story_complete` and emits `story_completed`; act 1 is not re-paid.
+- The chapter-open beat uses the act number in its story toast (`Act 2 · Chapter 1: …`), and the
+  HUD strip reads `ACT 2 · THE COLLATERAL · CH n/3`, ending at `ACT 2 · THE COLLATERAL · COMPLETE`.
+- A save made in act 2 restores act 1 as complete and paid. A legacy save with act 1 complete in
+  the catalog opens act 2 at The Opening Position with its chapter-open beat already fired, and
+  replays no narration, epilogue, or reward.
 
 ## Slice mission — "First Job"
 
@@ -322,7 +353,11 @@ hold. Retry restores the player at the last checkpoint with full health, the act
 reset step timer. Checkpoints are the mission-start position and then each completed objective. Retrying never
 creates extra markers or pays the reward.
 
-The slice remains forgiving: there is no scripted enemy and no mission-specific failure state.
+The slice remains forgiving: there is no scripted enemy and no mission-specific failure state. An
+arrest by police fails the active contract with `You were arrested` and cancels any active courier,
+theft, or shakedown run; unlike a knockout, the player keeps health and inventory and is released at
+the safehouse sidewalk after a 15%-of-cash fine (capped at $750; see
+[police-heat.md](../03-technical/police-heat.md#arrests)).
 
 ### Reward and consequence
 
