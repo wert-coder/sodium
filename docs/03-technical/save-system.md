@@ -34,8 +34,9 @@ user://guided_start.json       # One-time New Game coach profile (outside the sa
 | Linux | `~/.local/share/godot/app_userdata/Sodium/` |
 
 Use `ProjectSettings.globalize_path("user://")` when debugging. Audio settings live in
-`user://settings.json`, and camera preferences live in `user://camera_settings.json`, so deleting
-or migrating a save never resets either. The guided-start profile lives in
+`user://settings.json`, camera preferences live in `user://camera_settings.json`, and
+accessibility options live in `user://accessibility_settings.json`, so deleting or migrating a
+save never resets any of them. The guided-start profile lives in
 `user://guided_start.json` and is deliberately outside `user://saves/`: deleting saves does not
 re-arm onboarding, and deleting that one file does. See [audio.md](audio.md) and
 [settings.md](settings.md).
@@ -451,6 +452,7 @@ shows the mission id until the game saves that slot again.
 | (Future) inventory, world flags | UI state, mouse capture |
 | Audio mix in `settings.json` (separate file) | Selected slot between sessions |
 | Camera sensitivity, invert Y, FOV in `camera_settings.json` (separate file) | Save thumbnails in headless runs |
+| Subtitle scale/background, colour-blind cues, reduced motion in `accessibility_settings.json` (separate file) | |
 
 Persistent world objects (doors, mission props, destroyed cars) will use stable IDs and a global
 state dictionary, not scene paths. See [world-streaming.md](world-streaming.md).

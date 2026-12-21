@@ -9,6 +9,15 @@ const POLICE_COLORS := [
 	Color("#F08A3C"),
 	Color("#E5484D"),
 ]
+## Okabe-Ito-style tiers for players who cannot separate the teal/amber/red
+## ramp. Blue, yellow, orange, and magenta stay distinct for common
+## colour-vision deficiencies; the state name remains the primary cue.
+const COLORBLIND_POLICE_COLORS := [
+	Color("#56B4E9"),
+	Color("#F0E442"),
+	Color("#E69F00"),
+	Color("#CC79A7"),
+]
 
 var money_label: Label
 var police_panel: PanelContainer
@@ -28,6 +37,11 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
+
+
+func _ready() -> void:
+	AccessibilitySettings.changed.connect(_on_accessibility_changed)
+	_refresh_police()
 
 
 func _build() -> void:
@@ -170,10 +184,25 @@ func set_police_heat(district: int, value: float, tier: int) -> void:
 	_refresh_police()
 
 
+## Active colour ramp for the given heat tier. Tests and the HUD palette both
+## use this so the default and colour-blind ramps cannot drift apart.
+func police_color(tier: int) -> Color:
+	var palette := (
+		COLORBLIND_POLICE_COLORS if AccessibilitySettings.is_colorblind_cues()
+		else POLICE_COLORS
+	)
+	return palette[clampi(tier, 0, palette.size() - 1)]
+
+
+func _on_accessibility_changed(key: String, _value: Variant) -> void:
+	if key == "colorblind_cues":
+		_refresh_police()
+
+
 func _refresh_police() -> void:
 	if police_label == null:
 		return
-	var color: Color = POLICE_COLORS[_police_tier]
+	var color := police_color(_police_tier)
 	police_label.text = "%s · %s" % [
 		PoliceDirector.district_name(_police_district),
 		PoliceDirector.state_name(_police_tier),

@@ -12,6 +12,10 @@ var mute_button: CheckButton
 var sensitivity_slider: HSlider
 var invert_check: CheckButton
 var fov_slider: HSlider
+var subtitle_slider: HSlider
+var solid_subtitles_check: CheckButton
+var colorblind_check: CheckButton
+var reduce_motion_check: CheckButton
 var save_button: Button
 var load_button: Button
 var slot_option: OptionButton
@@ -253,6 +257,10 @@ func _build_ui() -> void:
 	sensitivity_slider = settings_panel.sensitivity_slider
 	invert_check = settings_panel.invert_check
 	fov_slider = settings_panel.fov_slider
+	subtitle_slider = settings_panel.subtitle_slider
+	solid_subtitles_check = settings_panel.solid_subtitles_check
+	colorblind_check = settings_panel.colorblind_check
+	reduce_motion_check = settings_panel.reduce_motion_check
 
 	var saves_card := _section_card(content, "SAVES")
 	saves_card.add_theme_constant_override("separation", 7)

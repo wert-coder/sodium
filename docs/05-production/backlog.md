@@ -43,8 +43,9 @@ complete, E6-5 (Meridian and ten missions) is complete, and E6-6 (story act 2 an
 pass) is complete. A ten-step presentation and onboarding pass now runs ahead of E6-7 in roadmap
 order; step 1 (title entry scene, newest-save Continue, and the shared Settings panel), step 2
 (one-time New Game guided start), step 3 (priority-managed HUD prompt and objective
-arbitration), and step 4 (HUD split into focused widgets behind the existing facade) are
-complete, while E6-7 boats and waterfront remains parked until that pass finishes. Epic E2
+arbitration), step 4 (HUD split into focused widgets behind the existing facade), and step 5
+(subtitle size/background, colour-blind cues, and reduced motion in the shared Settings panel)
+are complete, while E6-7 boats and waterfront remains parked until that pass finishes. Epic E2
 through E5 are shipped: audio,
 pause/settings, data-driven missions, checkpoints, save v2, minimap/map, traffic and pedestrian
 navigation, controller support, streaming, the district-scale city, melee, firearms, death,

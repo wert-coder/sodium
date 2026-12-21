@@ -85,6 +85,7 @@ var _drive_speed := 0.0
 var _drive_slip := 0.0
 var _impact_shake := 0.0
 var _shake_phase := 0.0
+var _reduce_motion := false
 
 
 func _ready() -> void:
@@ -93,7 +94,9 @@ func _ready() -> void:
 	_base_fov = CameraSettings.get_fov()
 	_fov = _base_fov
 	camera.fov = _base_fov
+	_reduce_motion = AccessibilitySettings.is_reduce_motion()
 	CameraSettings.changed.connect(_on_camera_setting_changed)
+	AccessibilitySettings.changed.connect(_on_accessibility_changed)
 	_apply_camera_settings()
 
 
@@ -104,6 +107,8 @@ func _process(delta: float) -> void:
 	_landing_offset = move_toward(_landing_offset, 0.0, delta * 0.55)
 	_shake_phase += delta * 47.0
 	_impact_shake = move_toward(_impact_shake, 0.0, delta * IMPACT_SHAKE_DECAY)
+	if _reduce_motion:
+		_impact_shake = 0.0
 	if absf(_recoil_pitch) > 0.0001 or absf(_recoil_yaw) > 0.0001:
 		_recoil_pitch = move_toward(_recoil_pitch, 0.0, delta * 0.22)
 		_recoil_yaw = move_toward(_recoil_yaw, 0.0, delta * 0.12)
@@ -119,13 +124,16 @@ func _process(delta: float) -> void:
 	var strafe_target := clampf(_strafe_input * STRAFE_LEAN_LIMIT, -STRAFE_LEAN_LIMIT, STRAFE_LEAN_LIMIT)
 	_strafe_lean = lerpf(_strafe_lean, strafe_target, 1.0 - exp(-LEAN_RESPONSE * delta))
 	var view_scale := lerpf(1.0, 0.42, _view_blend)
-	var shake := _impact_shake
+	# Reduced motion keeps aiming recoil but drops impact shake, body lean,
+	# and the driving slip roll that can trigger motion sickness.
+	var motion_scale := 0.0 if _reduce_motion else 1.0
+	var shake := _impact_shake * motion_scale
 	camera.rotation = Vector3(
 		_recoil_pitch + sin(_shake_phase * 1.7) * 0.020 * shake,
 		_recoil_yaw + sin(_shake_phase * 1.3) * 0.016 * shake,
-		(_turn_lean + _strafe_lean) * view_scale
+		(_turn_lean + _strafe_lean) * view_scale * motion_scale
 		+ sin(_shake_phase * 0.9) * 0.018 * shake
-		+ sin(_shake_phase * 0.6) * _drive_slip * 0.012
+		+ sin(_shake_phase * 0.6) * _drive_slip * 0.012 * motion_scale
 	)
 
 
@@ -154,7 +162,7 @@ func _update_view(delta: float) -> void:
 		- 0.46 * _seated
 		- DOORWAY_DROP * _doorway
 	)
-	var shake := _impact_shake
+	var shake := 0.0 if _reduce_motion else _impact_shake
 	# SpringArm3D owns the direct child's position, so the eye/shoulder offsets
 	# live on CameraOffset. The normal chase view stays centred; the shoulder
 	# shift is used by second person and by a third-person aim.
@@ -410,6 +418,8 @@ static func drive_fov_boost(speed_ratio: float) -> float:
 ## Short decaying impact shake. `strength` is the closing speed in m/s; the
 ## camera never accumulates more than the readable clamp.
 func add_impact_shake(strength: float) -> void:
+	if _reduce_motion:
+		return
 	_impact_shake = minf(
 		IMPACT_SHAKE_MAX,
 		_impact_shake + clampf(strength / 30.0, 0.05, 0.55)
@@ -417,7 +427,7 @@ func add_impact_shake(strength: float) -> void:
 
 
 func impact_shake() -> float:
-	return _impact_shake
+	return 0.0 if _reduce_motion else _impact_shake
 
 
 func drive_speed() -> float:
@@ -436,6 +446,14 @@ func set_sprint_blend(value: float) -> void:
 func _on_camera_setting_changed(key: String, _value: Variant) -> void:
 	if key == "fov":
 		_apply_camera_settings()
+
+
+func _on_accessibility_changed(key: String, value: Variant) -> void:
+	if key != "reduce_motion":
+		return
+	_reduce_motion = bool(value)
+	if _reduce_motion:
+		_impact_shake = 0.0
 
 
 func _apply_camera_settings() -> void:

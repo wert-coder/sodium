@@ -371,13 +371,15 @@ authored values. Gating job tiers, prices, or protection on these scores is futu
 
 Target baseline from day one:
 
-- Remappable keyboard and controller bindings.
-- Subtitles for all dialogue with speaker labels and size options.
-- Colour-blind-safe objective markers (shape + text, not colour alone).
+- Remappable keyboard and controller bindings (E7-2; core verbs already have pad bindings).
+- Subtitles for all dialogue with speaker labels, 100–150% size, and a solid-background option.
+- Colour-blind-safe objective markers (shape + text, not colour alone) and colour-blind heat and
+  health ramps.
 - Adjustable camera sensitivity, invert Y, FOV.
 - No quick-time events that require rapid repeated presses.
 - Pause always available in single-player.
-- Motion blur and camera shake toggles.
+- Reduced motion removes camera shake, body lean, and driving slip roll and softens damage
+  flashes; motion blur is not used.
 
 Slice: keyboard and controller parity for every core verb, device-following glyphs, adjustable
 look sensitivity (mouse and stick), invert Y, FOV, shape+text markers, and pause. Remapping,

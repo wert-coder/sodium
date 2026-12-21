@@ -1,6 +1,6 @@
 # UI / UX
 
-**Status:** Active (HUD/UI art pass landed; story strip and phone STORY tab landed in E6-4; multi-act story cards and BUSTED arrest overlay landed in E6-6; title screen and shared Settings panel landed in presentation step 1; one-time guided start landed in presentation step 2; priority-managed prompt and objective arbitration landed in presentation step 3; HUD split into focused widgets behind the same facade landed in presentation step 4)
+**Status:** Active (HUD/UI art pass landed; story strip and phone STORY tab landed in E6-4; multi-act story cards and BUSTED arrest overlay landed in E6-6; title screen and shared Settings panel landed in presentation step 1; one-time guided start landed in presentation step 2; priority-managed prompt and objective arbitration landed in presentation step 3; HUD split into focused widgets behind the same facade landed in presentation step 4; subtitle size/background, colour-blind cues, and reduced motion landed in presentation step 5)
 **Last updated:** 2026-12-21
 
 ## UX principles
@@ -164,7 +164,7 @@ geometry in `game/scripts/ui/ui_style.gd` and `game/scripts/ui/segmented_bar.gd`
 | Title | New Game, newest-save Continue with a one-line recap or disabled reason, Settings, Quit | Built (0.6-dev, presentation step 1) |
 | Guided start | One-time five-step coach on New Game (Move, Look, Sprint, First Job pickup, take a car) with skip | Built (0.6-dev, presentation step 2) |
 | Pause | Resume, three save slots with metadata, load autosave, shared settings, quit | Built (0.2; shared settings 0.6-dev) |
-| Settings | Audio, video, controls, accessibility | Partial: shared audio and camera panel (0.2; title and pause 0.6-dev) |
+| Settings | Audio, video, controls, accessibility | Partial: shared audio, camera, and accessibility panel (0.2; title and pause 0.6-dev); remapping remains E7-2 |
 | Map | City grid, player, objective, drivable cars, safehouse, shops, pan/zoom | Built (0.2, E2-7; shops E5-4) |
 | Shop | Ammo boxes with quantity, repair/repaint/recover, used-car purchase, cash | Built (E5-4) |
 | Phone | Authored contracts, side jobs, story acts, contacts, messages, map shortcut | Built and art-passed (E5-6; contracts E5-2; story tab E6-4, multi-act E6-6) |
@@ -280,9 +280,13 @@ the pause menu, contract desk, shop panel, or map.
 
 See [controls.md](controls.md) for the full list. UI-specific commitments:
 
-- Text scale option (100/125/150%).
-- Background opacity option for subtitles and prompts.
-- No essential information conveyed by colour alone.
+- Subtitle size (100/125/150%) and a Solid subtitles toggle for the mission/story dialogue band;
+  both persist in the shared settings profile and apply live from title or pause.
+- No essential information conveyed by colour alone. Colour-blind cues switch the district heat
+  ramp to blue/yellow/orange/magenta and the health ramp to blue/yellow/vermillion, while the
+  state name, district name, and numeric health stay visible.
+- Reduced motion removes impact shake, body lean, and driving slip roll, and softens the
+  full-screen damage flash while keeping its timing; aiming recoil and aiming FOV remain.
 - Icons have distinct silhouettes: triangle (player), diamond (objective), square (car), circle
   (safehouse).
 - UI safe-area padding for TVs and ultrawide.
@@ -290,6 +294,10 @@ See [controls.md](controls.md) for the full list. UI-specific commitments:
 - The title and pause menus follow the active input device for hints; the title Settings modal
   keeps keyboard/controller focus inside itself until closed and returns it to the Settings
   button. Hidden or background controls are never focus targets while a modal is open.
+
+Full text scaling beyond subtitles, prompt background opacity, remapping, marker-shape presets,
+and the menu screen-reader pass remain E7-2 work. See
+[ADR-0013](../06-adr/0013-accessibility-settings.md).
 
 ## Open questions
 

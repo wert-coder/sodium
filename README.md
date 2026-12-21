@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.8 — Content build (in progress); a title screen with New Game and a one-time guided start, newest-save Continue, a shared live audio/camera Settings panel, priority-managed contextual prompts and objectives, a HUD split into focused widgets behind its stable facade, thirty authored contracts with dialogue, story acts 1–2 (*The Clearing House* and *The Collateral*, six chapters, one-time $2,500 and $4,000 payouts), a two-station car radio, district-scale city with PBR materials, Ash Row's clock tower, Kilnworks' brick stack, Meridian's glass Spire, five drivable vehicle classes including a motorbike, layered ambience, melee, world reactions, first-person firearms, cover, police response with pursuit cruisers, PIT manoeuvres, compliance arrests, and saved wanted state, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and eight contacts with saved trust playable
+**Status:** Milestone 0.8 — Content build (in progress); a title screen with New Game and a one-time guided start, newest-save Continue, a shared live audio/camera/accessibility Settings panel with subtitle size and background, colour-blind cues, and reduced motion, priority-managed contextual prompts and objectives, a HUD split into focused widgets behind its stable facade, thirty authored contracts with dialogue, story acts 1–2 (*The Clearing House* and *The Collateral*, six chapters, one-time $2,500 and $4,000 payouts), a two-station car radio, district-scale city with PBR materials, Ash Row's clock tower, Kilnworks' brick stack, Meridian's glass Spire, five drivable vehicle classes including a motorbike, layered ambience, melee, world reactions, first-person firearms, cover, police response with pursuit cruisers, PIT manoeuvres, compliance arrests, and saved wanted state, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and eight contacts with saved trust playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/sodium/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
@@ -44,8 +44,8 @@ saved games and opens the one-time guided start on a profile that has not seen i
 card teaches Move, Look, Sprint, the First Job pickup, and taking a car from real play, follows
 the active input device for its glyphs, and skips with Backspace, B, or Circle. **Continue** is
 enabled when a save exists and restores the newest readable save across the autosave slot and
-manual slots 1–3; **Settings** opens the live audio and camera panel (the same panel used by the
-pause menu); **Quit** exits. Every button is reachable by mouse, keyboard, or controller, and
+manual slots 1–3; **Settings** opens the live audio, camera, and accessibility panel (the same
+panel used by the pause menu); **Quit** exits. Every button is reachable by mouse, keyboard, or controller, and
 hints switch to the device in use.
 
 ### Build a demo package
@@ -82,6 +82,9 @@ notarisation remain release-time work. See [demo-build.md](docs/05-production/de
 
 # HUD acceptance (181 checks: widget composition under Root, facade field aliases, prompt and objective manager ownership, legacy hooks, money/heat/story/clock/weather/view rendering, vitals ramp, driving hint, vehicle strip and crash flash, radio readout and power, weapon/ammo/reticle/hitmarker/target, device glyph re-rendering, toast width and category colours, dialogue band, and the death/busted fade)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/hud_test.tscn
+
+# Accessibility acceptance (58 checks: persisted defaults, clamping, and save round-trip, shared settings controls and reset, pause aliases, subtitle scale/band growth and solid backing, colour-blind heat and health ramps, softened damage flash, and reduced-motion shake suppression)
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/accessibility_test.tscn
 
 # World acceptance (1,109 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors including Lowline club and hotel lobbies, landmark signage, the Ash Row clock tower and anchors, Kilnworks' stack and dock anchors, industrial yard rooms, the Meridian Spire, exchange, trading floor, and concourse anchors, street furniture, Lowline poster columns/newspaper boxes/bike racks/utility cabinets/sandwich boards, Ash Row wheelie bins/notice boards/post boxes, Kilnworks oil drums/pallet stacks/tyre stacks, Meridian planter boxes/directory totems/bollard clusters, contract desk, eight contacts, thirty-contract catalog/progression, mission dialogue, branching approaches, phone, and the save round-trip)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
@@ -587,6 +590,9 @@ the issue tracker, pull requests, CI, and release assets.
   shakedown at the collection board remain available from their world boards
 - HUD with money, health, objective, prompts, mission dialogue, act/chapter story strip, target
   health, and speed, split into focused widgets behind the stable `HUD` facade
+- Accessibility options in the shared Settings panel and title/pause screens: subtitle size
+  (100/125/150%) and solid subtitle background, colour-blind heat and health cues, and reduced
+  motion (no impact shake, body lean, or driving slip roll; softened damage flash)
 - North-up minimap with objective, courier-drop, theft-target, and shakedown-debtor markers,
   drivable cars, safehouse, and a rotating player arrow
 - Full-screen map with drag-pan, wheel-zoom, shared icons, and pause coordination (`M`)
