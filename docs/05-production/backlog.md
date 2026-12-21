@@ -41,8 +41,9 @@ milestone grooming. Later epics stay in this view rather than being opened early
 **Status:** all E2 stories are shipped; E6-4 story act 1 and the second radio station are
 complete, E6-5 (Meridian and ten missions) is complete, and E6-6 (story act 2 and the pursuit
 pass) is complete. A ten-step presentation and onboarding pass now runs ahead of E6-7 in roadmap
-order; step 1 (title entry scene, newest-save Continue, and the shared Settings panel) is
-complete, while E6-7 boats and waterfront remains parked until that pass finishes. Epic E2
+order; step 1 (title entry scene, newest-save Continue, and the shared Settings panel) and step
+2 (one-time New Game guided start) are complete, while E6-7 boats and waterfront remains parked
+until that pass finishes. Epic E2
 through E5 are shipped: audio,
 pause/settings, data-driven missions, checkpoints, save v2, minimap/map, traffic and pedestrian
 navigation, controller support, streaming, the district-scale city, melee, firearms, death,
@@ -572,6 +573,11 @@ epilogue handing off to act 2.
 
 ## Idea parking lot (P3)
 
+- Replay-guided-start entry in the pause menu if outside playtests ask for it; completion lives
+  in `user://guided_start.json`, so deleting the profile file re-arms the coach today.
+- Hide the permanent controls hint after first input using outside-playtest notes (raised from
+  `ui-ux.md` open question 1; the guided start teaches verbs but the legend stays for now).
+- Recorded VO for guided-start lines (silent device-glyph text ships today).
 - Title music and credits sequence (title screen ships without new audio or art assets).
 - Save-slot picker on the title screen if playtests want to choose a slot before Continue.
 - Photo mode with depth of field and filters.

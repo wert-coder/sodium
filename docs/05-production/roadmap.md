@@ -1,7 +1,7 @@
 # Roadmap
 
 **Status:** Active
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-21
 **Planning assumption:** one developer working 10–15 hours/week with AI assistance. Calendar
 estimates are ranges, not promises. Content scope may shrink; quality gates may not.
 
@@ -234,13 +234,19 @@ rear-quarter PIT manoeuvres on a 6 s cruiser cooldown, compliance arrests that c
 a 15% (capped $750) fine, return the player to the safehouse, fail the active contract or side
 job, and flash a BUSTED overlay, and a `police` save block that reloads per-district heat and
 reopens the response; the police suite grows to 313 checks, story to 347, and the media set gains
-an `arrest` capture beside a refreshed `story` capture. **Presentation step 1 is complete** on
-0.6.0-dev: `game/scenes/title.tscn` is the project entry scene with New Game, newest-save
-Continue, shared live Settings, and Quit over an original procedural skyline; the audio and
-camera cards are extracted into `SettingsPanel` for both the title and the pause menu; Continue
-restores the newest readable save across the autosave and manual slots after the game scene is
-wired while a startup-load guard suppresses autosave during construction; a new 82-check
+an `arrest` capture beside a refreshed `story` capture. **Presentation steps 1 and 2 are
+complete** on 0.6.0-dev: `game/scenes/title.tscn` is the project entry scene with New Game,
+newest-save Continue, shared live Settings, and Quit over an original procedural skyline; the
+audio and camera cards are extracted into `SettingsPanel` for both the title and the pause menu;
+Continue restores the newest readable save across the autosave and manual slots after the game
+scene is wired while a startup-load guard suppresses autosave during construction; a new 82-check
 `title_test` suite joins CI and the media set gains a `title` capture beside a refreshed `pause`
-capture. A ten-step presentation and onboarding pass sequences the next work in order; boats
-and waterfront (**E6-7**) remain parked while that pass runs.
+capture. Step 2 adds a non-blocking, one-time guided start for title New Game (`GuidedStart` on
+its own layer under the HUD) that teaches Move, Look, Sprint, the First Job pickup, and taking a
+car from real player and mission state, follows the active device, skips with
+Backspace/B/Circle, and stores completion in `user://guided_start.json` outside the save slots so
+Continue, tools, and later sessions stay quiet; a new 76-check `guided_start_test` suite joins CI
+and the media set gains a `guided_start` capture. A ten-step presentation and onboarding pass
+sequences the next work in order; boats and waterfront (**E6-7**) remain parked while that pass
+runs.
 Recorded mission and story VO, signing/notarisation, platform launch checks, and the public release remain.

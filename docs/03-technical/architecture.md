@@ -1,7 +1,7 @@
 # Architecture
 
 **Status:** Active
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-21
 
 This is the map of the codebase: what exists, who owns what, and which direction dependencies may
 flow. Keep it current when modules move.
@@ -64,6 +64,9 @@ flowchart LR
     end
 
     subgraph Presentation
+        TITLE[title_screen.gd]
+        SETTINGS[settings_panel.gd]
+        GUIDE[guided_start.gd]
         HUD[hud.gd]
         MINIMAP[minimap.gd]
         MAP[map_screen.gd]
@@ -75,7 +78,12 @@ flowchart LR
     MAIN --> PLAYER
     MAIN --> MISSION
     MAIN --> HUD
+    MAIN --> GUIDE
     MAIN --> PAUSE
+    TITLE --> SETTINGS
+    TITLE --> MAIN
+    GUIDE --> PLAYER
+    GUIDE --> MISSION
     MAIN --> MINIMAP
     MAIN --> MAP
     MAIN --> SAFE
@@ -208,6 +216,9 @@ from the gameplay dependency map above.
 | `mission_definition.gd` | JSON parsing and schema validation, including dialogue beats and voice cues | Run missions or touch the HUD |
 | `mission_catalog.gd` | Ordered authored contracts, unlock/completion state, active catalog id | Run a step, pay a reward, or own the runner |
 | `hud.gd` | Presentation of state | Own game state |
+| `title_screen.gd` | Title menu, Continue state from `SaveManager.latest_slot()`, Settings modal, procedural skyline | Own settings, save data, or gameplay |
+| `settings_panel.gd` | Shared live audio/camera controls and reset | Own settings state or persistence |
+| `guided_start.gd` | One-time New Game coach: card, step progression from observed player/mission state, device text, skip, profile file | Move the player, advance the mission, pause, or take focus |
 | `city_map.gd` | Shared map projection, city grid, and icon drawing | Read game state or handle input |
 | `minimap.gd` | 10 Hz north-up minimap above the health bar | Pause the tree or own mission state |
 | `map_screen.gd` | Full-map pause overlay, pan/zoom, legend | Write save data or own mission state |
@@ -297,7 +308,12 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
 - `main.tscn` is the gameplay root scene. Everything below it dies with it (scene changes free
   the city, player, HUD, and systems).
 - `SaveManager` holds the startup-load intent between the two scenes so Continue restores the
-  chosen slot only after `main.gd` has wired its groups; nothing else crosses the scene change.
+  chosen slot only after `main.gd` has wired its groups, and a transient `new_game_start_pending`
+  flag so the one-time guided start runs only for title New Game; nothing else crosses the scene
+  change. Onboarding completion lives in `user://guided_start.json` outside the save slots.
+- `GuidedStart` is a `CanvasLayer` (layer 9) added by `main.gd` after the mission, under the HUD
+  (layer 10). It observes the player and mission, never pauses, takes no focus, and finishes by
+  writing its profile file.
 - The player is instantiated once and never freed during a session.
 - Cars are owned by the city generator. The player only holds a reference while driving.
 - Mission markers are owned by `MissionManager`, one per step, and freed when a mission restarts.

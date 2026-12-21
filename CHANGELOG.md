@@ -10,6 +10,22 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Guided start for New Game (presentation step 2): `game/scripts/ui/guided_start.gd` adds a
+  one-time, non-blocking first-run coach shown only when the title's New Game starts a session.
+  Its card sits top-centre below the clock on layer 9 (under the HUD), ignores the mouse, takes
+  no focus, never pauses the tree, and observes rather than changes the player and First Job.
+  Five steps advance from real play: Move (4 m of travel), Look (camera yaw or pitch), Sprint
+  (real sprint input above jog speed), First Job pickup (the real mission leaving `pickup`), and
+  Take a car (entering any car, or finishing the job on foot). Instructions use `InputGlyphs`
+  so glyphs follow the active device (`{move}`, `{look}`, `{sprint}`, `{interact}`,
+  `{enter_vehicle}`), and `skip_guide` (Backspace, B, or Circle) closes the coach at once and
+  consumes only that input. Completion or a skip is stored in `user://guided_start.json` outside
+  the save slots, so Continue, captures, demos, tests, and later New Game sessions stay quiet.
+  `SaveManager.begin_new_game()` sets a `new_game_start_pending` session handoff that Continue,
+  `load_game()`, and direct scene loads clear or never set; `main.gd` consumes it once after
+  wiring. `skip_guide` joins `InputSetup` and `InputGlyphs`; `--screenshot=guided_start` adds
+  `screenshot-guided-start.png` to the media set. A new 76-check `guided_start_test` suite joins
+  CI; title stays at 82, smoke at 551, and every other suite is unchanged. See ADR-0010.
 - Title screen and shared settings (presentation step 1): `game/scenes/title.tscn` is now the
   project entry scene, with New Game, Continue, Settings, and Quit over an original procedural
   night skyline drawn from geometry. Continue uses the newest readable save across the autosave

@@ -56,6 +56,8 @@ autoloads on open, write through the managers, and never own settings state.
 | Title Settings | Opens the shared audio/camera modal; Back, Esc, or B closes and restores focus |
 | Title New Game | Resets session slots/playtime and loads the game scene without deleting saves |
 | Title Continue | Loads the newest readable save with autosave suppressed until it restores |
+| Title New Game (first run) | Opens the one-time guided start; Backspace, B, or Circle skips it |
+| Guided start | Display-only, non-blocking; no settings change and no input capture except `skip_guide` |
 | Title Quit | Exits the game |
 | Pause Resume | Unpauses the tree and recaptures the mouse |
 | Slot selector | Chooses manual slot 1–3; metadata and thumbnail update immediately |
@@ -77,5 +79,6 @@ with an atomic write, rather than adding another file.
 The headless smoke test checks camera defaults, clamping, disk round-trip, live FOV application,
 sensitivity scaling, invert-Y pitch, every pause control, slot selection, and save/load actions
 from the menu. `title_test` covers the shared Settings panel from the title (live audio and
-camera, mute, reset, modal focus trapping and close, and device-following hints). Manual
-persistence checks are in the [test plan](../07-qa-release/test-plan.md).
+camera, mute, reset, modal focus trapping and close, and device-following hints).
+`guided_start_test` covers the first-run card, its device-following text, and the `skip_guide`
+action. Manual persistence checks are in the [test plan](../07-qa-release/test-plan.md).
