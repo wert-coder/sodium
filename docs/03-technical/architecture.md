@@ -17,6 +17,7 @@ flowchart LR
         SM[SaveManager]
         AM[AudioManager]
         CS[CameraSettings]
+        ACCSET[AccessibilitySettings]
         SX[Sfx]
     end
 
@@ -130,12 +131,15 @@ flowchart LR
     MAIN --> DUMMY
     CAR --> SX
     CAM --> CS
+    CAM --> ACCSET
     MISSION --> HUD
     MISSION --> SX
     MISSION --> MDEF
     PAUSE --> AM
     PAUSE --> CS
+    PAUSE --> ACCSET
     PAUSE --> SX
+    HUD --> ACCSET
     MISSION --> GS
     MISSION --> PLAYER
     STORY --> MISSION
@@ -198,7 +202,7 @@ from the gameplay dependency map above.
 | `police_cruiser.gd` | Cruiser visuals/light bar/siren, lane pursuit steering, signal and reservation bypass, roadblock pose | Spawn itself, own heat, or dispatch the fleet |
 | `training_dummy.gd` | Melee/firearm-target health, stagger, grab/throw response, reset | Handle input or global combat rules |
 | `pedestrian.gd` | Sidewalk routing, avoidance, melee/firearm-target health/reactions | Handle input or global combat rules |
-| `camera_rig.gd` | Yaw/pitch, spring arm behaviour, doorway tuck, drive FOV/arm stretch, impact shake | Move the player |
+| `camera_rig.gd` | Yaw/pitch, spring arm behaviour, doorway tuck, drive FOV/arm stretch, impact shake, reduced-motion shake/lean/slip suppression | Move the player |
 | `vehicle.gd` | Driven-car loop: action mapping, pure drivetrain/dynamics step, collision-checked velocity, rpm engine/tyre/skid audio, directional condition damage, car-to-car push/spin/stun, crash feedback | Spawn itself, run AI, or charge the player |
 | `car.gd` | Parked paint, `cars` registration, built-on-entry `DrivenRig`, four suspension rays, wheel steer/spin, body heave/pitch/roll, dent patches, light dimming, skid FX | Spawn itself; manage traffic; move the collision shape with the cosmetic body |
 | `skid_fx.gd` | World-space tyre-mark ring buffer and capped billboard smoke pool | Own vehicle state or audio |
@@ -227,7 +231,7 @@ from the gameplay dependency map above.
 | `hud_vitals.gd`, `hud_damage.gd`, `hud_death.gd` | Health/condition readout; incoming-fire and crash flash; knockout/busted overlay | Own death/respawn state or capture input |
 | `prompt_manager.gd` | Pure priority arbitration for one HUD text channel: base line, source-keyed claims, tiers, registration-order ties, freed-owner pruning | Touch nodes, format glyphs, or own game state |
 | `title_screen.gd` | Title menu, Continue state from `SaveManager.latest_slot()`, Settings modal, procedural skyline | Own settings, save data, or gameplay |
-| `settings_panel.gd` | Shared live audio/camera controls and reset | Own settings state or persistence |
+| `settings_panel.gd` | Shared live audio, camera, and accessibility controls (subtitle size/background, colour-blind cues, reduced motion) and reset | Own settings state or persistence |
 | `guided_start.gd` | One-time New Game coach: card, step progression from observed player/mission state, device text, skip, profile file | Move the player, advance the mission, pause, or take focus |
 | `city_map.gd` | Shared map projection, city grid, and icon drawing | Read game state or handle input |
 | `minimap.gd` | 10 Hz north-up minimap above the health bar | Pause the tree or own mission state |
@@ -235,6 +239,7 @@ from the gameplay dependency map above.
 | `pause_menu.gd` | Pause overlay, slot selection, audio controls | Own audio state or write save files |
 | `audio_manager.gd` | Bus volumes, mute, settings persistence | Play sounds or know scenes |
 | `camera_settings.gd` | Look sensitivity, invert Y, FOV, settings persistence | Move the camera or know scenes |
+| `accessibility_settings.gd` | Subtitle scale/solid background, colour-blind cues, reduced motion, settings persistence | Touch nodes, gameplay state, or save slots |
 | `sfx.gd` | One-shot voice pool, positional pool with selectable bus, engine and siren loops, ambient bed lifecycle, sound library | Know gameplay state or scenes |
 | `radio.gd` | In-world car stereo, two-station registry, track/ident playlists, power, station cycling, and per-station resume state | Own save state or UI |
 | `story_director.gd` | Act schema/validation, chapter and beat progression, narration queue behind contract dialogue, VO cue hook player, story notifications, one-time reward, story save block and legacy reconciliation | Run contracts, start side jobs, own HUD layout, or write files |

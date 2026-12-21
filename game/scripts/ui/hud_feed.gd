@@ -4,6 +4,13 @@ extends Control
 ## top-centre notification toast. Both fade themselves and never take input.
 
 const DIALOGUE_SECONDS := 5.5
+const DIALOGUE_BASE_FONT := 17
+const DIALOGUE_SPEAKER_FONT := 10
+const DIALOGUE_BOTTOM := -124.0
+const DIALOGUE_BASE_HEIGHT := 80.0
+const DIALOGUE_SCALE_GROWTH := 48.0
+const DIALOGUE_BASE_ALPHA := 0.93
+const DIALOGUE_SOLID_ALPHA := 1.0
 
 var dialogue_panel: PanelContainer
 var dialogue_speaker_label: Label
@@ -23,6 +30,11 @@ func _init() -> void:
 	_build_toast()
 
 
+func _ready() -> void:
+	AccessibilitySettings.changed.connect(_on_accessibility_changed)
+	apply_accessibility()
+
+
 ## A speaker tag and one line of dialogue above the interact prompt. The band
 ## stays narrow enough to clear the wallet/heat stack and the objective card at
 ## 720p, and fades out on its own so it never blocks play.
@@ -37,11 +49,11 @@ func _build_dialogue() -> void:
 	# above it; subtitles own the low-centre lane on their own.
 	dialogue_panel.offset_left = -296.0
 	dialogue_panel.offset_right = 296.0
-	dialogue_panel.offset_top = -204.0
-	dialogue_panel.offset_bottom = -124.0
+	dialogue_panel.offset_top = DIALOGUE_BOTTOM - DIALOGUE_BASE_HEIGHT
+	dialogue_panel.offset_bottom = DIALOGUE_BOTTOM
 	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dialogue_panel.add_theme_stylebox_override(
-		"panel", UIStyle.panel_box(UIStyle.TEAL, 10.0, 0.93)
+		"panel", UIStyle.panel_box(UIStyle.TEAL, 10.0, DIALOGUE_BASE_ALPHA)
 	)
 	dialogue_panel.visible = false
 	add_child(dialogue_panel)
@@ -53,7 +65,7 @@ func _build_dialogue() -> void:
 	dialogue_speaker_label = Label.new()
 	dialogue_speaker_label.name = "DialogueSpeaker"
 	dialogue_speaker_label.text = ""
-	dialogue_speaker_label.add_theme_font_size_override("font_size", 10)
+	dialogue_speaker_label.add_theme_font_size_override("font_size", DIALOGUE_SPEAKER_FONT)
 	dialogue_speaker_label.add_theme_color_override("font_color", Color("#6FE3C1"))
 	box.add_child(dialogue_speaker_label)
 
@@ -61,9 +73,38 @@ func _build_dialogue() -> void:
 	dialogue_text_label.name = "DialogueText"
 	dialogue_text_label.text = ""
 	dialogue_text_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialogue_text_label.add_theme_font_size_override("font_size", 17)
+	dialogue_text_label.add_theme_font_size_override("font_size", DIALOGUE_BASE_FONT)
 	dialogue_text_label.add_theme_color_override("font_color", Color("#F2F0EA"))
 	box.add_child(dialogue_text_label)
+
+
+## Applies the subtitle preferences: text scale grows the band upward from the
+## prompt, and the solid option removes the last bit of world bleed-through.
+func apply_accessibility() -> void:
+	if dialogue_text_label == null or dialogue_panel == null:
+		return
+	var scale := AccessibilitySettings.get_subtitle_scale()
+	dialogue_text_label.add_theme_font_size_override(
+		"font_size", roundi(DIALOGUE_BASE_FONT * scale)
+	)
+	if dialogue_speaker_label != null:
+		dialogue_speaker_label.add_theme_font_size_override(
+			"font_size", roundi(DIALOGUE_SPEAKER_FONT * scale)
+		)
+	var height := DIALOGUE_BASE_HEIGHT + DIALOGUE_SCALE_GROWTH * (scale - 1.0)
+	dialogue_panel.offset_top = DIALOGUE_BOTTOM - height
+	var alpha := (
+		DIALOGUE_SOLID_ALPHA if AccessibilitySettings.solid_subtitles()
+		else DIALOGUE_BASE_ALPHA
+	)
+	dialogue_panel.add_theme_stylebox_override(
+		"panel", UIStyle.panel_box(UIStyle.TEAL, 10.0, alpha)
+	)
+
+
+func _on_accessibility_changed(key: String, _value: Variant) -> void:
+	if key == "subtitle_scale" or key == "solid_subtitles":
+		apply_accessibility()
 
 
 ## Notifications sit under the clock as a compact card with a category tag,

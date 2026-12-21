@@ -10,6 +10,21 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Accessibility options (presentation step 5): a new `AccessibilitySettings` autoload persists
+  subtitle size (`1.0–1.5`, 100/125/150% steps), solid subtitles, colour-blind cues, and reduced
+  motion in `user://accessibility_settings.json`, separate from save slots, with a 0.4 s debounce
+  and a `changed(key, value)` signal. The shared `SettingsPanel` gains a compact `ACCESSIBILITY`
+  card (subtitle size slider, Solid subtitles, Colour-blind cues, Reduce motion) used by both the
+  title modal and pause menu; Reset restores these defaults alongside audio and camera, and
+  `PauseMenu` re-exposes the controls as aliases. `HudFeed` scales the dialogue text and speaker
+  type and grows the subtitle band upward from its fixed bottom edge; solid subtitles raise its
+  backing to full alpha. `HudStatus` switches the district heat ramp to
+  blue/yellow/orange/magenta and `HudVitals` switches health to blue/yellow/vermillion (with a
+  yellow critical readout) when colour-blind cues are on, while state names and numeric health
+  remain the primary cues. `CameraRig` drops impact shake, body lean, and driving slip roll under
+  reduced motion while keeping aiming recoil and FOV; `HudDamage` keeps its flash timing but
+  softens brightness to 0.35. Defaults and gameplay are unchanged. A new 58-check
+  `accessibility_test` suite joins CI. See ADR-0013.
 - HUD composition split (presentation step 4): `game/scripts/ui/hud.gd` is now a composition
   facade over ten focused `Control` widgets — `hud_status.gd` (wallet, heat, story
   strip), `hud_clock.gd` (clock, weather, view), `hud_objective.gd` (objective card and its

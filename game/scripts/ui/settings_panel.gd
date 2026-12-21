@@ -1,8 +1,9 @@
 class_name SettingsPanel
 extends VBoxContainer
-## Shared audio and camera settings, used by the pause menu and the title
-## screen. Every change is applied live through AudioManager and
-## CameraSettings; the panel never writes engine singletons directly.
+## Shared audio, camera, and accessibility settings, used by the pause menu
+## and the title screen. Every change is applied live through AudioManager,
+## CameraSettings, and AccessibilitySettings; the panel never writes engine
+## singletons directly.
 ##
 ## The owning screen supplies its own heading and any surrounding chrome.
 ## Public control references stay stable so tests and older callers can drive
@@ -15,8 +16,13 @@ var mute_button: CheckButton
 var sensitivity_slider: HSlider
 var invert_check: CheckButton
 var fov_slider: HSlider
+var subtitle_slider: HSlider
+var solid_subtitles_check: CheckButton
+var colorblind_check: CheckButton
+var reduce_motion_check: CheckButton
 var reset_button: Button
 var _value_labels: Dictionary = {}
+var _subtitle_value_label: Label
 var _syncing := false
 
 
@@ -28,6 +34,7 @@ func _ready() -> void:
 	AudioManager.volumes_changed.connect(sync_from_settings)
 	AudioManager.mute_changed.connect(_on_mute_changed)
 	CameraSettings.changed.connect(_on_camera_setting_changed)
+	AccessibilitySettings.changed.connect(_on_accessibility_setting_changed)
 
 
 func _build_ui() -> void:
@@ -65,10 +72,83 @@ func _build_ui() -> void:
 		_on_fov_changed
 	)
 
+	_build_accessibility(self)
+
 	reset_button = UIStyle.menu_button("RESET SETTINGS", "ghost", 30.0)
 	reset_button.name = "ResetSettings"
 	reset_button.pressed.connect(_on_reset_pressed)
 	add_child(reset_button)
+
+
+## Two compact rows under the audio/camera cards keep the pause menu inside
+## 720p while still exposing every accessibility option to keyboard and pad.
+## The heading shares the subtitle row so the card stays short enough for a
+## 720p pause panel.
+func _build_accessibility(parent: Container) -> void:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override(
+		"panel", UIStyle.panel_box(UIStyle.EDGE, 13.0, 0.94)
+	)
+	parent.add_child(card)
+
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	card.add_child(box)
+
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 12)
+	box.add_child(top_row)
+
+	var heading := Label.new()
+	heading.text = "ACCESSIBILITY"
+	heading.add_theme_font_size_override("font_size", 11)
+	heading.add_theme_color_override("font_color", Color("#45E0D0"))
+	heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top_row.add_child(heading)
+
+	var subtitle_label := Label.new()
+	subtitle_label.text = "Subtitle size"
+	subtitle_label.custom_minimum_size = Vector2(84.0, 0.0)
+	top_row.add_child(subtitle_label)
+
+	subtitle_slider = HSlider.new()
+	subtitle_slider.name = "SubtitleSizeSlider"
+	subtitle_slider.min_value = AccessibilitySettings.MIN_SUBTITLE_SCALE * 100.0
+	subtitle_slider.max_value = AccessibilitySettings.MAX_SUBTITLE_SCALE * 100.0
+	subtitle_slider.step = 25.0
+	subtitle_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	subtitle_slider.custom_minimum_size = Vector2(110.0, 24.0)
+	UIStyle.style_slider(subtitle_slider)
+	top_row.add_child(subtitle_slider)
+
+	_subtitle_value_label = Label.new()
+	_subtitle_value_label.custom_minimum_size = Vector2(44.0, 0.0)
+	_subtitle_value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	top_row.add_child(_subtitle_value_label)
+	subtitle_slider.value_changed.connect(_on_subtitle_scale_changed)
+
+	var toggles := HBoxContainer.new()
+	toggles.add_theme_constant_override("separation", 14)
+	box.add_child(toggles)
+
+	solid_subtitles_check = CheckButton.new()
+	solid_subtitles_check.name = "SolidSubtitlesCheck"
+	solid_subtitles_check.text = "Solid subtitles"
+	solid_subtitles_check.toggled.connect(_on_solid_subtitles_toggled)
+	toggles.add_child(solid_subtitles_check)
+
+	colorblind_check = CheckButton.new()
+	colorblind_check.name = "ColorblindCuesCheck"
+	colorblind_check.text = "Colour-blind cues"
+	colorblind_check.toggled.connect(_on_colorblind_cues_toggled)
+	toggles.add_child(colorblind_check)
+
+	reduce_motion_check = CheckButton.new()
+	reduce_motion_check.name = "ReduceMotionCheck"
+	reduce_motion_check.text = "Reduce motion"
+	reduce_motion_check.toggled.connect(_on_reduce_motion_toggled)
+	toggles.add_child(reduce_motion_check)
 
 
 func _section_card(parent: Container, heading_text: String) -> VBoxContainer:
@@ -197,10 +277,38 @@ func _on_camera_setting_changed(_key: String, _value: Variant) -> void:
 	sync_camera()
 
 
+func _on_subtitle_scale_changed(value: float) -> void:
+	if _subtitle_value_label != null:
+		_subtitle_value_label.text = "%d%%" % int(round(value))
+	if _syncing:
+		return
+	AccessibilitySettings.set_subtitle_scale(value / 100.0)
+
+
+func _on_solid_subtitles_toggled(pressed: bool) -> void:
+	if not _syncing:
+		AccessibilitySettings.set_solid_subtitles(pressed)
+
+
+func _on_colorblind_cues_toggled(pressed: bool) -> void:
+	if not _syncing:
+		AccessibilitySettings.set_colorblind_cues(pressed)
+
+
+func _on_reduce_motion_toggled(pressed: bool) -> void:
+	if not _syncing:
+		AccessibilitySettings.set_reduce_motion(pressed)
+
+
+func _on_accessibility_setting_changed(_key: String, _value: Variant) -> void:
+	sync_accessibility()
+
+
 func _on_reset_pressed() -> void:
 	Sfx.play("ui_click", -8.0)
 	AudioManager.reset_to_defaults()
 	CameraSettings.reset_to_defaults()
+	AccessibilitySettings.reset_to_defaults()
 	sync_from_settings()
 	reset_applied.emit()
 
@@ -225,6 +333,7 @@ func sync_from_settings() -> void:
 		invert_check.set_pressed_no_signal(CameraSettings.is_inverted_y())
 	if fov_slider != null:
 		fov_slider.value = CameraSettings.get_fov()
+	sync_accessibility()
 	_syncing = false
 
 
@@ -236,4 +345,20 @@ func sync_camera() -> void:
 		invert_check.set_pressed_no_signal(CameraSettings.is_inverted_y())
 	if fov_slider != null:
 		fov_slider.value = CameraSettings.get_fov()
+	_syncing = false
+
+
+## Pulls the accessibility controls from the autoload with signals suppressed.
+func sync_accessibility() -> void:
+	_syncing = true
+	if subtitle_slider != null:
+		subtitle_slider.value = AccessibilitySettings.get_subtitle_scale() * 100.0
+		if _subtitle_value_label != null:
+			_subtitle_value_label.text = "%d%%" % int(round(subtitle_slider.value))
+	if solid_subtitles_check != null:
+		solid_subtitles_check.set_pressed_no_signal(AccessibilitySettings.solid_subtitles())
+	if colorblind_check != null:
+		colorblind_check.set_pressed_no_signal(AccessibilitySettings.is_colorblind_cues())
+	if reduce_motion_check != null:
+		reduce_motion_check.set_pressed_no_signal(AccessibilitySettings.is_reduce_motion())
 	_syncing = false

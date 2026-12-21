@@ -253,7 +253,11 @@ nearby shops and active side jobs; a new 85-check `prompt_manager_test` suite jo
 splits the 1,491-line HUD into ten focused widgets (status, clock, objective, interaction,
 vitals, vehicle, combat, feed, damage, and death) under the same `HUD` facade, keeps every public
 field and method, and moves the prompt and objective managers onto their widgets without changing
-layout or timing; a new 181-check `hud_test` suite joins CI. A ten-step
+layout or timing; a new 181-check `hud_test` suite joins CI. Step 5 adds an `AccessibilitySettings`
+autoload and a shared Settings card for subtitle size (100/125/150%) and solid subtitles,
+colour-blind heat and health cues, and reduced motion (no impact shake, body lean, or driving
+slip roll; softened damage flash), all synced live and persisted outside saves; a new 58-check
+`accessibility_test` suite joins CI. A ten-step
 presentation and onboarding pass sequences the next work in order; boats and waterfront
 (**E6-7**) remain parked while that pass runs.
 Recorded mission and story VO, signing/notarisation, platform launch checks, and the public release remain.

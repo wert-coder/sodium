@@ -85,6 +85,12 @@ jobs:
           set -o pipefail
           godot --headless --path game res://tests/hud_test.tscn 2>&1 | tee "$RUNNER_TEMP/hud.log"
 
+      - name: Accessibility acceptance test
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path game res://tests/accessibility_test.tscn 2>&1 | tee "$RUNNER_TEMP/accessibility.log"
+
       - name: Melee acceptance test
         shell: bash
         run: |
@@ -182,10 +188,12 @@ jobs:
           test -f game/scripts/ui/prompt_manager.gd
           test -f game/scripts/ui/hud_objective.gd
           test -f game/scripts/ui/hud_interaction.gd
+          test -f game/scripts/autoload/accessibility_settings.gd
           test -f game/tests/title_test.tscn
           test -f game/tests/guided_start_test.tscn
           test -f game/tests/prompt_manager_test.tscn
           test -f game/tests/hud_test.tscn
+          test -f game/tests/accessibility_test.tscn
           test -f game/tests/firearm_test.tscn
           test -f game/tests/death_test.tscn
           test -f game/tests/cover_test.tscn

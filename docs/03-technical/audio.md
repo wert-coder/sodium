@@ -225,9 +225,10 @@ source. Ambience beds and the car radio are `PROCESS_MODE_PAUSABLE`, so the city
 silent under the menu while UI cues keep working. Sliders write through `AudioManager`, so changes
 are immediate and persist on the next launch.
 
-The same overlay owns the camera controls (sensitivity, invert Y, FOV), save/load actions, reset,
-and quit. Camera preferences live in `user://camera_settings.json`; see
-[settings.md](settings.md).
+The same overlay owns the camera and accessibility controls (sensitivity, invert Y, FOV, subtitle
+size and background, colour-blind cues, reduced motion), save/load actions, reset, and quit.
+Camera preferences live in `user://camera_settings.json` and accessibility options in
+`user://accessibility_settings.json`; see [settings.md](settings.md).
 
 ## Rules
 

@@ -3,16 +3,27 @@ extends Control
 ## Bottom-left body readout. The named bars and condition label stay public so
 ## combat, movement, and the test suites keep their existing contract.
 
+const COLORBLIND_HEALTH_GOOD := Color("#56B4E9")
+const COLORBLIND_HEALTH_WARN := Color("#F0E442")
+const COLORBLIND_HEALTH_CRITICAL := Color("#D55E00")
+const COLORBLIND_CRITICAL_TEXT := Color("#F0E442")
+
 var vitals_panel: PanelContainer
 var health_bar: SegmentedBar
 var health_value_label: Label
 var condition_label: Label
+var _health := 100.0
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build()
+
+
+func _ready() -> void:
+	AccessibilitySettings.changed.connect(_on_accessibility_changed)
+	_refresh_health()
 
 
 func _build() -> void:
@@ -103,25 +114,51 @@ func _vitals_tag(text: String, color: Color) -> Label:
 
 
 func set_health(value: float) -> void:
-	if health_bar:
-		health_bar.value = clampf(value, 0.0, 100.0)
-		var fraction := health_bar.value / 100.0
+	_health = clampf(value, 0.0, 100.0)
+	_refresh_health()
+
+
+## Health ramp for the current fraction. The default palette is the original
+## teal/amber/red; colour-blind cues switch to a blue/yellow/vermillion ramp
+## that keeps every tier distinct without relying on red-green separation.
+func health_fill_color(fraction: float) -> Color:
+	if AccessibilitySettings.is_colorblind_cues():
 		if fraction >= 0.6:
-			health_bar.fill_color = UIStyle.TEAL
+			return COLORBLIND_HEALTH_GOOD
 		elif fraction >= 0.3:
-			health_bar.fill_color = UIStyle.GOLD.lerp(
-				UIStyle.TEAL, (fraction - 0.3) / 0.3
+			return COLORBLIND_HEALTH_WARN.lerp(
+				COLORBLIND_HEALTH_GOOD, (fraction - 0.3) / 0.3
 			)
-		else:
-			health_bar.fill_color = UIStyle.DANGER.lerp(
-				UIStyle.GOLD, fraction / 0.3
-			)
-	if health_value_label != null:
-		health_value_label.text = "%d" % roundi(health_bar.value)
-		health_value_label.add_theme_color_override(
-			"font_color",
-			Color("#F08A8D") if health_bar.value < 30.0 else Color("#D8E2E8")
+		return COLORBLIND_HEALTH_CRITICAL.lerp(
+			COLORBLIND_HEALTH_WARN, fraction / 0.3
 		)
+	if fraction >= 0.6:
+		return UIStyle.TEAL
+	elif fraction >= 0.3:
+		return UIStyle.GOLD.lerp(UIStyle.TEAL, (fraction - 0.3) / 0.3)
+	return UIStyle.DANGER.lerp(UIStyle.GOLD, fraction / 0.3)
+
+
+func _refresh_health() -> void:
+	if health_bar == null:
+		return
+	var fraction := _health / 100.0
+	health_bar.value = _health
+	health_bar.fill_color = health_fill_color(fraction)
+	if health_value_label != null:
+		health_value_label.text = "%d" % roundi(_health)
+		var text_color := Color("#D8E2E8")
+		if _health < 30.0:
+			text_color = (
+				COLORBLIND_CRITICAL_TEXT if AccessibilitySettings.is_colorblind_cues()
+				else Color("#F08A8D")
+			)
+		health_value_label.add_theme_color_override("font_color", text_color)
+
+
+func _on_accessibility_changed(key: String, _value: Variant) -> void:
+	if key == "colorblind_cues":
+		_refresh_health()
 
 
 ## Body-condition strip above the health bar. Empty text hides it.

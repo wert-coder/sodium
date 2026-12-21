@@ -78,6 +78,7 @@ game/
 │   │   ├── save_manager.gd    # Slots, atomic writes, migration, autosave
 │   │   ├── audio_manager.gd   # Buses, mute, audio settings
 │   │   ├── camera_settings.gd # Sensitivity, invert Y, FOV
+│   │   ├── accessibility_settings.gd # Subtitle scale/background, colour-blind cues, reduced motion
 │   │   ├── sfx.gd             # Pooled sounds and engine loop
 │   │   └── radio.gd           # Car stereo, two-station registry, per-station playlists and resume
 │   ├── player/
@@ -129,7 +130,7 @@ game/
 │   │   └── story_director.gd     # Multi-act schema/progress, narrations, VO hooks, per-act rewards, save block
 │   └── ui/
 │       ├── title_screen.gd    # Entry menu, Continue state, shared Settings modal, procedural skyline
-│       ├── settings_panel.gd  # Shared live audio/camera panel for title and pause
+│       ├── settings_panel.gd  # Shared live audio/camera/accessibility panel for title and pause
 │       ├── guided_start.gd    # One-time non-blocking New Game coach (Move/Look/Sprint/Pickup/Vehicle)
 │       ├── prompt_manager.gd  # Pure priority arbitration for one HUD text channel
 │       ├── hud.gd             # HUD composition facade and public field contract
@@ -171,6 +172,7 @@ flowchart TD
     Title --> SaveChoice[SaveManager.latest_slot + startup intent]
     Title --> Settings[SettingsPanel]
     Settings --> AudioSettings[AudioManager / CameraSettings]
+    Settings --> AccessSettings[AccessibilitySettings]
     Main --> Env[WorldEnvironment + Sun]
     Main --> City[CityGenerator]
     Main --> Player[Player]
@@ -730,7 +732,7 @@ empty dictionary when no step is active. Both maps render from that single API.
 - Known limitation: saving while driving restores the player on foot at the car's position. The
   owned car itself is returned to its lot; ambient cars keep no condition across a load.
 
-### 8.10 Audio
+### 8.10 Audio and accessibility settings
 
 - `game/default_bus_layout.tres` defines Master, Music, SFX, Dialogue, Radio, and Ambience.
   Radio sends to Music; everything else sends to Master.
@@ -740,9 +742,20 @@ empty dictionary when no step is active. Both maps render from that single API.
   applied immediately. Zero mutes the bus at −80 dB.
 - Changes debounce-save after 0.4 s and flush on exit. Missing or malformed settings fall back to
   defaults without affecting the save game.
+- `AccessibilitySettings` autoload owns subtitle scale (100–150%) and solid background,
+  colour-blind HUD cues, and reduced motion in `user://accessibility_settings.json`, separate
+  from the save slots. Changes debounce-save and emit `changed(key, value)`; the HUD widgets and
+  camera rig reapply immediately.
+- `HudFeed` scales the dialogue text/speaker type and grows the subtitle band upward from its
+  fixed bottom edge; `HudStatus` swaps the heat ramp to a blue/yellow/orange/magenta palette and
+  `HudVitals` swaps health to blue/yellow/vermillion when colour-blind cues are on. The state
+  name, district name, and numeric health remain the primary cues. `CameraRig` drops impact
+  shake, body lean, and driving slip roll under reduced motion, while `HudDamage` keeps its flash
+  timing but softens the brightness to 0.35.
 - `SettingsPanel` (`game/scripts/ui/settings_panel.gd`) owns the audio sliders, mute toggle,
-  sensitivity, invert Y, FOV, value labels, and reset action. Both the title Settings modal and
-  `PauseMenu` embed it; `PauseMenu` keeps its older field names as aliases to the same controls.
+  sensitivity, invert Y, FOV, subtitle size, solid subtitles, colour-blind cues, reduced motion,
+  value labels, and reset action. Both the title Settings modal and `PauseMenu` embed it;
+  `PauseMenu` keeps its older field names as aliases to the same controls.
 - `PauseMenu` (`Esc`) pauses the tree, releases the mouse, and exposes the shared settings, save
   slots, and control reference. The car radio runs two original stations through one stream on
   the Radio bus, cycling with `radio_next` while driving with stereo power on and remembering
@@ -1053,6 +1066,7 @@ frame and 7 ms p95 of main-thread work, with a one-frame ceiling; planning runs 
 | Guided start | `tests/guided_start_test.tscn` | New Game handoff, direct-load/Continue suppression, profile storage, five steps from real play, device text, skip, non-blocking UI, completed profile |
 | Prompt manager | `tests/prompt_manager_test.tscn` | Base/override/clearing, priority tiers, registration-order ties, updates, null sources, freed-owner pruning, HUD glyph re-rendering, street context vs activity vs critical, live failure over shop and courier job then retry restore |
 | HUD | `tests/hud_test.tscn` | Widget composition under Root, facade field aliases, manager ownership on objective/interaction widgets, legacy hooks, money/heat/story/clock/weather/view rendering, vitals ramp, driving hint, vehicle strip and crash flash, radio readout and power, weapon/ammo/reticle/hitmarker/target, prompt/objective device glyphs, toast width/category colours, dialogue band, death/busted fade |
+| Accessibility | `tests/accessibility_test.tscn` | Persisted defaults/clamping/save round-trip, shared panel controls and reset, pause aliases, subtitle scale/band growth/solid backing, colour-blind heat and health ramps, softened damage flash, reduced-motion shake suppression |
 | Melee | `tests/melee_test.tscn` | Combo, block, grab/throw, target reactions, audio |
 | Firearm | `tests/firearm_test.tscn` | Bindings, equip/aim, fire rate, damage, headshots, reload, reactions, walls, vehicle lockout |
 | Death | `tests/death_test.tscn` | Lethal/non-lethal damage, death hold, bill cap/floor, safehouse respawn, invulnerability, mission retry, save snapshot |
@@ -1071,7 +1085,8 @@ frame and 7 ms p95 of main-thread work, with a one-frame ceiling; planning runs 
 - CI: GitHub Actions caches the Godot 4.7.2 headless download, imports with `--editor --quit`,
   then runs `res://tests/smoke_test.tscn`, `res://tests/title_test.tscn`,
   `res://tests/guided_start_test.tscn`, `res://tests/prompt_manager_test.tscn`,
-  `res://tests/hud_test.tscn`, `res://tests/melee_test.tscn`,
+  `res://tests/hud_test.tscn`, `res://tests/accessibility_test.tscn`,
+  `res://tests/melee_test.tscn`,
   `res://tests/firearm_test.tscn`, `res://tests/death_test.tscn`,
   `res://tests/cover_test.tscn`, `res://tests/police_test.tscn`,
   `res://tests/ambient_test.tscn`, `res://tests/radio_test.tscn`,
@@ -1297,4 +1312,4 @@ Release builds are produced from tagged commits and attached to GitHub Releases.
 | 0.2 | 2026-11-18 | Mission checkpoints/failure/retry; save v2 slots, atomic writes, migration, autosave, and safehouse. |
 | 0.3 | 2026-12-02 | District city and streaming, melee, firearms, death/respawn, cover, police heat/patrols, and foot pursuit/officer combat. |
 | 0.4 | 2026-12-05 | Safehouse plaza ammo/garage services, marked service driveway, car/wall crash condition and repair, safehouse rest, and firearm-ammo persistence. |
-| 0.6 | 2026-12-21 | Title entry scene and shared Settings panel (presentation step 1); one-time New Game guided start (presentation step 2); priority-managed HUD prompts and objectives (presentation step 3); HUD split into focused widgets behind a facade (presentation step 4); title, guided-start, prompt-manager, and HUD suites in CI. |
+| 0.6 | 2026-12-21 | Title entry scene and shared Settings panel (presentation step 1); one-time New Game guided start (presentation step 2); priority-managed HUD prompts and objectives (presentation step 3); HUD split into focused widgets behind a facade (presentation step 4); subtitle size/background, colour-blind cues, and reduced motion (presentation step 5); title, guided-start, prompt-manager, HUD, and accessibility suites in CI. |

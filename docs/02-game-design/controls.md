@@ -131,8 +131,9 @@ desktop. `Esc`, Menu/Options, or `B`/Circle resumes.
 Controller users navigate the pause menu with the d-pad or left stick and activate controls with
 `A`/Cross. Focus starts on **Resume** each time the menu opens.
 
-Audio settings are stored in `user://settings.json`; camera settings are stored in
-`user://camera_settings.json`. Both are separate from the save game. See
+Audio settings are stored in `user://settings.json`, camera settings are stored in
+`user://camera_settings.json`, and accessibility options are stored in
+`user://accessibility_settings.json`. All three are separate from the save game. See
 [settings.md](../03-technical/settings.md) and [audio.md](../03-technical/audio.md).
 
 ## Map
@@ -237,15 +238,19 @@ holstering, driving, death, and teleport restore the chase camera.
 - Every core verb has a controller binding; glyphs always match the active device.
 - Objective uses text + shape, not colour alone.
 - HUD text is high-contrast and scalable in code.
+- Subtitle size (100/125/150%) and a solid subtitle background are adjustable and persist.
+- Colour-blind cues switch the heat and health ramps while names and numbers stay visible.
+- Reduced motion removes impact shake, body lean, and driving slip roll and softens damage
+  flashes; aiming recoil and FOV stay.
 - Master, Music, and SFX volumes plus a master mute are available at any time.
 - Look sensitivity, invert Y, and FOV are adjustable from pause and persist.
 
 ### Core sandbox
 
 - Full remapping for keyboard and controller.
-- Invert Y, sensitivity, and FOV are implemented; camera shake toggle remains.
-- Subtitles with size, background, and speaker labels.
-- Colour-blind presets and marker shapes.
+- Invert Y, sensitivity, and FOV are implemented; reduced motion covers shake, lean, and flash.
+- Subtitles have size, a solid-background toggle, and speaker labels; full text scale remains.
+- Colour-blind heat/health cues and marker shapes are implemented; full presets remain.
 - Hold-to-press alternatives for any rapid input.
 - Pause always available.
 
