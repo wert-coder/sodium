@@ -1,6 +1,6 @@
 # UI / UX
 
-**Status:** Active (HUD/UI art pass landed; story strip and phone STORY tab landed in E6-4; multi-act story cards and BUSTED arrest overlay landed in E6-6; title screen and shared Settings panel landed in presentation step 1; one-time guided start landed in presentation step 2)
+**Status:** Active (HUD/UI art pass landed; story strip and phone STORY tab landed in E6-4; multi-act story cards and BUSTED arrest overlay landed in E6-6; title screen and shared Settings panel landed in presentation step 1; one-time guided start landed in presentation step 2; priority-managed prompt and objective arbitration landed in presentation step 3)
 **Last updated:** 2026-12-21
 
 ## UX principles
@@ -88,6 +88,13 @@ geometry in `game/scripts/ui/ui_style.gd` and `game/scripts/ui/segmented_bar.gd`
 ## Feedback rules
 
 - **Interaction:** prompt appears only when the action is valid; it names the key and the verb.
+- **Prompt priority:** the prompt and objective channels arbitrate owners by tier: street
+  furniture and vehicle hints (context) < shops, boards, and side jobs (activity; the default)
+  < mission failure and retry (critical). The mission step text is the base fallback. Ties keep
+  the most recently registered source, a source updating its own text keeps its place, and freed
+  owners drop their claim. Mission failure therefore shows its failure objective and retry
+  prompt over a nearby service or active side job until retried, completed, started again, or
+  loaded; the lower-tier prompt or objective returns as soon as the critical claim clears.
 - **Dialogue:** a contact line uses a separate band above the prompt with the speaker in accent
   teal and the line in paper white. It never replaces the objective or the toast, fades on its own,
   clears on a line-less beat, and leaves no stale text after a load. Recorded VO is optional; the
@@ -96,7 +103,8 @@ geometry in `game/scripts/ui/ui_style.gd` and `game/scripts/ui/segmented_bar.gd`
   short gap before the next queued line. Chapter opens and act completion also post story-category
   toasts and feed entries, coloured `#E8C56B` in the HUD, contract desk, and phone.
 - **Success:** toast + cash pulse + sound (audio planned).
-- **Failure:** error sound + cause text + immediate retry prompt; markers hide. A knockout
+- **Failure:** error sound + cause text + immediate retry prompt at the critical tier, so a shop
+  or side job cannot hide recovery; markers hide. A knockout
   replaces the prompt with a full-screen shade for 2.2 s, then returns to the retry prompt. An
   arrest shows the same shade titled `BUSTED` with `Fine $N — heat cleared` and `Released at the
   safehouse — heat cleared` while the active contract reads `Mission failed — You were arrested`.

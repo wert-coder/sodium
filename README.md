@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.8 — Content build (in progress); a title screen with New Game and a one-time guided start, newest-save Continue, and a shared live audio/camera Settings panel, thirty authored contracts with dialogue, story acts 1–2 (*The Clearing House* and *The Collateral*, six chapters, one-time $2,500 and $4,000 payouts), a two-station car radio, district-scale city with PBR materials, Ash Row's clock tower, Kilnworks' brick stack, Meridian's glass Spire, five drivable vehicle classes including a motorbike, layered ambience, melee, world reactions, first-person firearms, cover, police response with pursuit cruisers, PIT manoeuvres, compliance arrests, and saved wanted state, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and eight contacts with saved trust playable
+**Status:** Milestone 0.8 — Content build (in progress); a title screen with New Game and a one-time guided start, newest-save Continue, a shared live audio/camera Settings panel, priority-managed contextual prompts and objectives, thirty authored contracts with dialogue, story acts 1–2 (*The Clearing House* and *The Collateral*, six chapters, one-time $2,500 and $4,000 payouts), a two-station car radio, district-scale city with PBR materials, Ash Row's clock tower, Kilnworks' brick stack, Meridian's glass Spire, five drivable vehicle classes including a motorbike, layered ambience, melee, world reactions, first-person firearms, cover, police response with pursuit cruisers, PIT manoeuvres, compliance arrests, and saved wanted state, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and eight contacts with saved trust playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/sodium/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
@@ -76,6 +76,9 @@ notarisation remain release-time work. See [demo-build.md](docs/05-production/de
 
 # Guided start acceptance (76 checks: New Game handoff, direct-load and Continue suppression, first-run profile storage, Move/Look/Sprint/Pickup/Vehicle advancing from real player and mission state, device-following text, skip input, non-blocking presentation, and a completed profile staying quiet)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/guided_start_test.tscn
+
+# Prompt manager acceptance (85 checks: priority tiers, ties and clearing, freed-source cleanup, HUD glyph re-rendering, street context yielding to shops, and mission failure outranking a shop and active courier run, surviving a failed-save load, then restoring both after retry)
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/prompt_manager_test.tscn
 
 # World acceptance (1,109 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors including Lowline club and hotel lobbies, landmark signage, the Ash Row clock tower and anchors, Kilnworks' stack and dock anchors, industrial yard rooms, the Meridian Spire, exchange, trading floor, and concourse anchors, street furniture, Lowline poster columns/newspaper boxes/bike racks/utility cabinets/sandwich boards, Ash Row wheelie bins/notice boards/post boxes, Kilnworks oil drums/pallet stacks/tyre stacks, Meridian planter boxes/directory totems/bollard clusters, contract desk, eight contacts, thirty-contract catalog/progression, mission dialogue, branching approaches, phone, and the save round-trip)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
@@ -387,6 +390,9 @@ the issue tracker, pull requests, CI, and release assets.
   five-step coach (Move, Look, Sprint, the First Job pickup, and taking a car) that advances from
   real play, follows the active device for its glyphs, and skips with Backspace, B, or Circle;
   completion is stored outside the save slots, so Continue, captures, and later sessions stay quiet
+- Priority-managed prompts: mission failure and retry outrank a nearby shop or active side job,
+  which outrank street furniture and vehicle hints; the mission's own step text remains the
+  fallback, ties keep the most recently registered source, and freed owners drop out
 - Melee combat: a three-hit punch combo with a procedural shoulder/arm rig that visibly winds up,
   extends, and alternates hands; a held block that absorbs 85% of front damage; grab/drop and
   throws; target-health feedback; a training dummy at `(7, 36)` and every pedestrian on

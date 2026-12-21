@@ -68,6 +68,7 @@ flowchart LR
         SETTINGS[settings_panel.gd]
         GUIDE[guided_start.gd]
         HUD[hud.gd]
+        PM[prompt_manager.gd]
         MINIMAP[minimap.gd]
         MAP[map_screen.gd]
         CITYMAP[city_map.gd]
@@ -84,6 +85,7 @@ flowchart LR
     TITLE --> MAIN
     GUIDE --> PLAYER
     GUIDE --> MISSION
+    HUD --> PM
     MAIN --> MINIMAP
     MAIN --> MAP
     MAIN --> SAFE
@@ -216,6 +218,7 @@ from the gameplay dependency map above.
 | `mission_definition.gd` | JSON parsing and schema validation, including dialogue beats and voice cues | Run missions or touch the HUD |
 | `mission_catalog.gd` | Ordered authored contracts, unlock/completion state, active catalog id | Run a step, pay a reward, or own the runner |
 | `hud.gd` | Presentation of state | Own game state |
+| `prompt_manager.gd` | Pure priority arbitration for one HUD text channel: base line, source-keyed claims, tiers, registration-order ties, freed-owner pruning | Touch nodes, format glyphs, or own game state |
 | `title_screen.gd` | Title menu, Continue state from `SaveManager.latest_slot()`, Settings modal, procedural skyline | Own settings, save data, or gameplay |
 | `settings_panel.gd` | Shared live audio/camera controls and reset | Own settings state or persistence |
 | `guided_start.gd` | One-time New Game coach: card, step progression from observed player/mission state, device text, skip, profile file | Move the player, advance the mission, pause, or take focus |
@@ -322,7 +325,9 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
   neon, café furniture, and vendor carts only; cars, traffic, pedestrians, signals, police
   officers, and markers are global and survive cell unload/reload.
 - HUD is a `CanvasLayer` owned by `main` and persists for the session; the minimap is its child.
-  Mission dialogue is a transient HUD band above the interact prompt: the runner calls
+  The HUD owns one `PromptManager` for the interaction prompt and one for the objective card;
+  both are plain `RefCounted` helpers that live and die with the HUD. Mission dialogue is a
+  transient HUD band above the interact prompt: the runner calls
   `show_dialogue()` with the authored speaker/text, and the optional voice cue plays through the
   runner's `Voice` player from `assets/audio/vo/`. The band owns no dialogue state and clears on a
   line-less beat, failure, or save load.

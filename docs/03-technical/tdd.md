@@ -131,6 +131,7 @@ game/
 │       ├── title_screen.gd    # Entry menu, Continue state, shared Settings modal, procedural skyline
 │       ├── settings_panel.gd  # Shared live audio/camera panel for title and pause
 │       ├── guided_start.gd    # One-time non-blocking New Game coach (Move/Look/Sprint/Pickup/Vehicle)
+│       ├── prompt_manager.gd  # Pure priority arbitration for one HUD text channel
 │       ├── hud.gd             # HUD constructed in code
 │       ├── ui_style.gd        # Shared 9-slice panel skins, menu buttons, sliders, and vector glyphs
 │       ├── segmented_bar.gd   # Notched health/heat/target bar
@@ -145,6 +146,7 @@ game/
 │   ├── smoke_test.gd          # Headless integration checks
 │   ├── title_test.gd          # Title entry, newest-save Continue, startup guard, shared settings
 │   ├── guided_start_test.gd   # New Game handoff, five coach steps, skip, profile persistence
+│   ├── prompt_manager_test.gd # Prompt tiers, ties, clearing, freed owners, HUD, failure priority
 │   ├── death_test.gd          # Death, respawn, and medical-bill acceptance
 │   ├── cover_test.gd          # Cover query, agent, and drill acceptance
 │   ├── economy_test.gd        # Shops, repairs, rest, car purchase, persistence
@@ -660,6 +662,15 @@ Built in code as a `CanvasLayer` with a full-rect `Control`:
 - Connects to `GameState.money_changed` and `GameState.toast`.
 - Objective, prompt, and hint text pass through `InputGlyphs`, so `{interact}` tokens and the
   hint line follow the active keyboard or controller; raw strings are retained for live swaps.
+- Prompt and objective text are arbitrated by one `PromptManager` each (`hud.prompt_manager`
+  and `hud.objective_manager`). A manager stores a base line plus source-keyed claims carrying
+  text, priority, and registration order. Higher priority wins (`PRIORITY_CONTEXT = 10` for
+  street furniture and vehicle hints, `PRIORITY_ACTIVITY = 20` default for shops, boards, and
+  side jobs, `PRIORITY_CRITICAL = 30` for mission failure and retry); equal priorities prefer
+  the most recently registered source, a source updating its own claim keeps its order, and
+  claims whose owner was freed are pruned before every read. `HUD.set_prompt_override()` and
+  `set_objective_override()` take an optional priority and return whether the raw state changed;
+  the HUD formats the winning text on every change and on `device_changed`.
 - All text uses theme overrides; no external font or UI texture in the slice.
 
 The minimap is a 200 × 200 `Control` child of the HUD, anchored 24 px from the left and above the
@@ -988,8 +999,10 @@ buildings and vehicles, and walk through pedestrians.
 - **Player ↔ car:** direct calls (`car.set_driver(true)`) plus player state flags. Any node in
   `cars` or `traffic` that extends `Vehicle` is a valid target; a carjacked `TrafficCar` swaps
   groups and hands control to the shared driving loop.
-- **Mission → HUD:** direct method calls (`hud.set_objective`), because the mission owns the HUD
-  reference.
+- **Mission → HUD:** direct method calls (`hud.set_objective`, `set_objective_override`,
+  `set_prompt_override`), because the mission owns the HUD reference. Failure text and the retry
+  prompt are critical claims owned by `MissionManager`, released on retry, completion, start,
+  and load.
 - **Melee → HUD/player:** signals (`hit_landed`, `target_health_changed`, `attack_refused`).
   `player.gd` forwards them to the HUD and toasts; the melee
   state machine never reads the HUD.
@@ -1030,6 +1043,7 @@ frame and 7 ms p95 of main-thread work, with a one-frame ceiling; planning runs 
 | Smoke | `tests/smoke_test.tscn` | Boot, world, traffic, missions, save, pause menu and build version, melee/firearm/police wiring, economy wiring |
 | Title | `tests/title_test.tscn` | Entry scene, no-save Continue reason, newest-save selection with ties/corruption, New Game leaving saves, guarded Continue restore, shared Settings live/reset/focus, quit, device hints |
 | Guided start | `tests/guided_start_test.tscn` | New Game handoff, direct-load/Continue suppression, profile storage, five steps from real play, device text, skip, non-blocking UI, completed profile |
+| Prompt manager | `tests/prompt_manager_test.tscn` | Base/override/clearing, priority tiers, registration-order ties, updates, null sources, freed-owner pruning, HUD glyph re-rendering, street context vs activity vs critical, live failure over shop and courier job then retry restore |
 | Melee | `tests/melee_test.tscn` | Combo, block, grab/throw, target reactions, audio |
 | Firearm | `tests/firearm_test.tscn` | Bindings, equip/aim, fire rate, damage, headshots, reload, reactions, walls, vehicle lockout |
 | Death | `tests/death_test.tscn` | Lethal/non-lethal damage, death hold, bill cap/floor, safehouse respawn, invulnerability, mission retry, save snapshot |
@@ -1047,7 +1061,8 @@ frame and 7 ms p95 of main-thread work, with a one-frame ceiling; planning runs 
 - Local smoke test: [test plan](../07-qa-release/test-plan.md).
 - CI: GitHub Actions caches the Godot 4.7.2 headless download, imports with `--editor --quit`,
   then runs `res://tests/smoke_test.tscn`, `res://tests/title_test.tscn`,
-  `res://tests/guided_start_test.tscn`, `res://tests/melee_test.tscn`,
+  `res://tests/guided_start_test.tscn`, `res://tests/prompt_manager_test.tscn`,
+  `res://tests/melee_test.tscn`,
   `res://tests/firearm_test.tscn`, `res://tests/death_test.tscn`,
   `res://tests/cover_test.tscn`, `res://tests/police_test.tscn`,
   `res://tests/ambient_test.tscn`, `res://tests/radio_test.tscn`,
@@ -1273,4 +1288,4 @@ Release builds are produced from tagged commits and attached to GitHub Releases.
 | 0.2 | 2026-11-18 | Mission checkpoints/failure/retry; save v2 slots, atomic writes, migration, autosave, and safehouse. |
 | 0.3 | 2026-12-02 | District city and streaming, melee, firearms, death/respawn, cover, police heat/patrols, and foot pursuit/officer combat. |
 | 0.4 | 2026-12-05 | Safehouse plaza ammo/garage services, marked service driveway, car/wall crash condition and repair, safehouse rest, and firearm-ammo persistence. |
-| 0.6 | 2026-12-21 | Title entry scene and shared Settings panel (presentation step 1); one-time New Game guided start (presentation step 2); title and guided-start suites in CI. |
+| 0.6 | 2026-12-21 | Title entry scene and shared Settings panel (presentation step 1); one-time New Game guided start (presentation step 2); priority-managed HUD prompts and objectives (presentation step 3); title, guided-start, and prompt-manager suites in CI. |
