@@ -7,6 +7,7 @@ extends Node
 ##
 ## Usage:
 ##   Godot --path game -- --screenshot=title
+##   Godot --path game -- --screenshot=guided_start
 ##   Godot --path game -- --screenshot=pickup
 ##   Godot --path game -- --screenshot=car
 ##   Godot --path game -- --screenshot=spawn
@@ -108,6 +109,13 @@ func _run() -> void:
 		push_error("[Screenshot] Player not found")
 		get_tree().quit(1)
 		return
+
+	# The first-run coach only starts from an explicit New Game. The capture
+	# opens it directly so the still does not depend on the profile state.
+	if _scenario == "guided_start":
+		var guide := scene.get_node_or_null("GuidedStart") as GuidedStart
+		if guide != null:
+			guide.begin()
 
 	_apply_scenario(player, _scenario)
 
@@ -3008,6 +3016,9 @@ func _apply_scenario(player: Node3D, scenario: String) -> void:
 				ambient_kind = AmbientEvents.KIND_BREAKDOWN
 			if not ambient_events.start_event(ambient_kind, player.global_position):
 				push_warning("[Screenshot] Ambient event could not stage: %s" % scenario)
+		"guided_start":
+			# The card is opened before this call; keep the normal spawn framing.
+			pass
 		_:
 			push_warning("[Screenshot] Unknown scenario '%s'" % scenario)
 

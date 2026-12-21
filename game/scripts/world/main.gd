@@ -21,6 +21,7 @@ const DeathPenaltyScript := preload("res://scripts/core/death_penalty.gd")
 const ArrestPenaltyScript := preload("res://scripts/core/arrest_penalty.gd")
 const PoliceDirectorScript := preload("res://scripts/ai/police_director.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
+const GuidedStartScript := preload("res://scripts/ui/guided_start.gd")
 const PauseMenuScript := preload("res://scripts/ui/pause_menu.gd")
 const MinimapScript := preload("res://scripts/ui/minimap.gd")
 const MapScreenScript := preload("res://scripts/ui/map_screen.gd")
@@ -52,6 +53,7 @@ const MIN_3D_SCALE := 0.5
 
 var police: PoliceDirector = null
 var hud: HUD = null
+var guided_start: GuidedStart = null
 var player: PlayerController = null
 var city: CityGenerator = null
 var world_clock: WorldClock = null
@@ -216,6 +218,13 @@ func _ready() -> void:
 	add_child(mission)
 	mission.setup(player, hud, city)
 
+	# First-run coach. It only activates for an explicit title New Game and
+	# observes the player and First Job; it never changes either.
+	guided_start = GuidedStartScript.new()
+	guided_start.name = "GuidedStart"
+	add_child(guided_start)
+	guided_start.setup(player, mission)
+
 	# Walk-up economy services near the safehouse plaza. They are added after
 	# the mission so their interact handler runs first when the player is in
 	# range, then consumes the event.
@@ -324,12 +333,15 @@ func _ready() -> void:
 	# were suppressed during construction and the fresh chapter-open feed entry
 	# is cleared before the restore so nothing from the blank session leaks in.
 	var startup_slot := SaveManager.consume_startup_load()
+	var fresh_start := SaveManager.consume_new_game_start()
 	if startup_slot >= 0:
 		GameState.notifications.clear()
 		if not SaveManager.load_game(startup_slot):
 			GameState.show_toast("Could not load the saved game")
 	else:
 		GameState.show_toast("Welcome to Nightfall City")
+		if fresh_start and guided_start != null:
+			guided_start.begin_if_eligible()
 	print("[Main] Sodium ready")
 
 
