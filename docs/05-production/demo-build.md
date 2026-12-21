@@ -81,7 +81,8 @@ Before attaching a build:
 1. Run the full acceptance gate in [test-plan.md](../07-qa-release/test-plan.md) on the tagged
    commit.
 2. Launch the macOS build locally (or the matching host package) from a path with spaces.
-3. Confirm the pause menu shows the expected version and the game reaches `[Main] Sodium ready`.
+3. Confirm the title screen loads (`[Title] Sodium ready`), New Game enters the city
+   (`[Main] Sodium ready`), and the pause menu shows the expected version.
 4. Check that `tests/` and the test-only mission JSON are absent from the PCK or app bundle.
 5. Record archive sizes and SHA-256 checksums in the release notes.
 6. Note in the release notes that builds are unsigned and VO is subtitle-only.

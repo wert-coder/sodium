@@ -821,7 +821,7 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | ID | Steps | Expected |
 | --- | --- | --- |
 | DB1 | Run `tools/build_demo.sh` with the 4.7.2 templates installed | Linux, Windows, and macOS archives appear under `build/demo/<version>/` with `SHA256SUMS`; the script prints each size |
-| DB2 | Launch the host-platform package from a path with spaces | The game reaches `[Main] Sodium ready`; the pause menu shows the same version as `project.godot` |
+| DB2 | Launch the host-platform package from a path with spaces | The title screen loads (`[Title] Sodium ready`), New Game enters the city (`[Main] Sodium ready`), and the pause menu shows the same version as `project.godot` |
 | DB3 | Inspect an archive | It contains the build, `LICENSE`, `CREDITS.md`, and `README.md`; no `tests/` scene, `test_run.json`, or `checkpoint_run.json` is present |
 | DB4 | Launch an unsigned macOS or Windows package | Gatekeeper/SmartScreen warns once; the packaged README explains how to open it and does not claim the build is signed |
 | DB5 | Run the `Demo build` workflow manually or push a `v*` tag | The workflow installs the editor and templates, exports all three presets, and uploads `sodium-demo` |

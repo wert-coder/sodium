@@ -68,7 +68,7 @@ jobs:
           set -euo pipefail
           binary="$(find build/demo -path "*/linux/Sodium.x86_64" -type f -print -quit)"
           timeout 60 "$binary" --headless --quit 2>&1 | tee demo-linux.log
-          grep -q "\[Main\] Sodium ready" demo-linux.log
+          grep -q "\[Title\] Sodium ready" demo-linux.log
 
       - name: Upload demo artifacts
         uses: actions/upload-artifact@v7

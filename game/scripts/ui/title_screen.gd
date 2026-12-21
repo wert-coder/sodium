@@ -48,6 +48,7 @@ func _ready() -> void:
 	_refresh_saves()
 	_refresh_hint()
 	call_deferred("_focus_default")
+	print("[Title] Sodium ready")
 
 
 func _notification(what: int) -> void:
