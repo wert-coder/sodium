@@ -26,7 +26,7 @@ var quit_button: Button
 var status_label: Label
 var hint_label: Label
 var version_label: Label
-var _value_labels: Dictionary = {}
+var settings_panel: SettingsPanel
 var _controls_rows: Array[Dictionary] = []
 var _syncing := false
 
@@ -37,9 +37,6 @@ func _ready() -> void:
 	add_to_group("pause_menu")
 	_build_ui()
 	_sync_from_settings()
-	AudioManager.volumes_changed.connect(_sync_from_settings)
-	AudioManager.mute_changed.connect(_on_mute_changed)
-	CameraSettings.changed.connect(_on_camera_setting_changed)
 	InputGlyphs.device_changed.connect(_on_device_changed)
 	visible = false
 
@@ -245,39 +242,17 @@ func _build_ui() -> void:
 	auto_label.add_theme_color_override("font_color", Color("#71808C"))
 	content_header.add_child(auto_label)
 
-	var settings_row := HBoxContainer.new()
-	settings_row.add_theme_constant_override("separation", 12)
-	settings_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_child(settings_row)
-
-	var audio_card := _section_card(settings_row, "AUDIO")
-	_add_slider_row(audio_card, "Master", "Master")
-	_add_slider_row(audio_card, "Music", "Music")
-	_add_slider_row(audio_card, "SFX", "SFX")
-	_add_slider_row(audio_card, "Radio", "Radio")
-	_add_slider_row(audio_card, "Ambience", "Ambience")
-	mute_button = CheckButton.new()
-	mute_button.text = "Mute all"
-	mute_button.toggled.connect(_on_mute_toggled)
-	audio_card.add_child(mute_button)
-
-	var camera_card := _section_card(settings_row, "CAMERA")
-	sensitivity_slider = _add_setting_slider(
-		camera_card, "Sensitivity", 10.0, 300.0, 5.0, "%", _on_sensitivity_changed
-	)
-	invert_check = CheckButton.new()
-	invert_check.text = "Invert Y"
-	invert_check.toggled.connect(_on_invert_toggled)
-	camera_card.add_child(invert_check)
-	fov_slider = _add_setting_slider(
-		camera_card,
-		"Field of view",
-		CameraSettings.MIN_FOV,
-		CameraSettings.MAX_FOV,
-		1.0,
-		"°",
-		_on_fov_changed
-	)
+	settings_panel = SettingsPanel.new()
+	settings_panel.name = "SettingsPanel"
+	content.add_child(settings_panel)
+	settings_panel.reset_applied.connect(_on_settings_reset)
+	# Keep the long-standing PauseMenu field names pointing at the shared panel
+	# so tests, the radio suite, and older callers do not need to change.
+	sliders = settings_panel.sliders
+	mute_button = settings_panel.mute_button
+	sensitivity_slider = settings_panel.sensitivity_slider
+	invert_check = settings_panel.invert_check
+	fov_slider = settings_panel.fov_slider
 
 	var saves_card := _section_card(content, "SAVES")
 	saves_card.add_theme_constant_override("separation", 7)
@@ -338,11 +313,6 @@ func _build_ui() -> void:
 	autosave_load_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	autosave_load_button.pressed.connect(_on_load_autosave_pressed)
 	save_buttons.add_child(autosave_load_button)
-
-	var reset_button := _make_menu_button("RESET SETTINGS", "ghost", 30.0)
-	reset_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	reset_button.pressed.connect(_on_reset_pressed)
-	saves_card.add_child(reset_button)
 
 	status_label = Label.new()
 	status_label.text = ""
@@ -444,42 +414,7 @@ func _refresh_controls() -> void:
 
 
 func _make_menu_button(text: String, kind: String, height: float) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = Vector2(0.0, height)
-	button.add_theme_font_size_override("font_size", 15 if kind == "primary" else 13)
-	button.add_theme_color_override("font_color", Color("#EAF3F1"))
-	button.add_theme_color_override("font_hover_color", Color.WHITE)
-	button.add_theme_color_override("font_pressed_color", Color("#C8D8D5"))
-
-	var normal := StyleBoxFlat.new()
-	normal.set_corner_radius_all(7)
-	normal.set_content_margin_all(8)
-	normal.border_color = Color(0.27, 0.85, 0.75, 0.35)
-	normal.set_border_width_all(1)
-	match kind:
-		"primary":
-			normal.bg_color = Color(0.16, 0.58, 0.51, 0.98)
-			normal.border_color = Color(0.45, 0.95, 0.85, 0.75)
-		"danger":
-			normal.bg_color = Color(0.075, 0.045, 0.050, 0.85)
-			normal.border_color = Color(0.72, 0.26, 0.30, 0.55)
-			button.add_theme_color_override("font_color", Color("#E8B6B9"))
-		"ghost":
-			normal.bg_color = Color(0.035, 0.050, 0.060, 0.65)
-			normal.border_color = Color(0.16, 0.25, 0.30, 0.60)
-		_:
-			normal.bg_color = Color(0.055, 0.080, 0.095, 0.95)
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = normal.bg_color.lightened(0.10)
-	hover.border_color = Color(0.45, 0.95, 0.85, 0.80)
-	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = normal.bg_color.darkened(0.12)
-	button.add_theme_stylebox_override("normal", normal)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", pressed)
-	button.add_theme_stylebox_override("focus", hover)
-	return button
+	return UIStyle.menu_button(text, kind, height)
 
 
 func _style_option(option: OptionButton) -> void:
@@ -496,39 +431,6 @@ func _style_option(option: OptionButton) -> void:
 	option.add_theme_stylebox_override("pressed", hover)
 	option.add_theme_stylebox_override("focus", hover)
 	option.add_theme_color_override("font_color", Color("#D6E0E6"))
-
-
-func _style_slider(slider: HSlider) -> void:
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color(0.025, 0.038, 0.050, 0.95)
-	track.set_corner_radius_all(3)
-	track.content_margin_top = 3.0
-	track.content_margin_bottom = 3.0
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.27, 0.85, 0.75, 0.80)
-	fill.set_corner_radius_all(3)
-	fill.content_margin_top = 3.0
-	fill.content_margin_bottom = 3.0
-	slider.add_theme_stylebox_override("slider", track)
-	slider.add_theme_stylebox_override("grabber_area", fill)
-	slider.add_theme_stylebox_override("grabber_area_highlight", fill)
-	var grabber := _circle_texture(14, Color("#6FE3C1"))
-	slider.add_theme_icon_override("grabber", grabber)
-	slider.add_theme_icon_override("grabber_highlight", _circle_texture(14, Color("#B8FFF0")))
-	slider.add_theme_icon_override("grabber_disabled", grabber)
-
-
-func _circle_texture(diameter: int, color: Color) -> Texture2D:
-	var image := Image.create(diameter, diameter, false, Image.FORMAT_RGBA8)
-	var center := Vector2(diameter, diameter) * 0.5
-	var radius := diameter * 0.5
-	for y in diameter:
-		for x in diameter:
-			var distance := Vector2(x + 0.5, y + 0.5).distance_to(center)
-			if distance <= radius:
-				var alpha := clampf((radius - distance) / 1.5, 0.0, 1.0)
-				image.set_pixel(x, y, Color(color.r, color.g, color.b, alpha))
-	return ImageTexture.create_from_image(image)
 
 
 func _on_map_pressed() -> void:
@@ -553,112 +455,6 @@ func _on_phone_pressed() -> void:
 	var phone := get_tree().get_first_node_in_group("phone") as Phone
 	if phone != null:
 		phone.open()
-
-
-func _add_slider_row(box: VBoxContainer, label_text: String, bus_name: String) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	box.add_child(row)
-
-	var name_label := Label.new()
-	name_label.text = label_text
-	name_label.custom_minimum_size = Vector2(84.0, 0.0)
-	row.add_child(name_label)
-
-	var slider := HSlider.new()
-	slider.min_value = 0.0
-	slider.max_value = 100.0
-	slider.step = 1.0
-	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slider.custom_minimum_size = Vector2(110.0, 24.0)
-	_style_slider(slider)
-	row.add_child(slider)
-
-	var value_label := Label.new()
-	value_label.custom_minimum_size = Vector2(48.0, 0.0)
-	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(value_label)
-
-	sliders[bus_name] = slider
-	_value_labels[bus_name] = value_label
-	slider.value_changed.connect(_on_slider_changed.bind(bus_name))
-
-
-func _add_setting_slider(
-	box: VBoxContainer,
-	label_text: String,
-	min_value: float,
-	max_value: float,
-	step: float,
-	suffix: String,
-	on_change: Callable
-) -> HSlider:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	box.add_child(row)
-
-	var name_label := Label.new()
-	name_label.text = label_text
-	name_label.custom_minimum_size = Vector2(84.0, 0.0)
-	row.add_child(name_label)
-
-	var slider := HSlider.new()
-	slider.min_value = min_value
-	slider.max_value = max_value
-	slider.step = step
-	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slider.custom_minimum_size = Vector2(110.0, 24.0)
-	_style_slider(slider)
-	row.add_child(slider)
-
-	var value_label := Label.new()
-	value_label.custom_minimum_size = Vector2(48.0, 0.0)
-	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(value_label)
-
-	slider.value_changed.connect(
-		func(value: float) -> void:
-			value_label.text = "%d%s" % [int(round(value)), suffix]
-			if not _syncing:
-				on_change.call(value)
-	)
-	return slider
-
-
-func _on_slider_changed(value: float, bus_name: String) -> void:
-	var value_label := _value_labels.get(bus_name) as Label
-	if value_label != null:
-		value_label.text = "%d%%" % int(round(value))
-	if _syncing:
-		return
-	AudioManager.set_volume(bus_name, value / 100.0)
-
-
-func _on_mute_toggled(pressed: bool) -> void:
-	if not _syncing:
-		AudioManager.set_muted(pressed)
-
-
-func _on_mute_changed(muted: bool) -> void:
-	if mute_button != null:
-		mute_button.set_pressed_no_signal(muted)
-
-
-func _on_sensitivity_changed(value: float) -> void:
-	CameraSettings.set_mouse_sensitivity(value / 100.0)
-
-
-func _on_invert_toggled(pressed: bool) -> void:
-	if not _syncing:
-		CameraSettings.set_invert_y(pressed)
-
-
-func _on_fov_changed(value: float) -> void:
-	CameraSettings.set_fov(value)
-
-
-func _on_camera_setting_changed(_key: String, _value: Variant) -> void:
-	_sync_camera()
 
 
 func _on_device_changed(_device: String) -> void:
@@ -811,43 +607,13 @@ func _on_quit_pressed() -> void:
 	get_tree().quit()
 
 
-func _on_reset_pressed() -> void:
-	Sfx.play("ui_click", -8.0)
-	AudioManager.reset_to_defaults()
-	CameraSettings.reset_to_defaults()
+func _on_settings_reset() -> void:
 	_show_status("Settings reset")
 
 
 func _sync_from_settings() -> void:
-	_syncing = true
-	for bus_name in sliders:
-		var slider := sliders[bus_name] as HSlider
-		if slider == null:
-			continue
-		slider.value = AudioManager.get_volume(bus_name) * 100.0
-		var value_label := _value_labels.get(bus_name) as Label
-		if value_label != null:
-			value_label.text = "%d%%" % int(round(slider.value))
-	if mute_button != null:
-		mute_button.set_pressed_no_signal(AudioManager.is_muted())
-	if sensitivity_slider != null:
-		sensitivity_slider.value = CameraSettings.get_mouse_sensitivity() * 100.0
-	if invert_check != null:
-		invert_check.set_pressed_no_signal(CameraSettings.is_inverted_y())
-	if fov_slider != null:
-		fov_slider.value = CameraSettings.get_fov()
-	_syncing = false
-
-
-func _sync_camera() -> void:
-	_syncing = true
-	if sensitivity_slider != null:
-		sensitivity_slider.value = CameraSettings.get_mouse_sensitivity() * 100.0
-	if invert_check != null:
-		invert_check.set_pressed_no_signal(CameraSettings.is_inverted_y())
-	if fov_slider != null:
-		fov_slider.value = CameraSettings.get_fov()
-	_syncing = false
+	if settings_panel != null:
+		settings_panel.sync_from_settings()
 
 
 func _show_status(text: String) -> void:
