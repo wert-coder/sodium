@@ -1,7 +1,7 @@
 # Save System
 
-**Status:** Active (v2 implemented; firearm ammo, owned vehicle and its panel damage/wreck state, active courier/theft/shakedown runs, the authored-contract catalog, multi-act story progress, and wanted district heat)
-**Last updated:** 2026-12-20
+**Status:** Active (v2 implemented; firearm ammo, owned vehicle and its panel damage/wreck state, active courier/theft/shakedown runs, the authored-contract catalog, multi-act story progress, wanted district heat, and the title Continue startup intent)
+**Last updated:** 2026-12-21
 
 ## Goals
 
@@ -359,6 +359,25 @@ with what loading applies. The embedded `meta` object is only a convenience for 
 is empty. The menu also has an explicit "Load autosave" button. The autosave slot is never
 overwritten by a manual save and never overwrites a manual slot.
 
+## Title entry and Continue
+
+`game/scenes/title.tscn` is the project entry scene. Its Continue button calls
+`SaveManager.latest_slot()`, which reads metadata (and therefore the save files) for the autosave
+slot and manual slots 1–3 and returns the readable slot with the newest `saved_at_unix`. A
+timestamp tie prefers the manual slot (higher slot number wins), and corrupt or unreadable slots
+are skipped. With no readable save, Continue is disabled and shows "No saved game yet — start a
+new one."
+
+Choosing Continue calls `request_startup_load(slot)` before changing to `main.tscn`. While
+`startup_load_slot >= 0`, `autosave()` returns false without touching disk: the game scene starts
+the default mission during construction, and its mission-start autosave would otherwise replace
+slot 0 before the chosen save could be restored. After wiring its systems, `main.gd` consumes the
+pending slot, clears fresh-start notifications, and calls `load_game(slot)`; `load_game()` also
+clears the intent so normal autosaves resume. New Game calls `begin_new_game()`, which resets
+session counters (`current_slot`, playtime, autosave count) and cancels any pending intent
+without deleting save files; manual slots stay untouched and the first mission-start autosave
+replaces slot 0 as usual. No save-schema field was added.
+
 ## Autosave
 
 | Trigger | Reason string | Notes |
@@ -486,3 +505,7 @@ state dictionary, not scene paths. See [world-streaming.md](world-streaming.md).
 | S36 | Save mid-act-2, relaunch, and load; then finish The Last Guest, save, and load | The `story` block restores the active act-2 chapter, act 1's paid/epilogue flags, and act-2 fired beats with no queued narration; after completion all six chapters restore complete with both rewards paid once and `story_complete` true, and the phone shows both acts `COMPLETE` |
 | S37 | Load a legacy save with all act 1 contracts complete and no `story` block | Act 1 restores complete and paid, act 2 opens at The Opening Position with its chapter-open beat fired and no narration, epilogue, or reward replay |
 | S38 | Raise district heat, save, reload, then load an older save without a `police` block | The `police` block restores the district heat, tier, and crime/arrest/PIT counters, the HUD shows the restored tier, and a fresh response dispatches from the hottest district; the missing-block save loads `CALM` with no officers or cruisers dispatched |
+| S39 | Launch the title with no saves, then with saves whose timestamps make the autosave, slot 3, and a tie between the autosave and slot 1 newest; corrupt the newest slot | Continue is disabled with its reason when no save exists; otherwise it names the newest readable slot, a timestamp tie picks the manual slot, and a corrupt slot is skipped |
+| S40 | From the title, Continue the newest save while autosave is enabled; compare slot 0 and the source slot bytes before and after the game scene builds | Money, position, mission, catalog, and story restore; the fresh mission-start autosave is suppressed while the intent is pending, both files stay byte-for-byte unchanged, and autosave works again after the restore |
+| S41 | With saves on disk, choose New Game (or call `begin_new_game()` while a Continue intent is pending) | Session slot returns to 1, playtime resets, the pending intent is cleared, and every save file stays unchanged until a later manual or autosave writes |
+| S42 | Open Settings from the title, change audio, mute, sensitivity, invert Y, and FOV, press Reset, then close with Back/Esc/B | Controls apply live through `AudioManager` and `CameraSettings`, Reset restores defaults, focus stays inside the modal and returns to the Settings button, and hints follow keyboard/gamepad/PlayStation glyphs |

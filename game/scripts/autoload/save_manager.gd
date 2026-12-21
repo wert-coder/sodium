@@ -32,6 +32,11 @@ var interrupt_before_replace := false
 var _started := false
 var _last_tick_msec := 0
 var _cached_thumbnail: Image = null
+## Set by the title screen before it loads the game scene. While >= 0,
+## autosaves are suppressed so the fresh scene's mission-start save cannot
+## overwrite the save that is about to be restored. Consumed once by the game
+## scene, which then calls load_game().
+var startup_load_slot := -1
 
 
 func _ready() -> void:
@@ -65,6 +70,7 @@ func use_test_storage() -> void:
 	autosave_count = 0
 	playtime_seconds = 0.0
 	current_slot = 1
+	startup_load_slot = -1
 	_started = false
 	_cached_thumbnail = null
 	interrupt_before_replace = false
@@ -90,6 +96,59 @@ func get_backup_path(slot: int) -> String:
 
 func get_thumbnail_path(slot: int) -> String:
 	return "%s/slot_%d.png" % [save_root, slot]
+
+
+## Starts a fresh session from the title screen without deleting any save
+## files. Manual slots stay untouched; the first mission autosave will replace
+## slot 0 as usual. Any pending startup load is cancelled.
+func begin_new_game() -> void:
+	startup_load_slot = -1
+	current_slot = 1
+	playtime_seconds = 0.0
+	autosave_count = 0
+	_last_tick_msec = Time.get_ticks_msec()
+
+
+## The newest readable save across the autosave slot and the three manual
+## slots, keyed by the save file's saved_at_unix. A timestamp tie prefers the
+## manual slot (higher slot number wins). Returns -1 when nothing is readable.
+func latest_slot() -> int:
+	_ensure_started()
+	var best := -1
+	var best_time := -1
+	for slot in range(AUTOSAVE_SLOT, SLOT_COUNT + 1):
+		var meta := get_slot_metadata(slot)
+		if not bool(meta.get("exists", false)):
+			continue
+		var saved_at := int(meta.get("saved_at_unix", 0))
+		if saved_at > best_time or (saved_at == best_time and slot > best):
+			best = slot
+			best_time = saved_at
+	return best
+
+
+## Title-screen Continue: remember the slot the game scene must restore after
+## it finishes building. Returns false if the slot is not a readable save.
+func request_startup_load(slot: int) -> bool:
+	if not _is_valid_slot(slot):
+		return false
+	if not bool(get_slot_metadata(slot).get("exists", false)):
+		return false
+	startup_load_slot = slot
+	return true
+
+
+## True while the game scene is still being built for a title Continue.
+func has_startup_load() -> bool:
+	return startup_load_slot >= 0
+
+
+## Returns the pending slot once and clears the guard so normal autosaves work
+## after the game scene restores it. Returns -1 when none was requested.
+func consume_startup_load() -> int:
+	var slot := startup_load_slot
+	startup_load_slot = -1
+	return slot
 
 
 func set_current_slot(slot: int) -> void:
@@ -158,7 +217,7 @@ func save_game(slot: int = -1, quiet := false) -> bool:
 ## they change state; the safehouse calls it on entry. Tests disable it unless
 ## they are explicitly checking autosave.
 func autosave(reason := "") -> bool:
-	if not autosave_enabled:
+	if not autosave_enabled or startup_load_slot >= 0:
 		return false
 	var saved := save_game(AUTOSAVE_SLOT, true)
 	if saved:
@@ -175,6 +234,7 @@ func autosave(reason := "") -> bool:
 
 func load_game(slot: int = -1) -> bool:
 	_ensure_started()
+	startup_load_slot = -1
 	var target := current_slot if slot < 0 else slot
 	if not _is_valid_slot(target):
 		push_error("[Save] Invalid slot %d" % target)

@@ -319,7 +319,17 @@ func _ready() -> void:
 	street_interactor.setup(player, hud)
 
 	_prune_decor_shadows()
-	GameState.show_toast("Welcome to Nightfall City")
+	# The title screen loads this scene either for a new game or to restore the
+	# save chosen with Continue. While a startup load is pending, autosaves
+	# were suppressed during construction and the fresh chapter-open feed entry
+	# is cleared before the restore so nothing from the blank session leaks in.
+	var startup_slot := SaveManager.consume_startup_load()
+	if startup_slot >= 0:
+		GameState.notifications.clear()
+		if not SaveManager.load_game(startup_slot):
+			GameState.show_toast("Could not load the saved game")
+	else:
+		GameState.show_toast("Welcome to Nightfall City")
 	print("[Main] Sodium ready")
 
 

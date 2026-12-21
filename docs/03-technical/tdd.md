@@ -64,7 +64,8 @@ game/
 ├── project.godot
 ├── icon.svg
 ├── scenes/
-│   ├── main.tscn              # Entry scene; builds world and wires systems
+│   ├── title.tscn             # Entry scene; title menu, Continue, and shared Settings modal
+│   ├── main.tscn              # Gameplay scene; builds world and wires systems
 │   ├── player/player.tscn     # CharacterBody3D + camera rig + visual
 │   └── vehicles/car.tscn      # Drivable raycast-chassis sedan
 ├── data/missions/            # JSON definitions and the thirty-contract catalog
@@ -127,8 +128,10 @@ game/
 │   ├── story/
 │   │   └── story_director.gd     # Multi-act schema/progress, narrations, VO hooks, per-act rewards, save block
 │   └── ui/
+│       ├── title_screen.gd    # Entry menu, Continue state, shared Settings modal, procedural skyline
+│       ├── settings_panel.gd  # Shared live audio/camera panel for title and pause
 │       ├── hud.gd             # HUD constructed in code
-│       ├── ui_style.gd        # Shared 9-slice panel skins and vector glyphs
+│       ├── ui_style.gd        # Shared 9-slice panel skins, menu buttons, sliders, and vector glyphs
 │       ├── segmented_bar.gd   # Notched health/heat/target bar
 │       ├── city_map.gd        # Shared map geometry and icon drawing
 │       ├── minimap.gd         # 10 Hz north-up minimap
@@ -136,9 +139,10 @@ game/
 │       ├── shop_menu.gd       # Paused walk-up shop panel and ammo count
 │       ├── job_log.gd         # Contract desk, contacts tab, and notification log
 │       ├── phone.gd            # Contracts, jobs, story, contacts, messages, and map device
-│       └── pause_menu.gd      # Pause, settings, save slots, quit
+│       └── pause_menu.gd      # Pause overlay: session rail, shared SettingsPanel, save slots, controls
 ├── tests/
 │   ├── smoke_test.gd          # Headless integration checks
+│   ├── title_test.gd          # Title entry, newest-save Continue, startup guard, shared settings
 │   ├── death_test.gd          # Death, respawn, and medical-bill acceptance
 │   ├── cover_test.gd          # Cover query, agent, and drill acceptance
 │   ├── economy_test.gd        # Shops, repairs, rest, car purchase, persistence
@@ -157,7 +161,11 @@ game/
 
 ```mermaid
 flowchart TD
-    Main[main.tscn / main.gd] --> Env[WorldEnvironment + Sun]
+    Title[title.tscn / title_screen.gd] -->|New Game / Continue| Main[main.tscn / main.gd]
+    Title --> SaveChoice[SaveManager.latest_slot + startup intent]
+    Title --> Settings[SettingsPanel]
+    Settings --> AudioSettings[AudioManager / CameraSettings]
+    Main --> Env[WorldEnvironment + Sun]
     Main --> City[CityGenerator]
     Main --> Player[Player]
     Main --> Mission[MissionManager]
@@ -208,11 +216,23 @@ or discovered through groups at well-defined points.
 
 ## 7. Scenes
 
-### 7.1 `main.tscn`
+### 7.1 `title.tscn` and `main.tscn`
 
-- Root: `Node3D` with `main.gd`.
-- Children are created at runtime to keep the scene file small and reviewable.
-- Owns the world lifetime; changing scenes unloads everything.
+- `title.tscn` is the project entry scene (`application/run/main_scene`). Root: a full-rect
+  `Control` with `TitleScreen`. It draws its night-skyline backdrop in `_draw()` (no image
+  assets), builds the menu in code, and lists New Game, Continue, Settings, and Quit. Continue
+  reflects `SaveManager.latest_slot()` and only enables when a readable save exists; choosing it
+  records a startup intent and changes to `main.tscn`. Settings opens a modal containing the
+  shared `SettingsPanel`; opening removes the title buttons from keyboard focus and closing
+  restores focus to Settings. The title scene has no gameplay nodes.
+- `main.tscn` is the gameplay scene. Root: `Node3D` with `main.gd`.
+- Children are created at runtime to keep the scene files small and reviewable.
+- `main.gd` owns the gameplay lifetime; changing away from it unloads the city and systems. On
+  entry with a pending title Continue intent, it finishes wiring, consumes the intent, clears
+  fresh-start notifications, and calls `SaveManager.load_game(slot)`.
+- Capture, demo, and perf tools explicitly switch to `main.tscn` when they launch through the
+  title (see their `--screenshot`, `--demo`, and `--perf` flags); `--screenshot=title` captures
+  the entry scene instead.
 
 ### 7.2 `player.tscn`
 
@@ -671,6 +691,12 @@ empty dictionary when no step is active. Both maps render from that single API.
 - Loading restores the catalog and runner between `StoryDirector.begin_restore()` and
   `end_restore()`, then applies the save's `story` block (or reconciles from the catalog when the
   block is missing or names another act) so story progress never observes a half-restored catalog.
+- Title screen: `SaveManager.latest_slot()` picks the newest readable save across the autosave
+  and manual slots by `saved_at_unix` (a tie prefers the manual slot; corrupt slots are
+  skipped). `request_startup_load(slot)` records the Continue intent; every `autosave()` refuses
+  while it is pending so the fresh mission-start save cannot overwrite the target. `main.gd`
+  consumes the intent after wiring and calls `load_game(slot)`, which clears the guard and
+  restores normally. `begin_new_game()` resets session counters without deleting saves.
 - Writes go to `.tmp`, are flushed and parsed back, then the old slot is copied to `.bak` and the
   temp file renames over the slot. A kill before the replace leaves the old slot loadable; a
   corrupt primary recovers from `.bak` and is repaired on load.
@@ -691,10 +717,13 @@ empty dictionary when no step is active. Both maps render from that single API.
   applied immediately. Zero mutes the bus at −80 dB.
 - Changes debounce-save after 0.4 s and flush on exit. Missing or malformed settings fall back to
   defaults without affecting the save game.
-- `PauseMenu` (`Esc`) pauses the tree, releases the mouse, and exposes Master, Music, SFX, Radio,
-  and Ambience sliders plus a mute toggle. The car radio runs two original stations through one
-  stream on the Radio bus, cycling with `radio_next` while driving with stereo power on and
-  remembering each station's track and position across cars. See [audio.md](audio.md).
+- `SettingsPanel` (`game/scripts/ui/settings_panel.gd`) owns the audio sliders, mute toggle,
+  sensitivity, invert Y, FOV, value labels, and reset action. Both the title Settings modal and
+  `PauseMenu` embed it; `PauseMenu` keeps its older field names as aliases to the same controls.
+- `PauseMenu` (`Esc`) pauses the tree, releases the mouse, and exposes the shared settings, save
+  slots, and control reference. The car radio runs two original stations through one stream on
+  the Radio bus, cycling with `radio_next` while driving with stereo power on and remembering
+  each station's track and position across cars. See [audio.md](audio.md).
 
 ### 8.11 Melee combat
 
@@ -954,8 +983,12 @@ buildings and vehicles, and walk through pedestrians.
   autosave; `player.arrested` reaches the mission runner and the three side jobs.
 - **SaveManager → systems:** group lookup once per save/load, then public `get_save_data` /
   `load_save_data` methods.
+- **TitleScreen → SaveManager → Main:** the title asks `SaveManager.latest_slot()` for the
+  Continue state; Continue stores a startup intent, and `main.gd` consumes it after wiring to
+  restore the chosen slot. New Game resets session counters through `begin_new_game()`.
 - **AudioManager → AudioServer:** one-way application of persisted volumes and mute.
-- **PauseMenu → AudioManager:** UI writes volume/mute; it never owns audio state.
+- **SettingsPanel → AudioManager/CameraSettings:** shared UI by title and pause writes live
+  settings and never owns state; both screens pull current values on open.
 
 ## 11. Performance
 

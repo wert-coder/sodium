@@ -113,6 +113,87 @@ static func _with_alpha(color: Color, alpha: float) -> Color:
 	return Color(color.r, color.g, color.b, alpha)
 
 
+## Shared menu button skin used by the title screen and pause menu. Kinds:
+## primary, secondary, danger, ghost. Focus reuses the hover box so keyboard,
+## controller, and mouse navigation read identically.
+static func menu_button(text: String, kind := "secondary", height := 42.0) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(0.0, height)
+	button.add_theme_font_size_override("font_size", 15 if kind == "primary" else 13)
+	button.add_theme_color_override("font_color", Color("#EAF3F1"))
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_color_override("font_pressed_color", Color("#C8D8D5"))
+
+	var normal := StyleBoxFlat.new()
+	normal.set_corner_radius_all(7)
+	normal.set_content_margin_all(8)
+	normal.border_color = Color(0.27, 0.85, 0.75, 0.35)
+	normal.set_border_width_all(1)
+	match kind:
+		"primary":
+			normal.bg_color = Color(0.16, 0.58, 0.51, 0.98)
+			normal.border_color = Color(0.45, 0.95, 0.85, 0.75)
+		"danger":
+			normal.bg_color = Color(0.075, 0.045, 0.050, 0.85)
+			normal.border_color = Color(0.72, 0.26, 0.30, 0.55)
+			button.add_theme_color_override("font_color", Color("#E8B6B9"))
+		"ghost":
+			normal.bg_color = Color(0.035, 0.050, 0.060, 0.65)
+			normal.border_color = Color(0.16, 0.25, 0.30, 0.60)
+		_:
+			normal.bg_color = Color(0.055, 0.080, 0.095, 0.95)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = normal.bg_color.lightened(0.10)
+	hover.border_color = Color(0.45, 0.95, 0.85, 0.80)
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = normal.bg_color.darkened(0.12)
+	var disabled := normal.duplicate() as StyleBoxFlat
+	disabled.bg_color = Color(0.035, 0.048, 0.058, 0.70)
+	disabled.border_color = Color(0.16, 0.22, 0.26, 0.45)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("focus", hover)
+	button.add_theme_stylebox_override("disabled", disabled)
+	button.add_theme_color_override("font_disabled_color", Color("#56656F"))
+	return button
+
+
+## Teal slider skin shared by every audio and camera slider.
+static func style_slider(slider: HSlider) -> void:
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0.025, 0.038, 0.050, 0.95)
+	track.set_corner_radius_all(3)
+	track.content_margin_top = 3.0
+	track.content_margin_bottom = 3.0
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.27, 0.85, 0.75, 0.80)
+	fill.set_corner_radius_all(3)
+	fill.content_margin_top = 3.0
+	fill.content_margin_bottom = 3.0
+	slider.add_theme_stylebox_override("slider", track)
+	slider.add_theme_stylebox_override("grabber_area", fill)
+	slider.add_theme_stylebox_override("grabber_area_highlight", fill)
+	var grabber := circle_texture(14, Color("#6FE3C1"))
+	slider.add_theme_icon_override("grabber", grabber)
+	slider.add_theme_icon_override("grabber_highlight", circle_texture(14, Color("#B8FFF0")))
+	slider.add_theme_icon_override("grabber_disabled", grabber)
+
+
+static func circle_texture(diameter: int, color: Color) -> Texture2D:
+	var image := Image.create(diameter, diameter, false, Image.FORMAT_RGBA8)
+	var center := Vector2(diameter, diameter) * 0.5
+	var radius := diameter * 0.5
+	for y in diameter:
+		for x in diameter:
+			var distance := Vector2(x + 0.5, y + 0.5).distance_to(center)
+			if distance <= radius:
+				var alpha := clampf((radius - distance) / 1.5, 0.0, 1.0)
+				image.set_pixel(x, y, Color(color.r, color.g, color.b, alpha))
+	return ImageTexture.create_from_image(image)
+
+
 ## Small original glyphs for HUD headers. Drawn with vector primitives so they
 ## stay crisp at every resolution and need no atlas.
 class Glyph extends Control:

@@ -28,7 +28,17 @@ func _run() -> void:
 	for frame in 4:
 		await get_tree().process_frame
 
+	# The title screen is the project entry; the demo drives the game scene.
 	var scene := get_tree().current_scene
+	if scene is TitleScreen:
+		get_tree().change_scene_to_file("res://scenes/main.tscn")
+		for frame in 480:
+			await get_tree().process_frame
+			scene = get_tree().current_scene
+			if scene != null and scene.get_node_or_null("Player") != null:
+				break
+
+	scene = get_tree().current_scene
 	if scene == null:
 		push_error("[Demo] No current scene")
 		get_tree().quit(1)

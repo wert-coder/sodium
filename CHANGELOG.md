@@ -10,6 +10,23 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Title screen and shared settings (presentation step 1): `game/scenes/title.tscn` is now the
+  project entry scene, with New Game, Continue, Settings, and Quit over an original procedural
+  night skyline drawn from geometry. Continue uses the newest readable save across the autosave
+  slot and manual slots 1–3 by `saved_at_unix` (a timestamp tie prefers the manual slot, corrupt
+  slots are ignored), stays disabled with "No saved game yet — start a new one." when none
+  exists, and restores the chosen slot only after the game scene has wired its systems. A
+  startup-load guard in `SaveManager` suppresses autosave during that construction so the
+  mission-start autosave cannot overwrite the save being loaded; `begin_new_game()` resets
+  session counters without deleting any slot. The pause menu's audio and camera controls are
+  extracted into a shared `SettingsPanel` (plus `UIStyle.menu_button()`) reused by the title's
+  modal; the existing `PauseMenu` fields still point at the same controls. Title and pause hints
+  follow the active input device (`menu_accept`/`menu_back` glyphs added), and the Settings modal
+  traps keyboard/controller focus until closed. `--screenshot=title` joins the media set with
+  `screenshot-title.png` beside a refreshed `pause` capture; the screenshot, demo, and perf tools
+  load the game scene explicitly instead of assuming the entry scene. A new 82-check
+  `title_test` suite joins CI; smoke stays at 551, radio at 131, and the remaining suites are
+  unchanged.
 - Story act 2 and pursuit pass (E6-6): `game/data/story/act2.json` adds *The Collateral*, a
   three-chapter act over Meridian's ten contracts — The Opening Position (closes on Quiet Tape),
   The Short Side (closes on After Hours), and The Last Guest (closes on Last Guest) — with sixteen

@@ -79,6 +79,7 @@ until proven otherwise — fix it in the same change.
 - [0006 — Split licensing](06-adr/0006-split-licensing.md)
 - [0007 — GitHub as the canonical remote](06-adr/0007-github-remote.md)
 - [0008 — Authored per-axis street plan](06-adr/0008-authored-irregular-street-plan.md)
+- [0009 — Title screen entry and shared settings panel](06-adr/0009-title-entry-and-shared-settings.md)
 - [Template](06-adr/template.md)
 
 ### 07 — QA and release

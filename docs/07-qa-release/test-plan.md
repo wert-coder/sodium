@@ -2,7 +2,7 @@
 
 **Status:** Active
 **Version:** 0.6-dev
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-21
 
 ## Test levels
 
@@ -24,13 +24,20 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
 2. Imports `game/` with `--editor --quit`.
 3. Runs `res://tests/smoke_test.tscn` headlessly (551 checks); the test quits non-zero on any
    failed check.
-4. Runs `res://tests/melee_test.tscn` headlessly; 143 acceptance checks cover the full E3-1 and
+4. Runs `res://tests/title_test.tscn` headlessly; 82 acceptance checks cover the
+   project entry scene, the disabled Continue state and its reason, newest-save
+   selection across the autosave and manual slots (ties and corrupt-slot fallback),
+   New Game leaving saves intact, a real Continue restore with the mission-start
+   autosave guarded during game-scene construction, the shared Settings panel
+   applying audio/camera live and resetting, the focus-trapped modal closing with
+   focus returned, the quit signal, and device-following hints.
+5. Runs `res://tests/melee_test.tscn` headlessly; 143 acceptance checks cover the full E3-1 and
    E3-1a contract.
-5. Runs `res://tests/firearm_test.tscn` headlessly; 195 acceptance checks cover E3-2, including the
+6. Runs `res://tests/firearm_test.tscn` headlessly; 195 acceptance checks cover E3-2, including the
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
-6. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
-7. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-8. Runs `res://tests/world_test.tscn` headlessly; 1,109 acceptance checks cover the live clock,
+7. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
+8. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
+9. Runs `res://tests/world_test.tscn` headlessly; 1,109 acceptance checks cover the live clock,
    weather, layered city ambience and scheduled street events, wet-road grip and puddles,
    time-and-weather crowd/traffic schedules, the shared
    idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
@@ -66,21 +73,21 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    lane/curb/sidewalk heights, sedan GLB bounds, and shared material tile sizes), and the terrain
    and building contracts (R1-8, R1-9, R2-11–R2-15, R3-2–R3-7, R4-4, R4-5, R4-10, R4-12,
    R4-13, R4-14, R7-7, R9-2, R9-3).
-9. Runs `res://tests/police_test.tscn` headlessly; 313 acceptance checks cover E3-5 through E3-7,
+10. Runs `res://tests/police_test.tscn` headlessly; 313 acceptance checks cover E3-5 through E3-7,
    E6-5, and E6-6, including the three officer liveries, duty kit, aim wind-up, accuracy model,
    pursuit cruisers, rear-quarter PIT manoeuvres, compliance arrests and the BUSTED overlay,
    wanted-state save/load, siren lifecycle, roadblock, and the Ash Row, Kilnworks, and Meridian
    district readouts and five-district heat tables.
-10. Runs `res://tests/ambient_test.tscn` headlessly; 54 acceptance checks cover E4-6, including
+11. Runs `res://tests/ambient_test.tscn` headlessly; 54 acceptance checks cover E4-6, including
     deterministic scheduling, road and sidewalk placement, scripted race and breakdown motion, the
     mugging interrupt and reward, single-event gating, and actor cleanup.
-11. Runs `res://tests/radio_test.tscn` headlessly; 131 acceptance checks cover E4-7 and E6-4,
+12. Runs `res://tests/radio_test.tscn` headlessly; 131 acceptance checks cover E4-7 and E6-4,
     including the two-station registry (SODIUM FM 88.4 and KILN FM 101.9), generated idents and
     six tracks, the Radio bus and send, car enter/exit and cross-car resume, power persistence,
     station cycling and per-station memory, track/ident sequencing and wrap, the HUD readout,
     driving-hint and pause-menu station rows, tree pause, the pause-menu slider, session-only save
     state, active/inert controls outside a car, and death cleanup.
-12. Runs `res://tests/story_test.tscn` headlessly; 347 acceptance checks cover E6-4 story act 1
+13. Runs `res://tests/story_test.tscn` headlessly; 347 acceptance checks cover E6-4 story act 1
     and E6-6 story act 2, including two-act schema validation and malformed-content rejection,
     chapter and beat sequencing across all thirty contracts, narration queueing behind the HUD
     contract dialogue band, VO cue hooks with silent-subtitle fallback, the HUD story strip,
@@ -88,12 +95,12 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
     and $4,000 rewards and epilogues, act-to-act handoff ordering, duplicate-completion
     idempotency, save/load round-trip across both acts, and legacy-save reconciliation from the
     catalog.
-13. Runs `res://tests/damage_test.tscn` headlessly; 196 acceptance checks cover E4-8 and E4-9,
+14. Runs `res://tests/damage_test.tscn` headlessly; 196 acceptance checks cover E4-8 and E4-9,
     including the wear curves and floors, steering pull, live smoke, stall/cooldown/restart, HUD
     engine states, generated stall/restart audio, directional repair, car-to-car closing-speed
     and impulse maths, a live two-car shunt, the traffic subclass response, driverless crash
     recovery, wreck recovery, and save round-trips.
-14. Runs `res://tests/economy_test.tscn` headlessly; 684 acceptance checks cover E4-1 through
+15. Runs `res://tests/economy_test.tscn` headlessly; 684 acceptance checks cover E4-1 through
     E4-5, the E5-4 shop panel, and E5-3 relationship state: ammo sales, reserve caps, multi-box
     quantities, repair quotes, a
     real drive through the service driveway into the garage, car/wall crash condition, used-car
@@ -101,14 +108,14 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
     alarm heat, lock-up hand-over and persistence, shakedown pressure/payout/persistence,
     contact trust from real job signals and save/load, safehouse rest, prompt precedence, and ammo
     persistence.
-15. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
-16. Runs `res://tests/vehicle_class_test.tscn` headlessly; 374 acceptance checks cover E6-2, the
+16. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
+17. Runs `res://tests/vehicle_class_test.tscn` headlessly; 374 acceptance checks cover E6-2, the
     five vehicle classes, procedural bodies and rigs, garage/class persistence, the five-row
     car-lot panel, class-named HUD, traffic/drivable class mixes, door geometry, and theft payout
     scaling.
-17. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
-18. Fails the job if any process exits non-zero.
-19. Uploads the import and test logs as the `test-logs` workflow artifact.
+18. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
+19. Fails the job if any process exits non-zero.
+20. Uploads the import and test logs as the `test-logs` workflow artifact.
 
 The separate `Demo build` workflow runs on a manual dispatch or a `v*` tag, exports the three
 desktop presets, and uploads the archives; see [demo-build.md](../05-production/demo-build.md).
@@ -121,7 +128,13 @@ testing; manual testing is still mandatory.
 
 Run from the editor with F5.
 
-- [ ] Main scene loads within 5 seconds; no red errors in Output.
+- [ ] Title scene loads within 5 seconds over the skyline with no red errors in Output.
+- [ ] With no saves, Continue is disabled and the note reads "No saved game yet — start a new
+      one."; with a save present, Continue is enabled and recaps the newest slot, mission, and
+      cash. New Game enters the city without deleting saves; Continue restores the recap's
+      save.
+- [ ] Title Settings opens the same audio/camera panel as pause, applies live, resets, and
+      closes with Back/Esc/B returning focus to Settings; hints follow keyboard/controller.
 - [ ] Player spawns on the road, visible, facing the city.
 - [ ] WASD moves camera-relative; Shift runs at full speed without a resource gate, crouch (`C`) changes height and speed, and jump works.
 - [ ] `V` toggles first/third person; drawing the pistol with no explicit choice enters first person,
@@ -219,6 +232,19 @@ Run from the editor with F5.
 | C4 | Press Esc | Pause menu opens; mouse released; game paused |
 | C5 | Press Esc again or click Resume | Menu closes; mouse recaptured; game resumes |
 
+### Title screen and shared settings (presentation step 1)
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| T1 | Delete saves and launch | The title screen appears over the procedural night skyline; Continue is disabled and the note reads "No saved game yet — start a new one."; New Game has focus |
+| T2 | Save in slot 1, the autosave, and slot 3 with different timestamps, then relaunch | Continue is enabled after the newest save, recaps its slot/mission/cash, and takes focus |
+| T3 | Make a manual save tie the autosave timestamp; corrupt the newest slot JSON and relaunch each time | The tie prefers the manual slot; the corrupt slot is ignored and Continue falls back to the next readable save |
+| T4 | Enable autosave, choose Continue, and compare slot 0 and the source slot bytes before and after the city loads | Money, position, mission, catalog, and story restore; no fresh-start welcome/chapter notification or dialogue shows; both save files are byte-for-byte unchanged; the next autosave works normally |
+| T5 | With saves present, choose New Game; then check slot files | Session playtime and slot reset, the city starts fresh, and every save file remains unchanged |
+| T6 | Open Settings from the title, move audio/mute/sensitivity/invert/FOV, press Reset, and close with Back, Esc, and B | Sliders and camera change live through the managers, Reset restores defaults, focus stays inside the modal and returns to Settings; pause shows the same values |
+| T7 | Press a key, then move a stick/press a pad button on the title | Hints switch between Enter/Esc and A/B (or PlayStation symbols) |
+| T8 | Launch `--screenshot=title` | Captures the title menu over the skyline with the latest-save recap and device hint; `--screenshot=spawn` and other gameplay captures still load the game scene |
+
 ### Pause, audio, and camera
 
 | ID | Steps | Expected |
@@ -252,6 +278,7 @@ Run from the editor with F5.
 | A22 | Stand near spawn at 21:30 with no traffic nearby | The night bed is quiet and airy; within ~30 s a distant siren, horn, or dog bark pans across the street |
 | A23 | Wait for rain, then listen from under a storefront | The rain layer rises with the weather, dulls the street bed, and storm thunder arrives from a bearing away from the player |
 | A24 | Set Ambience to 0, then restore it | City beds and scheduled events silence and return without touching SFX or music |
+| A25 | Change volumes and FOV in title Settings, start a game, then open pause | Pause shows the same values; changes from either screen apply live and persist across relaunch |
 
 ### Radio
 
@@ -794,7 +821,7 @@ east from the west road over the curb cut to reach the garage and used-car lot.
 | ID | Steps | Expected |
 | --- | --- | --- |
 | DB1 | Run `tools/build_demo.sh` with the 4.7.2 templates installed | Linux, Windows, and macOS archives appear under `build/demo/<version>/` with `SHA256SUMS`; the script prints each size |
-| DB2 | Launch the host-platform package from a path with spaces | The game reaches `[Main] Sodium ready`; the pause menu shows the same version as `project.godot` |
+| DB2 | Launch the host-platform package from a path with spaces | The title screen loads (`[Title] Sodium ready`), New Game enters the city (`[Main] Sodium ready`), and the pause menu shows the same version as `project.godot` |
 | DB3 | Inspect an archive | It contains the build, `LICENSE`, `CREDITS.md`, and `README.md`; no `tests/` scene, `test_run.json`, or `checkpoint_run.json` is present |
 | DB4 | Launch an unsigned macOS or Windows package | Gatekeeper/SmartScreen warns once; the packaged README explains how to open it and does not claim the build is signed |
 | DB5 | Run the `Demo build` workflow manually or push a `v*` tag | The workflow installs the editor and templates, exports all three presets, and uploads `sodium-demo` |
@@ -806,7 +833,8 @@ See [save-system.md](../03-technical/save-system.md) tests S1–S38. All must pa
 fixture is `game/tests/fixtures/saves/v1_savegame.json`. S34–S37 cover the `story` block, legacy
 saves without it, the act 2 handoff, and restore guard ordering against
 `MissionCatalog.prepare_load`; S38 covers the `police` wanted-state block and the calm fallback
-for saves without it.
+for saves without it; S39–S41 cover title newest-save selection, the Continue startup-load guard
+and restore ordering, and New Game leaving saves intact (shared Settings is S42).
 
 ### Performance
 

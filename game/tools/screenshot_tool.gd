@@ -6,6 +6,7 @@ extends Node
 ## real session. It stays dormant unless --screenshot=<scenario> is passed.
 ##
 ## Usage:
+##   Godot --path game -- --screenshot=title
 ##   Godot --path game -- --screenshot=pickup
 ##   Godot --path game -- --screenshot=car
 ##   Godot --path game -- --screenshot=spawn
@@ -91,6 +92,11 @@ func _run() -> void:
 	for frame in 4:
 		await get_tree().process_frame
 
+	if _scenario == "title":
+		await _capture_title()
+		return
+
+	await _ensure_game_scene()
 	var scene := get_tree().current_scene
 	if scene == null:
 		push_error("[Screenshot] No current scene")
@@ -322,6 +328,43 @@ func _run() -> void:
 		get_tree().quit(1)
 		return
 
+	print("[Screenshot] Saved to %s" % output)
+	get_tree().quit()
+
+
+## Captures that document gameplay start from the game scene, not the title
+## screen. The title screen is the project entry, so a capture run loads the
+## game scene directly and waits until its player and city exist.
+func _ensure_game_scene() -> void:
+	var scene := get_tree().current_scene
+	if scene != null and scene.get_node_or_null("Player") != null:
+		return
+	if scene is TitleScreen:
+		get_tree().change_scene_to_file("res://scenes/main.tscn")
+	for frame in 480:
+		await get_tree().process_frame
+		scene = get_tree().current_scene
+		if scene != null and scene.get_node_or_null("Player") != null:
+			return
+
+
+func _capture_title() -> void:
+	var title := get_tree().current_scene as TitleScreen
+	if title == null:
+		push_error("[Screenshot] Title screen is not the current scene")
+		get_tree().quit(1)
+		return
+	title._refresh_saves()
+	for settle in 10:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	var output := OS.get_user_data_dir().path_join("sodium_screenshot_title.png")
+	var error := image.save_png(output)
+	if error != OK:
+		push_error("[Screenshot] Save failed: %s" % error)
+		get_tree().quit(1)
+		return
 	print("[Screenshot] Saved to %s" % output)
 	get_tree().quit()
 

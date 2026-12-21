@@ -48,6 +48,8 @@ const GLYPHS := {
 	"toggle_phone": ["P", "Pause menu", "Options"],
 	"release_mouse": ["Esc", "Menu", "Options"],
 	"cancel": ["Esc", "B", "Circle"],
+	"menu_accept": ["Enter", "A", "Cross"],
+	"menu_back": ["Esc", "B", "Circle"],
 	"accelerate": ["W", "RT", "R2"],
 	"brake_reverse": ["S", "LT", "L2"],
 	"handbrake": ["Space", "LB", "L1"],

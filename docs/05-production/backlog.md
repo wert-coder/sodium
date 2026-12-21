@@ -1,7 +1,7 @@
 # Backlog
 
 **Status:** Active
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-21
 
 The backlog is ordered by value, not by ease. Priority: **P0** blocks the current milestone,
 **P1** required for the next milestone, **P2** valuable but deferrable, **P3** idea parking lot.
@@ -40,7 +40,9 @@ milestone grooming. Later epics stay in this view rather than being opened early
 
 **Status:** all E2 stories are shipped; E6-4 story act 1 and the second radio station are
 complete, E6-5 (Meridian and ten missions) is complete, and E6-6 (story act 2 and the pursuit
-pass) is complete. E6-7 boats and waterfront is next. Epic E2
+pass) is complete. A ten-step presentation and onboarding pass now runs ahead of E6-7 in roadmap
+order; step 1 (title entry scene, newest-save Continue, and the shared Settings panel) is
+complete, while E6-7 boats and waterfront remains parked until that pass finishes. Epic E2
 through E5 are shipped: audio,
 pause/settings, data-driven missions, checkpoints, save v2, minimap/map, traffic and pedestrian
 navigation, controller support, streaming, the district-scale city, melee, firearms, death,
@@ -570,6 +572,8 @@ epilogue handing off to act 2.
 
 ## Idea parking lot (P3)
 
+- Title music and credits sequence (title screen ships without new audio or art assets).
+- Save-slot picker on the title screen if playtests want to choose a slot before Continue.
 - Photo mode with depth of field and filters.
 - Taxi passenger mode (sit in the back, skip driving).
 - Dynamic gang territory changes.

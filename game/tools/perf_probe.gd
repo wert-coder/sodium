@@ -78,6 +78,13 @@ func _ready() -> void:
 		set_process(false)
 		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# The title screen is the entry scene; probes measure the game scene.
+	call_deferred("_start_game_scene")
+
+
+func _start_game_scene() -> void:
+	if get_tree().current_scene is TitleScreen:
+		get_tree().change_scene_to_file("res://scenes/main.tscn")
 
 
 func _process(_delta: float) -> void:
