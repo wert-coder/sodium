@@ -10,6 +10,20 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- HUD composition split (presentation step 4): `game/scripts/ui/hud.gd` is now a composition
+  facade over ten focused `Control` widgets — `hud_status.gd` (wallet, heat, story
+  strip), `hud_clock.gd` (clock, weather, view), `hud_objective.gd` (objective card and its
+  `PromptManager`), `hud_interaction.gd` (prompt, its `PromptManager`, controls hint),
+  `hud_vitals.gd` (condition and health), `hud_vehicle.gd` (speed, body strip, radio),
+  `hud_combat.gd` (target, weapon/ammo, reticle, hitmarker), `hud_feed.gd` (dialogue and toast),
+  `hud_damage.gd` (incoming-fire/crash flash), and `hud_death.gd` (knockout/busted overlay).
+  Every existing public field, method, constant, and test hook remains on `HUD` as an alias or
+  forward; `hud.prompt_manager` and `hud.objective_manager` still reference the managers now
+  owned by the interaction and objective widgets. Anchors, offsets, styles, strings, timers,
+  signal wiring, and the first toast-width fit are unchanged, so layout and behaviour stay
+  identical. A new 181-check `hud_test` suite joins CI and covers widget composition, facade
+  aliases, manager ownership, every panel, device glyphs, radio/driving, combat feedback,
+  toasts/dialogue, and the death fade; all existing suite counts are unchanged. See ADR-0012.
 - Prompt priority manager (presentation step 3): `game/scripts/ui/prompt_manager.gd` centralizes
   the HUD's bottom-centre prompt and objective-card arbitration behind explicit tiers instead of
   dictionary insertion order. Context (street furniture and vehicle hints) sits below activity
