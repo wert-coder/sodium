@@ -6,6 +6,9 @@ extends CanvasLayer
 var money_label: Label
 var objective_label: Label
 var prompt_label: Label
+## Priority arbitration for the bottom-centre prompt and the objective card.
+var prompt_manager := PromptManager.new()
+var objective_manager := PromptManager.new()
 var speed_label: Label
 var vehicle_condition_label: Label
 var radio_label: Label
@@ -55,10 +58,6 @@ var toast_tween: Tween
 var _death_tween: Tween
 var _hitmarker_tween: Tween
 var _hitmarker_lines: Array[Line2D] = []
-var _objective_raw := ""
-var _objective_overrides: Dictionary = {}
-var _prompt_raw := ""
-var _prompt_overrides: Dictionary = {}
 var _target_timer := 0.0
 var _hit_flash := 0.0
 var _damage_flash := 0.0
@@ -336,7 +335,7 @@ func _build_ui() -> void:
 
 	objective_label = Label.new()
 	objective_label.text = "First Job"
-	_objective_raw = "First Job"
+	objective_manager.set_base("First Job")
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	objective_label.add_theme_font_size_override("font_size", 19)
 	objective_label.add_theme_color_override("font_color", Color("#F2F0EA"))
@@ -1115,84 +1114,68 @@ func _layout_crosshair(spread: float) -> void:
 
 
 func set_objective(text: String) -> void:
-	if _objective_raw == text and objective_label != null:
+	if not objective_manager.set_base(text):
 		return
-	_objective_raw = text
-	_apply_text()
+	_apply_objective()
 
 
-## A side job uses this while a run is active. It wins over the mission
-## objective until the same source clears it, so jobs and the mission manager
-## cannot clear each other's text. The newest non-empty override is shown.
-func set_objective_override(text: String, source: Object = null) -> void:
-	var key: Object = source if source != null else self
-	if text.is_empty():
-		if not _objective_overrides.has(key):
-			return
-		_objective_overrides.erase(key)
-	elif str(_objective_overrides.get(key, "")) == text:
+## A side job or a critical failure uses this while it owns the objective.
+## Higher priority wins; equal priorities keep the most recently registered
+## source. Clearing releases only this source's claim.
+func set_objective_override(
+	text: String,
+	source: Object = null,
+	priority: int = PromptManager.PRIORITY_ACTIVITY
+) -> void:
+	if not objective_manager.set_override(text, source, priority):
 		return
-	else:
-		_objective_overrides[key] = text
-	_apply_text()
+	_apply_objective()
+
+
+func has_objective_override(exclude: Object = null) -> bool:
+	return objective_manager.has_override(exclude)
 
 
 func set_prompt(text: String) -> void:
-	if _prompt_raw == text and prompt_label != null:
+	if not prompt_manager.set_base(text):
 		return
-	_prompt_raw = text
-	_apply_text()
+	_apply_prompt()
 
 
-## A walk-up service or side job uses this while it owns the prompt. It wins
-## over the mission prompt until the same source clears it, so overlapping
-## systems cannot clear each other's text. The newest non-empty override wins.
-func set_prompt_override(text: String, source: Object = null) -> void:
-	var key: Object = source if source != null else self
-	if text.is_empty():
-		if not _prompt_overrides.has(key):
-			return
-		_prompt_overrides.erase(key)
-	elif str(_prompt_overrides.get(key, "")) == text:
+## A walk-up service, side job, or critical alert uses this while it owns the
+## prompt. Higher priority wins; equal priorities keep the most recently
+## registered source. Clearing releases only this source's claim.
+func set_prompt_override(
+	text: String,
+	source: Object = null,
+	priority: int = PromptManager.PRIORITY_ACTIVITY
+) -> void:
+	if not prompt_manager.set_override(text, source, priority):
 		return
-	else:
-		_prompt_overrides[key] = text
-	_apply_text()
-
-
-## Replaces `{action}` tokens with the active device's glyphs. Raw strings are
-## kept so a device change can re-render the same objective and prompt.
-func _apply_text() -> void:
-	if objective_label != null:
-		var raw := _latest_override(_objective_overrides)
-		objective_label.text = InputGlyphs.format(raw if not raw.is_empty() else _objective_raw)
-	if prompt_label != null:
-		var raw := _latest_override(_prompt_overrides)
-		prompt_label.text = InputGlyphs.format(raw if not raw.is_empty() else _prompt_raw)
+	_apply_prompt()
 
 
 ## True when another system currently owns the interaction prompt. Street
 ## furniture uses this to stand down near a board, service, or mission marker.
 func has_prompt_override(exclude: Object = null) -> bool:
-	for key in _prompt_overrides:
-		if key == exclude:
-			continue
-		if key is Object and not is_instance_valid(key):
-			continue
-		if not str(_prompt_overrides[key]).is_empty():
-			return true
-	return false
+	return prompt_manager.has_override(exclude)
 
 
-func _latest_override(overrides: Dictionary) -> String:
-	var keys := overrides.keys()
-	for index in range(keys.size() - 1, -1, -1):
-		var key: Variant = keys[index]
-		if key is Object and not is_instance_valid(key):
-			overrides.erase(key)
-			continue
-		return str(overrides[key])
-	return ""
+## Replaces `{action}` tokens with the active device's glyphs. Raw strings are
+## kept so a device change can re-render the same objective and prompt.
+func _apply_text() -> void:
+	_apply_objective()
+	_apply_prompt()
+
+
+func _apply_objective() -> void:
+	if objective_label != null:
+		objective_label.text = InputGlyphs.format(objective_manager.resolve())
+
+
+func _apply_prompt() -> void:
+	if prompt_label != null:
+		prompt_label.text = InputGlyphs.format(prompt_manager.resolve())
 
 
 func set_driving(value: bool) -> void:

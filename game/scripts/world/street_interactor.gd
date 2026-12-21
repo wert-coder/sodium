@@ -215,7 +215,7 @@ func _mission_owns_interaction() -> bool:
 func _set_prompt(text: String) -> void:
 	if hud == null:
 		return
-	hud.set_prompt_override(text, self)
+	hud.set_prompt_override(text, self, PromptManager.PRIORITY_CONTEXT)
 	_owns_prompt = true
 
 
