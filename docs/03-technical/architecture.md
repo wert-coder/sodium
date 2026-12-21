@@ -292,7 +292,12 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
 
 ## Scene ownership and lifetime
 
-- `main.tscn` is the root scene. Everything below it dies with it.
+- `title.tscn` is the project entry scene; it hosts the title menu, Continue selection, and the
+  shared `SettingsPanel` modal, then changes to `main.tscn` for New Game or Continue.
+- `main.tscn` is the gameplay root scene. Everything below it dies with it (scene changes free
+  the city, player, HUD, and systems).
+- `SaveManager` holds the startup-load intent between the two scenes so Continue restores the
+  chosen slot only after `main.gd` has wired its groups; nothing else crosses the scene change.
 - The player is instantiated once and never freed during a session.
 - Cars are owned by the city generator. The player only holds a reference while driving.
 - Mission markers are owned by `MissionManager`, one per step, and freed when a mission restarts.

@@ -1,7 +1,7 @@
 # UI / UX
 
-**Status:** Active (HUD/UI art pass landed; story strip and phone STORY tab landed in E6-4; multi-act story cards and BUSTED arrest overlay landed in E6-6)
-**Last updated:** 2026-12-20
+**Status:** Active (HUD/UI art pass landed; story strip and phone STORY tab landed in E6-4; multi-act story cards and BUSTED arrest overlay landed in E6-6; title screen and shared Settings panel landed in presentation step 1)
+**Last updated:** 2026-12-21
 
 ## UX principles
 
@@ -76,9 +76,10 @@ geometry in `game/scripts/ui/ui_style.gd` and `game/scripts/ui/segmented_bar.gd`
   health bar, so the strip stays readable over bright storefronts and streetlights.
 - **Minimap.** The map body sits in a thin bezel with brighter corner brackets, matching the panel
   silhouette and keeping the map from reading as a hole in the HUD.
-- **Menus.** The pause, city map, contract desk, shop, and phone panels use the same 9-slice skin
-  with their own accent, so the in-game HUD and paused layers read as one system rather than two
-  different products.
+- **Menus.** The title screen, pause, city map, contract desk, shop, and phone panels use the
+  same 9-slice skin with their own accent, so the front door, in-game HUD, and paused layers
+  read as one system. Buttons share `UIStyle.menu_button()` and sliders share
+  `UIStyle.style_slider()`.
 - **No asset dependency.** The art pass adds no image files; it is a style module and a bar widget,
   which keeps the repository free of third-party UI assets and makes recolouring a one-constant
   change.
@@ -142,12 +143,25 @@ geometry in `game/scripts/ui/ui_style.gd` and `game/scripts/ui/segmented_bar.gd`
 
 | Screen | Contents | Status |
 | --- | --- | --- |
-| Pause | Resume, three save slots with metadata, load autosave, settings, quit | Built (0.2) |
-| Settings | Audio, video, controls, accessibility | Partial: audio and camera (0.2) |
+| Title | New Game, newest-save Continue with a one-line recap or disabled reason, Settings, Quit | Built (0.6-dev, presentation step 1) |
+| Pause | Resume, three save slots with metadata, load autosave, shared settings, quit | Built (0.2; shared settings 0.6-dev) |
+| Settings | Audio, video, controls, accessibility | Partial: shared audio and camera panel (0.2; title and pause 0.6-dev) |
 | Map | City grid, player, objective, drivable cars, safehouse, shops, pan/zoom | Built (0.2, E2-7; shops E5-4) |
 | Shop | Ammo boxes with quantity, repair/repaint/recover, used-car purchase, cash | Built (E5-4) |
 | Phone | Authored contracts, side jobs, story acts, contacts, messages, map shortcut | Built and art-passed (E5-6; contracts E5-2; story tab E6-4, multi-act E6-6) |
 | Garage | Vehicle list, repair, customise | Repair bay and shop panel built (E4-1, E5-4); list/customise pending |
+
+**Title screen.** `title.tscn` opens over an original procedural night skyline (drawn from
+geometry, no new image assets). The left column holds the wordmark, tagline, a main-menu panel
+(New Game, Continue, Settings, Quit), and the device-following hint line; the version tag sits
+bottom-right. New Game starts a fresh session and leaves save files on disk untouched. Continue
+loads the newest readable save across the autosave slot and manual slots 1–3 by `saved_at_unix`
+(a tie prefers the manual slot; corrupt slots are skipped); the note under the button recaps the
+winning slot, mission, and cash, or reads "No saved game yet — start a new one." with Continue
+disabled. Settings opens a dimmed modal containing the same `SettingsPanel` as the pause menu
+(audio sliders, mute, sensitivity, invert Y, FOV, reset); changes apply live and focus stays in
+the modal until Back, Esc, or B closes it and returns focus to Settings. All buttons are
+reachable by mouse, keyboard, or controller with the shared hover/focus skin.
 
 ## Map and minimap (E2-7)
 
@@ -213,7 +227,8 @@ the pause menu, contract desk, shop panel, or map.
 
 ## Interaction flow (slice)
 
-1. Launch → city fades in → HUD objective appears and Rosa's opening line holds above the prompt.
+1. Launch → title screen over the night skyline → New Game or Continue → city fades in → HUD
+   objective appears and Rosa's opening line holds above the prompt.
 2. Player walks or drives to the yellow marker.
 3. Within 3 m: prompt "`E` / `X` Pick up package".
 4. Press `E` or `X` → marker disappears, toast "Package secured", objective changes.
@@ -227,7 +242,8 @@ the pause menu, contract desk, shop panel, or map.
 9. Step onto the safehouse porch near spawn → health refills, heat clears, and the game
    autosaves. The rest summary follows the autosave toast.<br>
    The pause menu shows three manual slots with title, state, cash, playtime, timestamp, and a
-   thumbnail; `F5`/`F9` use the selected slot.
+   thumbnail; `F5`/`F9` use the selected slot. Title Settings offers the same live audio and
+   camera controls as the pause menu.
 
 ## Accessibility
 
@@ -240,6 +256,9 @@ See [controls.md](controls.md) for the full list. UI-specific commitments:
   (safehouse).
 - UI safe-area padding for TVs and ultrawide.
 - Pause always available; the map has an explicit close hint and never traps input.
+- The title and pause menus follow the active input device for hints; the title Settings modal
+  keeps keyboard/controller focus inside itself until closed and returns it to the Settings
+  button. Hidden or background controls are never focus targets while a modal is open.
 
 ## Open questions
 
