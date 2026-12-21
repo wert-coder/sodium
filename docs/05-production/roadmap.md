@@ -234,7 +234,7 @@ rear-quarter PIT manoeuvres on a 6 s cruiser cooldown, compliance arrests that c
 a 15% (capped $750) fine, return the player to the safehouse, fail the active contract or side
 job, and flash a BUSTED overlay, and a `police` save block that reloads per-district heat and
 reopens the response; the police suite grows to 313 checks, story to 347, and the media set gains
-an `arrest` capture beside a refreshed `story` capture. **Presentation steps 1 and 2 are
+an `arrest` capture beside a refreshed `story` capture. **Presentation steps 1, 2, and 3 are
 complete** on 0.6.0-dev: `game/scenes/title.tscn` is the project entry scene with New Game,
 newest-save Continue, shared live Settings, and Quit over an original procedural skyline; the
 audio and camera cards are extracted into `SettingsPanel` for both the title and the pause menu;
@@ -246,7 +246,10 @@ its own layer under the HUD) that teaches Move, Look, Sprint, the First Job pick
 car from real player and mission state, follows the active device, skips with
 Backspace/B/Circle, and stores completion in `user://guided_start.json` outside the save slots so
 Continue, tools, and later sessions stay quiet; a new 76-check `guided_start_test` suite joins CI
-and the media set gains a `guided_start` capture. A ten-step presentation and onboarding pass
-sequences the next work in order; boats and waterfront (**E6-7**) remain parked while that pass
-runs.
+and the media set gains a `guided_start` capture. Step 3 extracts HUD prompt and objective
+arbitration into `PromptManager`, adds context, activity, and critical tiers, keeps the existing
+registration-order tie rule and freed-source cleanup, and raises mission failure and retry above
+nearby shops and active side jobs; a new 85-check `prompt_manager_test` suite joins CI. A ten-step
+presentation and onboarding pass sequences the next work in order; boats and waterfront
+(**E6-7**) remain parked while that pass runs.
 Recorded mission and story VO, signing/notarisation, platform launch checks, and the public release remain.

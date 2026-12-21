@@ -67,6 +67,8 @@ func setup(
 		player.arrested.connect(_on_player_arrested)
 	if not start_mission(DEFAULT_MISSION_PATH):
 		if hud:
+			hud.set_objective_override("", self)
+			hud.set_prompt_override("", self)
 			hud.set_objective("Mission data failed to load")
 			hud.set_prompt("")
 
@@ -302,8 +304,7 @@ func fail_mission(reason: String) -> void:
 	_refresh_markers()
 	if hud:
 		hud.clear_dialogue()
-		hud.set_objective(_failure_text())
-		hud.set_prompt("{retry_mission} — Retry mission")
+		_apply_failure_hud()
 	Sfx.play("error", -5.0)
 	GameState.show_toast("Mission failed — %s" % reason)
 
@@ -428,6 +429,8 @@ func _complete() -> void:
 			GameState.add_money(definition.reward)
 	_refresh_markers()
 	if hud:
+		hud.set_objective_override("", self)
+		hud.set_prompt_override("", self)
 		hud.set_prompt("")
 		hud.set_objective(definition.complete_objective)
 	_play_dialogue("complete")
@@ -440,9 +443,13 @@ func _refresh_objective() -> void:
 		return
 
 	if failed:
-		hud.set_objective(_failure_text())
-		hud.set_prompt("{retry_mission} — Retry mission")
+		_apply_failure_hud()
 		return
+
+	# Release the failure claim as soon as the run is live again. The base
+	# objective and prompt then behave exactly as before.
+	hud.set_objective_override("", self)
+	hud.set_prompt_override("", self)
 
 	if state == "done":
 		hud.set_objective(definition.complete_objective)
@@ -466,6 +473,19 @@ func _refresh_objective() -> void:
 		and _step_ready(step)
 	)
 	hud.set_prompt(str(step["prompt"]) if show_prompt else "")
+
+
+## Failure text and the retry prompt are a pair. Both use the critical tier so
+## a nearby shop, board, or active side job cannot hide how to recover.
+func _apply_failure_hud() -> void:
+	if hud == null or definition == null:
+		return
+	hud.set_objective_override(
+		_failure_text(), self, PromptManager.PRIORITY_CRITICAL
+	)
+	hud.set_prompt_override(
+		"{retry_mission} — Retry mission", self, PromptManager.PRIORITY_CRITICAL
+	)
 
 
 func _failure_text() -> String:

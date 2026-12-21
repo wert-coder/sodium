@@ -10,6 +10,20 @@ save compatibility; migrations are documented in `docs/03-technical/save-system.
 
 ### Added
 
+- Prompt priority manager (presentation step 3): `game/scripts/ui/prompt_manager.gd` centralizes
+  the HUD's bottom-centre prompt and objective-card arbitration behind explicit tiers instead of
+  dictionary insertion order. Context (street furniture and vehicle hints) sits below activity
+  (shops, boards, and side jobs), which sits below critical (mission failure and retry); the
+  mission's own step text remains the base fallback. Equal tiers keep the most recently registered
+  source, a source updating its own text keeps its place, and freed owners are pruned before every
+  read. `HUD.set_prompt_override()` and `set_objective_override()` gain an optional priority
+  argument and delegate to the manager; `MissionManager` raises failure text and the retry prompt
+  to critical and releases both on retry, completion, start, and load, so a nearby shop or an
+  active courier, theft, or shakedown run can no longer hide how to recover. `StreetInteractor`
+  uses the context tier. A new 85-check `prompt_manager_test` suite joins CI and covers the
+  manager, HUD glyph re-rendering, and a real game scene where failure outranks an ammo counter
+  and active courier run, survives a failed-save load, and releases both on retry; title stays at 82, guided start at 76, smoke at 551, and every other
+  suite is unchanged. See ADR-0011.
 - Guided start for New Game (presentation step 2): `game/scripts/ui/guided_start.gd` adds a
   one-time, non-blocking first-run coach shown only when the title's New Game starts a session.
   Its card sits top-centre below the clock on layer 9 (under the HUD), ignores the mouse, takes
