@@ -1,6 +1,6 @@
 # UI / UX
 
-**Status:** Active (HUD/UI art pass landed; story strip and phone STORY tab landed in E6-4; multi-act story cards and BUSTED arrest overlay landed in E6-6; title screen and shared Settings panel landed in presentation step 1; one-time guided start landed in presentation step 2; priority-managed prompt and objective arbitration landed in presentation step 3)
+**Status:** Active (HUD/UI art pass landed; story strip and phone STORY tab landed in E6-4; multi-act story cards and BUSTED arrest overlay landed in E6-6; title screen and shared Settings panel landed in presentation step 1; one-time guided start landed in presentation step 2; priority-managed prompt and objective arbitration landed in presentation step 3; HUD split into focused widgets behind the same facade landed in presentation step 4)
 **Last updated:** 2026-12-21
 
 ## UX principles
@@ -54,6 +54,15 @@ band for three seconds after each landed hit.
 
 The HUD is built in code so it can be iterated quickly; every panel, bar, and icon is generated at
 runtime, so the UI ships no third-party textures or fonts.
+
+`hud.gd` is a composition facade over ten focused widgets under `Root`: `Damage`, `Status`,
+`Objective`, `Clock`, `Vitals`, `Vehicle`, `Combat`, `Interaction`, `Feed`, and `Death`. The
+widgets own their nodes, timers, and styles; the facade keeps the public fields and methods that
+gameplay and tests already use, and forwards to the owning widget. The objective card and the
+interaction prompt own their `PromptManager` instances, exposed as `hud.objective_manager` and
+`hud.prompt_manager`. Step 4 changed no anchors, offsets, strings, or timings, so the layout and
+feedback rules below remain the single visual contract. See
+[ADR-0012](../06-adr/0012-hud-composition-facade.md).
 
 ## HUD art system (E5-6)
 

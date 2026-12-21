@@ -68,6 +68,7 @@ flowchart LR
         SETTINGS[settings_panel.gd]
         GUIDE[guided_start.gd]
         HUD[hud.gd]
+        HUDW[hud_* widgets]
         PM[prompt_manager.gd]
         MINIMAP[minimap.gd]
         MAP[map_screen.gd]
@@ -85,7 +86,8 @@ flowchart LR
     TITLE --> MAIN
     GUIDE --> PLAYER
     GUIDE --> MISSION
-    HUD --> PM
+    HUD --> HUDW
+    HUDW --> PM
     MAIN --> MINIMAP
     MAIN --> MAP
     MAIN --> SAFE
@@ -107,6 +109,7 @@ flowchart LR
     MAP --> PLAYER
     MAP --> MISSION
     HUD --> IG
+    HUDW --> IG
     MAP --> IG
     PAUSE --> IG
 
@@ -217,7 +220,11 @@ from the gameplay dependency map above.
 | `mission_manager.gd` | Active definition, checkpoints, failure/retry, markers, rewards, dialogue beats and VO cues, autosave requests | Hardcode mission content |
 | `mission_definition.gd` | JSON parsing and schema validation, including dialogue beats and voice cues | Run missions or touch the HUD |
 | `mission_catalog.gd` | Ordered authored contracts, unlock/completion state, active catalog id | Run a step, pay a reward, or own the runner |
-| `hud.gd` | Presentation of state | Own game state |
+| `hud.gd` | `CanvasLayer` composition facade: builds the widget tree under `Root`, preserves every public field and method, wires global signals, forwards state | Own game state, layout nodes, or timers |
+| `hud_status.gd`, `hud_clock.gd` | Wallet, district heat, and story strip; top-centre clock, weather phase, and view readout | Own game state or arbitrate prompts |
+| `hud_objective.gd`, `hud_interaction.gd` | Objective card and interaction prompt, each owning its `PromptManager`; controls hint | Format glyphs, touch game state, or capture input |
+| `hud_feed.gd`, `hud_vehicle.gd`, `hud_combat.gd` | Dialogue band and toast; speed, body strip, and radio readout; target strip, weapon/ammo card, reticle, and hitmarker | Read gameplay state directly, capture input, or own the player |
+| `hud_vitals.gd`, `hud_damage.gd`, `hud_death.gd` | Health/condition readout; incoming-fire and crash flash; knockout/busted overlay | Own death/respawn state or capture input |
 | `prompt_manager.gd` | Pure priority arbitration for one HUD text channel: base line, source-keyed claims, tiers, registration-order ties, freed-owner pruning | Touch nodes, format glyphs, or own game state |
 | `title_screen.gd` | Title menu, Continue state from `SaveManager.latest_slot()`, Settings modal, procedural skyline | Own settings, save data, or gameplay |
 | `settings_panel.gd` | Shared live audio/camera controls and reset | Own settings state or persistence |
@@ -325,8 +332,13 @@ Godot layer checkboxes correspond to bits: layer 1 = value 1, layer 3 = value 4,
   neon, café furniture, and vendor carts only; cars, traffic, pedestrians, signals, police
   officers, and markers are global and survive cell unload/reload.
 - HUD is a `CanvasLayer` owned by `main` and persists for the session; the minimap is its child.
-  The HUD owns one `PromptManager` for the interaction prompt and one for the objective card;
-  both are plain `RefCounted` helpers that live and die with the HUD. Mission dialogue is a
+  Under its full-rect `Root`, `hud.gd` composes ten widgets in fixed order — `Damage`, `Status`,
+  `Objective`, `Clock`, `Vitals`, `Vehicle`, `Combat`, `Interaction`, `Feed`, `Death` — and keeps
+  the public fields and methods as aliases/forwards. `hud_objective.gd` owns the objective
+  card's `PromptManager` (`hud.objective_manager`) and `hud_interaction.gd` owns the prompt's
+  (`hud.prompt_manager`); both widgets format their winning text through `InputGlyphs` on
+  change and `device_changed`. See [ADR-0012](../06-adr/0012-hud-composition-facade.md).
+  Mission dialogue is a
   transient HUD band above the interact prompt: the runner calls
   `show_dialogue()` with the authored speaker/text, and the optional voice cue plays through the
   runner's `Voice` player from `assets/audio/vo/`. The band owns no dialogue state and clears on a
