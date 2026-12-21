@@ -25,10 +25,14 @@ var _continue_slot := -1
 func _ready() -> void:
 	SaveManager.use_test_storage()
 	SaveManager.autosave_enabled = false
+	GuidedStart.use_test_storage()
+	GuidedStart.clear_storage()
 	_capture_settings()
 	await _run()
 	_restore_settings()
 	_clean_save()
+	GuidedStart.clear_storage()
+	GuidedStart.use_default_storage()
 	SaveManager.use_test_storage()
 	if failures == 0:
 		print("[TITLE] %d checks passed." % check_count)
@@ -188,6 +192,9 @@ func _check_new_game_keeps_saves_and_continue_guard() -> void:
 		not SaveManager.has_startup_load(),
 		"begin_new_game cancels a pending startup load"
 	)
+	# New Game also arms the one-time guided start; this suite is not testing
+	# onboarding, so consume the handoff before it loads the game scene.
+	SaveManager.consume_new_game_start()
 
 
 func _check_save_selection() -> Dictionary:

@@ -1,6 +1,6 @@
 # Save System
 
-**Status:** Active (v2 implemented; firearm ammo, owned vehicle and its panel damage/wreck state, active courier/theft/shakedown runs, the authored-contract catalog, multi-act story progress, wanted district heat, and the title Continue startup intent)
+**Status:** Active (v2 implemented; firearm ammo, owned vehicle and its panel damage/wreck state, active courier/theft/shakedown runs, the authored-contract catalog, multi-act story progress, wanted district heat, the title Continue startup intent, and the one-time guided-start profile)
 **Last updated:** 2026-12-21
 
 ## Goals
@@ -24,6 +24,7 @@ user://saves/
 └── slot_N.json.tmp   # In-flight write; ignored by readers
 user://savegame.json           # Legacy v1 save, migrated once
 user://savegame.json.migrated  # Archived legacy file
+user://guided_start.json       # One-time New Game coach profile (outside the save slots)
 ```
 
 | Platform | User-data directory |
@@ -34,7 +35,10 @@ user://savegame.json.migrated  # Archived legacy file
 
 Use `ProjectSettings.globalize_path("user://")` when debugging. Audio settings live in
 `user://settings.json`, and camera preferences live in `user://camera_settings.json`, so deleting
-or migrating a save never resets either. See [audio.md](audio.md) and [settings.md](settings.md).
+or migrating a save never resets either. The guided-start profile lives in
+`user://guided_start.json` and is deliberately outside `user://saves/`: deleting saves does not
+re-arm onboarding, and deleting that one file does. See [audio.md](audio.md) and
+[settings.md](settings.md).
 
 ## Format (version 2)
 
@@ -378,6 +382,12 @@ session counters (`current_slot`, playtime, autosave count) and cancels any pend
 without deleting save files; manual slots stay untouched and the first mission-start autosave
 replaces slot 0 as usual. No save-schema field was added.
 
+New Game also sets a transient `new_game_start_pending` flag. `request_startup_load()` and
+`load_game()` clear it, and `main.gd` consumes it once after wiring so the one-time guided start
+runs only for an explicit title New Game. Direct `main.tscn` loads, Continue, captures, demos, and
+tests never set it. Onboarding completion is not stored in a save: `GuidedStart` writes
+`user://guided_start.json` (`version: 1`, `completed: true`) after the last step or a skip.
+
 ## Autosave
 
 | Trigger | Reason string | Notes |
@@ -509,3 +519,6 @@ state dictionary, not scene paths. See [world-streaming.md](world-streaming.md).
 | S40 | From the title, Continue the newest save while autosave is enabled; compare slot 0 and the source slot bytes before and after the game scene builds | Money, position, mission, catalog, and story restore; the fresh mission-start autosave is suppressed while the intent is pending, both files stay byte-for-byte unchanged, and autosave works again after the restore |
 | S41 | With saves on disk, choose New Game (or call `begin_new_game()` while a Continue intent is pending) | Session slot returns to 1, playtime resets, the pending intent is cleared, and every save file stays unchanged until a later manual or autosave writes |
 | S42 | Open Settings from the title, change audio, mute, sensitivity, invert Y, and FOV, press Reset, then close with Back/Esc/B | Controls apply live through `AudioManager` and `CameraSettings`, Reset restores defaults, focus stays inside the modal and returns to the Settings button, and hints follow keyboard/gamepad/PlayStation glyphs |
+| S43 | Delete `user://guided_start.json`, start New Game, then relaunch and Continue or start New Game again | The coach opens on Move only for the first New Game; after completion or a skip, Continue and later New Game sessions show no coach; deleting the profile file re-arms it |
+| S44 | Start New Game, press Backspace/B/Circle, then inspect `user://guided_start.json` | The card closes without pausing, the mission and cash are untouched, and the file records `version: 1, completed: true` |
+| S45 | Delete `user://saves/` but keep `user://guided_start.json`, then start New Game | Saves are gone but the completed coach stays quiet; onboarding and save data reset independently |

@@ -1,6 +1,6 @@
 # UI / UX
 
-**Status:** Active (HUD/UI art pass landed; story strip and phone STORY tab landed in E6-4; multi-act story cards and BUSTED arrest overlay landed in E6-6; title screen and shared Settings panel landed in presentation step 1)
+**Status:** Active (HUD/UI art pass landed; story strip and phone STORY tab landed in E6-4; multi-act story cards and BUSTED arrest overlay landed in E6-6; title screen and shared Settings panel landed in presentation step 1; one-time guided start landed in presentation step 2)
 **Last updated:** 2026-12-21
 
 ## UX principles
@@ -48,6 +48,7 @@ band for three seconds after each landed hit.
 | Bottom-right | Vehicle speed (visible only while driving) | Bottom-right |
 | Bottom-right, above the body strip | Car radio readout: `frequency STATION · track` or `RADIO OFF` (visible only while driving) | Bottom-right |
 | Top-centre | Toast notifications (fade in/out) | Top-centre |
+| Top-centre, below the clock | One-time guided start card (first New Game only): `GUIDED START · n / 5`, step title, device-following instruction, and skip hint; display-only, ignores the mouse | Top-centre, y 150–278 |
 | Full screen | Knockout or BUSTED shade, title, detail line, and outcome hint (`You wake up at the safehouse` or `Released at the safehouse — heat cleared`); display-only | Full screen |
 | Bottom edge | Controls hint, small and dim, below the health bar | Bottom-centre |
 
@@ -144,6 +145,7 @@ geometry in `game/scripts/ui/ui_style.gd` and `game/scripts/ui/segmented_bar.gd`
 | Screen | Contents | Status |
 | --- | --- | --- |
 | Title | New Game, newest-save Continue with a one-line recap or disabled reason, Settings, Quit | Built (0.6-dev, presentation step 1) |
+| Guided start | One-time five-step coach on New Game (Move, Look, Sprint, First Job pickup, take a car) with skip | Built (0.6-dev, presentation step 2) |
 | Pause | Resume, three save slots with metadata, load autosave, shared settings, quit | Built (0.2; shared settings 0.6-dev) |
 | Settings | Audio, video, controls, accessibility | Partial: shared audio and camera panel (0.2; title and pause 0.6-dev) |
 | Map | City grid, player, objective, drivable cars, safehouse, shops, pan/zoom | Built (0.2, E2-7; shops E5-4) |
@@ -162,6 +164,18 @@ disabled. Settings opens a dimmed modal containing the same `SettingsPanel` as t
 (audio sliders, mute, sensitivity, invert Y, FOV, reset); changes apply live and focus stays in
 the modal until Back, Esc, or B closes it and returns focus to Settings. All buttons are
 reachable by mouse, keyboard, or controller with the shared hover/focus skin.
+
+**Guided start.** On a profile that has not completed or skipped it, New Game raises a compact
+card top-centre below the clock. It teaches five verbs in order — Move (4 m of travel), Look
+(camera yaw or pitch), Sprint (real sprint input above jog speed), the First Job pickup (the real
+mission leaving `pickup`), and Take a car (entering any car, or finishing the job on foot). Each
+step advances from real play rather than a timer or a click. Instructions use `{move}`, `{look}`,
+`{sprint}`, `{interact}`, and `{enter_vehicle}` through `InputGlyphs`, so they switch with the
+active device; `Backspace`, B, or Circle skips the coach. The card is display-only: it never
+pauses, takes focus, captures the mouse, or changes the mission, payout, HUD objective, or player
+input. Completion or a skip is stored in `user://guided_start.json` outside the save slots, so
+Continue, captures, demos, tests, and later New Game sessions stay quiet. The permanent controls
+hint under the HUD remains for now; the coach teaches the verbs rather than replacing the legend.
 
 ## Map and minimap (E2-7)
 
@@ -262,8 +276,10 @@ See [controls.md](controls.md) for the full list. UI-specific commitments:
 
 ## Open questions
 
-1. Should the slice show a permanent controls hint, or hide it after first input? **Lean:** hide
-   after 20 seconds or first mission pickup.
+1. Should the slice show a permanent controls hint, or hide it after first input? **Resolved for
+   the slice (presentation step 2):** keep the permanent hint, and teach the core verbs with the
+   one-time guided start on the first New Game. Hiding the hint after first input moves to the
+   accessibility/playtest pass, where it can be judged against real sessions.
 2. ~~Is a minimap necessary in the sandbox phase?~~ **Resolved (E2-7):** yes, a north-up minimap
    with a rotating player arrow and an `N` indicator.
 3. ~~How much diegetic UI (phone, in-world markers) vs screen UI?~~ **Resolved (E5-6):** the phone

@@ -37,6 +37,10 @@ var _cached_thumbnail: Image = null
 ## overwrite the save that is about to be restored. Consumed once by the game
 ## scene, which then calls load_game().
 var startup_load_slot := -1
+## Set by the title's New Game and consumed once by the game scene. It marks
+## an explicit fresh start so the guided start only runs when the player chose
+## New Game, not for Continue, tests, captures, or other direct scene loads.
+var new_game_start_pending := false
 
 
 func _ready() -> void:
@@ -71,6 +75,7 @@ func use_test_storage() -> void:
 	playtime_seconds = 0.0
 	current_slot = 1
 	startup_load_slot = -1
+	new_game_start_pending = false
 	_started = false
 	_cached_thumbnail = null
 	interrupt_before_replace = false
@@ -100,9 +105,11 @@ func get_thumbnail_path(slot: int) -> String:
 
 ## Starts a fresh session from the title screen without deleting any save
 ## files. Manual slots stay untouched; the first mission autosave will replace
-## slot 0 as usual. Any pending startup load is cancelled.
+## slot 0 as usual. Any pending startup load is cancelled, and the game scene
+## may offer the one-time guided start.
 func begin_new_game() -> void:
 	startup_load_slot = -1
+	new_game_start_pending = true
 	current_slot = 1
 	playtime_seconds = 0.0
 	autosave_count = 0
@@ -135,6 +142,7 @@ func request_startup_load(slot: int) -> bool:
 	if not bool(get_slot_metadata(slot).get("exists", false)):
 		return false
 	startup_load_slot = slot
+	new_game_start_pending = false
 	return true
 
 
@@ -149,6 +157,19 @@ func consume_startup_load() -> int:
 	var slot := startup_load_slot
 	startup_load_slot = -1
 	return slot
+
+
+## True while an explicit title New Game is waiting for the game scene.
+func has_new_game_start() -> bool:
+	return new_game_start_pending
+
+
+## Returns the New Game handoff once and clears it. The guided start reads this
+## so direct scene loads (tests, captures, demos) never show the first-run coach.
+func consume_new_game_start() -> bool:
+	var pending := new_game_start_pending
+	new_game_start_pending = false
+	return pending
 
 
 func set_current_slot(slot: int) -> void:
@@ -235,6 +256,7 @@ func autosave(reason := "") -> bool:
 func load_game(slot: int = -1) -> bool:
 	_ensure_started()
 	startup_load_slot = -1
+	new_game_start_pending = false
 	var target := current_slot if slot < 0 else slot
 	if not _is_valid_slot(target):
 		push_error("[Save] Invalid slot %d" % target)

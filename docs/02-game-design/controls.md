@@ -1,7 +1,7 @@
 # Controls
 
 **Status:** Active
-**Last updated:** 2026-12-15
+**Last updated:** 2026-12-21
 
 ## Principles
 
@@ -39,6 +39,7 @@
 | Save | `F5` | — | Quick save to the selected slot (1–3) |
 | Load | `F9` | — | Quick load; falls back to autosave if the selected slot is empty |
 | Pause | `Esc` | Menu / Options | Opens the pause menu |
+| Skip guided start | `Backspace` | `B` / Circle | Closes the first-run coach without pausing; only while its card is active |
 | Close menu / map | `Esc` | `B` / Circle | Resume gameplay; `Esc` closes the map instead of opening pause |
 
 The HUD hint, mission prompts, pause menu, and map footer all switch between keyboard and

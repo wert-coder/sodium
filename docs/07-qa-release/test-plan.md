@@ -31,13 +31,18 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    autosave guarded during game-scene construction, the shared Settings panel
    applying audio/camera live and resetting, the focus-trapped modal closing with
    focus returned, the quit signal, and device-following hints.
-5. Runs `res://tests/melee_test.tscn` headlessly; 143 acceptance checks cover the full E3-1 and
+5. Runs `res://tests/guided_start_test.tscn` headlessly; 76 acceptance checks cover the
+   explicit New Game handoff, direct-load and Continue suppression, first-run profile storage
+   outside the save slots, each coach step advancing from real player and mission state,
+   device-following text, skip input, non-blocking presentation with no input capture or pause,
+   and a completed profile staying quiet.
+6. Runs `res://tests/melee_test.tscn` headlessly; 143 acceptance checks cover the full E3-1 and
    E3-1a contract.
-6. Runs `res://tests/firearm_test.tscn` headlessly; 195 acceptance checks cover E3-2, including the
+7. Runs `res://tests/firearm_test.tscn` headlessly; 195 acceptance checks cover E3-2, including the
    first-person viewmodel, faster fire interval, positional impacts, and hitmarker.
-7. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
-8. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
-9. Runs `res://tests/world_test.tscn` headlessly; 1,109 acceptance checks cover the live clock,
+8. Runs `res://tests/death_test.tscn` headlessly; 76 acceptance checks cover E3-3.
+9. Runs `res://tests/cover_test.tscn` headlessly; 48 acceptance checks cover E3-4.
+10. Runs `res://tests/world_test.tscn` headlessly; 1,109 acceptance checks cover the live clock,
    weather, layered city ambience and scheduled street events, wet-road grip and puddles,
    time-and-weather crowd/traffic schedules, the shared
    idle/walk/run/aim/hit/death animation state on the player, crowd, and police, player toe-based
@@ -73,21 +78,21 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
    lane/curb/sidewalk heights, sedan GLB bounds, and shared material tile sizes), and the terrain
    and building contracts (R1-8, R1-9, R2-11–R2-15, R3-2–R3-7, R4-4, R4-5, R4-10, R4-12,
    R4-13, R4-14, R7-7, R9-2, R9-3).
-10. Runs `res://tests/police_test.tscn` headlessly; 313 acceptance checks cover E3-5 through E3-7,
+11. Runs `res://tests/police_test.tscn` headlessly; 313 acceptance checks cover E3-5 through E3-7,
    E6-5, and E6-6, including the three officer liveries, duty kit, aim wind-up, accuracy model,
    pursuit cruisers, rear-quarter PIT manoeuvres, compliance arrests and the BUSTED overlay,
    wanted-state save/load, siren lifecycle, roadblock, and the Ash Row, Kilnworks, and Meridian
    district readouts and five-district heat tables.
-11. Runs `res://tests/ambient_test.tscn` headlessly; 54 acceptance checks cover E4-6, including
+12. Runs `res://tests/ambient_test.tscn` headlessly; 54 acceptance checks cover E4-6, including
     deterministic scheduling, road and sidewalk placement, scripted race and breakdown motion, the
     mugging interrupt and reward, single-event gating, and actor cleanup.
-12. Runs `res://tests/radio_test.tscn` headlessly; 131 acceptance checks cover E4-7 and E6-4,
+13. Runs `res://tests/radio_test.tscn` headlessly; 131 acceptance checks cover E4-7 and E6-4,
     including the two-station registry (SODIUM FM 88.4 and KILN FM 101.9), generated idents and
     six tracks, the Radio bus and send, car enter/exit and cross-car resume, power persistence,
     station cycling and per-station memory, track/ident sequencing and wrap, the HUD readout,
     driving-hint and pause-menu station rows, tree pause, the pause-menu slider, session-only save
     state, active/inert controls outside a car, and death cleanup.
-13. Runs `res://tests/story_test.tscn` headlessly; 347 acceptance checks cover E6-4 story act 1
+14. Runs `res://tests/story_test.tscn` headlessly; 347 acceptance checks cover E6-4 story act 1
     and E6-6 story act 2, including two-act schema validation and malformed-content rejection,
     chapter and beat sequencing across all thirty contracts, narration queueing behind the HUD
     contract dialogue band, VO cue hooks with silent-subtitle fallback, the HUD story strip,
@@ -95,12 +100,12 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
     and $4,000 rewards and epilogues, act-to-act handoff ordering, duplicate-completion
     idempotency, save/load round-trip across both acts, and legacy-save reconciliation from the
     catalog.
-14. Runs `res://tests/damage_test.tscn` headlessly; 196 acceptance checks cover E4-8 and E4-9,
+15. Runs `res://tests/damage_test.tscn` headlessly; 196 acceptance checks cover E4-8 and E4-9,
     including the wear curves and floors, steering pull, live smoke, stall/cooldown/restart, HUD
     engine states, generated stall/restart audio, directional repair, car-to-car closing-speed
     and impulse maths, a live two-car shunt, the traffic subclass response, driverless crash
     recovery, wreck recovery, and save round-trips.
-15. Runs `res://tests/economy_test.tscn` headlessly; 684 acceptance checks cover E4-1 through
+16. Runs `res://tests/economy_test.tscn` headlessly; 684 acceptance checks cover E4-1 through
     E4-5, the E5-4 shop panel, and E5-3 relationship state: ammo sales, reserve caps, multi-box
     quantities, repair quotes, a
     real drive through the service driveway into the garage, car/wall crash condition, used-car
@@ -108,14 +113,14 @@ GitHub Actions runs the `CI` workflow on every push to `main`, every pull reques
     alarm heat, lock-up hand-over and persistence, shakedown pressure/payout/persistence,
     contact trust from real job signals and save/load, safehouse rest, prompt precedence, and ammo
     persistence.
-16. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
-17. Runs `res://tests/vehicle_class_test.tscn` headlessly; 374 acceptance checks cover E6-2, the
+17. Runs `res://tests/streaming_test.tscn`; the 60-second sweep quits non-zero on any failed check.
+18. Runs `res://tests/vehicle_class_test.tscn` headlessly; 374 acceptance checks cover E6-2, the
     five vehicle classes, procedural bodies and rigs, garage/class persistence, the five-row
     car-lot panel, class-named HUD, traffic/drivable class mixes, door geometry, and theft payout
     scaling.
-18. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
-19. Fails the job if any process exits non-zero.
-20. Uploads the import and test logs as the `test-logs` workflow artifact.
+19. Runs `res://tests/traffic_soak.tscn`; ambient traffic and the 24+ walker crowd must keep moving.
+20. Fails the job if any process exits non-zero.
+21. Uploads the import and test logs as the `test-logs` workflow artifact.
 
 The separate `Demo build` workflow runs on a manual dispatch or a `v*` tag, exports the three
 desktop presets, and uploads the archives; see [demo-build.md](../05-production/demo-build.md).
@@ -135,6 +140,10 @@ Run from the editor with F5.
       save.
 - [ ] Title Settings opens the same audio/camera panel as pause, applies live, resets, and
       closes with Back/Esc/B returning focus to Settings; hints follow keyboard/controller.
+- [ ] On a profile that has not seen it, New Game opens the guided start card at Move; moving 4 m,
+      turning the camera, sprinting, completing the First Job pickup, and entering a car each
+      advance it, and Backspace/B/Circle skips it. Continue and a second New Game after completion
+      do not show it, and the game never pauses or steals movement input.
 - [ ] Player spawns on the road, visible, facing the city.
 - [ ] WASD moves camera-relative; Shift runs at full speed without a resource gate, crouch (`C`) changes height and speed, and jump works.
 - [ ] `V` toggles first/third person; drawing the pistol with no explicit choice enters first person,
@@ -244,6 +253,19 @@ Run from the editor with F5.
 | T6 | Open Settings from the title, move audio/mute/sensitivity/invert/FOV, press Reset, and close with Back, Esc, and B | Sliders and camera change live through the managers, Reset restores defaults, focus stays inside the modal and returns to Settings; pause shows the same values |
 | T7 | Press a key, then move a stick/press a pad button on the title | Hints switch between Enter/Esc and A/B (or PlayStation symbols) |
 | T8 | Launch `--screenshot=title` | Captures the title menu over the skyline with the latest-save recap and device hint; `--screenshot=spawn` and other gameplay captures still load the game scene |
+
+### Guided start (presentation step 2)
+
+| ID | Steps | Expected |
+| --- | --- | --- |
+| G1 | Delete `user://guided_start.json` and every save, launch, and choose New Game | The card reads `GUIDED START · 1 / 5`, **Move**, a WASD hint, and `Backspace — Skip guide`; the game runs, the First Job objective and welcome toast still appear, and the card takes no focus |
+| G2 | Walk 4 m, then turn the camera, then hold Shift while moving | The card advances through Move, Look, and Sprint on the real actions; it never advances the mission, changes cash, or rewrites the objective |
+| G3 | Follow the gold marker into reception and press `E` to pick up the package | The real First Job advances to Deliver and the card advances to **Take a car** |
+| G4 | Press `F` beside a car, or finish the delivery on foot | Entering the car (or completing the job) closes the card; completion is written to `user://guided_start.json` and the mission/payout behave normally |
+| G5 | Relaunch and choose Continue, then New Game again | Neither path shows the card once the profile is complete; deleting `user://guided_start.json` re-arms it for the next New Game |
+| G6 | Start New Game, switch between keyboard and gamepad | Move, Look, Sprint, Interact, Enter vehicle, and Skip hints switch to WASD/Mouse/Shift/E/F/Backspace or the Xbox/PlayStation equivalents |
+| G7 | Start New Game and press Backspace, B, or Circle | The card closes immediately without pausing; the mission, cash, and objective are untouched, and the profile records the skip |
+| G8 | Launch `--screenshot=guided_start`, and run a direct `main.tscn` load or `--screenshot=spawn` | The capture shows the Move card over the spawn avenue; direct loads, Continue, demos, and tests show no card |
 
 ### Pause, audio, and camera
 
@@ -897,6 +919,8 @@ regression entry for every bug that reaches `main`.
 ## Test data
 
 - Fresh save: delete `user://saves/`, `savegame.json`, and `savegame.json.migrated`.
+- Guided-start profile: delete `user://guided_start.json` to re-arm the coach on the next New Game;
+  it is outside the save slots, so deleting saves does not reset it.
 - Completed save: complete the mission, save a manual slot.
 - Mid-mission save: collect the package, save a manual slot.
 - Migrated save: copy `game/tests/fixtures/saves/v1_savegame.json` to `user://savegame.json`, relaunch.

@@ -2,7 +2,7 @@
 
 > A moody, open-world crime sandbox. One city. Many ways to get rich.
 
-**Status:** Milestone 0.8 — Content build (in progress); a title screen with New Game, newest-save Continue, and a shared live audio/camera Settings panel, thirty authored contracts with dialogue, story acts 1–2 (*The Clearing House* and *The Collateral*, six chapters, one-time $2,500 and $4,000 payouts), a two-station car radio, district-scale city with PBR materials, Ash Row's clock tower, Kilnworks' brick stack, Meridian's glass Spire, five drivable vehicle classes including a motorbike, layered ambience, melee, world reactions, first-person firearms, cover, police response with pursuit cruisers, PIT manoeuvres, compliance arrests, and saved wanted state, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and eight contacts with saved trust playable
+**Status:** Milestone 0.8 — Content build (in progress); a title screen with New Game and a one-time guided start, newest-save Continue, and a shared live audio/camera Settings panel, thirty authored contracts with dialogue, story acts 1–2 (*The Clearing House* and *The Collateral*, six chapters, one-time $2,500 and $4,000 payouts), a two-station car radio, district-scale city with PBR materials, Ash Row's clock tower, Kilnworks' brick stack, Meridian's glass Spire, five drivable vehicle classes including a motorbike, layered ambience, melee, world reactions, first-person firearms, cover, police response with pursuit cruisers, PIT manoeuvres, compliance arrests, and saved wanted state, shops, owned vehicles, progressive vehicle damage, car-to-car crash reactions, repeatable courier, theft, and shakedown work, and eight contacts with saved trust playable
 **Latest pre-release:** [v0.3.0-dev.20261130](https://github.com/wert-coder/sodium/releases/tag/v0.3.0-dev.20261130) — source snapshot, acceptance logs, and the v0.1.0 demo
 **Engine:** Godot 4.7.2 (GDScript)
 **Platforms:** macOS, Windows, Linux (web export planned)
@@ -40,10 +40,13 @@ Or from a terminal:
 The first launch imports assets and may take a few seconds.
 
 The **title screen** is the entry point. **New Game** starts a fresh session without deleting
-saved games; **Continue** is enabled when a save exists and restores the newest readable save
-across the autosave slot and manual slots 1–3; **Settings** opens the live audio and camera
-panel (the same panel used by the pause menu); **Quit** exits. Every button is reachable by
-mouse, keyboard, or controller, and hints switch to the device in use.
+saved games and opens the one-time guided start on a profile that has not seen it: a non-blocking
+card teaches Move, Look, Sprint, the First Job pickup, and taking a car from real play, follows
+the active input device for its glyphs, and skips with Backspace, B, or Circle. **Continue** is
+enabled when a save exists and restores the newest readable save across the autosave slot and
+manual slots 1–3; **Settings** opens the live audio and camera panel (the same panel used by the
+pause menu); **Quit** exits. Every button is reachable by mouse, keyboard, or controller, and
+hints switch to the device in use.
 
 ### Build a demo package
 
@@ -70,6 +73,9 @@ notarisation remain release-time work. See [demo-build.md](docs/05-production/de
 
 # Title screen acceptance (82 checks: project entry scene, no-save Continue disabled with its reason, newest-save selection across the autosave and manual slots with ties and corrupt-slot fallback, New Game leaving saves intact, Continue restore with autosave guarded during game-scene construction, shared Settings live audio/camera changes and reset, focus-trapped modal close, quit signal, and device-following hints)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/title_test.tscn
+
+# Guided start acceptance (76 checks: New Game handoff, direct-load and Continue suppression, first-run profile storage, Move/Look/Sprint/Pickup/Vehicle advancing from real player and mission state, device-following text, skip input, non-blocking presentation, and a completed profile staying quiet)
+/Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/guided_start_test.tscn
 
 # World acceptance (1,109 checks: clock/weather, layered ambience and street events, rain grip and puddles, crowd/traffic schedules, animation state, foot grounding, hit reactions and falls, three camera modes and persistence, drivetrain/gearbox, weight transfer, raycast suspension, tyre slip, braking and handbrake balance, low-speed lock, directional panel damage and repair, shared vehicle explosions, blast damage, persistent wrecks, drive camera/audio, HUD body condition, skid marks and smoke, door glides, interiors including Lowline club and hotel lobbies, landmark signage, the Ash Row clock tower and anchors, Kilnworks' stack and dock anchors, industrial yard rooms, the Meridian Spire, exchange, trading floor, and concourse anchors, street furniture, Lowline poster columns/newspaper boxes/bike racks/utility cabinets/sandwich boards, Ash Row wheelie bins/notice boards/post boxes, Kilnworks oil drums/pallet stacks/tyre stacks, Meridian planter boxes/directory totems/bollard clusters, contract desk, eight contacts, thirty-contract catalog/progression, mission dialogue, branching approaches, phone, and the save round-trip)
 /Applications/Godot.app/Contents/MacOS/Godot --headless --path game res://tests/world_test.tscn
@@ -132,7 +138,7 @@ notarisation remain release-time work. See [demo-build.md](docs/05-production/de
   --write-movie demo.avi --fixed-fps 30 -- --demo
 ```
 
-Screenshot scenarios are `title`, `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
+Screenshot scenarios are `title`, `guided_start`, `spawn`, `pickup`, `car`, `sidewalk`, `pause`, `failed`, `map`,
 `traffic`, `pedestrians`, `pedestrian_activity`, `street_commerce`, `street_vendor`, `street_activity`, `gamepad`, `punch`, `shoot`, `police`, `officers`, `pursuit`, `loot`, `downtown`, `skyline`, `park`,
 `economy`, `carlot`, `courier`, `theft`, `intimidation`, `dawn`, `day`, `dusk`, `rain`, `storm`,
 `first_person`, `crouch`, `jobs`, `phone`, `story`, `radio`, `radio_kiln`, `bench`, `facade`, `edge`, `coast`, `interior`,
@@ -201,9 +207,9 @@ for deadzones, sensitivity, and the full binding table.
 | --- | --- |
 | ![Title screen over an original night skyline with New Game, Continue enabled for the latest autosave (First Job, $250), Settings, Quit, the 0.6.0-dev version tag, and keyboard hints](docs/media/screenshot-title.png) | ![The player standing on the avenue below the safehouse porch and ammo kiosk at dusk, with cash, heat, vitals, and the First Job objective on the HUD](docs/media/screenshot-spawn.png) |
 
-| Pickup | Driving |
-| --- | --- |
-| ![First Job objective and the glowing pickup marker seen through the reception doorway from the street](docs/media/screenshot-pickup.png) | ![A red sedan stopped at a downtown crossing at dusk, seen from the chase camera with the driving HUD, radio line, and body condition](docs/media/screenshot-car.png) |
+| Guided start (New Game) | Pickup | Driving |
+| --- | --- | --- |
+| ![First-run guided start card at the top of the HUD reading GUIDED START · 1 / 5, Move, “Move with WASD. The gold marker leads to your first job.”, and “Backspace — Skip guide” over the avenue and the First Job objective](docs/media/screenshot-guided-start.png) | ![First Job objective and the glowing pickup marker seen through the reception doorway from the street](docs/media/screenshot-pickup.png) | ![A red sedan stopped at a downtown crossing at dusk, seen from the chase camera with the driving HUD, radio line, and body condition](docs/media/screenshot-car.png) |
 
 | Physical sidewalk and curb |
 | --- |
@@ -377,6 +383,10 @@ the issue tracker, pull requests, CI, and release assets.
   view with a procedural viewmodel, and holstering or driving returns cleanly to the chase camera
 - Full controller parity for movement, camera, sprint, jump, interaction, vehicles, pause, and map,
   with deadzones and glyphs that switch between keyboard, Xbox, and PlayStation labels
+- Title screen and one-time guided start: **New Game** opens a fresh session with a non-blocking
+  five-step coach (Move, Look, Sprint, the First Job pickup, and taking a car) that advances from
+  real play, follows the active device for its glyphs, and skips with Backspace, B, or Circle;
+  completion is stored outside the save slots, so Continue, captures, and later sessions stay quiet
 - Melee combat: a three-hit punch combo with a procedural shoulder/arm rig that visibly winds up,
   extends, and alternates hands; a held block that absorbs 85% of front damage; grab/drop and
   throws; target-health feedback; a training dummy at `(7, 36)` and every pedestrian on

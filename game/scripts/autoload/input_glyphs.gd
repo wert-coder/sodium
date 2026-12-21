@@ -50,6 +50,7 @@ const GLYPHS := {
 	"cancel": ["Esc", "B", "Circle"],
 	"menu_accept": ["Enter", "A", "Cross"],
 	"menu_back": ["Esc", "B", "Circle"],
+	"skip_guide": ["Backspace", "B", "Circle"],
 	"accelerate": ["W", "RT", "R2"],
 	"brake_reverse": ["S", "LT", "L2"],
 	"handbrake": ["Space", "LB", "L1"],

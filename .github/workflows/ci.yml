@@ -67,6 +67,12 @@ jobs:
           set -o pipefail
           godot --headless --path game res://tests/title_test.tscn 2>&1 | tee "$RUNNER_TEMP/title.log"
 
+      - name: Guided start acceptance test
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path game res://tests/guided_start_test.tscn 2>&1 | tee "$RUNNER_TEMP/guided_start.log"
+
       - name: Melee acceptance test
         shell: bash
         run: |
@@ -160,7 +166,9 @@ jobs:
           test -f game/scenes/main.tscn
           test -f game/scripts/ui/title_screen.gd
           test -f game/scripts/ui/settings_panel.gd
+          test -f game/scripts/ui/guided_start.gd
           test -f game/tests/title_test.tscn
+          test -f game/tests/guided_start_test.tscn
           test -f game/tests/firearm_test.tscn
           test -f game/tests/death_test.tscn
           test -f game/tests/cover_test.tscn

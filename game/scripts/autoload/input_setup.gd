@@ -27,6 +27,7 @@ const ACTION_KEYS := {
 	"enter_vehicle": [KEY_F],
 	"radio_toggle": [KEY_T],
 	"radio_next": [KEY_Y],
+	"skip_guide": [KEY_BACKSPACE],
 	"cancel": [KEY_ESCAPE],
 	"save_game": [KEY_F5],
 	"load_game": [KEY_F9],
@@ -60,6 +61,7 @@ const ACTION_BUTTONS := {
 	"weapon_pistol": [JOY_BUTTON_DPAD_RIGHT],
 	"toggle_map": [JOY_BUTTON_BACK],
 	"release_mouse": [JOY_BUTTON_START],
+	"skip_guide": [JOY_BUTTON_B],
 	"cancel": [JOY_BUTTON_B],
 	"handbrake": [JOY_BUTTON_LEFT_SHOULDER],
 }

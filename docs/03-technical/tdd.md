@@ -3,7 +3,7 @@
 **Status:** Active
 **Version:** 0.1
 **Engine:** Godot 4.7.2 (standard, GDScript)
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-21
 
 This document describes how the game is built. Gameplay intent lives in the
 [GDD](../02-game-design/gdd.md). Decisions with long-term consequences are recorded as
@@ -130,6 +130,7 @@ game/
 │   └── ui/
 │       ├── title_screen.gd    # Entry menu, Continue state, shared Settings modal, procedural skyline
 │       ├── settings_panel.gd  # Shared live audio/camera panel for title and pause
+│       ├── guided_start.gd    # One-time non-blocking New Game coach (Move/Look/Sprint/Pickup/Vehicle)
 │       ├── hud.gd             # HUD constructed in code
 │       ├── ui_style.gd        # Shared 9-slice panel skins, menu buttons, sliders, and vector glyphs
 │       ├── segmented_bar.gd   # Notched health/heat/target bar
@@ -143,6 +144,7 @@ game/
 ├── tests/
 │   ├── smoke_test.gd          # Headless integration checks
 │   ├── title_test.gd          # Title entry, newest-save Continue, startup guard, shared settings
+│   ├── guided_start_test.gd   # New Game handoff, five coach steps, skip, profile persistence
 │   ├── death_test.gd          # Death, respawn, and medical-bill acceptance
 │   ├── cover_test.gd          # Cover query, agent, and drill acceptance
 │   ├── economy_test.gd        # Shops, repairs, rest, car purchase, persistence
@@ -209,7 +211,9 @@ flowchart TD
 6. Instantiates `PoliceDirector`, spawns the patrols, and wires crime signals, the safehouse clear,
    and the HUD heat readout.
 7. Instantiates `MissionManager` and calls `setup(player, hud)`.
-8. Connects global signals.
+8. Adds the one-time `GuidedStart` layer, hands it the player and mission, and consumes the
+   title's New Game handoff after wiring (Continue loads the save instead).
+9. Connects global signals.
 
 No other script may reach across the tree to find a sibling. Dependencies are passed explicitly
 or discovered through groups at well-defined points.
@@ -929,6 +933,28 @@ See [economy.md](../02-game-design/economy.md) for the prices and open design qu
   thread line, and the epilogue card when complete. The HUD story strip sits at `(24, 210)`
   (`ACT 2 · THE COLLATERAL · CH n/3`, or the active act's title and chapter count).
 
+### 8.17 Guided start
+
+- `game/scripts/ui/guided_start.gd` is a `CanvasLayer` on layer 9, added by `main.gd` after the
+  mission and before the remaining UI. It builds a top-centre `PanelContainer` from `UIStyle`
+  with a progress tag, title, wrapped body, and skip line, all mouse-ignore; it takes no focus,
+  never pauses, and stays hidden/processing-off until begun.
+- `SaveManager.begin_new_game()` sets `new_game_start_pending`; `request_startup_load()` and
+  `load_game()` clear it, and `main.gd` consumes it once after wiring. `begin_if_eligible()` also
+  requires `user://guided_start.json` to lack `version: 1, completed: true`; tests use
+  `use_test_storage()` (`user://test_guided_start.json`) and `clear_storage()`.
+- Steps advance from observation only: 4 m planar travel (`MOVE_DISTANCE`), camera yaw/pitch
+  (`LOOK_YAW`/`LOOK_PITCH`), real `sprint` input above jog speed (`SPRINT_SPEED`), First Job
+  leaving `pickup`, and entering any car or finishing First Job on foot. The coach never calls
+  mission, economy, HUD objective, or player input APIs. Entering a car early ends the lesson.
+- Step text is a `{move}`/`{look}`/`{sprint}`/`{interact}`/`{enter_vehicle}` template rendered by
+  `InputGlyphs.format()` and refreshed on `device_changed`. `skip_guide` (Backspace/B/Circle) is
+  handled in `_unhandled_input` only while active and marks the event handled; it closes and
+  persists the profile without touching the mission.
+- `_finish()` hides the card, stops processing, writes the completion profile, and emits
+  `finished(skipped)`; `step_changed` reports each new step. A completed profile suppresses later
+  New Game coaches until the profile file is removed.
+
 ## 9. Collision layers
 
 | Bit | Layer | Used by | Mask |
@@ -1002,6 +1028,8 @@ frame and 7 ms p95 of main-thread work, with a one-frame ceiling; planning runs 
 | Suite | Scene | Covers |
 | --- | --- | --- |
 | Smoke | `tests/smoke_test.tscn` | Boot, world, traffic, missions, save, pause menu and build version, melee/firearm/police wiring, economy wiring |
+| Title | `tests/title_test.tscn` | Entry scene, no-save Continue reason, newest-save selection with ties/corruption, New Game leaving saves, guarded Continue restore, shared Settings live/reset/focus, quit, device hints |
+| Guided start | `tests/guided_start_test.tscn` | New Game handoff, direct-load/Continue suppression, profile storage, five steps from real play, device text, skip, non-blocking UI, completed profile |
 | Melee | `tests/melee_test.tscn` | Combo, block, grab/throw, target reactions, audio |
 | Firearm | `tests/firearm_test.tscn` | Bindings, equip/aim, fire rate, damage, headshots, reload, reactions, walls, vehicle lockout |
 | Death | `tests/death_test.tscn` | Lethal/non-lethal damage, death hold, bill cap/floor, safehouse respawn, invulnerability, mission retry, save snapshot |
@@ -1018,7 +1046,8 @@ frame and 7 ms p95 of main-thread work, with a one-frame ceiling; planning runs 
 
 - Local smoke test: [test plan](../07-qa-release/test-plan.md).
 - CI: GitHub Actions caches the Godot 4.7.2 headless download, imports with `--editor --quit`,
-  then runs `res://tests/smoke_test.tscn`, `res://tests/melee_test.tscn`,
+  then runs `res://tests/smoke_test.tscn`, `res://tests/title_test.tscn`,
+  `res://tests/guided_start_test.tscn`, `res://tests/melee_test.tscn`,
   `res://tests/firearm_test.tscn`, `res://tests/death_test.tscn`,
   `res://tests/cover_test.tscn`, `res://tests/police_test.tscn`,
   `res://tests/ambient_test.tscn`, `res://tests/radio_test.tscn`,
@@ -1072,6 +1101,18 @@ frame and 7 ms p95 of main-thread work, with a one-frame ceiling; planning runs 
   save/load progression, the phone's contracts, jobs, contacts, messages, modal, and map-shortcut
   checks, relationship tier math and giver-to-contact wiring for eight contacts, the scale/texel
   contract, and the save round-trip.
+- The dedicated title acceptance scene adds 82 checks: project entry scene, no-save Continue
+  disabled with its reason, newest-save selection across the autosave and manual slots with
+  timestamp ties and corrupt-slot fallback, New Game leaving saves intact, a real Continue
+  restore with the mission-start autosave guarded during game-scene construction, shared
+  Settings live audio/camera changes and reset, focus-trapped modal close, quit signal, and
+  device-following hints.
+- The dedicated guided-start acceptance scene adds 76 checks: skip-key registration, hidden
+  start state, direct-load and Continue suppression, New Game handoff consumption, first-run
+  profile storage, Move/Look/Sprint/Pickup/Vehicle advancing from real player and First Job
+  state without mission, cash, or objective side effects, device-following text, skip input,
+  non-blocking presentation (layer, mouse-ignore, no focus, no pause), profile persistence, and
+  the completed profile staying quiet.
 - The dedicated melee acceptance scene adds 143 checks: bindings and collision guards, hit arc and
   facing, one-hit-per-swing, 12/12/18 combo and buffering, whiffs, block reduction and back hits,
   unlimited guard absorption and chip damage, grab/hold/throw/landing damage, dummy defeat and reset, input
@@ -1232,3 +1273,4 @@ Release builds are produced from tagged commits and attached to GitHub Releases.
 | 0.2 | 2026-11-18 | Mission checkpoints/failure/retry; save v2 slots, atomic writes, migration, autosave, and safehouse. |
 | 0.3 | 2026-12-02 | District city and streaming, melee, firearms, death/respawn, cover, police heat/patrols, and foot pursuit/officer combat. |
 | 0.4 | 2026-12-05 | Safehouse plaza ammo/garage services, marked service driveway, car/wall crash condition and repair, safehouse rest, and firearm-ammo persistence. |
+| 0.6 | 2026-12-21 | Title entry scene and shared Settings panel (presentation step 1); one-time New Game guided start (presentation step 2); title and guided-start suites in CI. |
